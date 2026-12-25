@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- **Two arrows after logging in**: two copies of Tuckaway that opened at the same moment could both stay, each with its own arrow. Now only one can run, whichever folder they're in. A development build no longer adds itself to Login Items, which is how a second copy came to open.
+
 ## v2.0.2 (2026-11-17)
 
 ### Fixed

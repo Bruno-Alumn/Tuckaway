@@ -33,6 +33,16 @@ private final class FakeLoginItem: LoginItemServing {
 
 final class AutoStartTests: XCTestCase {
 
+    func testOnlyAnInstalledReleaseBuildMayRegister() {
+        let installed = URL(fileURLWithPath: "/Applications/Tuckaway.app")
+        let inUserFolder = URL(fileURLWithPath: "/Users/someone/Applications/Tuckaway.app")
+        let built = URL(fileURLWithPath: "/Users/someone/Tuckaway/build/DerivedData/Build/Products/Release-Direct/Tuckaway.app")
+        XCTAssertTrue(AutoStart.mayRegister(bundleURL: installed, isDebugBuild: false))
+        XCTAssertTrue(AutoStart.mayRegister(bundleURL: inUserFolder, isDebugBuild: false))
+        XCTAssertFalse(AutoStart.mayRegister(bundleURL: built, isDebugBuild: false))
+        XCTAssertFalse(AutoStart.mayRegister(bundleURL: installed, isDebugBuild: true))
+    }
+
     func testEnableCallsRegisterWhenNotRegistered() {
         let service = FakeLoginItem(status: .notRegistered)
         _ = AutoStart.apply(enabled: true, service: service)
