@@ -4,6 +4,11 @@
 
 ### Fixed
 - **Two arrows after logging in**: two copies of Tuckaway that opened at the same moment could both stay, each with its own arrow. Now only one can run, whichever folder they're in. A development build no longer adds itself to Login Items, which is how a second copy came to open.
+- **The bar no longer stays open when an app starts just as it hides** (macOS 27): an app opening, a wake or a display change while Tuckaway was working out what to hide cancelled that for good, most often right after logging in. It now hides again once things settle. A collapse that fails for a moment is retried too (up to three times, with Auto-collapse on), and the arrow always matches what the bar shows.
+- **Turning off the Always Hidden section shows its icons again** (macOS 27): with separators hidden, they stayed hidden even in the open bar until Tuckaway was relaunched.
+- **A busy app's icon no longer pops up for no reason** (macOS 27): with "Show hidden icons briefly when they change" on, an app that was slow to answer once counted as changed.
+- **The question about a new app goes away when that app quits** (macOS 27), also for apps that live only in the menu bar.
+- **Locking the Mac closes the separate hidden-items bar**, not just the open menu bar, with "collapse when locked" on.
 
 ## v2.0.2 (2026-11-17)
 

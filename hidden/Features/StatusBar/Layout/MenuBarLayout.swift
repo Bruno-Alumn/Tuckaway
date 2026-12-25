@@ -87,6 +87,10 @@ struct MenuBarLayout: Equatable {
     func bundles(in wanted: Set<MenuBarSection>) -> [String] {
         return sections.filter { wanted.contains($0.value) }.map(\.key).sorted()
     }
+
+    mutating func mergeAlwaysHiddenIntoHidden() {
+        sections = sections.mapValues { $0 == .alwaysHidden ? .hidden : $0 }
+    }
 }
 
 enum MenuBarLayoutResolver {

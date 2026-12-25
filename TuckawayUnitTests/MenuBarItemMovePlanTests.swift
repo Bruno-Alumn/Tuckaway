@@ -261,6 +261,23 @@ final class ActivityRevealTests: XCTestCase {
         XCTAssertEqual(revealed, [["com.a"], []])
     }
 
+    // A busy app that misses one read is not an app whose icon went and came back.
+    func testAnAppThatDoesNotAnswerIsNotAChange() {
+        var tracker = ActivityTracker()
+        _ = tracker.changes(in: ActivityRevealMonitor.merged([("com.a", [quiet])]))
+        XCTAssertEqual(tracker.changes(in: ActivityRevealMonitor.merged([("com.a", nil)])), [])
+        XCTAssertEqual(tracker.changes(in: ActivityRevealMonitor.merged([("com.a", [quiet])])), [])
+        // An icon that really goes away still counts.
+        XCTAssertEqual(tracker.changes(in: ActivityRevealMonitor.merged([("com.a", [])])), ["com.a"])
+    }
+
+    func testAnAppWithSeveralProcessesNeedsAnAnswerFromEach() {
+        XCTAssertEqual(ActivityRevealMonitor.merged([("com.a", [quiet]), ("com.b", [quiet]), ("com.a", [busy])]),
+                       ["com.a": [quiet, busy], "com.b": [quiet]])
+        XCTAssertEqual(ActivityRevealMonitor.merged([("com.a", [quiet]), ("com.a", nil), ("com.b", [quiet])]),
+                       ["com.b": [quiet]])
+    }
+
     func testAReadStillRunningIsNotStartedAgain() {
         var pending: (([String: [ActivitySignature]]) -> Void)?
         var reads = 0

@@ -375,6 +375,56 @@ final class NativeVisibilityEngineTests: XCTestCase {
         XCTAssertEqual(items.alwaysHiddenItem?.isVisible, true)
     }
 
+    // Turning the section off never reached the engine, so with separators
+    // hidden its icons stayed gone however often the bar was expanded.
+    func testTurningTheAlwaysHiddenSectionOffShowsItsIconsAgain() {
+        let engine = makeEngine()
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        let held = visibility.succeed(visibility.requests.count - 1)
+        let requests = visibility.requests.count
+
+        engine.updateAlwaysHiddenSection(enabled: false, separatorHidden: false)
+
+        XCTAssertTrue(held.isInvalidated)
+        XCTAssertEqual(visibility.requests.count, requests, "nothing is hidden any more")
+    }
+
+    func testTurningTheAlwaysHiddenSectionOffWhileCollapsedMakesItsIconsHidden() {
+        let engine = makeEngine()
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        visibility.succeed(visibility.requests.count - 1)
+        engine.collapse { _ in }
+        let collapsed = visibility.succeed(visibility.requests.count - 1)
+        XCTAssertEqual(engine.hiddenItems.compactMap(\.bundleIdentifier), ["com.hidden"])
+
+        engine.updateAlwaysHiddenSection(enabled: false, separatorHidden: false)
+        XCTAssertEqual(engine.state, .collapsed)
+        XCTAssertFalse(collapsed.isInvalidated)
+        XCTAssertEqual(Set(engine.hiddenItems.compactMap(\.bundleIdentifier)), ["com.always", "com.hidden"])
+
+        engine.expand()
+        XCTAssertTrue(collapsed.isInvalidated)
+    }
+
+    // The engine gives no answer to a collapse the layout change cancels, so the
+    // controller goes by the state from before to know to collapse again.
+    func testACollapseCancelledByALayoutChangeCountsAsCollapsing() {
+        let engine = makeEngine()
+        var results: [CollapseResult] = []
+        XCTAssertFalse(engine.state.isCollapsedOrCollapsing)
+        engine.collapse { results.append($0) }
+        XCTAssertTrue(engine.state.isCollapsedOrCollapsing)
+
+        engine.invalidateLayout()
+        XCTAssertTrue(visibility.succeed(0).isInvalidated)
+        XCTAssertEqual(engine.state, .expanded)
+        XCTAssertTrue(results.isEmpty)
+
+        engine.collapse { results.append($0) }
+        visibility.succeed(1)
+        XCTAssertEqual(results, [.collapsed])
+    }
+
     func testAlwaysHiddenSeparatorStaysWhenItsSectionCannotBeHidden() {
         let engine = makeEngine()
         engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
