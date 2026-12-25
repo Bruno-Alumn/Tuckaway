@@ -19,6 +19,9 @@ class AppDelegate: NSObject, NSApplicationDelegate{
     // status items before it quits.
     private(set) var statusBarController: StatusBarController!
 
+    // Held until the process ends.
+    private let instanceLock = SingleInstanceLock.defaultURL.map(SingleInstanceLock.init)
+
     var hotKey: HotKey? {
         didSet {
             guard let hotKey = hotKey else { return }
@@ -64,7 +67,7 @@ class AppDelegate: NSObject, NSApplicationDelegate{
     }
 
     func applicationDidFinishLaunching(_ aNotification: Notification) {
-        guard ensureSingleInstance() else { return }
+        guard !Self.isHostingTests, ensureSingleInstance() else { return }
         Preferences.migrateFromHiddenBar()
         registerDefaultValues()
         Updater.resetStaleGrantsAfterSigningChange()
@@ -79,31 +82,42 @@ class AppDelegate: NSObject, NSApplicationDelegate{
 
     /// Tuckaway is a menu bar utility with no visible window, so launching it a
     /// second time looks like a no-op while silently spawning a duplicate instance.
-    /// If another instance with the same bundle ID is already running, activate it
-    /// and terminate this one instead.
+    /// If another copy is already running, from any folder, activate it and
+    /// terminate this one instead. That includes a development build next to the
+    /// installed one: they share settings and would both hide icons.
     private func ensureSingleInstance() -> Bool {
-        let current = ProcessInfo.processInfo.processIdentifier
-        // A copy that is quitting doesn't count: right after an update the
-        // old copy can still be listed for a moment.
-        let existing = NSWorkspace.shared.runningApplications.first {
-            guard $0.bundleIdentifier == Bundle.main.bundleIdentifier,
-                  $0.processIdentifier != current,
-                  !$0.isTerminated,
-                  kill($0.processIdentifier, 0) == 0 else { return false }
-            #if DEBUG
-            // Let a dev build run next to the installed copy; only dedupe
-            // relaunches of the same bundle path.
-            return $0.bundleURL == Bundle.main.bundleURL
-            #else
-            return true
-            #endif
-        }
-        guard let existing else { return true }
-        existing.activate(options: [.activateAllWindows])
+        let mayStay = SingleInstance.mayStay(
+            acquire: { self.instanceLock?.acquire() ?? .unavailable },
+            isAnotherCopyRunning: { !Self.otherCopies().isEmpty },
+            pause: { Thread.sleep(forTimeInterval: $0) })
+        guard !mayStay else { return true }
+        NSLog("Another copy of Tuckaway is running, so this one quits")
+        Self.otherCopies().first?.activate(options: [.activateAllWindows])
         NSApp.terminate(nil)
         return false
     }
-    
+
+    private static func otherCopies() -> [NSRunningApplication] {
+        guard let bundleIdentifier = Bundle.main.bundleIdentifier else { return [] }
+        let current = ProcessInfo.processInfo.processIdentifier
+        // A copy that is quitting doesn't count: right after an update the
+        // old copy can still be listed for a moment.
+        return NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier).filter {
+            $0.processIdentifier != current && !$0.isTerminated && kill($0.processIdentifier, 0) == 0
+        }
+    }
+
+    // The unit tests run inside the app. It must not start for them: it would add
+    // a second arrow to the developer's own menu bar and hide icons there.
+    private static var isHostingTests: Bool {
+        #if DEBUG
+        return ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+            || NSClassFromString("XCTestCase") != nil
+        #else
+        return false
+        #endif
+    }
+
     // Settings opens on the very first launch so people can find the app, and
     // afterwards only if they ask for it: logging in and every update relaunch
     // would otherwise pop the window up.

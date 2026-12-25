@@ -36,6 +36,23 @@ enum LegacyLoginItemMigration {
 }
 
 enum AutoStart {
+    // A copy in Xcode's build folder must never open at login. It shares its
+    // settings with the installed copy, so with Start at Login on, one run (or one
+    // test run) used to register the build as a second login item, and both
+    // copies opened at the next login.
+    static func mayRegister(bundleURL: URL, isDebugBuild: Bool) -> Bool {
+        return !isDebugBuild && !bundleURL.path.contains("/Build/Products/")
+    }
+
+    static var mayRegisterThisCopy: Bool {
+        #if DEBUG
+        let isDebugBuild = true
+        #else
+        let isDebugBuild = false
+        #endif
+        return mayRegister(bundleURL: Bundle.main.bundleURL, isDebugBuild: isDebugBuild)
+    }
+
     // Returns whether the system ended up in the desired state. A throw is one
     // failure mode; a register() that lands on .requiresApproval (or any status
     // other than the terminal one) is another, so the post-call status is what
