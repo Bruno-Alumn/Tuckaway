@@ -5,6 +5,47 @@
 
 import AppKit
 
+// What Accessibility finds at a point, so click-through overlays don't count.
+struct AccessibilityHit {
+    let app: pid_t?
+    let role: String?
+
+    // An answer later than this is about a click the user has moved on from.
+    static let maxAge: TimeInterval = 1
+    private static let queue = DispatchQueue(label: "com.brunoalumn.tuckaway.hit-test", qos: .userInitiated)
+
+    // Off the main thread: the app under the point has to answer, and one that
+    // hangs would freeze Tuckaway with it for seconds. A shorter timeout on the
+    // system-wide element would apply to every call Tuckaway makes.
+    static func test(at point: CGPoint, completion: @escaping (AccessibilityHit?) -> Void) {
+        run(on: queue, now: { ProcessInfo.processInfo.systemUptime }, read: { read(at: point) },
+            deliver: { DispatchQueue.main.async(execute: $0) }, completion: completion)
+    }
+
+    // What waited behind an app that hangs isn't asked any more.
+    static func run(on queue: DispatchQueue, now: @escaping () -> TimeInterval, read: @escaping () -> AccessibilityHit?,
+                    deliver: @escaping (@escaping () -> Void) -> Void, completion: @escaping (AccessibilityHit?) -> Void) {
+        let start = now()
+        let isInTime = { now() - start < maxAge }
+        queue.async {
+            let hit = isInTime() ? read() : nil
+            deliver { completion(isInTime() ? hit : nil) }
+        }
+    }
+
+    // `point` in Accessibility coordinates.
+    private static func read(at point: CGPoint) -> AccessibilityHit? {
+        var element: AXUIElement?
+        guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &element) == .success,
+              let element else { return nil }
+        var pid: pid_t = 0
+        let app = AXUIElementGetPid(element, &pid) == .success ? pid : nil
+        var role: CFTypeRef?
+        AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &role)
+        return AccessibilityHit(app: app, role: role as? String)
+    }
+}
+
 // What StatusBarController needs from the system, so tests can build a real one
 // without adding an arrow to the menu bar or waiting for timers. Its settings
 // come from Preferences.store.
@@ -31,6 +72,11 @@ struct StatusBarEnvironment {
     var click = Self.postClick
     var requestAccessibility = Util.requestAccessibilityPermission
     var mouseLocation = { NSEvent.mouseLocation }
+    // Called on the main queue; nil when nothing answered in time to act on it.
+    var hitTest: (CGPoint, @escaping (AccessibilityHit?) -> Void) -> Void = AccessibilityHit.test
+    var frontmostApp: () -> (pid: pid_t, isRegular: Bool)? = {
+        NSWorkspace.shared.frontmostApplication.map { ($0.processIdentifier, $0.activationPolicy == .regular) }
+    }
     var currentEvent = { NSApp.currentEvent }
     var liveModifierFlags = { NSEvent.modifierFlags }
     // On the clock of NSEvent.timestamp.

@@ -280,7 +280,7 @@ flowchart TD
 | Auto-collapse | One-shot `Timer` after expanding. When it fires with the pointer in any screen's menu-bar band, it re-arms instead of collapsing. | None |
 | Collapse on app switch | `NSWorkspace.didActivateApplicationNotification` | None |
 | Hover to expand | Global `.mouseMoved` monitor plus a 0.5s dwell timer, installed only while the preference is on | Monitor not installed |
-| Empty-menu-bar click | Global click monitor; an Accessibility hit test confirms the click hit the bare `AXMenuBar` | Monitor not installed |
+| Empty-menu-bar click | Global click monitor; an Accessibility hit test (`AccessibilityHit`, off the main thread; answers later than 1 s are dropped) confirms the click hit the bare `AXMenuBar` | Monitor not installed |
 | Self-restore | `isVisible = true` forced on Tuckaway's items at launch; ⌘-dragging them off would otherwise leave no UI | None |
 | Always-hidden section | A second separator item, gated by `alwaysHiddenSectionEnabled` | Item not created |
 

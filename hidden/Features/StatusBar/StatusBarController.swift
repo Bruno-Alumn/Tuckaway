@@ -347,8 +347,7 @@ class StatusBarController: MenuBarItemProvider {
             emptyMenuBarObserver?.stop()
             emptyMenuBarObserverLacksTap = !AXIsProcessTrusted()
             emptyMenuBarObserver = ClickObserver(.leftMouseUp) { [weak self] in
-                guard let self, self.isEmptyMenuBarClick() else { return }
-                self.expandCollapseIfNeeded()
+                self?.handleMenuBarClick()
             }
         } else {
             emptyMenuBarObserver?.stop()
@@ -392,39 +391,38 @@ class StatusBarController: MenuBarItemProvider {
         }
     }
 
-    private func handleWindowClick() {
-        guard !isCollapsed, !isMouseInMenuBar, !isManagingItems, !isPresenting,
-              !didExpandForExternalDisplay, !isArrowLost else { return }
+    func handleWindowClick() {
+        guard mayCollapseAfterWindowClick else { return }
         // Give the clicked window a moment to come forward first.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
-            guard let self, !self.isCollapsed, !self.isMouseInMenuBar, !self.isManagingItems,
-                  !self.collapseSupervisor.isCollapsePending else { return }
-            let frontmost = NSWorkspace.shared.frontmostApplication
-            let frontmostApp = frontmost?.processIdentifier
-            let frontmostIsRegular = frontmost?.activationPolicy == .regular
+        environment.after(0.25, DispatchWorkItem { [weak self] in
+            guard let self, self.mayCollapseAfterWindowClick else { return }
+            let frontmost = self.environment.frontmostApp()
             let ownPid = ProcessInfo.processInfo.processIdentifier
             guard ExpandCollapseActionResolver.mayCollapseAfterWindowClick(
-                    frontmostApp: frontmostApp, frontmostIsRegular: frontmostIsRegular, ownPid: ownPid),
-                  ExpandCollapseActionResolver.shouldCollapseAfterWindowClick(
-                    clickedApp: self.appUnderPointer(), frontmostApp: frontmostApp,
-                    frontmostIsRegular: frontmostIsRegular, ownPid: ownPid) else { return }
-            self.collapseMenuBar()
-        }
+                    frontmostApp: frontmost?.pid, frontmostIsRegular: frontmost?.isRegular == true, ownPid: ownPid) else { return }
+            self.hitTest { [weak self] hit in
+                guard let self, self.mayCollapseAfterWindowClick,
+                      ExpandCollapseActionResolver.shouldCollapseAfterWindowClick(
+                        clickedApp: hit.app, frontmostApp: frontmost?.pid,
+                        frontmostIsRegular: frontmost?.isRegular == true, ownPid: ownPid) else { return }
+                self.collapseMenuBar()
+            }
+        })
     }
 
-    // The app owning whatever is under the pointer, as Accessibility hit-tests
-    // it (so click-through overlays don't count).
-    private func appUnderPointer() -> pid_t? {
+    private var mayCollapseAfterWindowClick: Bool {
+        !isCollapsed && !isMouseInMenuBar && !isManagingItems && !isPresenting
+            && !didExpandForExternalDisplay && !isArrowLost && !collapseSupervisor.isCollapsePending
+    }
+
+    // What is under the pointer now. No answer, or one that comes too late,
+    // means nothing happens.
+    private func hitTest(_ completion: @escaping (AccessibilityHit) -> Void) {
         guard let primaryScreenTop = NSScreen.screens.first?.frame.maxY,
-              !environment.isAccessibilityMissing() else { return nil }
-        let point = ExpandCollapseActionResolver.accessibilityPoint(forAppKitPoint: NSEvent.mouseLocation,
+              !environment.isAccessibilityMissing() else { return }
+        let point = ExpandCollapseActionResolver.accessibilityPoint(forAppKitPoint: environment.mouseLocation(),
                                                                     primaryScreenTop: primaryScreenTop)
-        var element: AXUIElement?
-        guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &element) == .success,
-              let element else { return nil }
-        var pid: pid_t = 0
-        guard AXUIElementGetPid(element, &pid) == .success else { return nil }
-        return pid
+        environment.hitTest(point) { if let hit = $0 { completion(hit) } }
     }
 
     // Only on empty space: some apps use scrolling over their own icon (a
@@ -433,30 +431,30 @@ class StatusBarController: MenuBarItemProvider {
         guard isMouseInMenuBar, !isMouseButtonDown, !isPresenting, !isManagingItems else { return }
         let direction = scrollGesture.handle(deltaY: event.scrollingDeltaY, deltaX: event.scrollingDeltaX,
                                              began: event.phase.contains(.began), at: event.timestamp)
-        guard let direction, isEmptyMenuBarClick() else { return }
-        let isShowing = !isCollapsed || isSeparateHiddenItemsBarVisible || hiddenSectionPeeker?.isPeeking == true
-        switch direction {
-        case .show where !isShowing:
-            expandCollapseIfNeeded()
-        case .hide where isShowing:
-            expandCollapseIfNeeded()
-        default:
-            break
+        if let direction { menuBarWasScrolled(direction) }
+    }
+
+    func menuBarWasScrolled(_ direction: MenuBarScrollGesture.Direction) {
+        hitTest { [weak self] hit in
+            guard let self, ExpandCollapseActionResolver.isEmptyMenuBar(role: hit.role),
+                  !self.isPresenting, !self.isManagingItems, self.isShowingHiddenIcons == (direction == .hide) else { return }
+            self.expandCollapseIfNeeded()
         }
     }
 
-    private func isEmptyMenuBarClick() -> Bool {
-        guard isMouseInMenuBar,
-              let primaryScreenTop = NSScreen.screens.first?.frame.maxY,
-              !environment.isAccessibilityMissing() else { return false }
-        let mouse = NSEvent.mouseLocation
-        let point = ExpandCollapseActionResolver.accessibilityPoint(forAppKitPoint: mouse, primaryScreenTop: primaryScreenTop)
-        var element: AXUIElement?
-        guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &element) == .success,
-              let element else { return false }
-        var roleValue: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &roleValue) == .success else { return false }
-        return ExpandCollapseActionResolver.isEmptyMenuBar(role: roleValue as? String)
+    private var isShowingHiddenIcons: Bool {
+        !isCollapsed || isSeparateHiddenItemsBarVisible || hiddenSectionPeeker?.isPeeking == true
+    }
+
+    func handleMenuBarClick() {
+        guard isMouseInMenuBar else { return }
+        let wasShowing = isShowingHiddenIcons
+        hitTest { [weak self] hit in
+            // Shown or hidden some other way meanwhile, a toggle would undo that.
+            guard let self, ExpandCollapseActionResolver.isEmptyMenuBar(role: hit.role),
+                  self.isShowingHiddenIcons == wasShowing else { return }
+            self.expandCollapseIfNeeded()
+        }
     }
     
     @objc private func handleScreenParametersChanged() {

@@ -134,6 +134,7 @@ final class StatusBarControllerTests: XCTestCase {
     private var canClickIcons = false
     private var isAccessibilityMissing = false
     private var currentEvent: NSEvent?
+    private var hitTests: [(point: CGPoint, answer: (AccessibilityHit?) -> Void)] = []
     private var liveFlags: NSEvent.ModifierFlags = []
     private var clicks: [CGPoint] = []
 
@@ -153,6 +154,7 @@ final class StatusBarControllerTests: XCTestCase {
         clicks = []
         isAccessibilityMissing = false
         currentEvent = nil
+        hitTests = []
         liveFlags = []
     }
 
@@ -194,6 +196,8 @@ final class StatusBarControllerTests: XCTestCase {
         environment.currentEvent = { [unowned self] in currentEvent }
         environment.liveModifierFlags = { [unowned self] in liveFlags }
         environment.uptime = { 100 }
+        environment.hitTest = { [unowned self] in hitTests.append(($0, $1)) }
+        environment.frontmostApp = { (pid: 7, isRegular: true) }
         environment.canClickIcons = { [unowned self] in canClickIcons }
         environment.click = { [unowned self] in clicks.append($0) }
         environment.requestAccessibility = { [unowned self] in accessibilityRequests += 1 }
@@ -938,6 +942,91 @@ final class StatusBarControllerTests: XCTestCase {
         engine.hiddenItems = [item("a", x: 130)]
         controller.openHiddenIcon(at: listed[1].frame, listed: listed)
         XCTAssertEqual(clicks.count, 1, "gone, so nothing else is clicked")
+    }
+
+    // MARK: What is under the pointer
+
+    private let emptyMenuBar = AccessibilityHit(app: 1, role: "AXMenuBar")
+
+    func testAClickOnTheEmptyMenuBarWaitsForTheAnswer() {
+        launch()
+        controller.handleMenuBarClick()
+        XCTAssertTrue(hitTests.isEmpty, "not in the menu bar")
+        isMouseInMenuBar = true
+        controller.handleMenuBarClick()
+        XCTAssertEqual(engine.state, .collapsed)
+        hitTests.removeFirst().answer(emptyMenuBar)
+        XCTAssertEqual(engine.state, .expanded)
+        for other in [nil, AccessibilityHit(app: 1, role: "AXMenuBarItem")] {
+            controller.handleMenuBarClick()
+            hitTests.removeFirst().answer(other)
+            XCTAssertEqual(engine.state, .expanded)
+        }
+    }
+
+    func testALateAnswerDoesntUndoAnotherClick() {
+        launch()
+        isMouseInMenuBar = true
+        controller.handleMenuBarClick()
+        controller.expandCollapseIfNeeded()
+        hitTests.removeFirst().answer(emptyMenuBar)
+        XCTAssertEqual(engine.state, .expanded)
+    }
+
+    func testScrollingGoesByWhatShowsWhenTheAnswerComes() {
+        launch()
+        controller.menuBarWasScrolled(.show)
+        controller.menuBarWasScrolled(.show)
+        hitTests.removeFirst().answer(emptyMenuBar)
+        hitTests.removeFirst().answer(emptyMenuBar)
+        XCTAssertEqual(engine.state, .expanded, "not back again")
+        controller.menuBarWasScrolled(.hide)
+        controller.prepareForItemManagement { _ in }
+        hitTests.removeFirst().answer(emptyMenuBar)
+        XCTAssertEqual(engine.state, .expanded, "its icons are being arranged")
+    }
+
+    func testAClickIntoAWindowHidesOnlyForTheAppInFront() {
+        launch()
+        func click(_ app: pid_t, meanwhile: () -> Void = {}) {
+            controller.handleWindowClick()
+            fireLastDelay()
+            meanwhile()
+            hitTests.removeFirst().answer(AccessibilityHit(app: app, role: "AXWindow"))
+        }
+        controller.expandCollapseIfNeeded()
+        click(8)
+        XCTAssertEqual(engine.state, .expanded, "a menu bar app's popover")
+        click(7) { controller.prepareForItemManagement { _ in } }
+        XCTAssertEqual(engine.state, .expanded, "its icons are being arranged")
+        controller.endItemManagement()
+        click(7)
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
+    // One app that hangs must not make every later click wait its turn and ask it again.
+    func testAnAnswerThatComesTooLateIsDropped() {
+        let queue = DispatchQueue(label: "test")
+        let lock = NSLock()
+        var time = 0.0, reads = 0
+        var answers: [AccessibilityHit?] = []
+        func ask(taking seconds: TimeInterval) {
+            AccessibilityHit.run(on: queue, now: { lock.withLock { time } }, read: { [emptyMenuBar] in
+                reads += 1
+                lock.withLock { time += seconds }
+                return emptyMenuBar
+            }, deliver: { $0() }, completion: { answers.append($0) })
+        }
+        ask(taking: 0.1)
+        queue.sync {}
+        XCTAssertEqual(answers.map(\.?.role), ["AXMenuBar"])
+        queue.suspend()
+        ask(taking: 2)
+        ask(taking: 0)
+        queue.resume()
+        queue.sync {}
+        XCTAssertEqual(reads, 2, "the last one waited too long to be asked")
+        XCTAssertEqual(answers.map(\.?.role), ["AXMenuBar", nil, nil])
     }
 
     // MARK: A lost arrow
