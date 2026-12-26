@@ -182,7 +182,7 @@
 "These apps will quit and reopen so they use the new spacing: %@. An app with unsaved work may ask you first." = "Ці програми закриються й відкриються знову, щоб використати нову відстань: %@. Програма з незбереженими змінами може спершу запитати.";
 "Restart Apps" = "Перезапустити";
 "Some apps didn't quit: %@. Quit and reopen them yourself to use the new spacing." = "Деякі програми не закрилися: %@. Закрийте й відкрийте їх самостійно, щоб використати нову відстань.";
-"Press a profile's shortcut to switch to it, and press it again to go back to the arrow." = "Натисніть сполучення клавіш профілю, щоб перейти до нього, і натисніть його знову, щоб повернутися до стрілки.";
+"Press a profile's shortcut to switch to it, and press it again to go back to the arrow." = "Натисніть скорочення профілю, щоб перейти до нього, і натисніть його знову, щоб повернутися до стрілки.";
 
 /* Editing profiles in Settings › General */
 "Rename this profile" = "Перейменувати цей профіль";
@@ -197,7 +197,7 @@
 "Edit %@" = "Змінити %@";
 "Edit Profile" = "Змінити профіль";
 "No apps" = "Немає програм";
-"%@ and %d more" = "%@ та ще %d";
+"%@, %@ and %d more" = "%@, %@ та ще %d";
 
 /* The date the clock drops while collapsed (macOS 13–26) */
 "While icons are hidden, macOS drops the date from the clock because the menu bar looks full. To keep it, set Show Date to Always in Clock Options." = "Поки значки приховано, macOS прибирає дату з годинника, бо смуга меню здається заповненою. Щоб її залишити, у параметрах годинника встановіть «Показувати дату» на «Завжди».";

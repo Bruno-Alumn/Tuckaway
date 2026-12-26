@@ -60,6 +60,27 @@ final class LocalizationTests: XCTestCase {
         }
     }
 
+    // Words that were mixed with the one each language uses for the separate bar,
+    // expanding and collapsing.
+    func testEachLanguageUsesOneWordForTheSameThing() throws {
+        let replaced = ["de": "eigene[rn]? Leiste", "fr": "barre distincte|[Rr]epli|dépli",
+                        "hr": "zasebn|[Ss]ažm|[Ss]kuplj|proširen|[Ss]krij ", "it": "[Cc]omprim|compress",
+                        "uk": "сполучення клавіш", "zh-Hans": "收起|单独的栏|独立隐藏图标条"]
+        for (language, words) in replaced {
+            for (key, value) in try strings(language) {
+                XCTAssertNil(value.range(of: words, options: .regularExpression), "\(language): \(key)")
+            }
+        }
+    }
+
+    // Commas aren't the same everywhere.
+    func testAShortenedListUsesTheLanguagesOwnComma() throws {
+        for (language, list) in ["en": "%@, %@ and %d more", "ja": "%@、%@、ほか%d個", "zh-Hans": "%@、%@及另外%d个",
+                                 "zh-Hant": "%@、%@及其他%d個", "ar": "%@، %@ و%d غيرها"] {
+            XCTAssertEqual(try strings(language)["%@, %@ and %d more"], list, language)
+        }
+    }
+
     // A literal looked up with `.localized` that isn't in the English table
     // shows its key to every user, and the check above can't see it.
     func testEveryLocalizedLiteralIsInTheEnglishStrings() throws {

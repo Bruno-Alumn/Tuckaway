@@ -26,7 +26,7 @@
 "No items found (grant Accessibility permission)" = "Keine Objekte gefunden (Zugriff auf Bedienungshilfen erlauben)";
 "No items found (grant Device Control and Data Access)" = "Keine Objekte gefunden („Gerätesteuerung und Datenzugriff“ erlauben)";
 "Hidden items unavailable" = "Ausgeblendete Objekte nicht verfügbar";
-"Show hidden items in separate bar" = "Ausgeblendete Objekte in eigener Leiste zeigen";
+"Show hidden items in separate bar" = "Ausgeblendete Objekte in separater Leiste zeigen";
 
 /* Settings window tabs */
 "General" = "Allgemein";
@@ -197,7 +197,7 @@
 "Edit %@" = "%@ bearbeiten";
 "Edit Profile" = "Profil bearbeiten";
 "No apps" = "Keine Apps";
-"%@ and %d more" = "%@ und %d weitere";
+"%@, %@ and %d more" = "%@, %@ und %d weitere";
 
 /* The date the clock drops while collapsed (macOS 13–26) */
 "While icons are hidden, macOS drops the date from the clock because the menu bar looks full. To keep it, set Show Date to Always in Clock Options." = "Solange Symbole ausgeblendet sind, lässt macOS das Datum in der Uhr weg, weil die Menüleiste voll wirkt. Um es zu behalten, setze in den Uhroptionen „Datum anzeigen“ auf „Immer“.";

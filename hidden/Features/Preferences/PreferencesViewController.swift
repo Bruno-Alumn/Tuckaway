@@ -1212,7 +1212,7 @@ struct GeneralSettingsView: View {
         if names.isEmpty {
             apps = "No apps".localized
         } else if names.count > 3 {
-            apps = String(format: "%@ and %d more".localized, names.prefix(2).joined(separator: ", "), names.count - 2)
+            apps = String(format: "%@, %@ and %d more".localized, names[0], names[1], names.count - 2)
         } else {
             apps = ListFormatter.localizedString(byJoining: names)
         }

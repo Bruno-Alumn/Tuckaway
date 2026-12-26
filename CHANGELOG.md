@@ -88,6 +88,7 @@
 - **Updating or importing settings** with Tuckaway in a folder or under a name with brackets or a plus sign no longer opens it ten times.
 - **Check for Updates** while the update message is already open brings that message to the front.
 - **Repair Menu Bar** (macOS 13–26) leaves a separator that can be seen and dragged.
+- **Translations**: the separate bar, expanding and collapsing have one name each in German, French, Italian, Croatian, Ukrainian and Simplified Chinese, and lists of a profile's apps use the language's own comma.
 
 ### Added
 - **Move icons without dragging**: right-click an icon in Menu Bar Items and pick a list, or Move Up and Move Down to reorder it. It works from the keyboard and as VoiceOver actions too.

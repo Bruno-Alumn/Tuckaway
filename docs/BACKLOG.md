@@ -80,9 +80,9 @@ before merging.
   with Always Hidden and hidden separators on, the next app that opens, wake or
   display change (why it isn't fixed: "Late icons" below). The Arabic
   texts about Repair say the right edge; right-to-left that may be the left
-  (see the repair note above). Profile summaries join app names with a Latin
-  comma in every language. French, Italian, Croatian and Simplified Chinese
-  still mix a few terms. `Main.strings` is partly English, but its menus never
+  (see the repair note above). Croatian has two names for the menu bar ("traka s
+  izbornicima", "traka izbornika") and mixes formal and informal address.
+  `Main.strings` is partly English, but its menus never
   show.
 
 - **Menu-bar direction (found 2026-12-26, not measured).** `Constant.isUsingLTRLanguage`

@@ -26,7 +26,7 @@
 "No items found (grant Accessibility permission)" = "Nema stavki (dodijelite dopuštenje za Pristupačnost)";
 "No items found (grant Device Control and Data Access)" = "Nema stavki (dodijelite dopuštenje „Upravljanje uređajem i pristup podacima“)";
 "Hidden items unavailable" = "Skrivene stavke nisu dostupne";
-"Show hidden items in separate bar" = "Prikaži skrivene stavke u zasebnoj traci";
+"Show hidden items in separate bar" = "Prikaži skrivene stavke u odvojenoj traci";
 
 /* Settings window tabs */
 "General" = "Općenito";
@@ -42,7 +42,7 @@
 "30 seconds" = "30 sekundi";
 "1 minute" = "1 minuta";
 "Collapse when another app becomes active" = "Sklopi pri promjeni aplikacije";
-"Collapse when you click into a window" = "Sažmi pri kliku u prozor";
+"Collapse when you click into a window" = "Sklopi pri kliku u prozor";
 "Revealing" = "Prikazivanje";
 "Expand by hovering over the menu bar" = "Rasklopi prelaskom pokazivača";
 "Click empty menu bar to show or hide icons" = "Uklj./isklj. klikom na praznu traku";
@@ -165,7 +165,7 @@
 "Name this profile" = "Imenuj ovaj profil";
 "It keeps the apps that are visible right now." = "Zadržava aplikacije koje su sada vidljive.";
 "Save" = "Spremi";
-"Profile “%@” decides what shows while collapsed. These lists are for Use the Arrow." = "Profil „%@” određuje što se vidi kad je traka skupljena. Ovi su popisi za „Koristi strelicu”.";
+"Profile “%@” decides what shows while collapsed. These lists are for Use the Arrow." = "Profil „%@” određuje što se vidi kad je traka sklopljena. Ovi su popisi za „Koristi strelicu”.";
 "When a Display Is Connected" = "Kad je zaslon spojen";
 "Don’t Switch" = "Ne mijenjaj";
 
@@ -197,7 +197,7 @@
 "Edit %@" = "Uredi %@";
 "Edit Profile" = "Uredi profil";
 "No apps" = "Nema aplikacija";
-"%@ and %d more" = "%@ i još %d";
+"%@, %@ and %d more" = "%@, %@ i još %d";
 
 /* The date the clock drops while collapsed (macOS 13–26) */
 "While icons are hidden, macOS drops the date from the clock because the menu bar looks full. To keep it, set Show Date to Always in Clock Options." = "Dok su ikone skrivene, macOS uklanja datum iz sata jer traka izbornika izgleda puna. Da ga zadržite, postavite „Prikaži datum” na „Uvijek” u opcijama sata.";
@@ -225,7 +225,7 @@
 "Spacer" = "Razmak";
 
 /* What "Use the full MenuBar on expanding" does (#143) */
-"While expanded, Tuckaway comes to the front, so the current app's menus leave the menu bar and icons get its whole width. They come back when it collapses." = "Dok je proširen, Tuckaway dolazi u prvi plan pa izbornici trenutne aplikacije napuštaju traku izbornika, a ikone dobivaju cijelu širinu. Vraćaju se kad se sažme.";
+"While expanded, Tuckaway comes to the front, so the current app's menus leave the menu bar and icons get its whole width. They come back when it collapses." = "Dok je traka rasklopljena, Tuckaway dolazi u prvi plan pa izbornici trenutne aplikacije napuštaju traku izbornika, a ikone dobivaju cijelu širinu. Vraćaju se kad se sklopi.";
 
 /* A profile used while an app is open */
 "Use While an App Is Open…" = "Koristi dok je aplikacija otvorena…";
@@ -238,14 +238,14 @@
 "Show an app's hidden icon for a moment after it updates" = "Nakratko prikaži skrivenu ikonu aplikacije nakon ažuriranja";
 
 /* Collapsing on lock or sleep */
-"Collapse when the Mac locks or sleeps" = "Sažmi kad se Mac zaključa ili uspava";
+"Collapse when the Mac locks or sleeps" = "Sklopi kad se Mac zaključa ili uspava";
 
 /* The hidden icon count next to the arrow */
 "Show how many icons are hidden" = "Prikaži koliko je ikona skriveno";
 
 /* Undoing the answer to the new-app question */
 "Undo: keep %@ visible" = "Poništi: zadrži %@ vidljivim";
-"Undo: hide %@" = "Poništi: skrij %@";
+"Undo: hide %@" = "Poništi: sakrij %@";
 
 /* A rescue panel when the arrow is pushed off screen (macOS 13-26) */
 "Tuckaway can't be reached" = "Tuckaway nije dostupan";
@@ -259,7 +259,7 @@
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Odvojena traka skrivenih ikona treba „Snimanje zaslona“.";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "Odvojena traka skrivenih ikona treba dopuštenje za Pristupačnost kako bi kliknula svoje ikone.";
 "Showing and hiding icons by clicking or scrolling the menu bar, or by clicking into a window, needs Accessibility access." = "Za prikaz i skrivanje ikona klikom ili pomicanjem na traci s izbornicima, ili klikom u prozor, potrebno je dopuštenje za Pristupačnost.";
-"Every icon is on the visible side, so collapsing hides nothing." = "Sve su ikone na vidljivoj strani pa skupljanje ništa ne skriva.";
+"Every icon is on the visible side, so collapsing hides nothing." = "Sve su ikone na vidljivoj strani pa sklapanje ništa ne skriva.";
 "The arrow is off screen, so there is no way to open Tuckaway's menu." = "Strelica je izvan zaslona pa se izbornik Tuckawayja ne može otvoriti.";
 "Turn Tuckaway on in System Settings, then come back here." = "Uključi Tuckaway u Postavkama sustava, pa se vrati ovamo.";
 "Allow it in System Settings, or turn the separate bar off." = "Dopusti to u Postavkama sustava ili isključi odvojenu traku.";

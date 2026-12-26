@@ -42,7 +42,7 @@
 "30 seconds" = "30 secondi";
 "1 minute" = "1 minuto";
 "Collapse when another app becomes active" = "Riduci al cambio di app";
-"Collapse when you click into a window" = "Comprimi quando fai clic in una finestra";
+"Collapse when you click into a window" = "Riduci quando fai clic in una finestra";
 "Revealing" = "Mostra";
 "Expand by hovering over the menu bar" = "Espandi al passaggio del puntatore";
 "Click empty menu bar to show or hide icons" = "Alterna facendo clic sulla barra vuota";
@@ -165,7 +165,7 @@
 "Name this profile" = "Assegna un nome al profilo";
 "It keeps the apps that are visible right now." = "Include le app visibili in questo momento.";
 "Save" = "Salva";
-"Profile “%@” decides what shows while collapsed. These lists are for Use the Arrow." = "Il profilo “%@” decide cosa è visibile a barra compressa. Questi elenchi valgono per “Usa la freccia”.";
+"Profile “%@” decides what shows while collapsed. These lists are for Use the Arrow." = "Il profilo “%@” decide cosa è visibile a barra ridotta. Questi elenchi valgono per “Usa la freccia”.";
 "When a Display Is Connected" = "Quando è collegato un monitor";
 "Don’t Switch" = "Non cambiare";
 
@@ -197,7 +197,7 @@
 "Edit %@" = "Modifica %@";
 "Edit Profile" = "Modifica profilo";
 "No apps" = "Nessuna app";
-"%@ and %d more" = "%@ e altre %d";
+"%@, %@ and %d more" = "%@, %@ e altre %d";
 
 /* The date the clock drops while collapsed (macOS 13–26) */
 "While icons are hidden, macOS drops the date from the clock because the menu bar looks full. To keep it, set Show Date to Always in Clock Options." = "Mentre le icone sono nascoste, macOS toglie la data dall’orologio perché la barra dei menu sembra piena. Per mantenerla, imposta “Mostra data” su “Sempre” nelle opzioni dell’orologio.";
@@ -225,7 +225,7 @@
 "Spacer" = "Spaziatore";
 
 /* What "Use the full MenuBar on expanding" does (#143) */
-"While expanded, Tuckaway comes to the front, so the current app's menus leave the menu bar and icons get its whole width. They come back when it collapses." = "Quando è espanso, Tuckaway passa in primo piano: i menu dell’app attuale lasciano la barra dei menu e le icone hanno tutta la larghezza. Tornano quando si comprime.";
+"While expanded, Tuckaway comes to the front, so the current app's menus leave the menu bar and icons get its whole width. They come back when it collapses." = "Quando è espanso, Tuckaway passa in primo piano: i menu dell’app attuale lasciano la barra dei menu e le icone hanno tutta la larghezza. Tornano quando si riduce.";
 
 /* A profile used while an app is open */
 "Use While an App Is Open…" = "Usa mentre un’app è aperta…";
@@ -238,7 +238,7 @@
 "Show an app's hidden icon for a moment after it updates" = "Mostra per un momento l’icona nascosta di un’app dopo un aggiornamento";
 
 /* Collapsing on lock or sleep */
-"Collapse when the Mac locks or sleeps" = "Comprimi quando il Mac si blocca o va in stop";
+"Collapse when the Mac locks or sleeps" = "Riduci quando il Mac si blocca o va in stop";
 
 /* The hidden icon count next to the arrow */
 "Show how many icons are hidden" = "Mostra quante icone sono nascoste";
@@ -259,7 +259,7 @@
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "La barra separata delle icone nascoste richiede «Registrazione schermo».";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "La barra separata delle icone nascoste ha bisogno dell’accesso ad Accessibilità per fare clic sulle sue icone.";
 "Showing and hiding icons by clicking or scrolling the menu bar, or by clicking into a window, needs Accessibility access." = "Per mostrare e nascondere le icone facendo clic o scorrendo sulla barra dei menu, o facendo clic in una finestra, è necessario l’accesso ad Accessibilità.";
-"Every icon is on the visible side, so collapsing hides nothing." = "Tutte le icone sono sul lato visibile: nascondere non nasconde nulla.";
+"Every icon is on the visible side, so collapsing hides nothing." = "Tutte le icone sono sul lato visibile: ridurre la barra non nasconde nulla.";
 "The arrow is off screen, so there is no way to open Tuckaway's menu." = "La freccia è fuori dallo schermo: il menu di Tuckaway non si può aprire.";
 "Turn Tuckaway on in System Settings, then come back here." = "Attiva Tuckaway in Impostazioni di Sistema e torna qui.";
 "Allow it in System Settings, or turn the separate bar off." = "Consentilo in Impostazioni di Sistema oppure disattiva la barra separata.";
