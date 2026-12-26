@@ -61,11 +61,12 @@ final class LocalizationTests: XCTestCase {
     }
 
     // Words that were mixed with the one each language uses for the separate bar,
-    // expanding and collapsing.
+    // expanding and collapsing, or (Ukrainian) a keyboard shortcut.
     func testEachLanguageUsesOneWordForTheSameThing() throws {
-        let replaced = ["de": "eigene[rn]? Leiste", "fr": "barre distincte|[Rr]epli|dépli",
-                        "hr": "zasebn|[Ss]ažm|[Ss]kuplj|proširen|[Ss]krij ", "it": "[Cc]omprim|compress",
-                        "uk": "сполучення клавіш", "zh-Hans": "收起|单独的栏|独立隐藏图标条"]
+        let replaced = ["de": "eigene[rn]? Leiste|Ausblenden versteckt", "fr": "barre distincte|[Rr]epli|dépli",
+                        "hr": "zasebn|[Ss]ažm|[Ss]kuplj|proširen|[Ss]krij ", "it": "[Cc]omprim|compress|è espanso",
+                        "uk": "сполучення клавіш", "zh-Hans": "收起|单独的栏|独立隐藏图标条",
+                        "zh-Hant": "獨立列|獨立隱藏圖像列", "ja": "別のバー|別表示の非表示アイコンバー"]
         for (language, words) in replaced {
             for (key, value) in try strings(language) {
                 XCTAssertNil(value.range(of: words, options: .regularExpression), "\(language): \(key)")

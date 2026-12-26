@@ -259,7 +259,7 @@
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Für die separate Leiste mit ausgeblendeten Symbolen ist „Bildschirmaufnahme“ nötig.";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "Die separate Leiste mit ausgeblendeten Symbolen benötigt Zugriff auf Bedienungshilfen, um ihre Symbole anzuklicken.";
 "Showing and hiding icons by clicking or scrolling the menu bar, or by clicking into a window, needs Accessibility access." = "Um Symbole durch Klicken oder Scrollen in der Menüleiste oder durch Klicken in ein Fenster ein- und auszublenden, ist Zugriff auf Bedienungshilfen erforderlich.";
-"Every icon is on the visible side, so collapsing hides nothing." = "Alle Symbole stehen auf der sichtbaren Seite, Ausblenden versteckt also nichts.";
+"Every icon is on the visible side, so collapsing hides nothing." = "Alle Symbole stehen auf der sichtbaren Seite, Einklappen blendet also nichts aus.";
 "The arrow is off screen, so there is no way to open Tuckaway's menu." = "Der Pfeil liegt außerhalb des Bildschirms, das Menü von Tuckaway ist nicht erreichbar.";
 "Turn Tuckaway on in System Settings, then come back here." = "Aktiviere Tuckaway in den Systemeinstellungen und komm hierher zurück.";
 "Allow it in System Settings, or turn the separate bar off." = "Erlaube es in den Systemeinstellungen oder schalte die separate Leiste aus.";

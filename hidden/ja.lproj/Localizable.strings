@@ -24,7 +24,7 @@
 "No items found (grant Accessibility permission)" = "項目が見つかりません（アクセシビリティの許可が必要です）";
 "No items found (grant Device Control and Data Access)" = "項目が見つかりません（「デバイスの制御とデータへのアクセス」の許可が必要です）";
 "Hidden items unavailable" = "非表示の項目を取得できません";
-"Show hidden items in separate bar" = "非表示の項目を別のバーに表示";
+"Show hidden items in separate bar" = "非表示の項目を別表示のバーに表示";
 
 /* Settings window tabs */
 "General" = "一般";
@@ -254,8 +254,8 @@
 "Check Your Setup" = "設定を診断";
 "Everything looks right." = "問題は見つかりませんでした。";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "「デバイスの制御とデータへのアクセス」がないと、Tuckaway はメニューバーのアイコンを読み取れません。";
-"The separate hidden-items bar needs Screen Recording to capture the icons." = "別表示の非表示アイコンバーには「画面収録」の許可が必要です。";
-"The separate hidden-items bar needs Accessibility access to click its icons." = "別表示の非表示アイコンバーでアイコンをクリックするには、アクセシビリティへのアクセスを許可する必要があります。";
+"The separate hidden-items bar needs Screen Recording to capture the icons." = "別表示のバーには「画面収録」の許可が必要です。";
+"The separate hidden-items bar needs Accessibility access to click its icons." = "別表示のバーでアイコンをクリックするには、アクセシビリティへのアクセスを許可する必要があります。";
 "Showing and hiding icons by clicking or scrolling the menu bar, or by clicking into a window, needs Accessibility access." = "メニューバーのクリックやスクロール、ウインドウ内のクリックでアイコンの表示を切り替えるには、アクセシビリティの許可が必要です。";
 "Every icon is on the visible side, so collapsing hides nothing." = "すべてのアイコンが表示側にあるため、折りたたんでも何も隠れません。";
 "The arrow is off screen, so there is no way to open Tuckaway's menu." = "矢印が画面外にあり、Tuckaway のメニューを開けません。";

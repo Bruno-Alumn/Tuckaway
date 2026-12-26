@@ -59,7 +59,8 @@ Things learned on 2026-11-05 in a macOS 27.2 VM (terminal-mac):
   hide <app>**. The item is gone after five minutes.
 - **Screen Recording settings**: with the separate bar on and Screen Recording
   denied, **Open Settings…** in Check Your Setup opens that pane of Privacy &
-  Security (macOS 27 and 13–26 use different addresses).
+  Security (macOS 27 and 13–26 use different addresses). If Tuckaway never asked
+  before, macOS's own prompt shows as well and isn't covered up.
 - **Check Your Setup** (checked 2026-11-03: "collapsing hides nothing" with
   no hidden icons, "Everything looks right." with one, the picture and caption
   still above it). Still to check: revoke Accessibility and it lists only that
