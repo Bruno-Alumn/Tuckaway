@@ -53,7 +53,8 @@ final class StatusBarControllerTests: XCTestCase {
     // One that can also reveal icons, as the macOS 27 engine does.
     private final class RevealingEngine: FakeEngine, ActivityRevealing {
         var appsWatchedForActivity: Set<String> { [] }
-        var revealed: Set<String> = []
+        var revealed: Set<String> = [] { didSet { reveals += 1 } }
+        var reveals = 0
         func setRevealedApps(_ bundles: Set<String>) { revealed = bundles }
     }
 
@@ -434,7 +435,7 @@ final class StatusBarControllerTests: XCTestCase {
         controller.togglePresentationMode()
         fireLastDelay()
         XCTAssertEqual(engine.state, .collapsed)
-        XCTAssertEqual(engine.revealed, [])
+        XCTAssertEqual(engine.reveals, 0, "its time doesn't start yet")
         controller.togglePresentationMode()
         XCTAssertEqual(engine.revealed, ["com.apple.finder"])
         XCTAssertTrue(controller.isWatchingActivity)
@@ -541,6 +542,7 @@ final class StatusBarControllerTests: XCTestCase {
         controller.togglePresentationMode()
         postToWorkspace(NSWorkspace.didWakeNotification)
         delays.forEach { $0.work.perform() }
+        delays = []
         engine.alwaysHidden = nil
         controller.togglePresentationMode()
         XCTAssertNil(engine.alwaysHidden)

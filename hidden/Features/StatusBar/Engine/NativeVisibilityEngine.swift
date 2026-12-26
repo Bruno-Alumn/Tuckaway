@@ -278,11 +278,9 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
                 }
                 activate(allowing: layout.bundles(in: [.visible])) { _ in }
             case .expanded:
-                // The bar changed meanwhile and dropped the layout. Show
-                // everything, like any such change: the controller hides the
-                // always-hidden section again once a new icon and the
-                // section's separator are in the bar to be read.
-                guard layout != nil else { return revealAll() }
+                // If the bar changed meanwhile there is no layout to go by, and
+                // this shows everything; the controller hides the always-hidden
+                // section again once things settle.
                 applyExpandedPresentation()
             case .calibrating, .unavailable:
                 revealAll()
