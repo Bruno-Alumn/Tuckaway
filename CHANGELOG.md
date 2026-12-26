@@ -86,7 +86,7 @@
 - **The notice about a lost arrow** goes away once the arrow is back.
 - **Check Your Setup**: Open Settings… for Screen Recording opens the settings. It did nothing after the first time.
 - **Updating or importing settings** with Tuckaway in a folder or under a name with brackets or a plus sign no longer opens it ten times.
-- **Check for Updates** while the update message is already open brings that message to the front.
+- **Check for Updates** while a message about updates is already open brings that message to the front.
 - **Repair Menu Bar** (macOS 13–26) leaves a separator that can be seen and dragged.
 - **Translations**: the separate bar, expanding and collapsing have one name each in German, French, Italian, Croatian, Ukrainian and Simplified Chinese, and lists of a profile's apps use the language's own comma.
 

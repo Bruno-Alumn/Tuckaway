@@ -32,6 +32,7 @@ final class Updater {
     // A check started from the menu meanwhile would still be running when the
     // user picks Install, which then did nothing.
     private var isOffering = false
+    private var openMessages = 0
     private var timer: Timer?
 
     // Replaced by tests, which have no network and may not show an alert.
@@ -99,6 +100,8 @@ final class Updater {
             if userInitiated { NSWorkspace.shared.open(Self.releasesPageURL) }
             return
         }
+        // The message still open may be behind other windows.
+        if userInitiated && openMessages > 0 { bringForward() }
         guard !isBusy else {
             if userInitiated {
                 if isChecking {
@@ -110,10 +113,7 @@ final class Updater {
             }
             return
         }
-        guard !isOffering else {
-            if userInitiated { bringForward() }
-            return
-        }
+        guard !isOffering else { return }
         isBusy = true
         isChecking = true
         userAskedDuringCheck = false
@@ -178,7 +178,7 @@ final class Updater {
         alert.addButton(withTitle: "Skip This Version".localized)
 
         isOffering = true
-        let choice = present(alert)
+        let choice = show(alert)
         isOffering = false
         switch choice {
         case .alertFirstButtonReturn:
@@ -535,7 +535,7 @@ final class Updater {
         }
         alert.addButton(withTitle: "Open Release Page".localized)
         alert.addButton(withTitle: "Cancel".localized)
-        if present(alert) == .alertFirstButtonReturn {
+        if show(alert) == .alertFirstButtonReturn {
             NSWorkspace.shared.open(fallback)
         }
     }
@@ -544,7 +544,13 @@ final class Updater {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = message
-        _ = present(alert)
+        _ = show(alert)
+    }
+
+    private func show(_ alert: NSAlert) -> NSApplication.ModalResponse {
+        openMessages += 1
+        defer { openMessages -= 1 }
+        return present(alert)
     }
 }
 #endif

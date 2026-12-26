@@ -106,6 +106,21 @@ final class UpdaterCheckTests: XCTestCase {
         XCTAssertEqual(alerts.count, 2)
     }
 
+    func testAskingBringsAnyOpenMessageForward() {
+        whileAlertIsOpen = { [unowned self] in
+            updater.check(userInitiated: false)
+            XCTAssertEqual(timesBroughtForward, 0, "nobody asked")
+            updater.checkForUpdates()
+        }
+        updater.checkForUpdates()
+        answers[0](nil, nil, nil)
+        delivered.removeFirst()()
+        XCTAssertEqual(alerts.count, 1)
+        XCTAssertEqual(timesBroughtForward, 1)
+        updater.checkForUpdates()
+        XCTAssertEqual(timesBroughtForward, 1, "none is open")
+    }
+
     func testAskingTwiceAnswersOnce() {
         updater.checkForUpdates()
         updater.checkForUpdates()
