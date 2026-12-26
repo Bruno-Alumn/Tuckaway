@@ -130,6 +130,10 @@ before merging.
     If a visible or another busy app's icon took the place, or the bar shifted
     past it, that click goes to the wrong spot. Picks could carry the app instead
     of a place, and give up when it doesn't answer.
+  - *A pick from a list that is out of date* (macOS 27), in three rare cases. An
+    icon ⌘-dragged into Always Hidden just before is clicked where it was. A shown
+    app that hangs beeps if no other app answers. And an app first found, then
+    shown during the same read is counted as hidden until the next change.
 
 - **Always-hidden icons after a call with hidden separators (macOS 27).** The
   separator is out of the bar when the call ends, so icons next to it may be read
