@@ -335,6 +335,41 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(engine.state, .collapsed)
     }
 
+    // Auto-collapse is off, so nothing else would hide it.
+    func testAHiddenBarIsHiddenAgainAfterMenuBarItems() {
+        launch()
+        controller.prepareForItemManagement { _ in }
+        XCTAssertEqual(engine.state, .expanded)
+        // Hidden with the arrow, then the lists are read again.
+        controller.expandCollapseIfNeeded()
+        controller.prepareForItemManagement { _ in }
+        delays = []
+        controller.endItemManagement()
+        fireLastDelay()
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
+    func testAnOpenBarStaysOpenAfterMenuBarItems() {
+        launch()
+        controller.expandCollapseIfNeeded()
+        controller.prepareForItemManagement { _ in }
+        delays = []
+        controller.endItemManagement()
+        fireLastDelay()
+        XCTAssertEqual(engine.state, .expanded)
+    }
+
+    func testMenuBarItemsOpenedDuringLaunchOnlyPutsOffTheFirstHide() {
+        launch(collapsed: false)
+        controller.prepareForItemManagement { _ in }
+        for _ in 0...20 { fireLastDelay() }
+        XCTAssertEqual(engine.collapses, 0)
+        delays = []
+        controller.endItemManagement()
+        fireLastDelay()
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
     func testAHideThatComesUpInMenuBarItemsIsMadeAfterwards() {
         launch()
         controller.prepareForItemManagement { _ in }

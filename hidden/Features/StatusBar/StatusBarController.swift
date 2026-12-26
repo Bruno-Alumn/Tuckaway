@@ -176,7 +176,7 @@ class StatusBarController: MenuBarItemProvider {
     private var isToggle = false
     static let rapidClickDelay: TimeInterval = 0.3
     private var isManagingItems = false
-    // Something wanted the bar hidden meanwhile.
+    // The bar was hidden before, or something wanted it hidden meanwhile.
     private var hidesAfterManaging = false
     // When the last click on the arrow was, on the clock of NSEvent.timestamp.
     private var lastPress: TimeInterval?
@@ -268,7 +268,10 @@ class StatusBarController: MenuBarItemProvider {
             guard let self = self else { return }
             if self.isMenuBarGeometryReady || attempt >= 20 {
                 // Menu Bar Items keeps the bar open; it collapses when it closes.
-                guard !self.isManagingItems else { return }
+                guard !self.isManagingItems else {
+                    self.hidesAfterManaging = true
+                    return
+                }
                 if Preferences.areSeparatorsHidden { self.hideSeparators() }
                 self.collapseMenuBar()
             } else {
@@ -818,7 +821,8 @@ class StatusBarController: MenuBarItemProvider {
     // Calls back with nil when the arrow isn't in the bar to measure.
     func prepareForItemManagement(completion: @escaping (MenuBarManagementLayout?) -> Void) {
         isManagingItems = true
-        if collapseSupervisor.isCollapsePending || menuBarEngine.state == .calibrating { hidesAfterManaging = true }
+        // It goes back to how the user left it, also after the lists are read again.
+        if collapseSupervisor.isCollapsePending || menuBarEngine.state.isCollapsedOrCollapsing { hidesAfterManaging = true }
         // Icons can't be moved while its restriction is held.
         if isPresenting { togglePresentationMode() }
         expandMenubar(force: true)

@@ -71,6 +71,7 @@
 - **Updating with two people logged in**: another user's running copy could be taken for the relaunched one.
 - **VoiceOver and Voice Control on the arrow** only show or hide the icons. A press could turn "Hide separators" on or off instead, because VoiceOver's own keys include Option.
 - **Unplugging the external display** that kept the bar open no longer hides it before macOS has moved the menu bar, or while Menu Bar Items is open; it hides afterwards. The same goes for granting Accessibility access with Menu Bar Items open.
+- **Closing Menu Bar Items hides the bar again** if it was hidden before, with Auto-collapse off too.
 - **After a call** (macOS 27): if the menu bar couldn't be read just then, for example because a display changed, every icon could stay out while Tuckaway thought they were hidden. It now tries again. A recording of a moment could also leave them out.
 - **A lost arrow that was repaired** (macOS 13–26) is repaired again the next time, however often that happens.
 - **Move Up and Move Down on macOS 13–26** no longer skip visible icons left of the arrow.
