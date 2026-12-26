@@ -100,6 +100,32 @@ before merging.
   Auto-collapse off, the bar stays open after Menu Bar Items if ⌘ was held over
   it there after hiding it, or if its lists were read again just as the user
   hid a bar an external display held open.
+- **Open findings (2026-12-26, second round), for the owner or needing hardware.**
+  - *Approving the login item later is undone.* Start at Login with Tuckaway
+    switched off in Login Items saves "off" and says to allow it there. Once
+    allowed, the next launch unregisters it, because "off" is saved
+    (`Preferences.isAutoStart`, `AppDelegate`). Saving "on" while approval is
+    pending would fix it, but the switch going back was chosen on purpose
+    (#416), and what macOS answers after a refusal hasn't been measured.
+  - *A profile picked during overlapping schedules.* Work 9:00–17:00 and Lunch
+    12:00–13:00, another profile picked at 12:30: at 13:00 Tuckaway switches to
+    Work, though its time started before the pick and MANUAL says a pick stays
+    until the next time starts. The same goes for two apps or places. It needs
+    to remember, per trigger, which profiles the pick stood against.
+  - *Three failed hides in a row* leave the bar open until the user or a Space
+    change; a wake or a display coming back could retry too. The limit is
+    documented (ARCHITECTURE), so that's a choice.
+  - *A display connected while hidden*, with "expand when an external display is
+    connected", Always Hidden and hidden separators on: the icons are read at
+    once, before macOS has moved the arrow, and that reading is kept. Whether an
+    icon ends up in the wrong section needs a second display to see.
+  - *Saving a layout while a hidden app hangs* with the whole bar showing adds
+    that app to the profile: an app that doesn't answer counts as visible.
+  - *Undo Keep Visible after switching profiles* takes the app out of the profile
+    active now, not the one it was added to.
+  - *A first launch signed with a Developer ID* counts as a changed certificate,
+    so on macOS 27 it may open System Settings by itself (`StaleGrantReset`).
+
 - **Always-hidden icons after a call with hidden separators (macOS 27).** The
   separator is out of the bar when the call ends, so icons next to it may be read
   as Hidden instead of Always Hidden. Needs a real call to see.
