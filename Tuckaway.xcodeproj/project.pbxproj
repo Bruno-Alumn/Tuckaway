@@ -25,6 +25,8 @@
 		AABBDD11223344556677880C /* ClockDateSetting.swift in Sources */ = {isa = PBXBuildFile; fileRef = AABBDD11223344556677880A /* ClockDateSetting.swift */; };
 		08A5F86423AA09F300981CA5 /* UserDefault+Extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08A5F86323AA09F300981CA5 /* UserDefault+Extension.swift */; };
 		08B9F32C2411883300AA0551 /* NSWindow+Extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08B9F32B2411883300AA0551 /* NSWindow+Extension.swift */; };
+		51A6E0020000000000000006 /* NSScreen+Extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A6E0020000000000000007 /* NSScreen+Extension.swift */; };
+		51A6E0020000000000000008 /* NSScreen+Extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A6E0020000000000000007 /* NSScreen+Extension.swift */; };
 		08C20FE023AB44E60035D978 /* Bundle+Extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08C20FDF23AB44E60035D978 /* Bundle+Extension.swift */; };
 		08C20FE223AB452C0035D978 /* AboutViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08C20FE123AB452C0035D978 /* AboutViewController.swift */; };
 		0C57EC38D13980EBF7C9BBDA /* NotchOverflowMenuBuilderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3BF69BE15B7DE0272612470 /* NotchOverflowMenuBuilderTests.swift */; };
@@ -108,9 +110,12 @@
 		C77AA0372E20000400B4A001 /* NewAppAnswerUndo.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77AA0072E20000400B4A001 /* NewAppAnswerUndo.swift */; };
 		C77AA0382E20000400B4A001 /* NewAppAnswerUndoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77AA0082E20000400B4A001 /* NewAppAnswerUndoTests.swift */; };
 		C77AA0162E20000200B4A001 /* MenuBarRescue.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77AA0062E20000200B4A001 /* MenuBarRescue.swift */; };
+		51A6E0020000000000000001 /* CollapseSupervisor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A6E0020000000000000003 /* CollapseSupervisor.swift */; };
 		C77AA0172E20000200B4A001 /* ArrowLostNoticeController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77AA0072E20000200B4A001 /* ArrowLostNoticeController.swift */; };
 		C77AA0182E20000200B4A001 /* MenuBarRescue.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77AA0062E20000200B4A001 /* MenuBarRescue.swift */; };
+		51A6E0020000000000000002 /* CollapseSupervisor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A6E0020000000000000003 /* CollapseSupervisor.swift */; };
 		C77AA0192E20000200B4A001 /* MenuBarRescueTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77AA0082E20000200B4A001 /* MenuBarRescueTests.swift */; };
+		51A6E0020000000000000004 /* CollapseSupervisorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A6E0020000000000000005 /* CollapseSupervisorTests.swift */; };
 		C77AA0262E20000300B4A001 /* SetupCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77AA0072E20000300B4A001 /* SetupCheck.swift */; };
 		C77AA0272E20000300B4A001 /* SetupCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77AA0072E20000300B4A001 /* SetupCheck.swift */; };
 		C77AA0282E20000300B4A001 /* SetupCheckTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77AA0082E20000300B4A001 /* SetupCheckTests.swift */; };
@@ -148,6 +153,7 @@
 		AABBDD11223344556677880A /* ClockDateSetting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClockDateSetting.swift; sourceTree = "<group>"; };
 		08A5F86323AA09F300981CA5 /* UserDefault+Extension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UserDefault+Extension.swift"; sourceTree = "<group>"; };
 		08B9F32B2411883300AA0551 /* NSWindow+Extension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NSWindow+Extension.swift"; sourceTree = "<group>"; };
+		51A6E0020000000000000007 /* NSScreen+Extension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NSScreen+Extension.swift"; sourceTree = "<group>"; };
 		08C20FDF23AB44E60035D978 /* Bundle+Extension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Bundle+Extension.swift"; sourceTree = "<group>"; };
 		08C20FE123AB452C0035D978 /* AboutViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutViewController.swift; sourceTree = "<group>"; };
 		3CF14C81221FA49D0083D42B /* PreferencesWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferencesWindowController.swift; sourceTree = "<group>"; };
@@ -240,8 +246,10 @@
 		C77AA0072E20000400B4A001 /* NewAppAnswerUndo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewAppAnswerUndo.swift; sourceTree = "<group>"; };
 		C77AA0082E20000400B4A001 /* NewAppAnswerUndoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewAppAnswerUndoTests.swift; sourceTree = "<group>"; };
 		C77AA0062E20000200B4A001 /* MenuBarRescue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarRescue.swift; sourceTree = "<group>"; };
+		51A6E0020000000000000003 /* CollapseSupervisor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollapseSupervisor.swift; sourceTree = "<group>"; };
 		C77AA0072E20000200B4A001 /* ArrowLostNoticeController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArrowLostNoticeController.swift; sourceTree = "<group>"; };
 		C77AA0082E20000200B4A001 /* MenuBarRescueTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarRescueTests.swift; sourceTree = "<group>"; };
+		51A6E0020000000000000005 /* CollapseSupervisorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollapseSupervisorTests.swift; sourceTree = "<group>"; };
 		C77AA0072E20000300B4A001 /* SetupCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupCheck.swift; sourceTree = "<group>"; };
 		C77AA0082E20000300B4A001 /* SetupCheckTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetupCheckTests.swift; sourceTree = "<group>"; };
 		C77AA0012E20000600B4A001 /* WhatsNew.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WhatsNew.swift; sourceTree = "<group>"; };
@@ -335,6 +343,7 @@
 				C77AA0072E20000500B4A001 /* CoordinateSpace.swift */,
 				C77AA0072E20000400B4A001 /* NewAppAnswerUndo.swift */,
 				C77AA0062E20000200B4A001 /* MenuBarRescue.swift */,
+				51A6E0020000000000000003 /* CollapseSupervisor.swift */,
 				C77AA0072E20000200B4A001 /* ArrowLostNoticeController.swift */,
 			);
 			path = StatusBar;
@@ -373,6 +382,7 @@
 				08A5F86323AA09F300981CA5 /* UserDefault+Extension.swift */,
 				08C20FDF23AB44E60035D978 /* Bundle+Extension.swift */,
 				08B9F32B2411883300AA0551 /* NSWindow+Extension.swift */,
+				51A6E0020000000000000007 /* NSScreen+Extension.swift */,
 				967F4B2424169BC800F18D3C /* String+Extension.swift */,
 				00137CDE24A63DB1004AC855 /* Notification.Name+Extension.swift */,
 			);
@@ -532,6 +542,7 @@
 				C77AA0082E20000500B4A001 /* CoordinateSpaceTests.swift */,
 				C77AA0082E20000400B4A001 /* NewAppAnswerUndoTests.swift */,
 				C77AA0082E20000200B4A001 /* MenuBarRescueTests.swift */,
+				51A6E0020000000000000005 /* CollapseSupervisorTests.swift */,
 				C77AA0082E20000300B4A001 /* SetupCheckTests.swift */,
 			);
 			path = TuckawayUnitTests;
@@ -743,6 +754,7 @@
 				AABBDD1122334455667788C2 /* HiddenIconSearchController.swift in Sources */,
 				AABBDD1122334455667788B2 /* NewMenuBarAppPromptController.swift in Sources */,
 				08B9F32C2411883300AA0551 /* NSWindow+Extension.swift in Sources */,
+				51A6E0020000000000000006 /* NSScreen+Extension.swift in Sources */,
 				929113F521F9D04100173149 /* AppDelegate.swift in Sources */,
 				92C97B88220032ED0007559C /* Util.swift in Sources */,
 				83E0D6A1FA184019932AECA5 /* AutoStart.swift in Sources */,
@@ -770,6 +782,7 @@
 				C77AA0462E20000500B4A001 /* CoordinateSpace.swift in Sources */,
 				C77AA0362E20000400B4A001 /* NewAppAnswerUndo.swift in Sources */,
 				C77AA0162E20000200B4A001 /* MenuBarRescue.swift in Sources */,
+				51A6E0020000000000000001 /* CollapseSupervisor.swift in Sources */,
 				C77AA0172E20000200B4A001 /* ArrowLostNoticeController.swift in Sources */,
 				C77AA0262E20000300B4A001 /* SetupCheck.swift in Sources */,
 			);
@@ -819,7 +832,10 @@
 				C77AA0372E20000400B4A001 /* NewAppAnswerUndo.swift in Sources */,
 				C77AA0382E20000400B4A001 /* NewAppAnswerUndoTests.swift in Sources */,
 				C77AA0182E20000200B4A001 /* MenuBarRescue.swift in Sources */,
+				51A6E0020000000000000002 /* CollapseSupervisor.swift in Sources */,
+				51A6E0020000000000000008 /* NSScreen+Extension.swift in Sources */,
 				C77AA0192E20000200B4A001 /* MenuBarRescueTests.swift in Sources */,
+				51A6E0020000000000000004 /* CollapseSupervisorTests.swift in Sources */,
 				C77AA0272E20000300B4A001 /* SetupCheck.swift in Sources */,
 				C77AA0282E20000300B4A001 /* SetupCheckTests.swift in Sources */,
 			);

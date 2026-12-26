@@ -9,6 +9,12 @@
 - **A busy app's icon no longer pops up for no reason** (macOS 27): with "Show hidden icons briefly when they change" on, an app that was slow to answer once counted as changed.
 - **The question about a new app goes away when that app quits** (macOS 27), also for apps that live only in the menu bar.
 - **Locking the Mac closes the separate hidden-items bar**, not just the open menu bar, with "collapse when locked" on.
+- **Automatically hidden menu bars on notched Macs**: Tuckaway took the menu bar for a shorter one, which could cut off icons in the separate bar, and opened its panels over the menu bar instead of below it.
+- **Menu Bar Items with several displays**: an icon on another display than the arrow could be listed in the wrong section.
+- **Notch overflow when the notched display isn't the main one**: the edge of the notch is now worked out from that display's own position.
+
+### Changed
+- **Less work while idle** (macOS 27): Tuckaway watches the pointer for ⌘-dragging only while ⌘ is held, not on every move, and lets macOS combine the update check with other work.
 
 ## v2.0.2 (2026-11-17)
 

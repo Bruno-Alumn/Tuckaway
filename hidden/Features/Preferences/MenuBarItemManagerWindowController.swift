@@ -56,6 +56,8 @@ struct MenuBarManagementLayout {
     let expandCollapseFrame: CGRect
     // Nil while the always-hidden section is off.
     let alwaysHiddenFrame: CGRect?
+    // To place an icon on another display against these frames.
+    var displays: [MenuBarDisplay] = []
 
     // Tuckaway's own item that bounds `section` on the right (Visible: the
     // arrow, on its left).
@@ -416,7 +418,10 @@ final class MenuBarItemManagerViewController: NSViewController {
                 ?? stringAttribute(kAXDescriptionAttribute as CFString, of: element)
                 ?? ""
             let section = app.bundleIdentifier.map(kept.contains) == true ? .visible
-                : MenuBarSection.of(centerX: position.x + size.width / 2,
+                : MenuBarSection.of(centerX: MenuBarLayoutResolver.x(of: CGRect(origin: position, size: size),
+                                                                       alignedWith: layout.separatorFrame,
+                                                                       displays: layout.displays,
+                                                                       isLTR: Constant.isUsingLTRLanguage),
                                     hiddenBoundaryX: layout.separatorFrame.minX,
                                     alwaysHiddenBoundaryX: layout.alwaysHiddenFrame?.minX)
             found.append(ManagedMenuBarItem(

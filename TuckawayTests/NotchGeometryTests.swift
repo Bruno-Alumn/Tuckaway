@@ -22,7 +22,7 @@ final class NotchGeometryTests: XCTestCase {
         let boundary = NotchGeometry.computeBoundary(
             screenFrame: CGRect(x: 0, y: 0, width: 1728, height: 1117),
             safeAreaInsetsTop: 0,
-            auxiliaryTopRightAreaMinX: nil
+            auxiliaryTopRightAreaWidth: nil
         )
 
         XCTAssertFalse(boundary.hasNotch, "a zero top safe-area inset means the screen has no notch")
@@ -35,33 +35,39 @@ final class NotchGeometryTests: XCTestCase {
         let boundary = NotchGeometry.computeBoundary(
             screenFrame: CGRect(x: 0, y: 0, width: 1512, height: 982),
             safeAreaInsetsTop: 32,
-            auxiliaryTopRightAreaMinX: 810
+            auxiliaryTopRightAreaWidth: 702
         )
 
         XCTAssertTrue(boundary.hasNotch, "a positive top safe-area inset means the screen has a notch")
     }
 
-    // Given a notch screen with a known auxiliaryTopRightArea boundary
+    // Given a notch screen with a known area right of the notch
     // When computing the notch boundary
-    // Then the threshold is exactly that boundary, not a fraction of screen width
+    // Then the threshold is that area's left edge, not a fraction of screen width
     func test_notchScreen_usesAuxiliaryTopRightAreaAsThreshold_notWidthFraction() {
-        // Two different screen widths sharing a real reported aux-area boundary
-        // regression-guards the exact bug flagged in review: the old
-        // `screen.frame.width / 8`-derived value would differ between these,
-        // even though the real hardware boundary here does not.
-        let narrowerScreen = NotchGeometry.computeBoundary(
-            screenFrame: CGRect(x: 0, y: 0, width: 1512, height: 982),
-            safeAreaInsetsTop: 32,
-            auxiliaryTopRightAreaMinX: 810
+        // Measured on a notched MacBook at 1800x1169: the area is x 1010...1800.
+        let measured = NotchGeometry.computeBoundary(
+            screenFrame: CGRect(x: 0, y: 0, width: 1800, height: 1169),
+            safeAreaInsetsTop: 38,
+            auxiliaryTopRightAreaWidth: 790
         )
-        let widerScreen = NotchGeometry.computeBoundary(
-            screenFrame: CGRect(x: 0, y: 0, width: 1728, height: 1117),
-            safeAreaInsetsTop: 32,
-            auxiliaryTopRightAreaMinX: 810
-        )
+        XCTAssertEqual(measured.overflowThresholdX, 1010)
+    }
 
-        XCTAssertEqual(narrowerScreen.overflowThresholdX, 810, "threshold must come straight from the reported aux-area rect")
-        XCTAssertEqual(widerScreen.overflowThresholdX, 810, "threshold must not scale with screen width when the real boundary doesn't")
+    // Given the notched screen is not the primary one
+    // When computing the notch boundary
+    // Then the threshold moves with the screen, as the icons' frames do
+    func test_notchScreenBesideThePrimaryOne_offsetsTheThreshold() {
+        func threshold(screenMinX: CGFloat) -> CGFloat {
+            NotchGeometry.computeBoundary(
+                screenFrame: CGRect(x: screenMinX, y: -200, width: 1800, height: 1169),
+                safeAreaInsetsTop: 38,
+                auxiliaryTopRightAreaWidth: 790
+            ).overflowThresholdX
+        }
+
+        XCTAssertEqual(threshold(screenMinX: 2560), 3570)
+        XCTAssertEqual(threshold(screenMinX: -1800), -790)
     }
 
     // Given a notch is reported but no auxiliaryTopRightArea is available
@@ -72,12 +78,12 @@ final class NotchGeometryTests: XCTestCase {
         let boundary = NotchGeometry.computeBoundary(
             screenFrame: CGRect(x: 0, y: 0, width: 1728, height: 1117),
             safeAreaInsetsTop: 32,
-            auxiliaryTopRightAreaMinX: nil
+            auxiliaryTopRightAreaWidth: nil
         )
         let offsetBoundary = NotchGeometry.computeBoundary(
             screenFrame: CGRect(x: 1000, y: 0, width: 1512, height: 982),
             safeAreaInsetsTop: 32,
-            auxiliaryTopRightAreaMinX: nil
+            auxiliaryTopRightAreaWidth: nil
         )
 
         XCTAssertEqual(boundary.overflowThresholdX, 864)

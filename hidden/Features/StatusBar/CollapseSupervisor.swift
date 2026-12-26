@@ -1,0 +1,114 @@
+//
+//  CollapseSupervisor.swift
+//  Tuckaway
+//
+
+import Foundation
+
+// Keeps the bar in the state the user left it in when a collapse is interrupted
+// or fails. The engine only reports what happened; this decides whether to try
+// again and when. The delay and everything about the menu bar are passed in, so
+// the unit tests drive it with a real engine and no timers.
+final class CollapseSupervisor {
+    // What the controller provides. All called on the main queue.
+    struct Hooks {
+        // Whether a collapse now would get in the user's way (the pointer is in
+        // the menu bar, or a mouse button is down).
+        var isUserBusy: () -> Bool = { false }
+        // Whether something else holds the bar open (an external display).
+        var isHeldOpen: () -> Bool = { false }
+        // The user-facing collapse, which ends in `collapse()` below.
+        var requestCollapse: () -> Void = {}
+        var startAutoCollapse: () -> Void = {}
+        // Matches the arrow to the engine's state.
+        var updateArrow: () -> Void = {}
+        var didCollapse: () -> Void = {}
+        var didFailToCollapse: () -> Void = {}
+    }
+
+    // Each try reads every icon, so a bar that can't be collapsed is left alone
+    // after this many failures in a row, until the user collapses it.
+    static let maxFailures = 3
+    // Long enough for a launch, a wake or a display change to settle.
+    static let settleDelay: TimeInterval = 2
+    static let busyDelay: TimeInterval = 1
+
+    var hooks = Hooks()
+    private let engine: MenuBarEngine
+    private let after: (TimeInterval, DispatchWorkItem) -> Void
+    private var failures = 0
+    private var pending: DispatchWorkItem?
+
+    init(engine: MenuBarEngine,
+         after: @escaping (TimeInterval, DispatchWorkItem) -> Void = {
+             DispatchQueue.main.asyncAfter(deadline: .now() + $0, execute: $1)
+         }) {
+        self.engine = engine
+        self.after = after
+        NotificationCenter.default.addObserver(self, selector: #selector(engineStateChanged),
+                                               name: NativeVisibilityEngine.stateDidChange, object: engine)
+    }
+
+    deinit {
+        pending?.cancel()
+        NotificationCenter.default.removeObserver(self)
+    }
+
+    func collapse() {
+        engine.collapse { [weak self] result in
+            guard let self else { return }
+            switch result {
+            case .collapsed:
+                self.failures = 0
+                self.hooks.didCollapse()
+            case .unavailable:
+                self.failures += 1
+                self.hooks.didFailToCollapse()
+            }
+        }
+    }
+
+    // The engine also opens the bar by itself: a collapse whose read or
+    // activation failed, or a restriction it couldn't renew. Show the arrow that
+    // matches, and let auto-collapse try again.
+    @objc private func engineStateChanged() {
+        hooks.updateArrow()
+        guard engine.state == .expanded, failures < Self.maxFailures else { return }
+        hooks.startAutoCollapse()
+    }
+
+    // An app opened, the Mac woke or the displays changed: the engine shows
+    // everything while its layout is stale, and the bar hides again once things
+    // settle. Returns whether it was hidden, or about to be.
+    @discardableResult
+    func layoutMayHaveChanged() -> Bool {
+        // A collapse still being worked out counts: the engine drops it without
+        // an answer, so an app opening just then (several do at login) left the
+        // bar open for good.
+        let wasHiding = engine.state.isCollapsedOrCollapsing
+        engine.invalidateLayout()
+        if wasHiding && engine.state != .collapsed {
+            hooks.didFailToCollapse()
+            collapseSoon()
+        }
+        return wasHiding
+    }
+
+    // Each call restarts the wait.
+    func collapseSoon(after delay: TimeInterval = CollapseSupervisor.settleDelay) {
+        pending?.cancel()
+        let workItem = DispatchWorkItem { [weak self] in
+            guard let self, self.engine.state != .collapsed, !self.hooks.isHeldOpen() else { return }
+            if self.hooks.isUserBusy() { return self.collapseSoon(after: Self.busyDelay) }
+            self.hooks.requestCollapse()
+        }
+        pending = workItem
+        after(delay, workItem)
+    }
+
+    // The user or an option decided meanwhile.
+    func cancelCollapseSoon() {
+        pending?.cancel()
+        pending = nil
+    }
+}

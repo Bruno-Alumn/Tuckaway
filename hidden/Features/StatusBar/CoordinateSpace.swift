@@ -11,6 +11,15 @@ import CoreGraphics
 // getting the reference edge wrong moves every rectangle, so it lives here, away
 // from the capture code, where it can be tested.
 enum MenuBarCoordinateSpace {
+    // The menu bar's height on a screen, from the strip above its visible frame.
+    // With "Automatically hide and show the menu bar" there is no strip, even
+    // while the bar shows; it is then as tall as the notch, or a standard bar.
+    static func menuBarHeight(screenMaxY: CGFloat, visibleMaxY: CGFloat, notchHeight: CGFloat,
+                              standardHeight: CGFloat) -> CGFloat {
+        let strip = screenMaxY - visibleMaxY
+        return max(strip >= 1 ? strip : notchHeight, standardHeight)
+    }
+
     struct Conversion {
         // The primary screen's top edge in AppKit's coordinates. Quartz calls it
         // zero, so this is the one number both spaces share.
