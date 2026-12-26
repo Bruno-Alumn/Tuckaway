@@ -28,6 +28,7 @@ struct StatusBarEnvironment {
     var isAccessibilityMissing = { Util.isAccessibilityPermissionMissing }
     // Clicking an icon for the user needs Accessibility with either engine.
     var canClickIcons = { AXIsProcessTrusted() }
+    var click = Self.postClick
     var requestAccessibility = Util.requestAccessibilityPermission
     var mouseLocation = { NSEvent.mouseLocation }
     // The row of hidden icons, a window of its own.
@@ -37,6 +38,15 @@ struct StatusBarEnvironment {
     // Off in tests, whose panels would show on the developer's screen.
     var showsArrowLostNotice = true
     var arrowFrame: (NSStatusItem) -> CGRect? = { $0.button?.window?.frame }
+
+    // Quartz and Accessibility share the top-left origin.
+    private static func postClick(at point: CGPoint) {
+        guard let mouseDown = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: point, mouseButton: .left),
+              let mouseUp = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: point, mouseButton: .left)
+        else { return }
+        mouseDown.post(tap: .cghidEventTap)
+        mouseUp.post(tap: .cghidEventTap)
+    }
 
     // True while the pointer sits in any screen's menubar band: the strip above
     // visibleFrame. With "Automatically hide and show the menu bar" that strip

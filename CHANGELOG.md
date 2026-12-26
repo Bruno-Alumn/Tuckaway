@@ -44,13 +44,13 @@
 - **Menu Bar Items names Control Center's icons** in every language, not just English and Chinese.
 - **Translations**: Tuckaway uses the name macOS 27 gives its privacy setting, each language uses one word for "icon" and "menu bar" where several were mixed (Ukrainian, Arabic, Traditional Chinese), and a few wrong or cut-off texts are corrected.
 - **A profile's schedule starts again the next day** even if the Mac slept from inside one day's window to inside the next, after you had picked another profile.
-- **The profile you picked stays** when you delete the profile a place or schedule wanted, or remove its schedule, app or place.
+- **The profile you picked stays** when you delete the profile a place or schedule wanted, or remove its schedule, app or place, or rename one. Deleting the profile you picked lets the triggers switch again.
 - **"Use at This Place…" no longer saves an old or very rough location.** With no better one it says the location wasn't found.
 - **The separate bar closes when an app opens, the Mac wakes or the displays change**: a click in it could go to the wrong icon or nowhere. It also stays open while the pointer is in it.
 - **Clicking an icon in the separate bar on macOS 13–26 without Accessibility access** did nothing. It now opens the menu bar and asks for access, and Check Your Setup names what's missing.
-- **Find Hidden Icon clicks the right icon in an open bar** (macOS 27) after icons have moved.
+- **Find Hidden Icon clicks the right icon in an open bar** (macOS 27) after icons have moved or another app quit.
 - **A lost arrow** (macOS 13–26): the repair is no longer undone by macOS forgetting the repaired place, and if it can't be repaired, the bar stays open instead of opening and closing over and over.
-- **A removed spacer comes back where it was** when you add it again.
+- **A removed spacer comes back where it was** when you add it again, and so does the Always Hidden separator.
 - **Export and Import Settings** in the App Store version couldn't open or save a file.
 - **Smaller fixes**: apps kept visible in imported settings aren't asked about again; Start at Login can be turned off when macOS doesn't know Tuckaway; a custom auto-collapse delay shows as the nearest choice; and VoiceOver names the shortcut each button is for.
 - **Updating with two people logged in**: another user's running copy could be taken for the relaunched one.

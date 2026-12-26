@@ -2117,6 +2117,29 @@ final class DeletedProfileTests: XCTestCase {
         }
     }
 
+    // The triggers it stood against apply again.
+    func testDeletingTheChosenProfileLetsTheTriggerSwitchAgain() {
+        var p = MenuBarProfiles(profiles: ["Work": [], "Mine": []], schedules: ["Work": ProfileSchedule(start: 540, end: 1020)])
+        p.timeChanged(minute: 600)
+        p.active = "Mine"
+        p.delete("Mine", minute: 601)
+        p.timeChanged(minute: 602)
+        XCTAssertEqual(p.active, "Work")
+    }
+
+    // The first name wins where two windows overlap.
+    func testRenamingDoesntOverrideAChoice() {
+        let day = ProfileSchedule(start: 0, end: 1440)
+        for (old, new) in [("One", "Zed"), ("Two", "Aaa")] {
+            var p = MenuBarProfiles(profiles: ["One": [], "Two": [], "Mine": []], schedules: ["One": day, "Two": day])
+            p.timeChanged(minute: 600)
+            p.active = "Mine"
+            XCTAssertTrue(p.rename(old, to: new, now: MenuBarProfiles.Conditions(minute: 601)))
+            p.timeChanged(minute: 602)
+            XCTAssertEqual(p.active, "Mine", old)
+        }
+    }
+
     // Asleep from inside one window to inside the next, the same profile is
     // wanted before and after.
     func testAScheduleStartsAgainTheNextDay() {
@@ -2309,13 +2332,21 @@ final class EngineInteractionTests: XCTestCase {
         var fresh: [MenuBarInventoryItem] = []
         engine.refreshHiddenItemFrames { fresh = $0 }
         let hidden = old.first { $0.bundleIdentifier == "com.hidden" }!
-        XCTAssertEqual(MenuBarStripGeometry.currentFrame(ofItemAt: hidden.frame, in: old, among: fresh).minX, 1060)
-        XCTAssertEqual(MenuBarStripGeometry.currentFrame(ofItemAt: hidden.frame, in: old, among: []), hidden.frame)
+        XCTAssertEqual(MenuBarStripGeometry.currentFrame(ofItemAt: hidden.frame, in: old, among: fresh)?.minX, 1060)
+        XCTAssertNil(MenuBarStripGeometry.currentFrame(ofItemAt: hidden.frame, in: old, among: []), "gone")
+        XCTAssertEqual(MenuBarStripGeometry.currentFrame(ofItemAt: hidden.frame, in: [], among: fresh), hidden.frame)
+
+        inventory.items = [MenuBarInventoryItem(bundleIdentifier: "com.hidden", frame: .zero, isUnreadable: true)]
+        engine.refreshHiddenItemFrames { fresh = $0 }
+        XCTAssertEqual(fresh.map(\.frame.minX), [1000, 1060], "an app that doesn't answer keeps its place")
+        inventory.items = []
+        engine.refreshHiddenItemFrames { fresh = $0 }
+        XCTAssertEqual(fresh.map(\.frame.minX), [1000, 1060], "so do all of them behind a full-screen app")
 
         engine.setPresenting(true)
         inventory.items = [item("com.new", x: 1), item("com.hidden", x: 2), item("com.visible", x: 1400)]
         engine.refreshHiddenItemFrames { fresh = $0 }
-        XCTAssertEqual(fresh.first { $0.bundleIdentifier == "com.hidden" }?.frame.minX, 1060, "not while they're hidden")
+        XCTAssertEqual(fresh.map(\.frame.minX), [1000, 1060], "not while they're hidden")
     }
 
     func testSavingDoesntCancelAnActivationInFlight() {
@@ -2756,6 +2787,7 @@ extension MenuBarProfiles {
     mutating func delete(_ name: String, running: Set<String> = [], minute: Int? = nil) {
         delete(name, now: Conditions(running: running, minute: minute))
     }
+    mutating func rename(_ name: String, to newName: String) -> Bool { rename(name, to: newName, now: Conditions()) }
     mutating func setSchedule(_ schedule: ProfileSchedule?, for name: String) { setSchedule(schedule, for: name, now: Conditions()) }
     mutating func setAppTrigger(_ bundle: String?, for name: String) { setAppTrigger(bundle, for: name, now: Conditions()) }
     mutating func setPlace(_ place: ProfilePlace?, for name: String) { setPlace(place, for: name, now: Conditions()) }

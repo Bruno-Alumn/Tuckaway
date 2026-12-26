@@ -247,8 +247,9 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
         inventory.snapshot(of: bundles) { [weak self] items in
             guard let self else { return }
             let fresh = items.filter { !$0.isUnreadable && $0.frame.width > 0 }
-            // Keep the old frames if the read came back short (an app timed out).
-            if Set(fresh.compactMap(\.bundleIdentifier)) == bundles, self.isHiddenSectionShowing {
+            // Keep the old frames if an app didn't answer, or none has an icon (the
+            // menu bar isn't showing). One that quit only moved the others.
+            if !items.contains(where: \.isUnreadable), !fresh.isEmpty, self.isHiddenSectionShowing {
                 self.hiddenItems = fresh
             }
             completion(self.hiddenItems)

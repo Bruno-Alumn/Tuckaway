@@ -60,6 +60,15 @@ final class StatusBarControllerTests: XCTestCase {
         func setRevealedApps(_ bundles: Set<String>) { revealed = bundles }
     }
 
+    // One whose hidden icons can be clicked.
+    private final class PeekingEngine: FakeEngine, HiddenSectionPeeking {
+        var hiddenItems: [MenuBarInventoryItem] = []
+        let isPeeking = false
+        func peekHiddenSection(completion: @escaping (Bool) -> Void) { completion(false) }
+        func endPeek() {}
+        func refreshHiddenItemFrames(completion: @escaping ([MenuBarInventoryItem]) -> Void) { completion(hiddenItems) }
+    }
+
     // The App Store version's, which can only widen its separators.
     private final class SeparatorEngine: MenuBarEngine {
         var state = MenuBarEngineState.expanded
@@ -95,12 +104,25 @@ final class StatusBarControllerTests: XCTestCase {
     // Per process: two checkouts tested at once would change each other's settings.
     // TestDefaults sweeps files with this prefix once they are old.
     private static let suiteName = "TuckawayUnitTests.StatusBarController.\(ProcessInfo.processInfo.processIdentifier)"
-    private static let autosavePrefix = "tuckaway_tests_"
+    // Per process too: AppKit saves positions in the settings all copies share.
+    private static let autosaveBase = "tuckaway_tests_"
+    private static let autosavePrefix = "\(autosaveBase)\(ProcessInfo.processInfo.processIdentifier)_"
+
+    // What a crashed run left behind; one still going keeps its own.
+    override class func setUp() {
+        super.setUp()
+        for key in UserDefaults.standard.dictionaryRepresentation().keys {
+            guard let base = key.range(of: autosaveBase) else { continue }
+            if let pid = pid_t(key[base.upperBound...].prefix { $0.isNumber }), kill(pid, 0) == 0 { continue }
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+    }
 
     private var engine: FakeEngine!
     private var controller: StatusBarController!
     private var delays: [(delay: TimeInterval, work: DispatchWorkItem)] = []
     private var autoCollapse: (() -> Void)?
+    private var autoCollapseTimer: Timer?
     private var isMouseInMenuBar = false
     private var isMouseButtonDown = false
     private var externalDisplays: Set<CGDirectDisplayID> = []
@@ -109,6 +131,8 @@ final class StatusBarControllerTests: XCTestCase {
     private var arrowFrame: CGRect?
     private var appAge: TimeInterval?
     private var accessibilityRequests = 0
+    private var canClickIcons = false
+    private var clicks: [CGPoint] = []
 
     override func setUp() {
         super.setUp()
@@ -122,6 +146,8 @@ final class StatusBarControllerTests: XCTestCase {
         arrowFrame = nil
         appAge = nil
         accessibilityRequests = 0
+        canClickIcons = false
+        clicks = []
     }
 
     override func tearDown() {
@@ -151,13 +177,16 @@ final class StatusBarControllerTests: XCTestCase {
         }
         environment.autoCollapseTimer = { [unowned self] delay, fire in
             autoCollapse = fire
-            return Timer(timeInterval: delay, repeats: false) { _ in }
+            let timer = Timer(timeInterval: delay, repeats: false) { _ in }
+            autoCollapseTimer = timer
+            return timer
         }
         environment.isMouseInMenuBar = { [unowned self] in isMouseInMenuBar }
         environment.isMouseButtonDown = { [unowned self] in isMouseButtonDown }
         environment.externalDisplays = { [unowned self] in externalDisplays }
         environment.isAccessibilityMissing = { false }
-        environment.canClickIcons = { false }
+        environment.canClickIcons = { [unowned self] in canClickIcons }
+        environment.click = { [unowned self] in clicks.append($0) }
         environment.requestAccessibility = { [unowned self] in accessibilityRequests += 1 }
         environment.mouseLocation = { [unowned self] in mouseLocation }
         environment.makeSeparateBar = { [unowned self] in separateBar }
@@ -763,15 +792,38 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(accessibilityRequests, 1, "once, not on every click")
     }
 
+    // The list may be older than the last read of the bar.
+    func testFindHiddenIconClicksTheIconWhereItIsNow() {
+        func item(_ bundle: String, x: CGFloat) -> MenuBarInventoryItem {
+            MenuBarInventoryItem(bundleIdentifier: bundle, frame: CGRect(x: x, y: 0, width: 20, height: 20))
+        }
+        let engine = PeekingEngine()
+        self.engine = engine
+        canClickIcons = true
+        launch(collapsed: false)
+        engine.state = .expanded
+        let listed = [item("a", x: 100), item("b", x: 130)]
+        engine.hiddenItems = [item("a", x: 130), item("b", x: 160)]
+        controller.openHiddenIcon(at: listed[1].frame, listed: listed)
+        XCTAssertEqual(clicks.map(\.x), [170])
+        engine.hiddenItems = [item("a", x: 130)]
+        controller.openHiddenIcon(at: listed[1].frame, listed: listed)
+        XCTAssertEqual(clicks.count, 1, "gone, so nothing else is clicked")
+    }
+
     // MARK: A lost arrow
 
     func testRepairingTheArrowKeepsTheRepairedPosition() {
+        Preferences.isAutoHide = true
         launch()
         // macOS deletes it with the item.
         let key = "NSStatusItem Preferred Position \(Self.autosavePrefix)hiddenbar_expandcollapse"
         UserDefaults.standard.set(321.0, forKey: key)
+        controller.expandCollapseIfNeeded()
+        autoCollapse = nil
         controller.repairArrowPosition()
         XCTAssertEqual(UserDefaults.standard.double(forKey: key), 321)
+        XCTAssertNotNil(autoCollapse, "the open bar hides again")
     }
 
     func testAnArrowThatCantBeRepairedStopsAutoCollapse() throws {
@@ -785,7 +837,9 @@ final class StatusBarControllerTests: XCTestCase {
             engine.state = .collapsed
         }
         autoCollapse = nil
+        XCTAssertEqual(autoCollapseTimer?.isValid, true)
         controller.rescueArrow()
+        XCTAssertEqual(autoCollapseTimer?.isValid, false, "nor may an earlier one")
         XCTAssertEqual(engine.state, .expanded)
         XCTAssertNil(autoCollapse, "it would lose the arrow again")
 

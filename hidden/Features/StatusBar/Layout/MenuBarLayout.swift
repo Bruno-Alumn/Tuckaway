@@ -263,12 +263,13 @@ enum MenuBarStripGeometry {
         return now.indices.contains(rank) ? now[rank] : nil
     }
 
-    // Where the icon that was at `frame` is now, or `frame` if it can't be told.
+    // Where the icon that was at `frame` is now: nil if it's gone, `frame` if it
+    // wasn't known.
     static func currentFrame(ofItemAt frame: CGRect, in previous: [MenuBarInventoryItem],
-                             among items: [MenuBarInventoryItem]) -> CGRect {
+                             among items: [MenuBarInventoryItem]) -> CGRect? {
         let center = CGPoint(x: frame.midX, y: frame.midY)
-        return previous.first { $0.frame.contains(center) }
-            .flatMap { counterpart(of: $0, among: items, in: previous) }?.frame ?? frame
+        guard let item = previous.first(where: { $0.frame.contains(center) }) else { return frame }
+        return counterpart(of: item, among: items, in: previous)?.frame
     }
 
     // The pixels of `frame` in an image of `strip` taken at `scale` pixels per
@@ -577,10 +578,11 @@ struct MenuBarProfiles: Equatable {
         if overridden.contains(trigger) { keepChoice(over: trigger, now: now) }
     }
 
-    // The triggers that want this profile while the user's own choice is in use.
-    private func overriddenTriggers(of name: String) -> Set<Trigger> {
+    // The triggers that want this profile (or any) while the user's own choice is
+    // in use.
+    private func overriddenTriggers(of name: String? = nil) -> Set<Trigger> {
         Set(switched.filter { trigger, profile in
-            profile == name && !switches.contains { $0.trigger == trigger }
+            (name == nil || profile == name) && !switches.contains { $0.trigger == trigger }
         }.keys)
     }
 
@@ -642,8 +644,12 @@ struct MenuBarProfiles: Equatable {
 
     // Everything that refers to the profile by name follows it. Refused when
     // the new name is empty or another profile has it.
-    mutating func rename(_ name: String, to newName: String) -> Bool {
+    // The first name wins where triggers overlap, so a new name can change what a
+    // trigger wants; the user's choice stands against that too.
+    mutating func rename(_ name: String, to newName: String, now: Conditions) -> Bool {
         guard let apps = profiles[name], !newName.isEmpty, newName == name || profiles[newName] == nil else { return false }
+        let overridden = overriddenTriggers()
+        defer { overridden.forEach { keepChoice(over: $0, now: now) } }
         profiles[name] = nil
         profiles[newName] = apps
         if chosen == name { chosen = newName }
@@ -662,9 +668,11 @@ struct MenuBarProfiles: Equatable {
     }
 
     // Where the user picked another profile over the deleted one's switch, that
-    // choice stays. One who had picked the deleted profile has no choice left.
+    // choice stays. One who had picked the deleted profile has no choice left, so
+    // the triggers it stood against count again.
     mutating func delete(_ name: String, now: Conditions) {
-        let overridden = chosen == name ? [] : overriddenTriggers(of: name)
+        if chosen == name { overriddenTriggers().forEach { switched[$0] = nil } }
+        let overridden = overriddenTriggers(of: name)
         defer { overridden.forEach { keepChoice(over: $0, now: now) } }
         if displayProfile == name { displayProfile = nil }
         schedules[name] = nil
