@@ -1735,6 +1735,72 @@ final class FreshHiddenFramesTests: XCTestCase {
         XCTAssertEqual(engine.hiddenItems, [item("com.hidden", x: 1100)])
     }
 
+    func testAPickOfAnIconInAlwaysHiddenFindsNothing() {
+        let items = self.items
+        let inventory = FakeInventory(), visibility = FakeVisibility()
+        inventory.items = [item("com.always", x: 900), item("com.hidden", x: 1100), item("com.visible", x: 1400)]
+        let engine = NativeVisibilityEngine(items: items, inventory: inventory, visibility: visibility,
+                                            captureActivity: FakeCaptureActivity(), clock: FakeClock(),
+                                            ownBundleIdentifier: "com.brunoalumn.tuckaway",
+                                            itemFrame: { $0 === items.toggleItem ? separator : alwaysHiddenSeparator },
+                                            displays: { [mainDisplay] },
+                                            isLTR: { true })
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        visibility.succeed(visibility.requests.count - 1)
+        // Listed before it was ⌘-dragged there.
+        let listed = [item("com.always", x: 1050), item("com.hidden", x: 1100)]
+        var fresh: [MenuBarInventoryItem] = []
+        engine.refreshHiddenItemFrames(listed: listed) { fresh = $0 }
+        XCTAssertEqual(fresh, [item("com.hidden", x: 1100)])
+    }
+
+    func testAShownAppThatHangsIsStillWhereItWas() {
+        let (engine, inventory) = makePeekableEngine()
+        let listed = engine.hiddenItems
+        engine.setRevealedApps(["com.busy"])
+        inventory.items = ["com.busy", "com.hidden"].map { MenuBarInventoryItem(bundleIdentifier: $0, frame: .zero, isUnreadable: true) }
+        var fresh: [MenuBarInventoryItem] = []
+        engine.refreshHiddenItemFrames(listed: listed) { fresh = $0 }
+        XCTAssertEqual(MenuBarStripGeometry.currentFrame(ofItemAt: listed[0].frame, in: listed, among: fresh), listed[0].frame)
+        XCTAssertEqual(engine.hiddenItems, [item("com.hidden", x: 1100)])
+    }
+
+    func testAnAppShownDuringTheReadThatFindsItIsntHidden() {
+        let (engine, inventory) = makePeekableEngine()
+        inventory.items[1] = item("com.hidden", x: 1100, width: 0)
+        engine.readVisibleApps { _ in }
+        XCTAssertEqual(engine.hiddenItems, [item("com.busy", x: 1060)])
+        inventory.holdsSnapshots = true
+        engine.refreshHiddenItemFrames { _ in }
+        engine.setRevealedApps(["com.hidden"])
+        inventory.items[1] = item("com.hidden", x: 1100)
+        inventory.holdsSnapshots = false
+        inventory.answerHeldSnapshots()
+        XCTAssertEqual(engine.hiddenItems, [item("com.busy", x: 1060)])
+    }
+
+    // An app that doesn't answer shows, but that isn't the user's layout.
+    func testSavingLeavesOutAHiddenAppThatHangs() {
+        let (engine, inventory) = makePeekableEngine()
+        let known = inventory.items
+        func save() -> [String]? {
+            var saved: [String]?
+            engine.readVisibleApps { saved = $0 }
+            return saved
+        }
+        XCTAssertEqual(save(), ["com.visible"])
+        inventory.items[0] = MenuBarInventoryItem(bundleIdentifier: "com.busy", frame: .zero, isUnreadable: true)
+        XCTAssertEqual(save(), ["com.visible"])
+        XCTAssertEqual(save(), ["com.visible"], "still")
+        engine.resolveNewApp("com.busy", keepVisible: true)
+        XCTAssertEqual(save(), ["com.busy", "com.visible"], "kept visible")
+        engine.resolveNewApp("com.busy", keepVisible: false)
+        inventory.items = [item("com.busy", x: 1350)] + known.dropFirst()
+        XCTAssertEqual(save(), ["com.busy", "com.visible"], "moved")
+        inventory.items[0] = MenuBarInventoryItem(bundleIdentifier: "com.busy", frame: .zero, isUnreadable: true)
+        XCTAssertEqual(save(), ["com.busy", "com.visible"], "it was visible")
+    }
+
     // The engine doesn't keep it.
     private let items = FakeItems()
     private func makePeekableEngine() -> (NativeVisibilityEngine, FakeInventory) {
@@ -2885,6 +2951,7 @@ final class HiddenSeparatorsRereadTests: XCTestCase {
     private var engine: NativeVisibilityEngine!
     private var clock: FakeClock!
     private var store: InMemoryNewMenuBarAppStore!
+    private var separatorPlace: CGRect!
 
     private func unreadable(_ bundle: String) -> MenuBarInventoryItem {
         MenuBarInventoryItem(bundleIdentifier: bundle, frame: .zero, isUnreadable: true)
@@ -2898,11 +2965,12 @@ final class HiddenSeparatorsRereadTests: XCTestCase {
         visibility = FakeVisibility()
         clock = FakeClock()
         store = InMemoryNewMenuBarAppStore()
+        separatorPlace = alwaysHiddenSeparator
         let items = self.items!
         engine = NativeVisibilityEngine(items: items, inventory: inventory, visibility: visibility,
                                         captureActivity: FakeCaptureActivity(), clock: clock, newApps: store,
                                         ownBundleIdentifier: "com.brunoalumn.tuckaway",
-                                        itemFrame: { $0 === items.toggleItem ? separator : alwaysHiddenSeparator },
+                                        itemFrame: { [unowned self] in $0 === items.toggleItem ? separator : separatorPlace },
                                         displays: { [mainDisplay] },
                                         isLTR: { true })
         // Expanded with "hide separators": a restriction is held from the start.
@@ -2916,6 +2984,80 @@ final class HiddenSeparatorsRereadTests: XCTestCase {
         engine.collapse { _ in }
         XCTAssertEqual(inventory.partialSnapshots, 1)
         XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.hidden", "com.visible"])
+    }
+
+    // The separator is out of the bar with its section, so where its window was
+    // last says nothing.
+    func testTheSeparatorThatIsntInTheBarDecidesNothing() {
+        for (place, hidden) in [(alwaysHiddenSeparator, CGFloat(950)), (CGRect(x: 5000, y: 0, width: 20, height: 24), 1350)] {
+            separatorPlace = place
+            inventory.items = [item("com.always", x: 900), item("com.hidden", x: hidden), item("com.visible", x: 1400)]
+            engine.collapse { _ in }
+            visibility.succeed(visibility.requests.count - 1)
+            XCTAssertEqual(visibility.requests.last?.bundles.contains("com.hidden"), hidden > 1300)
+            engine.expand()
+            visibility.succeed(visibility.requests.count - 1)
+            XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.hidden", "com.visible"])
+        }
+    }
+
+    // A kept app shows out of Always Hidden, and goes back there after.
+    func testAKeptAppsSectionStaysAlwaysHidden() {
+        engine.resolveNewApp("com.always", keepVisible: true)
+        engine.invalidateLayout()
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        visibility.succeed(visibility.requests.count - 1)
+        engine.collapse { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+        XCTAssertEqual(visibility.requests.last?.bundles.contains("com.always"), true)
+        XCTAssertEqual(engine.layout?.sections["com.always"], .alwaysHidden)
+    }
+
+    // It shows until it answers, but that doesn't take it out of Always Hidden.
+    func testAnAppThatHungIsStillInAlwaysHidden() {
+        let icons = inventory.items
+        inventory.items[0] = unreadable("com.always")
+        for _ in 0..<2 {
+            engine.invalidateLayout()
+            engine.collapse { _ in }
+            visibility.succeed(visibility.requests.count - 1)
+        }
+        XCTAssertEqual(visibility.requests.last?.bundles.contains("com.always"), true, "hanging")
+        engine.expand()
+        visibility.succeed(visibility.requests.count - 1)
+        inventory.items = icons
+        engine.collapse { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+        XCTAssertEqual(visibility.requests.last?.bundles.contains("com.always"), false)
+        XCTAssertEqual(engine.layout?.sections["com.always"], .alwaysHidden)
+        engine.expand()
+        visibility.succeed(visibility.requests.count - 1)
+        XCTAssertEqual(visibility.requests.last?.bundles.contains("com.always"), false)
+    }
+
+    func testAnAppThatAnsweredFromVisibleStaysThereWhenItHangsAgain() {
+        let icons = inventory.items
+        func reread() {
+            engine.invalidateLayout()
+            engine.collapse { _ in }
+            visibility.succeed(visibility.requests.count - 1)
+            engine.expand()
+            visibility.succeed(visibility.requests.count - 1)
+        }
+        inventory.items[1] = unreadable("com.hidden")
+        reread()
+        // Dragged there meanwhile.
+        inventory.items = [icons[0], item("com.hidden", x: 1350), icons[2]]
+        engine.collapse { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+        engine.expand()
+        visibility.succeed(visibility.requests.count - 1)
+        XCTAssertEqual(engine.layout?.sections["com.hidden"], .visible)
+        inventory.items[1] = unreadable("com.hidden")
+        reread()
+        var saved: [String]?
+        engine.readVisibleApps { saved = $0 }
+        XCTAssertEqual(saved, ["com.hidden", "com.visible"])
     }
 
     // No app reports an icon then, which emptied Find Hidden Icon and the count
