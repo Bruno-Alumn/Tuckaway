@@ -715,7 +715,7 @@ class StatusBarController: MenuBarItemProvider {
             ExpandCollapseActionResolver.isClick(event.type, at: event.timestamp, lastPress: lastPress, now: environment.uptime()) ? event : nil
         }
         if let event { lastPress = event.timestamp }
-        let liveFlags = event == nil ? [] : environment.liveModifierFlags()
+        let liveFlags = environment.liveModifierFlags()
         let optionPressed = ExpandCollapseActionResolver.isOptionPressed(eventFlags: event?.modifierFlags, liveFlags: liveFlags)
         let controlPressed = (event?.modifierFlags.contains(.control) ?? false) || liveFlags.contains(.control)
         switch ExpandCollapseActionResolver.action(eventType: event?.type, optionPressed: optionPressed, controlPressed: controlPressed) {

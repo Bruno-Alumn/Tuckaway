@@ -101,6 +101,8 @@ final class MenuBarItemManagerViewController: NSViewController {
     // Real menu-bar moves run one at a time, in drop order, off the main thread.
     private let moveQueue = DispatchQueue(label: "com.brunoalumn.tuckaway.item-moves")
     var movesInFlight = 0
+    // Not the window: on another tab this one is gone while that stays.
+    private var isShown = false
     // Replaced by tests, which have no status bar controller.
     var endItemManagement: () -> Void = { (NSApp.delegate as? AppDelegate)?.statusBarController.endItemManagement() }
 
@@ -131,6 +133,7 @@ final class MenuBarItemManagerViewController: NSViewController {
 
     override func viewDidAppear() {
         super.viewDidAppear()
+        isShown = true
         refresh()
         NotificationCenter.default.addObserver(self, selector: #selector(profileChanged), name: .profileChanged, object: nil)
     }
@@ -150,6 +153,7 @@ final class MenuBarItemManagerViewController: NSViewController {
 
     override func viewWillDisappear() {
         super.viewWillDisappear()
+        isShown = false
         needsRefresh = false
         NotificationCenter.default.removeObserver(self, name: .profileChanged, object: nil)
         // Hiding the bar would take an icon being moved out from under the drag.
@@ -364,14 +368,14 @@ final class MenuBarItemManagerViewController: NSViewController {
             if !quiet { needsRefresh = true }
             return
         }
-        guard let appDelegate = NSApp.delegate as? AppDelegate else { return }
+        guard let controller = (NSApp.delegate as? AppDelegate)?.statusBarController else { return }
         isScanning = true
         if !quiet {
             permissionButton.isHidden = AXIsProcessTrusted()
             refreshButton.isEnabled = false
             statusLabel.stringValue = "Scanning menu bar items…".localized
         }
-        appDelegate.statusBarController.prepareForItemManagement { [weak self] layout in
+        controller.prepareForItemManagement { [weak self] layout in
             guard let self = self else { return }
             guard let layout else {
                 self.statusLabel.stringValue = "No manageable menu bar items were found.".localized
@@ -391,7 +395,7 @@ final class MenuBarItemManagerViewController: NSViewController {
                     )
                 }
 
-            let kept = appDelegate.statusBarController.keptVisibleApps
+            let kept = controller.keptVisibleApps
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
                 let found = Self.scanItems(layout: layout, apps: apps, kept: kept)
                 DispatchQueue.main.async {
@@ -681,9 +685,9 @@ final class MenuBarItemManagerViewController: NSViewController {
         movesInFlight -= 1
         guard movesInFlight == 0 else { return }
         // A refresh puts the bar back into item management (expanded,
-        // no auto-collapse); once the window is closed nothing would
+        // no auto-collapse); once this tab is left nothing would
         // end that again.
-        if view.window?.isVisible == true {
+        if isShown {
             refresh(quiet: true)
         } else {
             endItemManagement()

@@ -386,6 +386,21 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(ends, 2)
     }
 
+    // Switching to another Settings tab fades this one out in a window that stays.
+    func testLeavingMenuBarItemsForAnotherTabWaitsForItsMovesToo() {
+        final class ShownWindow: NSWindow { override var isVisible: Bool { true } }
+        let manager = MenuBarItemManagerViewController()
+        let window = ShownWindow(contentRect: .zero, styleMask: [], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView?.addSubview(manager.view)
+        var ends = 0
+        manager.endItemManagement = { ends += 1 }
+        manager.movesInFlight = 1
+        manager.viewWillDisappear()
+        manager.moveDidFinish()
+        XCTAssertEqual(ends, 1)
+    }
+
     func testAChoiceMadeDuringLaunchInMenuBarItemsStays() {
         launch(collapsed: false)
         controller.prepareForItemManagement { _ in }
