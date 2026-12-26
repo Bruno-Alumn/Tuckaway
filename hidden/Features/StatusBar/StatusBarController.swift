@@ -1895,7 +1895,7 @@ extension StatusBarController {
     }
 
     // Shows the hidden section again, clicks the real icon, and hides it once
-    // the menu or window that click opened has closed.
+    // the menu or popover that click opened has closed.
     // `listed` is what the frame was picked from; the bar may have been read since.
     private func clickNativeHiddenItem(at frame: CGRect, listed: [MenuBarInventoryItem]) {
         guard let peeker = hiddenSectionPeeker else { return }
@@ -1919,9 +1919,9 @@ extension StatusBarController {
                         // Its app quit or took the icon away.
                         return peeker.endPeek()
                     }
-                    let windowsBefore = owner.map { self.onScreenWindowNumbers(ownedBy: $0) } ?? []
+                    let windowsBefore = owner.map { Set(self.onScreenWindows(ownedBy: $0).keys) } ?? []
                     self.environment.click(CGPoint(x: target.midX, y: target.midY))
-                    self.endPeekWhenMenuCloses(owner: owner, ignoring: windowsBefore, request: request)
+                    self.endPeekWhenMenuCloses(owner: owner, icon: target, ignoring: windowsBefore, request: request)
                 }
             }
         }
@@ -1933,16 +1933,20 @@ extension StatusBarController {
         return NSRunningApplication.runningApplications(withBundleIdentifier: bundle).first?.processIdentifier
     }
 
-    private func onScreenWindowNumbers(ownedBy pid: pid_t) -> Set<Int> {
+    // By window number.
+    private func onScreenWindows(ownedBy pid: pid_t) -> [Int: (layer: Int?, frame: CGRect?)] {
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
-        return Set(windows.compactMap { info in
-            (info[kCGWindowOwnerPID as String] as? pid_t) == pid ? info[kCGWindowNumber as String] as? Int : nil
-        })
+        return windows.reduce(into: [:]) { result, info in
+            guard (info[kCGWindowOwnerPID as String] as? pid_t) == pid, let number = info[kCGWindowNumber as String] as? Int else { return }
+            let bounds = info[kCGWindowBounds as String] as? NSDictionary
+            result[number] = (info[kCGWindowLayer as String] as? Int, bounds.flatMap { CGRect(dictionaryRepresentation: $0) })
+        }
     }
 
     // Some apps keep a window on screen all the time, so only windows that
-    // appeared after the click count as its menu.
-    private func endPeekWhenMenuCloses(owner: pid_t?, ignoring windowsBefore: Set<Int>, request: Int) {
+    // appeared after the click count as its menu. An ordinary window doesn't
+    // need its icon in the bar.
+    private func endPeekWhenMenuCloses(owner: pid_t?, icon: CGRect, ignoring windowsBefore: Set<Int>, request: Int) {
         let start = Date()
         var sawMenu = false
         var lastCheck = start
@@ -1954,7 +1958,11 @@ extension StatusBarController {
             let isLongOpen = Date().timeIntervalSince(start) > NativeSeparateBarTiming.menuLongOpen
             guard !isLongOpen || Date().timeIntervalSince(lastCheck) >= 1 else { return }
             lastCheck = Date()
-            let isMenuOpen = owner.map { !self.onScreenWindowNumbers(ownedBy: $0).subtracting(windowsBefore).isEmpty } ?? false
+            let isMenuOpen = owner.map {
+                self.onScreenWindows(ownedBy: $0).contains { number, window in
+                    !windowsBefore.contains(number) && MenuBarIconWindow.isOpened(from: icon, layer: window.layer, frame: window.frame)
+                }
+            } ?? false
             sawMenu = sawMenu || isMenuOpen
             let waitedForMenu = Date().timeIntervalSince(start) > NativeSeparateBarTiming.menuOpenGrace
             guard !isMenuOpen && (sawMenu || waitedForMenu) else { return }

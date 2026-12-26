@@ -61,3 +61,21 @@ enum MenuBarCoordinateSpace {
         CGRect(x: rect.minX, y: space.referenceMaxY - edge, width: rect.width, height: rect.height)
     }
 }
+
+// Which of an app's windows is what a click on its icon opened, and not an
+// ordinary window. Both are in Quartz coordinates.
+enum MenuBarIconWindow {
+    // How far below the icon a window's top may be and still hang from it.
+    static let maximumGap: CGFloat = 40
+    // An ordinary window can sit under the icon by chance, a zoomed one always does.
+    static let maximumWidth: CGFloat = 800
+
+    // Menus, popovers and status-level panels aren't on the ordinary level. A few
+    // apps open their panel on it, but place it at the icon. Anything macOS
+    // doesn't say counts as opened from the icon, so it's never cut short.
+    static func isOpened(from icon: CGRect, layer: Int?, frame: CGRect?) -> Bool {
+        guard let layer, layer == 0, let frame else { return true }
+        return frame.minY >= icon.minY && frame.minY <= icon.maxY + maximumGap
+            && frame.minX <= icon.maxX && frame.maxX >= icon.minX && frame.width < maximumWidth
+    }
+}

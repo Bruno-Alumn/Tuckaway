@@ -121,10 +121,11 @@ before merging.
   it, so only that app is added to the allow-list. Measure first, on a real bar:
   whether an item created *while* hidden is listed at all (existing ones are),
   and where it sits once shown.
-- **A window opened from the separate bar keeps the hidden icons showing** (macOS
-  27) for as long as it's open, on purpose (`endPeekWhenMenuCloses`). For an
-  ordinary window that is long; telling it from a popover needs its window level
-  measured in several apps.
+- **Which windows keep a hidden icon showing** (macOS 27, `MenuBarIconWindow`) is
+  a rule not yet measured in real apps: a normal-level window counts as the icon's
+  only if its top is within 40 pt below it, it overlaps the icon sideways, and it's
+  narrower than 800 pt. An app that places a normal-level panel elsewhere loses its
+  icon from the bar after 1.5 s, though the panel stays open.
 - **Export contains the coordinates of profiles' places** (MANUAL says so). Leaving
   them out, or asking, is a product choice.
 

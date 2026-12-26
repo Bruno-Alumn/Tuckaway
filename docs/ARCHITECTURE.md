@@ -258,6 +258,8 @@ flowchart TD
   (`MenuBarStripCapture`), crops each icon at the Accessibility frames from the
   last unrestricted read, and ends the peek. A click peeks again, clicks the
   real icon and ends the peek once the windows the click opened have closed.
+  `MenuBarIconWindow` leaves out ordinary windows, which don't need the icon: those
+  on the normal window level that don't hang from it.
   Any layout change closes the row: its clicks go to positions.
 - **`NotchOverflowController`**: on notched Macs, lists icons the notch covers
   in a menu (**Show Notch Items**). Its geometry is pure and unit-tested.

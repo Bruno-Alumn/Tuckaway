@@ -85,3 +85,29 @@ final class CoordinateSpaceTests: XCTestCase {
         XCTAssertEqual(menuBarHeight(maxY: -300, visibleMaxY: -300), 22)
     }
 }
+
+final class MenuBarIconWindowTests: XCTestCase {
+    private let icon = CGRect(x: 1000, y: 0, width: 30, height: 24)
+
+    func testMenusAndPanelsAboveOrdinaryWindowsAreTheIcons() {
+        for layer in [3, 25, 101] {
+            XCTAssertTrue(MenuBarIconWindow.isOpened(from: icon, layer: layer, frame: CGRect(x: 200, y: 400, width: 900, height: 600)))
+        }
+    }
+
+    func testAnOrdinaryWindowIsOnlyTheIconsWhenItHangsFromIt() {
+        func isOpened(_ frame: CGRect) -> Bool { MenuBarIconWindow.isOpened(from: icon, layer: 0, frame: frame) }
+        XCTAssertTrue(isOpened(CGRect(x: 880, y: 30, width: 300, height: 400)))
+        XCTAssertTrue(isOpened(CGRect(x: 1000, y: 24, width: 300, height: 400)), "aligned with the icon's edge")
+        XCTAssertFalse(isOpened(CGRect(x: 880, y: 200, width: 300, height: 400)), "further down")
+        XCTAssertFalse(isOpened(CGRect(x: 200, y: 30, width: 300, height: 400)), "under other icons")
+        XCTAssertFalse(isOpened(CGRect(x: 0, y: 25, width: 1512, height: 900)), "zoomed")
+        XCTAssertFalse(isOpened(CGRect(x: 880, y: -900, width: 300, height: 400)), "on the display above")
+    }
+
+    // A menu cut short is worse than icons shown too long.
+    func testAWindowMacOSDoesntDescribeIsTheIcons() {
+        XCTAssertTrue(MenuBarIconWindow.isOpened(from: icon, layer: nil, frame: CGRect(x: 0, y: 500, width: 10, height: 10)))
+        XCTAssertTrue(MenuBarIconWindow.isOpened(from: icon, layer: 0, frame: nil))
+    }
+}
