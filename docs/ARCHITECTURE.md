@@ -149,7 +149,8 @@ frontmost app's menus.
   can't be placed: the always-hidden separator it has to be compared with is out
   of the bar while its section is hidden. See BACKLOG.
 - **Undo.** `NewAppAnswerUndo` keeps the last answer for five minutes, so the
-  arrow's menu can offer the opposite answer to it; the item hides itself once
+  arrow's menu can offer the opposite answer to it, in the profile it was given in
+  or one saved from the layout since; the item hides itself once
   it ages out or the app quits, since a decision about a missing app can't be
   seen to matter.
 - **New apps.** macOS puts a new app's icon on the hidden side.
@@ -161,6 +162,12 @@ frontmost app's menus.
   arrow. Keep Visible marks the app (kept) rather than ⌘-dragging its icon:
   synthesized drags didn't pass Tuckaway's own arrow on 27.2. Menu Bar Items
   lists kept apps as Visible and clears the mark when one is moved out.
+- **Apps that hang.** One that doesn't answer a read counts as visible, so nothing
+  unknown gets hidden. `hangingHiddenApps` keeps the section a hidden one was in:
+  saving a layout leaves it out, and it goes back there once it answers.
+  `refreshShownApps`, which reads while a restriction is held, doesn't use the
+  always-hidden separator, as that is out of the bar then. It can tell the arrow's
+  two sides apart, and an app from Always Hidden left of the arrow stays in it.
 - **⌘-dragging while collapsed.** A held restriction freezes the bar's order,
   so a ⌘-drag does nothing, and expanding after the press is too late.
   `StatusBarController.updateCommandKeyMonitor` expands as soon as ⌘ is held
@@ -210,12 +217,16 @@ flowchart TD
   reports `.repair` while the arrow is outside every screen's frame (plus 8pt of
   slack for a bar mid-reflow) and repairs are under the limit, `.giveUp` after
   it, and `.none` whenever there is nothing to judge. `StatusBarController` acts
-  on it and a capped-out bar shows `ArrowLostNoticeController`'s panel.
+  on it and a capped-out bar shows `ArrowLostNoticeController`'s panel. A change of
+  displays closes that and lets the bar hide once more, as the arrow may fit now.
 - **`StatusBarController`** (`Features/StatusBar`, the core of the product):
   - owns the status items and builds a fresh menu on every Control-click;
   - decides when to collapse and expand: auto-collapse timer, collapse on app
     switch, hover to expand, empty-menu-bar clicks, external-display expansion;
-  - restores the status items if they were ⌘-dragged off the bar.
+  - restores the status items if they were ⌘-dragged off the bar;
+  - re-reads the bar when the displays change. macOS posts the same notice for the
+    brightness range or the Dock, so it first compares `ScreenLayout` (each
+    display's ID, frame and notch).
 - **`CollapseSupervisor`** (`Features/StatusBar`): what happens after a collapse
   is interrupted (an app opening, a wake, a display change) or fails: hide again
   once things settle, wait while the user is in the menu bar, stop after three

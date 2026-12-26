@@ -2435,6 +2435,7 @@ extension StatusBarController {
             guard profiles.profiles[name] != nil else { return completion(false) }
             profiles.setApps(apps, for: name)
             self.applyProfiles(profiles)
+            if profiles.active == name { self.newAppAnswer?.profile = name }
             completion(true)
         }
     }

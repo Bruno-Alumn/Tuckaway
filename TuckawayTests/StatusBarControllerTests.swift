@@ -1547,6 +1547,13 @@ final class StatusBarControllerTests: XCTestCase {
         controller.addProfile("Trip", keeping: ["com.new", "com.old"])
         controller.undo(controller.newAppAnswer!)
         XCTAssertEqual(store.profiles.profiles["Trip"], ["com.old"])
+        // The same goes for Use Current Layout, if that profile is in use.
+        engine.visibleApps = ["com.new", "com.old"]
+        for (name, profile) in [("Home", "Office"), ("Trip", "Trip")] {
+            controller.newAppAnswer = NewAppAnswerUndo(bundle: "com.new", wasKeptVisible: true, answeredAt: Date(), profile: "Office")
+            controller.updateProfileToCurrentLayout(name) { _ in }
+            XCTAssertEqual(controller.newAppAnswer?.profile, profile)
+        }
     }
 
     // Renamed or deleted while the Mac's location was looked up.

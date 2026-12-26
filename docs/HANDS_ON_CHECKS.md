@@ -103,6 +103,14 @@ Things learned on 2026-11-05 in a macOS 27.2 VM (terminal-mac):
   made-up events.
 - **Unplugging a display with "Expand with an external display" on**: the bar
   hides about two seconds later, and with Menu Bar Items open only once it closes.
+- **Screen notices that change nothing**: with icons hidden, play an HDR video or
+  switch HDR on, change the brightness, and show or resize the Dock. The bar and the
+  separate bar stay as they are. Changing the resolution still re-reads the icons.
+- **Two displays**: in Menu Bar Items, move an icon into an empty list with the
+  arrow on either display.
+- **Menu Bar Items with VoiceOver**: Move Up and Move Down several times in a row
+  move the same icon, which stays selected and in view, also in a long list, and
+  each move is read out. Then do it with two icons of one app.
 - **Login Items**: with Launch at login on, turn Tuckaway off in System Settings ›
   General › Login Items; Check Your Setup says so and its button opens that pane.
 
