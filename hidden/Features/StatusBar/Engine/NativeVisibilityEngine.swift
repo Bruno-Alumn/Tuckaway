@@ -245,12 +245,17 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
         inventory.snapshot(of: bundles) { [weak self] items in
             guard let self else { return }
             let fresh = items.filter(\.hasIcon)
-            // An app that didn't answer keeps its old frames, and all do if none has
-            // an icon (the menu bar isn't showing). One that quit only moved the others.
-            if !fresh.isEmpty, self.isHiddenSectionShowing {
+            // Keep the old frames if none has an icon (the menu bar isn't showing), and
+            // the whole list if a profile switch made a new one meanwhile.
+            if !fresh.isEmpty, self.isHiddenSectionShowing, Set(self.hiddenItems.compactMap(\.bundleIdentifier)) == listed {
                 let unreadable = Self.unreadable(items)
                 func isUnreadable(_ item: MenuBarInventoryItem) -> Bool { item.bundleIdentifier.map(unreadable.contains) ?? false }
-                self.hiddenItems = (self.hiddenItems.filter(isUnreadable) + fresh.filter { !isUnreadable($0) })
+                let answered = fresh.filter { !isUnreadable($0) }
+                // An app that didn't answer keeps its old frames, unless another icon
+                // is there now: a click would go to that one.
+                let old = self.hiddenItems.filter(isUnreadable)
+                let moved = Set(old.filter { item in answered.contains { $0.covers(item) || item.covers($0) } }.map(\.bundleIdentifier))
+                self.hiddenItems = (old.filter { !moved.contains($0.bundleIdentifier) } + answered)
                     .sorted { $0.frame.minX < $1.frame.minX }
             }
             completion(self.hiddenItems)

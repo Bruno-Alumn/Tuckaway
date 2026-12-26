@@ -35,6 +35,11 @@ struct MenuBarInventoryItem: Equatable {
     // There's something to show and click: an app that didn't answer has no
     // frame, and some keep an item without any width.
     var hasIcon: Bool { !isUnreadable && frame.width > 0 }
+
+    // A click on the other icon would land on this one.
+    func covers(_ other: MenuBarInventoryItem) -> Bool {
+        frame.contains(CGPoint(x: other.frame.midX, y: other.frame.midY))
+    }
 }
 
 // What to call a status item. macOS's own extras all belong to one process

@@ -49,7 +49,8 @@
 - **The separate bar closes when an app opens, the Mac wakes or the displays change**: a click in it could go to the wrong icon or nowhere. It also stays open while the pointer is in it.
 - **Clicking an icon in the separate bar on macOS 13–26 without Accessibility access** did nothing. It now opens the menu bar and asks for access, and Check Your Setup names what's missing.
 - **Find Hidden Icon clicks the right icon in an open bar** (macOS 27) after icons have moved or another app quit.
-- **An app that doesn't answer, or keeps an empty menu bar item,** is no longer counted or offered as a hidden icon with a profile on (macOS 27). Clicking it did nothing useful, and it kept the other icons' positions from being refreshed.
+- **An app that never answered, or keeps an empty menu bar item,** is no longer counted or offered as a hidden icon with a profile on (macOS 27). Clicking it did nothing useful.
+- **One busy hidden app no longer sends a click on another hidden icon to its neighbour** (macOS 27). It kept every icon's old position until it answered.
 - **Icons hide again when a hidden app opens an ordinary window** (macOS 27), such as its settings, from the separate bar or Find Hidden Icon. They stayed out for as long as that window was open. Menus and popovers still keep the icon in the bar.
 - **A lost arrow** (macOS 13–26): the repair is no longer undone by macOS forgetting the repaired place, and if it can't be repaired, the bar stays open instead of opening and closing over and over.
 - **A removed spacer comes back where it was** when you add it again.
