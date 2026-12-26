@@ -25,11 +25,13 @@ extension MenuBarSection {
 
     // Which list an item centred at `x` belongs to. Items left of the
     // always-hidden separator are always hidden, the rest left of the hidden
-    // section's boundary are hidden. No always-hidden separator means no such
-    // section.
-    static func of(centerX x: CGFloat, hiddenBoundaryX: CGFloat, alwaysHiddenBoundaryX: CGFloat?) -> MenuBarSection {
-        if let alwaysHiddenBoundaryX, x < alwaysHiddenBoundaryX { return .alwaysHidden }
-        return x < hiddenBoundaryX ? .hidden : .visible
+    // section's boundary are hidden, or the other way around when the menu bar
+    // runs right to left. No always-hidden separator means no such section.
+    static func of(centerX x: CGFloat, hiddenBoundaryX: CGFloat, alwaysHiddenBoundaryX: CGFloat?,
+                   isLTR: Bool = true) -> MenuBarSection {
+        func isBeyond(_ boundary: CGFloat) -> Bool { isLTR ? x < boundary : x > boundary }
+        if let alwaysHiddenBoundaryX, isBeyond(alwaysHiddenBoundaryX) { return .alwaysHidden }
+        return isBeyond(hiddenBoundaryX) ? .hidden : .visible
     }
 
     // Where a drop into this list, while it is empty, lands: just left of the

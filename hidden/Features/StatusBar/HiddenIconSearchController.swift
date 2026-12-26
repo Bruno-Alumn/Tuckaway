@@ -111,7 +111,7 @@ final class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindo
         panel.contentView?.layoutSubtreeIfNeeded()
         let size = panel.contentView?.fittingSize ?? CGSize(width: Self.width, height: 100)
         let x = min(max(arrowFrame.midX - size.width / 2, screen.frame.minX + 8), screen.frame.maxX - size.width - 8)
-        let top = screen.visibleFrame.maxY - 6
+        let top = screen.menuBarBottom - 6
         panel.setFrame(NSRect(x: x, y: top - size.height, width: size.width, height: size.height), display: true)
     }
 

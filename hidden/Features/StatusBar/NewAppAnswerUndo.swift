@@ -35,3 +35,27 @@ struct NewAppAnswerUndo: Equatable {
         !wasKeptVisible
     }
 }
+
+// New apps waiting to be asked about, in order; the first is the one on screen.
+struct NewAppQuestionQueue: Equatable {
+    private(set) var bundles: [String] = []
+
+    var next: String? { bundles.first }
+
+    mutating func add(_ new: [String]) {
+        for bundle in new where !bundles.contains(bundle) { bundles.append(bundle) }
+    }
+
+    mutating func remove(_ bundle: String) {
+        bundles.removeAll { $0 == bundle }
+    }
+
+    // Helpers can show an icon for a moment and quit. Their question goes with
+    // them; the app stays undecided and is asked about if its icon comes back.
+    // Returns the ones dropped.
+    mutating func dropQuit(isRunning: (String) -> Bool) -> [String] {
+        let quit = bundles.filter { !isRunning($0) }
+        bundles.removeAll(where: quit.contains)
+        return quit
+    }
+}

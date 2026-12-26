@@ -47,10 +47,15 @@ before merging.
   legacy login-item cleanup did succeed on the owner's Mac (`smAppServiceMigrated`
   is set), so it doesn't retry there; left-to-right status-item positions are
   distances from the right edge (Battery 179 left of Control Center 137), as the
-  repair assumes. Still open: Notch Overflow's boundary comes
-  from `auxiliaryTopRightArea`, whose coordinate space is unverified when the
-  notched display isn't the primary one (icons on other displays are left out
-  since #109); the Hidden Bar settings migration may find nothing for users
+  repair assumes. Notch Overflow's boundary now uses only the width of
+  `auxiliaryTopRightArea`, so its coordinate space no longer matters when the
+  notched display isn't the primary one (unit-tested, not tried on that setup).
+  Still open: with several displays, a Menu Bar Items drag can't find the arrow
+  when Accessibility reports the icons on another display than the arrow's
+  window (`MenuBarItemDragger.ownItem` compares x directly), and
+  `MenuBarRescue.isReachable` accepts an arrow pushed onto a neighbouring
+  display; right-to-left, Notch Overflow still uses the area right of the notch;
+  an auto-hidden menu bar without a notch is assumed to be 22 pt; the Hidden Bar settings migration may find nothing for users
   of the sandboxed App Store Hidden Bar (won't fix: its settings are in its
   sandbox container, and reading another app's container makes macOS 14+ ask
   for "data from other apps" on first launch); right-to-left, the repair assumes

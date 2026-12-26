@@ -44,6 +44,8 @@ final class Updater {
         timer = Timer.scheduledTimer(withTimeInterval: 6 * 60 * 60, repeats: true) { [weak self] _ in
             self?.checkIfDue()
         }
+        // Lets macOS run it together with other work instead of waking for it.
+        timer?.tolerance = 30 * 60
     }
 
     private func checkIfDue() {

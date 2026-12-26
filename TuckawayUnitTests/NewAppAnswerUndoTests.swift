@@ -44,4 +44,43 @@ final class NewAppAnswerUndoTests: XCTestCase {
         XCTAssertTrue(undo(kept: false).undoesToKeepVisible)
         XCTAssertFalse(undo(kept: true).undoesToKeepVisible)
     }
+
+}
+
+final class NewAppQuestionQueueTests: XCTestCase {
+    private func queue(_ bundles: String...) -> NewAppQuestionQueue {
+        var queue = NewAppQuestionQueue()
+        queue.add(bundles)
+        return queue
+    }
+
+    // The engine reports undecided apps after every read.
+    func testAnAppIsAskedAboutOnceInOrder() {
+        var queue = queue("a", "b")
+        queue.add(["b", "a", "c", "c"])
+        XCTAssertEqual(queue.bundles, ["a", "b", "c"])
+        XCTAssertEqual(queue.next, "a")
+    }
+
+    func testAnAppQuittingTakesItsQuestionAlong() {
+        var queue = queue("a", "b", "c")
+        XCTAssertEqual(queue.dropQuit { $0 == "b" }, ["a", "c"])
+        XCTAssertEqual(queue.next, "b")
+        XCTAssertEqual(queue.dropQuit { _ in true }, [])
+        XCTAssertEqual(queue.dropQuit { _ in false }, ["b"])
+        XCTAssertNil(queue.next)
+    }
+
+    func testAnAppThatComesBackIsAskedAboutAgain() {
+        var queue = queue("a")
+        _ = queue.dropQuit { _ in false }
+        queue.add(["a"])
+        XCTAssertEqual(queue.next, "a")
+    }
+
+    func testAnAnswerMovesToTheNextApp() {
+        var queue = queue("a", "b")
+        queue.remove("a")
+        XCTAssertEqual(queue.next, "b")
+    }
 }
