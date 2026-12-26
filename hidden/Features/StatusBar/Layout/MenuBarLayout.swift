@@ -705,10 +705,12 @@ final class UserDefaultsMenuBarProfilesStore {
         }
     }
 
-    // Follows the "before" links down from the active profile.
+    // Follows the "before" links down from the active profile. A pick made during
+    // a switch left that switch's link behind; if another trigger then wanted the
+    // same profile, the links don't say which is current, and the first is taken.
     private func readSwitchesFromUpTo202(into profiles: inout MenuBarProfiles) {
         var before = Self.beforeKeys.compactMapValues(defaults.string(forKey:))
-        profiles.switched[.display] = before[.display] != nil ? profiles.displayProfile : nil
+        if before[.display] != nil { profiles.switched[.display] = profiles.displayProfile }
         let active = profiles.chosen
         while let name = profiles.chosen,
               let trigger = MenuBarProfiles.Trigger.allCases.first(where: { before[$0] != nil && profiles.switched[$0] == name }),

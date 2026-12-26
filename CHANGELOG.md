@@ -18,6 +18,7 @@
 - **Starting Tuckaway behind a full-screen app** (macOS 27): the icons couldn't be hidden then, and stayed visible after leaving full screen. Entering or leaving full screen also no longer counts as every icon changing for "Show hidden icons briefly when they change".
 - **A resolution change no longer reopens the bar** with "expand when an external display is connected" on; only connecting a display does.
 - **Overlapping profile triggers**: a profile whose display was unplugged, or whose schedule ended, could come back when another trigger ended. A profile you pick while docked now also stays if the display's own profile was already in use.
+- **The Always Hidden separator no longer widens where hiding doesn't work** (App Store version on macOS 27): with separators hidden, it could push other icons around without hiding any.
 - **Importing settings** no longer keeps a scheduled, app or place profile from switching, and exporting saves the profile you picked. A nonsense auto-collapse delay in a file is ignored.
 - **Recording a shortcut Tuckaway already uses** is refused with a beep instead of doing what the shortcut does.
 - **Updating with two people logged in**: another user's running copy could be taken for the relaunched one.

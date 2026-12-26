@@ -2323,6 +2323,24 @@ final class OverlappingProfileTriggerTests: XCTestCase {
         XCTAssertEqual(store.profiles, p)
     }
 
+    // 2.0 kept the link of a switch the user had overridden.
+    func testReadsAChoiceMadeDuringASwitchByEarlierVersions() {
+        let suite = TestDefaults("EarlierOverriddenSwitch")
+        defer { suite.remove() }
+        let defaults = suite.defaults
+        let store = UserDefaultsMenuBarProfilesStore(defaults: defaults)
+        store.profiles = profiles(active: "Home")
+        UserDefaultsMenuBarProfilesStore.switchKeys.forEach(defaults.removeObject)
+        defaults.set("Night", forKey: "activeMenuBarProfile")
+        defaults.set("Home", forKey: "menuBarProfileBeforeDisplay")
+
+        var p = store.profiles
+        p.displaysChanged(external: true)
+        XCTAssertEqual(p.active, "Night")
+        p.displaysChanged(external: false)
+        XCTAssertEqual(p.active, "Night")
+    }
+
     // 2.0 saved no link for a trigger that wanted the profile already in use.
     func testReadsASharedProfileSavedByEarlierVersions() {
         let suite = TestDefaults("EarlierSharedProfile")
@@ -2357,6 +2375,9 @@ final class OverlappingProfileTriggerTests: XCTestCase {
         suite.defaults.set("Night", forKey: "activeMenuBarProfile")
         XCTAssertEqual(store.profiles.active, "Night")
         XCTAssertEqual(store.profiles.chosen, "Night")
+        p = store.profiles
+        p.displaysChanged(external: true)
+        XCTAssertEqual(p.active, "Night", "still docked, so the choice stays")
 
         suite.defaults.set("Desk", forKey: "activeMenuBarProfile")
         suite.defaults.set("Night", forKey: "menuBarProfileBeforeDisplay")

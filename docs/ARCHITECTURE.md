@@ -112,7 +112,9 @@ frontmost app's menus.
   so a change in one place reaches all of them. A change while a collapse is in
   flight is re-applied when it lands. Profiles can follow a display connection
   (`MenuBarProfiles.displaysChanged`, using `CGDisplayIsBuiltin`, so a closed
-  MacBook at a desk counts).
+  MacBook at a desk counts), a schedule, an app or a place. `chosen` is the user's
+  pick and `switches` the triggers in effect over it, oldest first; the last one
+  decides, and each ends on its own. Picking a profile clears them.
 - **Find Hidden Icon.** `HiddenIconSearchController` lists `hiddenItems` by name in
   a key-capable non-activating panel; opening one reuses the separate bar's
   peek-and-click (`clickNativeHiddenItem`). Filtering is `HiddenIconSearch`.
