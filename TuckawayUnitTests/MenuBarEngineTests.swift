@@ -53,7 +53,13 @@ final class FakeInventory: MenuBarInventoryProviding {
     var holdsSnapshots = false
     private var heldSnapshots: [([MenuBarInventoryItem]) -> Void] = []
     func answerHeldSnapshots() {
-        let held = heldSnapshots
+        answer(heldSnapshots)
+    }
+    // Each runs on its own, so a later one can overtake a slow one.
+    func answerHeldSnapshotsNewestFirst() {
+        answer(heldSnapshots.reversed())
+    }
+    private func answer(_ held: [([MenuBarInventoryItem]) -> Void]) {
         heldSnapshots = []
         held.forEach { $0(items) }
     }
@@ -1297,6 +1303,15 @@ final class NativeVisibilityEngineNewAppTests: XCTestCase {
         var saved: [String]?
         makeEngine().readVisibleApps { saved = $0 }
         XCTAssertEqual(saved, ["com.visible"])
+
+        // Chosen before, in imported settings.
+        let engine = makeEngine()
+        engine.setProfile(["com.new"])
+        engine.readVisibleApps { saved = $0 }
+        XCTAssertEqual(saved, ["com.new"])
+        store.tracker.kept = ["com.new"]
+        makeEngine().readVisibleApps { saved = $0 }
+        XCTAssertEqual(saved, ["com.new", "com.visible"])
     }
 
     // One Tuckaway knows has a place already.
@@ -2141,7 +2156,6 @@ final class SavingProfilesTests: XCTestCase {
         XCTAssertEqual(answers, [nil])
     }
 
-    // Reading again then dropped the hide that was waiting for the first read.
     // Superseded, the read says nothing about where the icons are.
     func testSavingDuringAReadThatIsDroppedSaysSo() {
         engine.collapse { _ in }
@@ -2156,6 +2170,29 @@ final class SavingProfilesTests: XCTestCase {
         XCTAssertEqual(answers, [nil])
     }
 
+    // The hide's read was given up on, so there's nothing to wait for.
+    func testSavingAfterOpeningTheBarMidHideReadsItAgain() {
+        inventory.holdsSnapshots = true
+        engine.collapse { _ in }
+        engine.expand()
+        var answers: [[String]?] = []
+        engine.readVisibleApps { answers.append($0) }
+        inventory.answerHeldSnapshots()
+        XCTAssertEqual(answers, [["com.visible"]])
+    }
+
+    func testSavingAnUnresolvableBarSaysSo() {
+        var answers: [[String]?] = []
+        engine.readVisibleApps { answers.append($0) }
+        inventory.items = [item("com.hidden", x: 5000), item("com.visible", x: 1400)]
+        inventory.holdsSnapshots = true
+        engine.readVisibleApps { answers.append($0) }
+        engine.readVisibleApps { answers.append($0) }
+        inventory.answerHeldSnapshots()
+        XCTAssertEqual(answers, [["com.visible"], nil, nil], "not where the icons were before")
+    }
+
+    // Reading again then dropped the hide that was waiting for the first read.
     func testSavingRightAfterACallStillHidesTheIcons() {
         engine.collapse { _ in }
         visibility.succeed(visibility.requests.count - 1)
@@ -2870,8 +2907,33 @@ final class HiddenSeparatorsRereadTests: XCTestCase {
         var saved: [String]?
         engine.readVisibleApps { saved = $0 }
         XCTAssertEqual(saved, ["com.visible"])
+        XCTAssertEqual(engine.hiddenItems, [item("com.hidden", x: 1100)], "still there to find and click")
         engine.collapse { _ in }
         XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.visible"])
+        XCTAssertEqual(engine.hiddenItems, [item("com.hidden", x: 1100)])
+    }
+
+    // Right of the arrow it needs no question, and the profile decides.
+    func testANewAppThatAnswersOnTheVisibleSideFollowsTheProfile() {
+        store.tracker = NewMenuBarAppTracker(known: ["com.always", "com.hidden", "com.visible"])
+        inventory.items = [item("com.visible", x: 1400), unreadable("com.new")]
+        engine.setProfile(["com.visible"])
+        engine.invalidateLayout()
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        visibility.succeed(visibility.requests.count - 1)
+        XCTAssertTrue(engine.keptVisibleApps.contains("com.new"), "so Menu Bar Items can hide it")
+        inventory.items = [item("com.visible", x: 1400), item("com.new", x: 1450)]
+        engine.collapse { _ in }
+        XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.visible"])
+    }
+
+    func testASaveOvertakenByTheReadThatReplacedItIsAnswered() {
+        inventory.holdsSnapshots = true
+        var answers: [[String]?] = []
+        engine.readVisibleApps { answers.append($0) }
+        engine.collapse { _ in }
+        inventory.answerHeldSnapshotsNewestFirst()
+        XCTAssertEqual(answers, [["com.visible"]])
     }
 
     // The hide then took the places from before the icons were moved.
