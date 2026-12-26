@@ -382,9 +382,10 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
             let apps = self?.effectiveLayout(includingShownForNow: false)?.bundles(in: [.visible])
             completion(apps?.isEmpty == false ? apps : nil)
         }
-        // A fresh read would supersede an activation or clock press in flight.
-        guard assertion == nil, activationsInFlight == 0, !isPressingClock else { return finish() }
-        withLayout(superseded: { completion(nil) }) { _ in finish() }
+        // A fresh read would supersede an activation or clock press in flight, and
+        // a hidden bar can't be read.
+        guard assertion == nil || state == .expanded, activationsInFlight == 0, !isPressingClock else { return finish() }
+        withLayout(refreshingShownApps: true, superseded: { completion(nil) }) { _ in finish() }
     }
 
     func setProfile(_ apps: Set<String>?) {
@@ -498,7 +499,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
             guard refreshingShownApps, layout != nil, generation == assertionGeneration else {
                 return body(effectiveLayout)
             }
-            return refreshShownApps(body)
+            return refreshShownApps(superseded: superseded, body)
         }
         guard let arrow = items?.toggleItem,
               let boundary = itemFrame(arrow) else { return body(nil) }
@@ -560,7 +561,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     // their cached section. Apps launched meanwhile are hidden by that
     // restriction and still wait for an unrestricted read. If the read can't be
     // resolved, the cached layout stands, as before.
-    private func refreshShownApps(_ body: @escaping (MenuBarLayout?) -> Void) {
+    private func refreshShownApps(superseded: @escaping () -> Void, _ body: @escaping (MenuBarLayout?) -> Void) {
         guard let arrow = items?.toggleItem, let boundary = itemFrame(arrow) else { return body(effectiveLayout) }
         let shown = Set(assertionBundles)
         let alwaysHiddenFrame = alwaysHiddenEnabled ? items?.alwaysHiddenItem.flatMap(itemFrame) : nil
@@ -568,9 +569,15 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
         generation += 1
         let generation = self.generation
         inventory.snapshot(of: shown) { [weak self] items in
-            guard let self = self, generation == self.generation else { return }
+            guard let self = self else { return }
+            guard generation == self.generation else { return superseded() }
+            // Reading changed nothing: the held restriction is still the latest.
+            self.assertionGeneration = generation
             let live = items.filter { item in item.bundleIdentifier.map(shown.contains) ?? false }
-            if let fresh = MenuBarLayoutResolver.resolve(inventory: live,
+            // In a full-screen Space no app has an icon, which says nothing about
+            // where they are.
+            if live.contains(where: \.hasIcon),
+               let fresh = MenuBarLayoutResolver.resolve(inventory: live,
                                                          separatorFrame: boundary,
                                                          alwaysHiddenSeparatorFrame: alwaysHiddenFrame,
                                                          displays: self.displays(),
@@ -581,6 +588,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
                     layout.sections[bundle] = section
                 }
                 self.layout = layout
+                self.lastShownLayout = layout
                 self.inventoryItems = self.inventoryItems.filter { item in
                     !(item.bundleIdentifier.map(shown.contains) ?? false)
                 } + live

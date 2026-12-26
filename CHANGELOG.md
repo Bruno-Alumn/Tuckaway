@@ -79,6 +79,7 @@
 - **"Install and Relaunch" could do nothing** if you had chosen Check for Updates again while the message was open.
 - **Find Hidden Icon** finds names typed in full-width letters, as Japanese and Chinese input methods can.
 - **Hiding the bar behind a full-screen app** (macOS 27) could empty Find Hidden Icon, the hidden-icon count and the separate bar, or leave another profile's icons in them.
+- **Save Current Layout and Use Current Layout** with separators hidden (macOS 27) could save where icons were before you moved them.
 
 ### Added
 - **Move icons without dragging**: right-click an icon in Menu Bar Items and pick a list, or Move Up and Move Down to reorder it. It works from the keyboard and as VoiceOver actions too.

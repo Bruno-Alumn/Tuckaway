@@ -60,7 +60,11 @@ final class FakeInventory: MenuBarInventoryProviding {
     var partialSnapshots = 0
     func snapshot(of bundles: Set<String>, completion: @escaping ([MenuBarInventoryItem]) -> Void) {
         partialSnapshots += 1
-        completion(items.filter { $0.bundleIdentifier.map(bundles.contains) ?? false })
+        let wanted = { (items: [MenuBarInventoryItem]) in
+            completion(items.filter { $0.bundleIdentifier.map(bundles.contains) ?? false })
+        }
+        if holdsSnapshots { return heldSnapshots.append(wanted) }
+        wanted(items)
     }
 }
 
@@ -2624,6 +2628,7 @@ final class HiddenSeparatorsRereadTests: XCTestCase {
     private var inventory: FakeInventory!
     private var visibility: FakeVisibility!
     private var engine: NativeVisibilityEngine!
+    private var clock: FakeClock!
 
     override func setUp() {
         super.setUp()
@@ -2631,9 +2636,10 @@ final class HiddenSeparatorsRereadTests: XCTestCase {
         inventory = FakeInventory()
         inventory.items = [item("com.always", x: 900), item("com.hidden", x: 1100), item("com.visible", x: 1400)]
         visibility = FakeVisibility()
+        clock = FakeClock()
         let items = self.items!
         engine = NativeVisibilityEngine(items: items, inventory: inventory, visibility: visibility,
-                                        captureActivity: FakeCaptureActivity(), clock: FakeClock(),
+                                        captureActivity: FakeCaptureActivity(), clock: clock,
                                         ownBundleIdentifier: "com.brunoalumn.tuckaway",
                                         itemFrame: { $0 === items.toggleItem ? separator : alwaysHiddenSeparator },
                                         displays: { [mainDisplay] },
@@ -2649,6 +2655,54 @@ final class HiddenSeparatorsRereadTests: XCTestCase {
         engine.collapse { _ in }
         XCTAssertEqual(inventory.partialSnapshots, 1)
         XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.hidden", "com.visible"])
+    }
+
+    // No app reports an icon then, which emptied Find Hidden Icon and the count
+    // until the bar was opened and hidden again.
+    func testHidingBehindAFullScreenAppKeepsTheHiddenIcons() {
+        XCTAssertEqual(engine.hiddenItems.compactMap(\.bundleIdentifier), ["com.hidden"])
+        for icons in [[], [MenuBarInventoryItem(bundleIdentifier: "com.visible", frame: .zero, isUnreadable: true)]] {
+            inventory.items = icons
+            engine.collapse { _ in }
+            visibility.succeed(visibility.requests.count - 1)
+            XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.visible"])
+            XCTAssertEqual(engine.hiddenItems.compactMap(\.bundleIdentifier), ["com.hidden"])
+            engine.expand()
+            visibility.succeed(visibility.requests.count - 1)
+        }
+    }
+
+    // The last known places stand in while a full-screen app covers the bar.
+    func testAnIconMovedInTheOpenBarStaysMoved() {
+        inventory.items = [item("com.always", x: 900), item("com.hidden", x: 1350), item("com.visible", x: 1400)]
+        engine.collapse { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+        engine.invalidateLayout()
+        inventory.lastSnapshotMissedMenuBar = true
+        engine.collapse { _ in }
+        XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.hidden", "com.visible"])
+    }
+
+    func testSavingALayoutReadsTheOpenBar() {
+        inventory.items = [item("com.always", x: 900), item("com.hidden", x: 1350), item("com.visible", x: 1400)]
+        let requests = visibility.requests.count
+        var saved: [String]?
+        engine.readVisibleApps { saved = $0 }
+        XCTAssertEqual(saved, ["com.hidden", "com.visible"])
+        XCTAssertEqual(visibility.requests.count, requests, "reading changes nothing in the bar")
+
+        // Nor does it end what the held restriction does.
+        clock.onClick?(.zero)
+        XCTAssertEqual(clock.presses.count, 1)
+    }
+
+    func testSavingAnswersWhenTheOpenBarChangesDuringTheRead() {
+        inventory.holdsSnapshots = true
+        var answers: [[String]?] = []
+        engine.readVisibleApps { answers.append($0) }
+        engine.invalidateLayout()
+        inventory.answerHeldSnapshots()
+        XCTAssertEqual(answers, [nil])
     }
 
     func testAlwaysHiddenAppsKeepTheirSection() {
