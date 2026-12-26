@@ -550,7 +550,8 @@ struct MenuBarProfiles: Equatable {
     mutating func setPlace(_ place: ProfilePlace?, for name: String, now: Conditions) {
         guard profiles[name] != nil else { return }
         places[name] = place
-        if switched[.place] == name { settle(.place, now: now) }
+        // A changed place is where the Mac is now, which `now` may not know yet.
+        if place == nil, switched[.place] == name { settle(.place, now: now) }
     }
 
     mutating func setAppTrigger(_ bundle: String?, for name: String, now: Conditions) {

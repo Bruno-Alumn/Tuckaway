@@ -2212,6 +2212,16 @@ final class DeletedProfileTests: XCTestCase {
         p.setAppTrigger("y", for: "Mine", now: now)
         p.appsChanged(running: ["x"])
         XCTAssertNil(p.active, "the arrow is a choice too")
+
+        // Moved to where the Mac is, before that location was reported.
+        let home = MenuBarProfiles.Location(latitude: 52, longitude: 4), away = MenuBarProfiles.Location(latitude: 40, longitude: 4)
+        p = MenuBarProfiles(profiles: ["Home": [], "Mine": []], places: ["Home": ProfilePlace(latitude: 52, longitude: 4, radius: 200)])
+        p.locationChanged(latitude: home.latitude, longitude: home.longitude)
+        p.active = "Mine"
+        p.setPlace(ProfilePlace(latitude: away.latitude, longitude: away.longitude, radius: 200), for: "Home",
+                   now: MenuBarProfiles.Conditions(location: home))
+        p.locationChanged(latitude: away.latitude, longitude: away.longitude)
+        XCTAssertEqual(p.active, "Mine")
     }
 
     func testDeletingAPlaceWithoutALocationEndsItsSwitch() {

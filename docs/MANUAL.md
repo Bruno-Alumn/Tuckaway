@@ -193,7 +193,7 @@ the menu bar and clicking into a window. Each finding says what to do, and where
 (**Get Direct Download**, **Open Settings…**, **Repair**, **Menu Bar Items…**)
 there is a button for it.
 
-If Accessibility (**Device Control and Data Access** on macOS 27) is missing on macOS 27, a banner at the top of General
+If **Device Control and Data Access** is missing on macOS 27, a banner at the top of General
 explains why nothing hides and links to System Settings.
 
 ### Menu Bar Items
