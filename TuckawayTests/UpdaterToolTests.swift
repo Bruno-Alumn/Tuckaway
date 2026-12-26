@@ -126,12 +126,19 @@ final class UpdaterRelaunchScriptTests: XCTestCase {
     // app running from the given call on.
     private func run(runningFromCall: Int) throws -> (opens: Int, workFolderLeft: Bool) {
         let count = folder.appendingPathComponent("count")
+        return try run(app: "/Applications/Example.app",
+                       pgrep: "[ \"$(/usr/bin/wc -l < \"\(count.path)\")\" -ge \(runningFromCall) ]")
+    }
+
+    private func run(app: String, pgrep script: String) throws -> (opens: Int, workFolderLeft: Bool) {
+        try? FileManager.default.removeItem(at: folder.appendingPathComponent("count"))
+        let count = folder.appendingPathComponent("count")
         let open = folder.appendingPathComponent("open")
         let pgrep = folder.appendingPathComponent("pgrep")
         let work = folder.appendingPathComponent("work")
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
         try "#!/bin/sh\necho x >> \"\(count.path)\"\n".write(to: open, atomically: true, encoding: .utf8)
-        try "#!/bin/sh\n[ \"$(/usr/bin/wc -l < \"\(count.path)\")\" -ge \(runningFromCall) ]\n".write(to: pgrep, atomically: true, encoding: .utf8)
+        try "#!/bin/sh\n\(script)\n".write(to: pgrep, atomically: true, encoding: .utf8)
         for tool in [open, pgrep] {
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tool.path)
         }
@@ -139,7 +146,7 @@ final class UpdaterRelaunchScriptTests: XCTestCase {
         let shell = Process()
         shell.executableURL = URL(fileURLWithPath: "/bin/sh")
         // The "old process" is one that has already exited.
-        shell.arguments = ["-c", Updater.relaunchScript, "test", "999999", "/Applications/Example.app",
+        shell.arguments = ["-c", Updater.relaunchScript, "test", "999999", app,
                            work.path, open.path, pgrep.path, "0", "0"]
         try shell.run()
         shell.waitUntilExit()
@@ -155,6 +162,23 @@ final class UpdaterRelaunchScriptTests: XCTestCase {
 
     func testOpensOnceWhenTheFirstTryWorks() throws {
         XCTAssertEqual(try run(runningFromCall: 1).opens, 1)
+    }
+
+    // pgrep takes a regular expression, and never found the app in one of these.
+    func testFindsTheAppInAFolderWithSpecialCharacters() throws {
+        for path in ["/Applications/Tuckaway (1).app", "/Apps [old]/C++/Tuckaway.app", #"/a.b*c?d^e$f{2}|g\h/Tuckaway.app"#] {
+            XCTAssertEqual(try run(app: path).opens, 1, path)
+        }
+        XCTAssertEqual(try run(app: "/Applications/Tuckaway.app", running: "/Applications/Tuckaway2app").opens, 10,
+                       "a dot is only a dot")
+    }
+
+    // `app` as the script gets it, with `running` in the list of processes.
+    private func run(app: String, running: String? = nil) throws -> (opens: Int, workFolderLeft: Bool) {
+        let processes = folder.appendingPathComponent("processes")
+        try "\(running ?? app)/Contents/MacOS/Tuckaway\n".write(to: processes, atomically: true, encoding: .utf8)
+        // Its pattern is pgrep's last argument, of the same kind as grep -E's.
+        return try run(app: app, pgrep: "for pattern; do :; done\n/usr/bin/grep -qE -- \"$pattern\" \"\(processes.path)\"")
     }
 
     func testGivesUpAfterTenTriesAndStillCleansUp() throws {

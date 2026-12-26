@@ -85,6 +85,7 @@
 - **A new app with a profile and the Always Hidden section on** (macOS 27) shows while Tuckaway asks about it, and Keep Visible keeps it. It stayed hidden.
 - **The notice about a lost arrow** goes away once the arrow is back.
 - **Check Your Setup**: Open Settings… for Screen Recording opens the settings. It did nothing after the first time.
+- **Updating or importing settings** with Tuckaway in a folder or under a name with brackets or a plus sign no longer opens it ten times.
 
 ### Added
 - **Move icons without dragging**: right-click an icon in Menu Bar Items and pick a list, or Move Up and Move Down to reorder it. It works from the keyboard and as VoiceOver actions too.

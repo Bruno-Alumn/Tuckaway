@@ -258,17 +258,18 @@ final class Updater {
     // new process ever started. So it tries again until the app is running,
     // which also covers a new copy that quits because it still saw the old
     // one in the list of running apps. Another user's copy doesn't count.
-    static let relaunchScript = """
+    static let relaunchScript = #"""
         while /bin/kill -0 "$1" 2>/dev/null; do /bin/sleep 0.2; done
+        pattern=$(printf '%s' "$2" | /usr/bin/sed 's/[][\.*^$(){}?+|]/\\&/g')
         attempt=0
         while [ "$attempt" -lt 10 ]; do
             attempt=$((attempt + 1))
             /bin/sleep "$6"
             "$4" "$2" && /bin/sleep "$7"
-            "$5" -U "$(/usr/bin/id -u)" -qf "$2/Contents/MacOS/" && break
+            "$5" -U "$(/usr/bin/id -u)" -qf "$pattern/Contents/MacOS/" && break
         done
         /bin/rm -rf "$3"
-        """
+        """#
 
     private static let workDirectoryPrefix = "TuckawayUpdate-"
 
