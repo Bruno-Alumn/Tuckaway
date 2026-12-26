@@ -59,6 +59,7 @@ private struct AboutSettingsView: View {
             }
             .labelStyle(.titleOnly)
             .padding(.top, 14)
+            #if HIDDENBAR_NATIVE_VISIBILITY
             if Updater.isSupported {
                 Button("Check for Updates…".localized) {
                     Updater.shared.checkForUpdates()
@@ -66,6 +67,7 @@ private struct AboutSettingsView: View {
                 .controlSize(.small)
                 .padding(.top, 12)
             }
+            #endif
             HStack(spacing: 8) {
                 Button("Export Settings…".localized) { SettingsBackupFlow.export() }
                 Button("Import Settings…".localized) { SettingsBackupFlow.importSettings() }
@@ -141,6 +143,7 @@ private enum SettingsBackupFlow {
     }
 
     private static func relaunch() {
+        #if HIDDENBAR_NATIVE_VISIBILITY
         let shell = Process()
         shell.executableURL = URL(fileURLWithPath: "/bin/sh")
         let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("TuckawayImport-\(UUID().uuidString)")
@@ -149,9 +152,17 @@ private enum SettingsBackupFlow {
                            String(ProcessInfo.processInfo.processIdentifier), Bundle.main.bundleURL.path,
                            scratch.path, Updater.Tool.open, Updater.Tool.pgrep, "0.5", "1.5"]
         guard (try? shell.run()) != nil else {
-            return alert("Settings imported".localized, "Quit and reopen Tuckaway to apply them.".localized)
+            return explainRelaunch()
         }
         NSApp.terminate(nil)
+        #else
+        guard let delegate = NSApp.delegate as? AppDelegate else { return explainRelaunch() }
+        delegate.relaunch(onFailure: explainRelaunch)
+        #endif
+    }
+
+    private static func explainRelaunch() {
+        alert("Settings imported".localized, "Quit and reopen Tuckaway to apply them.".localized)
     }
 
     private static func alert(_ title: String, _ message: String) {

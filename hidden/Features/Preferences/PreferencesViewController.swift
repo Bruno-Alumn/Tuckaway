@@ -914,6 +914,7 @@ struct GeneralSettingsView: View {
                 settingsToggle("Show preferences on launch", isOn: model.showPreferencesOnLaunch)
             }
 
+            #if HIDDENBAR_NATIVE_VISIBILITY
             if Updater.isSupported {
                 Section(Self.label("Updates")) {
                     settingsToggle("Check for updates automatically", isOn: model.automaticallyChecksForUpdates)
@@ -925,6 +926,7 @@ struct GeneralSettingsView: View {
                     }
                 }
             }
+            #endif
         }
         .formStyle(.grouped)
     }

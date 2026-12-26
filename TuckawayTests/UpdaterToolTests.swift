@@ -3,6 +3,7 @@
 //  TuckawayTests
 //
 
+#if HIDDENBAR_NATIVE_VISIBILITY
 import XCTest
 @testable import Tuckaway
 
@@ -130,3 +131,4 @@ final class UpdaterSignatureTests: XCTestCase {
         XCTAssertTrue(Updater.isSignedLikeThisApp(release, runningApp: try adHocApp("Running")))
     }
 }
+#endif

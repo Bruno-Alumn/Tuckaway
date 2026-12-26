@@ -17,7 +17,15 @@ The same target builds two ways, chosen by configuration:
 | Hiding on macOS 27 | `NativeVisibilityEngine` | none; shows a one-time notice |
 | Hiding on macOS 13–26 | `LegacyLengthEngine` | `LegacyLengthEngine` |
 | Menu Bar Items manager, macOS 27 sections | Yes (Accessibility works outside the sandbox) | No |
-| Updater | Yes | Hidden |
+| Updater | Yes | Not compiled in |
+
+The flag also keeps everything only the direct build may contain out of the App
+Store binary: the updater, `NativeVisibilityEngine` with its bridge, shim, clock
+and capture monitor, and the private preference calls of `MenuBarLayoutStore`
+(which then reports itself unsupported). App Review scans for private names even
+in code that never runs. `scripts/check-app-store-binary.sh` fails if any of them
+is back, and CI runs it. The unit-test target defines the flag in every
+configuration, because it compiles those sources itself.
 
 The **Tuckaway** scheme runs and archives the direct configurations; the
 **Tuckaway App Store** scheme uses the sandboxed ones. Releases on GitHub must
@@ -85,8 +93,8 @@ frontmost app's menus.
   can be ⌘-dragged.
 - **`HBNativeVisibilityShim` (Objective-C)** is the only code that touches the
   private `MenuBarClientCore` framework. It is Objective-C so exceptions from a
-  changed private API can be caught instead of crashing. Without the compile
-  flag it reports the API as unavailable. `NativeVisibilityBridge` wraps the
+  changed private API can be caught instead of crashing. It is empty
+  without the compile flag. `NativeVisibilityBridge` wraps the
   held restriction: hiding lasts until it is invalidated or the process exits,
   when macOS restores the bar by itself.
 - **`AccessibilityMenuBarInventory`** lists other apps' status items through
@@ -278,7 +286,9 @@ flowchart TD
 
 ## Updates
 
-`Updater` runs only when the app isn't sandboxed (the direct build).
+`Updater` is only in the direct build. Its alerts, like every alert that isn't a
+direct answer to a click, go through `RunLoop.afterMainQueue`: `runModal` inside
+a main-queue block stops the main queue until the alert is closed.
 
 1. **Check:** a `GET` to
    `api.github.com/repos/Bruno-Alumn/Tuckaway/releases/latest`. It runs about
@@ -348,7 +358,9 @@ nothing at launch when it only hosts unit tests.
 
 - **App Store build:** sandboxed, hardened runtime, no network entitlement, no IPC
   surface. It reads and writes only settings files the user picks. Import
-  relaunches through the updater's `/bin/sh` script, its only subprocess.
+  relaunches by asking macOS for a second copy and quitting, letting go of the
+  instance lock in between; it runs no subprocess. It contains no private API
+  names (see [Two builds](#two-builds)).
 - **Direct build:** unsandboxed, because native hiding and the Accessibility
   inventory don't work in the sandbox.
   - It loads one private framework, `MenuBarClientCore`, only through the

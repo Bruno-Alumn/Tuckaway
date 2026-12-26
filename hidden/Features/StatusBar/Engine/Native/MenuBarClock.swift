@@ -23,6 +23,7 @@ protocol MenuBarClockProviding: AnyObject {
     func press(at location: CGPoint, completion: @escaping () -> Void)
 }
 
+#if HIDDENBAR_NATIVE_VISIBILITY
 // Finds the clock through public Accessibility API: MenuBarAgent's menu extra
 // `com.apple.menuextra.clock`, which has an AXPress action. Locations are global
 // display coordinates with a top-left origin, as CGEvent and Accessibility use.
@@ -157,3 +158,4 @@ final class SystemMenuBarClock: MenuBarClockProviding {
         return value(of: element, kAXChildrenAttribute) as? [AXUIElement] ?? []
     }
 }
+#endif

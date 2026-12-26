@@ -240,10 +240,10 @@ class StatusBarController: MenuBarItemProvider {
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(handleSpaceChange), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(handleApplicationActivated), name: NSWorkspace.didActivateApplicationNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(updateAutoHide), name: .prefsChanged, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(updateActivityReveal), name: NativeVisibilityEngine.stateDidChange, object: menuBarEngine)
-        NotificationCenter.default.addObserver(self, selector: #selector(fitSpacersToState), name: NativeVisibilityEngine.stateDidChange, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(updateHiddenCount), name: NativeVisibilityEngine.stateDidChange, object: nil)
-        NotificationCenter.default.addObserver(self, selector: #selector(updateHiddenCount), name: NativeVisibilityEngine.hiddenItemsDidChange, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(updateActivityReveal), name: .menuBarEngineStateDidChange, object: menuBarEngine)
+        NotificationCenter.default.addObserver(self, selector: #selector(fitSpacersToState), name: .menuBarEngineStateDidChange, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(updateHiddenCount), name: .menuBarEngineStateDidChange, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(updateHiddenCount), name: .menuBarEngineHiddenItemsDidChange, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(handleLockOrSleep), name: NSWorkspace.screensDidSleepNotification, object: nil)
         DistributedNotificationCenter.default().addObserver(self, selector: #selector(handleLockOrSleep), name: NSNotification.Name("com.apple.screenIsLocked"), object: nil)
         recordVersions(of: NSWorkspace.shared.runningApplications)
@@ -1066,12 +1066,14 @@ class StatusBarController: MenuBarItemProvider {
         menu.addItem(NSMenuItem.separator())
         menu.addItem(menuItem("Manage Menu Bar Items…".localized, action: #selector(openMenuBarItemManager)))
 
+        #if HIDDENBAR_NATIVE_VISIBILITY
         if Updater.isSupported {
             // Not this controller's action: the updater's.
             let updateItem = NSMenuItem(title: "Check for Updates…".localized, action: #selector(Updater.checkForUpdates), keyEquivalent: "")
             updateItem.target = Updater.shared
             menu.addItem(updateItem)
         }
+        #endif
 
         menu.addItem(menuItem("Settings…".localized, action: #selector(openPreferenceViewControllerIfNeeded), key: ","))
         menu.addItem(NSMenuItem.separator())
@@ -2557,8 +2559,12 @@ extension StatusBarController {
     // Nil before the engine's first full read: no layout yet says nothing
     // about where the icons are.
     var layoutIsReadableForSetupCheck: Bool? {
+        #if HIDDENBAR_NATIVE_VISIBILITY
         guard let engine = menuBarEngine as? NativeVisibilityEngine else { return nil }
         return engine.layout != nil
+        #else
+        return nil
+        #endif
     }
 
     var isArrowOnScreenForSetupCheck: Bool {

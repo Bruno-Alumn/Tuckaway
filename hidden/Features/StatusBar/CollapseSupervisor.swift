@@ -52,7 +52,7 @@ final class CollapseSupervisor {
         self.engine = engine
         self.after = after
         NotificationCenter.default.addObserver(self, selector: #selector(engineStateChanged),
-                                               name: NativeVisibilityEngine.stateDidChange, object: engine)
+                                               name: .menuBarEngineStateDidChange, object: engine)
     }
 
     deinit {

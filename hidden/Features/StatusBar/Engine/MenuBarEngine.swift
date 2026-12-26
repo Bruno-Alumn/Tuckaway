@@ -102,6 +102,14 @@ protocol ActivityRevealing: AnyObject {
     func setRevealedApps(_ bundles: Set<String>)
 }
 
+// Posted by engines whose changes the controller doesn't make itself (macOS 27).
+extension Notification.Name {
+    // The bar collapsed or expanded.
+    static let menuBarEngineStateDidChange = Notification.Name("NativeVisibilityEngineStateDidChange")
+    // The number of hidden icons changed.
+    static let menuBarEngineHiddenItemsDidChange = Notification.Name("NativeVisibilityEngineHiddenItemsDidChange")
+}
+
 enum MenuBarEngineState {
     case expanded
     case calibrating

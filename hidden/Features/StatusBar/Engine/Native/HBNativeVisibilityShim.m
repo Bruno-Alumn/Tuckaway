@@ -7,6 +7,9 @@
 
 #import "HBNativeVisibilityShim.h"
 
+// The App Store build has none of this.
+#if HIDDENBAR_NATIVE_VISIBILITY
+
 static NSString *const HBNativeVisibilityErrorDomain = @"HBNativeVisibility";
 
 static NSError *HBNativeVisibilityError(NSString *reason) {
@@ -14,8 +17,6 @@ static NSError *HBNativeVisibilityError(NSString *reason) {
                                code:1
                            userInfo:@{NSLocalizedDescriptionKey: reason}];
 }
-
-#if HIDDENBAR_NATIVE_VISIBILITY
 
 #import <dlfcn.h>
 #import <objc/message.h>
@@ -92,23 +93,6 @@ void HBNativeVisibilityInvalidate(id assertion) {
     } @catch (NSException *exception) {
         NSLog(@"NativeVisibility: invalidate raised %@: %@", exception.name, exception.reason);
     }
-}
-
-#else
-
-BOOL HBNativeVisibilityIsAvailable(void) {
-    return NO;
-}
-
-void HBNativeVisibilityActivate(NSArray<NSNumber *> *allowedSystemItems,
-                                NSArray<NSString *> *allowedBundleIdentifiers,
-                                void (^completion)(id _Nullable assertion, NSError * _Nullable error)) {
-    dispatch_async(dispatch_get_main_queue(), ^{
-        completion(nil, HBNativeVisibilityError(@"Native visibility is not part of this build"));
-    });
-}
-
-void HBNativeVisibilityInvalidate(id assertion) {
 }
 
 #endif

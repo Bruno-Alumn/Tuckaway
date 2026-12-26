@@ -11,7 +11,7 @@ final class StatusBarControllerTests: XCTestCase {
     private class FakeEngine: MenuBarEngine, PresentationModeProviding, ProfileApplying {
         var state = MenuBarEngineState.expanded {
             didSet {
-                if state != oldValue { NotificationCenter.default.post(name: NativeVisibilityEngine.stateDidChange, object: self) }
+                if state != oldValue { NotificationCenter.default.post(name: .menuBarEngineStateDidChange, object: self) }
             }
         }
         // Whether collapses succeed.

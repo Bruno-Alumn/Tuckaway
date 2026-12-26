@@ -3,14 +3,15 @@
 //  Tuckaway
 //
 
+#if HIDDENBAR_NATIVE_VISIBILITY
 import AppKit
 import CryptoKit
 import Security
 
 // Checks GitHub releases for a newer Tuckaway and installs it in place.
 //
-// Only the direct-download build updates itself. The App Store build is
-// sandboxed without network access, and the App Store delivers its updates.
+// Only the direct-download build has this: the App Store delivers its own
+// updates, and its build is sandboxed without network access.
 final class Updater {
     static let shared = Updater()
 
@@ -515,3 +516,4 @@ final class Updater {
         alert.runModal()
     }
 }
+#endif

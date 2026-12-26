@@ -5,6 +5,7 @@
 //  Copyright © 2026 Dwarves Foundation. All rights reserved.
 //
 
+#if HIDDENBAR_NATIVE_VISIBILITY
 import AppKit
 
 // macOS 27 hiding for the direct (non-App Store) build. Instead of inflating the
@@ -72,15 +73,10 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
 
     private let expandedLength: CGFloat = 20
 
-    // Posted when the bar collapses or expands.
-    static let stateDidChange = Notification.Name("NativeVisibilityEngineStateDidChange")
-    // Posted when the number of hidden icons changes.
-    static let hiddenItemsDidChange = Notification.Name("NativeVisibilityEngineHiddenItemsDidChange")
-
     // .calibrating stands for "an activation is in flight".
     private(set) var state: MenuBarEngineState = .expanded {
         didSet {
-            if state != oldValue { NotificationCenter.default.post(name: Self.stateDidChange, object: self) }
+            if state != oldValue { NotificationCenter.default.post(name: .menuBarEngineStateDidChange, object: self) }
         }
     }
     private(set) var layout: MenuBarLayout?
@@ -89,7 +85,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     // only the always-hidden icons, further out, stay hidden.
     private(set) var hiddenItems: [MenuBarInventoryItem] = [] {
         didSet {
-            if hiddenItems.count != oldValue.count { NotificationCenter.default.post(name: Self.hiddenItemsDidChange, object: self) }
+            if hiddenItems.count != oldValue.count { NotificationCenter.default.post(name: .menuBarEngineHiddenItemsDidChange, object: self) }
         }
     }
     // Every item from that read, so hiddenItems can follow a decision about a
@@ -761,3 +757,4 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
         NSLog("NativeVisibility: hiding unavailable: \(reason)")
     }
 }
+#endif

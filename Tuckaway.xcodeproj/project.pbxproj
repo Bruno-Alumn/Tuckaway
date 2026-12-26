@@ -28,6 +28,8 @@
 		08B9F32C2411883300AA0551 /* NSWindow+Extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08B9F32B2411883300AA0551 /* NSWindow+Extension.swift */; };
 		51A6E0020000000000000006 /* NSScreen+Extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A6E0020000000000000007 /* NSScreen+Extension.swift */; };
 		51A6E0030000000000000001 /* VoiceOver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A6E0030000000000000002 /* VoiceOver.swift */; };
+		51A6E0050000000000000001 /* RunLoop+MainQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A6E0050000000000000002 /* RunLoop+MainQueue.swift */; };
+		51A6E0050000000000000003 /* RunLoop+MainQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A6E0050000000000000002 /* RunLoop+MainQueue.swift */; };
 		51A6E0020000000000000008 /* NSScreen+Extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A6E0020000000000000007 /* NSScreen+Extension.swift */; };
 		08C20FE023AB44E60035D978 /* Bundle+Extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08C20FDF23AB44E60035D978 /* Bundle+Extension.swift */; };
 		08C20FE223AB452C0035D978 /* AboutViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08C20FE123AB452C0035D978 /* AboutViewController.swift */; };
@@ -160,6 +162,7 @@
 		08B9F32B2411883300AA0551 /* NSWindow+Extension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NSWindow+Extension.swift"; sourceTree = "<group>"; };
 		51A6E0020000000000000007 /* NSScreen+Extension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NSScreen+Extension.swift"; sourceTree = "<group>"; };
 		51A6E0030000000000000002 /* VoiceOver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VoiceOver.swift"; sourceTree = "<group>"; };
+		51A6E0050000000000000002 /* RunLoop+MainQueue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RunLoop+MainQueue.swift"; sourceTree = "<group>"; };
 		08C20FDF23AB44E60035D978 /* Bundle+Extension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Bundle+Extension.swift"; sourceTree = "<group>"; };
 		08C20FE123AB452C0035D978 /* AboutViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutViewController.swift; sourceTree = "<group>"; };
 		3CF14C81221FA49D0083D42B /* PreferencesWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferencesWindowController.swift; sourceTree = "<group>"; };
@@ -406,6 +409,7 @@
 				08B9F32B2411883300AA0551 /* NSWindow+Extension.swift */,
 				51A6E0020000000000000007 /* NSScreen+Extension.swift */,
 				51A6E0030000000000000002 /* VoiceOver.swift */,
+				51A6E0050000000000000002 /* RunLoop+MainQueue.swift */,
 				967F4B2424169BC800F18D3C /* String+Extension.swift */,
 				00137CDE24A63DB1004AC855 /* Notification.Name+Extension.swift */,
 			);
@@ -783,6 +787,7 @@
 				08B9F32C2411883300AA0551 /* NSWindow+Extension.swift in Sources */,
 				51A6E0020000000000000006 /* NSScreen+Extension.swift in Sources */,
 				51A6E0030000000000000001 /* VoiceOver.swift in Sources */,
+				51A6E0050000000000000001 /* RunLoop+MainQueue.swift in Sources */,
 				929113F521F9D04100173149 /* AppDelegate.swift in Sources */,
 				92C97B88220032ED0007559C /* Util.swift in Sources */,
 				83E0D6A1FA184019932AECA5 /* AutoStart.swift in Sources */,
@@ -828,6 +833,7 @@
 				AABBDD11223344556677880C /* ClockDateSetting.swift in Sources */,
 				8835DF2D3C3ECAE4C7766945 /* MenuBarEngine.swift in Sources */,
 				D098DA3D69DAABA3A931202C /* LegacyLengthEngine.swift in Sources */,
+				51A6E0050000000000000003 /* RunLoop+MainQueue.swift in Sources */,
 				4B5A38D6B3BEBF31D9920742 /* MenuBarLayout.swift in Sources */,
 				A554D3CDC5D46BD58888E63F /* AccessibilityMenuBarInventory.swift in Sources */,
 				869644DE3B6CBE7AE976E88A /* NativeVisibilityEngine.swift in Sources */,
@@ -1348,6 +1354,10 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"HIDDENBAR_NATIVE_VISIBILITY=1",
+				);
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1357,6 +1367,7 @@
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.brunoalumn.TuckawayUnitTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) HIDDENBAR_NATIVE_VISIBILITY";
 				SWIFT_OBJC_BRIDGING_HEADER = "hidden/Hidden-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 			};
@@ -1366,6 +1377,10 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"HIDDENBAR_NATIVE_VISIBILITY=1",
+				);
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1375,6 +1390,7 @@
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.brunoalumn.TuckawayUnitTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) HIDDENBAR_NATIVE_VISIBILITY";
 				SWIFT_OBJC_BRIDGING_HEADER = "hidden/Hidden-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 			};

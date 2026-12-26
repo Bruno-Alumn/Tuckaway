@@ -22,6 +22,25 @@ class AppDelegate: NSObject, NSApplicationDelegate{
     // Held until the process ends.
     private let instanceLock = SingleInstanceLock.defaultURL.map(SingleInstanceLock.init)
 
+    #if !HIDDENBAR_NATIVE_VISIBILITY
+    // Starts a new copy and quits this one. The direct build has a shell wait
+    // for this process to end and open the app then; the App Store build asks
+    // macOS for a second copy instead. That copy gives up unless it gets the
+    // lock, so this one lets go of it first, and takes it back if nothing starts.
+    func relaunch(onFailure: @escaping () -> Void) {
+        instanceLock?.release()
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = true
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration) { [weak self] app, _ in
+            DispatchQueue.main.async {
+                // Held elsewhere: a copy did start, whatever the error says.
+                if app != nil || self?.instanceLock?.acquire() == .heldElsewhere { return NSApp.terminate(nil) }
+                RunLoop.afterMainQueue(onFailure)
+            }
+        }
+    }
+    #endif
+
     var hotKey: HotKey? {
         didSet {
             guard let hotKey = hotKey else { return }
@@ -83,14 +102,18 @@ class AppDelegate: NSObject, NSApplicationDelegate{
         guard !Self.isHostingTests, ensureSingleInstance() else { return }
         Preferences.migrateFromHiddenBar()
         registerDefaultValues()
+        #if HIDDENBAR_NATIVE_VISIBILITY
         Updater.resetStaleGrantsAfterSigningChange()
+        #endif
         statusBarController = StatusBarController()
         setupAutoStartApp()
         setupHotKey()
         let isFirstLaunch = !UserDefaults.standard.bool(forKey: UserDefaults.Key.hasLaunchedBefore)
         openPreferencesIfNeeded(isFirstLaunch: isFirstLaunch)
         WhatsNewWindowController.showIfNeeded(isFirstLaunch: isFirstLaunch)
+        #if HIDDENBAR_NATIVE_VISIBILITY
         Updater.shared.start()
+        #endif
     }
 
     /// Tuckaway is a menu bar utility with no visible window, so launching it a

@@ -38,6 +38,7 @@ struct ReleaseVersion: Comparable, CustomStringConvertible {
     }
 }
 
+#if HIDDENBAR_NATIVE_VISIBILITY
 // A last check in the future means the clock was turned back; treat it as due
 // rather than waiting until that date comes round.
 enum UpdateCheckSchedule {
@@ -191,3 +192,4 @@ struct GitHubRelease: Decodable {
         return version > current
     }
 }
+#endif

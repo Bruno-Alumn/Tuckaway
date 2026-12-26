@@ -34,10 +34,17 @@ final class MenuBarLayoutStore {
     private var accessedURL: URL?
 
     private init() {
+        #if HIDDENBAR_NATIVE_VISIBILITY
         let handle = dlopen(nil, RTLD_NOW)
         copyValue = dlsym(handle, "_CFPreferencesCopyValueWithContainer").map { unsafeBitCast($0, to: CopyValue.self) }
         setValue = dlsym(handle, "_CFPreferencesSetValueWithContainer").map { unsafeBitCast($0, to: SetValue.self) }
         synchronize = dlsym(handle, "_CFPreferencesSynchronizeWithContainer").map { unsafeBitCast($0, to: Synchronize.self) }
+        #else
+        // No private calls in the App Store build, not even by name.
+        copyValue = nil
+        setValue = nil
+        synchronize = nil
+        #endif
     }
 
     // Only the direct build on macOS 27 has a MenuBarAgent to write to.
