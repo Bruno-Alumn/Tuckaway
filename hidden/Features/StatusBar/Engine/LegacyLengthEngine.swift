@@ -65,7 +65,8 @@ final class LegacyLengthEngine: MenuBarEngine {
     func updateAlwaysHiddenSection(enabled: Bool, separatorHidden: Bool) {
         let length: CGFloat
         if separatorHidden {
-            length = enabled ? collapsedLength : 0
+            // Widening after hiding was given up only pushes icons around.
+            length = enabled ? (hideDegraded ? expandedLength : collapsedLength) : 0
         } else {
             length = enabled ? expandedLength : 0
         }

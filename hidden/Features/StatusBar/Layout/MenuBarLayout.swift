@@ -672,12 +672,17 @@ final class UserDefaultsMenuBarProfilesStore {
                                            appTriggers: defaults.dictionary(forKey: Self.appTriggersKey) as? [String: String] ?? [:],
                                            places: places)
             profiles.switched = Self.switchedKeys.compactMapValues(defaults.string(forKey:))
-            if let saved = defaults.array(forKey: Self.switchesKey) as? [[String]] {
-                profiles.chosen = defaults.string(forKey: Self.chosenKey)
-                profiles.switches = saved.compactMap { entry in
-                    guard entry.count == 2, let trigger = MenuBarProfiles.Trigger(rawValue: entry[0]) else { return nil }
-                    return MenuBarProfiles.Switch(trigger: trigger, profile: entry[1])
-                }
+            let chosen = defaults.string(forKey: Self.chosenKey)
+            let switches = (defaults.array(forKey: Self.switchesKey) as? [[String]])?.compactMap { entry -> MenuBarProfiles.Switch? in
+                guard entry.count == 2, let trigger = MenuBarProfiles.Trigger(rawValue: entry[0]) else { return nil }
+                return MenuBarProfiles.Switch(trigger: trigger, profile: entry[1])
+            }
+            // An older copy that ran since leaves these keys as they were and
+            // changes only its own, which are then the newer ones.
+            if let switches, (switches.last?.profile ?? chosen) == profiles.active,
+               !Self.beforeKeys.values.contains(where: { defaults.object(forKey: $0) != nil }) {
+                profiles.chosen = chosen
+                profiles.switches = switches
             } else {
                 readSwitchesFromUpTo202(into: &profiles)
             }
@@ -703,12 +708,20 @@ final class UserDefaultsMenuBarProfilesStore {
     // Follows the "before" links down from the active profile.
     private func readSwitchesFromUpTo202(into profiles: inout MenuBarProfiles) {
         var before = Self.beforeKeys.compactMapValues(defaults.string(forKey:))
-        if before[.display] != nil { profiles.switched[.display] = profiles.displayProfile }
+        profiles.switched[.display] = before[.display] != nil ? profiles.displayProfile : nil
+        let active = profiles.chosen
         while let name = profiles.chosen,
               let trigger = MenuBarProfiles.Trigger.allCases.first(where: { before[$0] != nil && profiles.switched[$0] == name }),
               let previous = before.removeValue(forKey: trigger) {
             profiles.switches.insert(MenuBarProfiles.Switch(trigger: trigger, profile: name), at: 0)
             profiles.chosen = profiles.profiles[previous] != nil ? previous : nil
+        }
+        // A trigger whose profile was already in use saved no link, but still
+        // holds it after the one that did ends.
+        guard let active, !profiles.switches.isEmpty else { return }
+        for trigger in MenuBarProfiles.Trigger.allCases
+        where profiles.switched[trigger] == active && !profiles.switches.contains(where: { $0.trigger == trigger }) {
+            profiles.switches.append(MenuBarProfiles.Switch(trigger: trigger, profile: active))
         }
     }
 }

@@ -831,6 +831,24 @@ final class LegacyLengthEngineTests: XCTestCase {
         }
     }
 
+    // Widening the separator there only pushes icons around.
+    func testAlwaysHiddenSectionStaysNarrowAfterHidingIsGivenUp() throws {
+        guard ProcessInfo.processInfo.isMacOS27OrLater else { throw XCTSkip("macOS 27 only") }
+        let key = "didShowMacOS27HideUnavailableNotice"
+        let saved = UserDefaults.standard.object(forKey: key)
+        defer { UserDefaults.standard.set(saved, forKey: key) }
+        UserDefaults.standard.set(true, forKey: key)
+        let items = FakeItems()
+        let engine = LegacyLengthEngine(items: items, screenWidths: { [900] })
+        var result: CollapseResult?
+        engine.collapse { result = $0 }
+        XCTAssertEqual(result, .unavailable)
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        XCTAssertEqual(items.alwaysHiddenItem?.length, 20)
+        engine.updateAlwaysHiddenSection(enabled: false, separatorHidden: true)
+        XCTAssertEqual(items.alwaysHiddenItem?.length, 0)
+    }
+
     func testCollapseAndExpandFlipSeparatorLength() {
         let items = FakeItems()
         let engine = LegacyLengthEngine(items: items)
@@ -2234,31 +2252,28 @@ final class OverlappingProfileTriggerTests: XCTestCase {
         XCTAssertEqual(p.active, "Play")
     }
 
-    // Whatever order triggers start and end in, the newest one still on
-    // decides, and the user's choice returns after the last.
+    // However triggers start and end between each other, the newest one still
+    // on decides, and the user's choice returns after the last.
     func testEveryOrderOfStartingAndEnding() {
-        func permutations(_ items: [Int]) -> [[Int]] {
-            items.isEmpty ? [[]] : items.flatMap { first in permutations(items.filter { $0 != first }).map { [first] + $0 } }
-        }
         let wants = ["Desk", "Night", "Night"]
-        func set(_ trigger: Int, on: Bool, _ p: inout MenuBarProfiles) {
-            switch trigger {
-            case 0: p.displaysChanged(external: on)
-            case 1: p.timeChanged(minute: on ? 1200 : 1400)
-            default: p.appsChanged(running: on ? ["com.game"] : [])
-            }
-        }
-        for starts in permutations([0, 1, 2]) {
-            for ends in permutations([0, 1, 2]) {
-                var p = profiles(active: "Home")
-                p.setAppTrigger("com.game", for: "Night")
-                starts.forEach { set($0, on: true, &p) }
-                var on = starts
-                for ending in ends {
-                    set(ending, on: false, &p)
-                    on.removeAll { $0 == ending }
-                    XCTAssertEqual(p.active, on.last.map { wants[$0] } ?? "Home", "\(starts) \(ends)")
+        // Every sequence of six turns of three triggers.
+        for sequence in 0..<729 {
+            var p = profiles(active: "Home")
+            p.setAppTrigger("com.game", for: "Night")
+            var on: [Int] = []
+            var rest = sequence
+            for step in 0..<6 {
+                let trigger = rest % 3
+                rest /= 3
+                let starts = !on.contains(trigger)
+                on.removeAll { $0 == trigger }
+                if starts { on.append(trigger) }
+                switch trigger {
+                case 0: p.displaysChanged(external: starts)
+                case 1: p.timeChanged(minute: starts ? 1200 : 1400)
+                default: p.appsChanged(running: starts ? ["com.game"] : [])
                 }
+                XCTAssertEqual(p.active, on.last.map { wants[$0] } ?? "Home", "sequence \(sequence), step \(step)")
             }
         }
     }
@@ -2306,6 +2321,47 @@ final class OverlappingProfileTriggerTests: XCTestCase {
         store.profiles = p
         XCTAssertNil(defaults.string(forKey: "menuBarProfileBeforeDisplay"))
         XCTAssertEqual(store.profiles, p)
+    }
+
+    // 2.0 saved no link for a trigger that wanted the profile already in use.
+    func testReadsASharedProfileSavedByEarlierVersions() {
+        let suite = TestDefaults("EarlierSharedProfile")
+        defer { suite.remove() }
+        let defaults = suite.defaults
+        let store = UserDefaultsMenuBarProfilesStore(defaults: defaults)
+        store.profiles = profiles(active: "Home")
+        UserDefaultsMenuBarProfilesStore.switchKeys.forEach(defaults.removeObject)
+        defaults.set("Night", forKey: "activeMenuBarProfile")
+        defaults.set("Night", forKey: "scheduledMenuBarProfile")
+        defaults.set("", forKey: "menuBarProfileBeforeSchedule")
+        defaults.set("Night", forKey: "appMenuBarProfile")
+
+        var p = store.profiles
+        XCTAssertNil(p.chosen, "the arrow's layout")
+        p.timeChanged(minute: 1400)
+        XCTAssertEqual(p.active, "Night", "its app is still open")
+        p.appsChanged(running: [])
+        XCTAssertNil(p.active)
+    }
+
+    // An older copy shares the settings but knows nothing of the newer keys.
+    func testAChoiceMadeInAnOlderCopyIsKept() {
+        let suite = TestDefaults("OlderCopyProfiles")
+        defer { suite.remove() }
+        let store = UserDefaultsMenuBarProfilesStore(defaults: suite.defaults)
+        var p = profiles(active: "Home")
+        p.displaysChanged(external: true)
+        store.profiles = p
+        XCTAssertEqual(store.profiles, p)
+
+        suite.defaults.set("Night", forKey: "activeMenuBarProfile")
+        XCTAssertEqual(store.profiles.active, "Night")
+        XCTAssertEqual(store.profiles.chosen, "Night")
+
+        suite.defaults.set("Desk", forKey: "activeMenuBarProfile")
+        suite.defaults.set("Night", forKey: "menuBarProfileBeforeDisplay")
+        XCTAssertEqual(store.profiles.active, "Desk")
+        XCTAssertEqual(store.profiles.chosen, "Night")
     }
 
     func testTheChoiceUnderSeveralSwitches() {
