@@ -50,13 +50,10 @@ before merging.
   repair assumes. Notch Overflow's boundary now uses only the width of
   `auxiliaryTopRightArea`, so its coordinate space no longer matters when the
   notched display isn't the primary one (unit-tested, not tried on that setup).
-  Still open: with several displays, a Menu Bar Items drag can't find the arrow
-  when Accessibility reports the icons on another display than the arrow's
-  window (`MenuBarItemDragger.ownItem` compares x directly), and
-  `MenuBarRescue.isReachable` accepts an arrow pushed onto a neighbouring
-  display; right-to-left, Notch Overflow still uses the area right of the notch;
-  an auto-hidden menu bar without a notch is assumed to be 22 pt; Fast User Switching and
-  mirrored displays are untested; the new-app question and the lost-arrow notice
+  Still open: with several displays, `MenuBarRescue.isReachable` accepts an
+  arrow pushed onto a neighbouring display; right-to-left, Notch Overflow still
+  uses the area right of the notch; Fast User Switching and mirrored displays are
+  untested; the new-app question and the lost-arrow notice
   can't be answered with Return or Esc, as their panels never become key; the Hidden Bar settings migration may find nothing for users
   of the sandboxed App Store Hidden Bar (won't fix: its settings are in its
   sandbox container, and reading another app's container makes macOS 14+ ask
@@ -119,10 +116,6 @@ before merging.
     connected", Always Hidden and hidden separators on: the icons are read at
     once, before macOS has moved the arrow, and that reading is kept. Whether an
     icon ends up in the wrong section needs a second display to see.
-  - *Saving a layout while a hidden app hangs* with the whole bar showing adds
-    that app to the profile: an app that doesn't answer counts as visible.
-  - *Undo Keep Visible after switching profiles* takes the app out of the profile
-    active now, not the one it was added to.
   - *A first launch signed with a Developer ID* counts as a changed certificate,
     so on macOS 27 it may open System Settings by itself (`StaleGrantReset`).
   - *Picking the busy app itself* (macOS 27). An app that doesn't answer keeps its
@@ -130,10 +123,25 @@ before merging.
     If a visible or another busy app's icon took the place, or the bar shifted
     past it, that click goes to the wrong spot. Picks could carry the app instead
     of a place, and give up when it doesn't answer.
-  - *A pick from a list that is out of date* (macOS 27), in three rare cases. An
-    icon ⌘-dragged into Always Hidden just before is clicked where it was. A shown
-    app that hangs beeps if no other app answers. And an app first found, then
-    shown during the same read is counted as hidden until the next change.
+- **Open findings (2026-12-26, third round), needing hardware or a decision.**
+  - *A mirrored projector* may not count as an external display: `NSScreen.screens`
+    lists only the main one of a mirrored set, so nothing that waits for an external
+    display happens. `CGGetOnlineDisplayList` should include the other. Needs a
+    mirrored display to confirm.
+  - *A monitor that disconnects while the displays sleep* counts as connected anew:
+    its profile replaces the one picked, and a bar closed by hand opens. MANUAL
+    says a pick stays until the displays change, so whether sleep counts is a choice.
+  - *The separate bar on another display than the last read* opens the menu bar
+    instead (macOS 27), if Accessibility reports icons on one display at a time: the
+    saved places are filtered to the arrow's display and none is left.
+  - *Saving a layout while a hidden app hangs* still adds that app if Tuckaway
+    started, or the app restarted, while it hung: nothing says yet where its icon was.
+  - *Two icons of one app in Menu Bar Items* are told apart by their order in
+    Accessibility. If macOS lists them by position, swapping them swaps their
+    names, and the selection goes to the other one. Needs a real menu bar.
+  - *The Menu Bar Items menu opened from the keyboard* uses `clickedRow` when there
+    is one. If AppKit keeps it after an ordinary click, the menu acts on the row
+    clicked last instead of the selected one. Needs real events to see.
 
 - **Always-hidden icons after a call with hidden separators (macOS 27).** The
   separator is out of the bar when the call ends, so icons next to it may be read

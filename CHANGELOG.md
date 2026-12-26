@@ -56,7 +56,8 @@
 - **A removed spacer comes back where it was** when you add it again.
 - **Export and Import Settings** in the App Store version couldn't open or save a file.
 - **Settings files**: exporting over an old file no longer leaves half a file if it fails; a setting with a value of the wrong kind keeps its default instead of switching off; of two equal shortcuts in a file only the first is used; and a file that can't be opened, or a login item that can't be changed, says so.
-- **The new-app question and the lost-arrow notice follow the arrow** when a display is unplugged or changes size. They could stay off the screen.
+- **The new-app question follows the arrow** when a display is unplugged or changes size, and the lost-arrow notice closes, as the arrow may be back. They could stay off the screen.
+- **Changing the brightness, HDR or the Dock no longer opens a hidden bar** or closes the separate one. Only a real change of displays does.
 - **The top of a second display no longer counts as the menu bar** with "Displays have separate Spaces" off, where it has none.
 - **Clicking or scrolling the menu bar, and collapsing when you click into a window**, on macOS 13–26: these need Accessibility, which nothing said. Turning one on now asks for it, and Check Your Setup names it.
 - **Holding ⌘ over the bar opens it for dragging** with Caps Lock on too, and a recorded shortcut no longer shows ⇪, which it ignores.
@@ -90,10 +91,18 @@
 - **Check for Updates** while a message about updates is already open brings that message to the front.
 - **Repair Menu Bar** (macOS 13–26) leaves a separator that can be seen and dragged.
 - **Translations**: the separate bar, expanding and collapsing have one name each in German, French, Italian, Croatian, Japanese and Chinese, a keyboard shortcut has one in Ukrainian, and lists of a profile's apps use the language's own comma.
+- **Turning the Always Hidden section off and on again** (macOS 13–26) puts its separator back where it was.
+- **A kept app's icon in Always Hidden** (macOS 27) stays listed there while separators are hidden, and so does one of an app that hung for a while. They could be counted as hidden or visible ones.
+- **Moving an icon into an empty list** in Menu Bar Items works with several displays, when the icons are read on another one than the arrow's.
+- **Undoing an answer about a new app** changes the profile you gave it in, even after switching to another or renaming it.
+- **Saving a layout while a hidden app hangs** (macOS 27) no longer adds that app to the profile.
+- **"Use at This Place…"** beeps if the profile was renamed or deleted while the location was being found. Nothing said so.
+- **Menu Bar Items from the keyboard**: the selection follows an icon you move, also into another list, and an old "Couldn't place…" message goes away with the next move.
+- **Recording a shortcut** beeps at keys that can't be used.
 
 ### Added
 - **Move icons without dragging**: right-click an icon in Menu Bar Items and pick a list, or Move Up and Move Down to reorder it. It works from the keyboard and as VoiceOver actions too.
-- **VoiceOver**: the arrow offers Settings, Menu Bar Items, Quit and, on macOS 27, Find Hidden Icon as actions; Find Hidden Icon says which icon is selected; the question about a new app and the notice about a lost arrow are read out. Text fields in profile dialogs have names, and icons in the separate bar offer their right-click menu as actions. The separators have names, and opening the separate bar, Check Your Setup's results and Menu Bar Items' messages are read out.
+- **VoiceOver**: the arrow offers Settings, Menu Bar Items, Quit and, on macOS 27, Find Hidden Icon as actions; Find Hidden Icon says which icon is selected; the question about a new app and the notice about a lost arrow are read out. Text fields in profile dialogs have names, and icons in the separate bar offer their right-click menu as actions. The separators have names, and opening the separate bar, Check Your Setup's results, Menu Bar Items' moves and messages, and a newly recorded shortcut are read out.
 - **Show Menu** as a VoiceOver action on the arrow, for what has no action of its own, such as saving a profile. The shortcuts for presentation mode and profiles say what they switched to.
 - **Check Your Setup** says when Launch at login is on but Tuckaway is turned off in macOS's Login Items. It also checks again when you come back from System Settings.
 
