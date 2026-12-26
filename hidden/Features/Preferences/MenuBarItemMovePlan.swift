@@ -68,6 +68,13 @@ enum MenuBarItemMovePlan {
         return isKept ? .stopKeepingAndDrag : .drag
     }
 
+    // Where an item moved without dragging it lands in its new list: beside the
+    // boundary it crosses, so it travels as little as possible. Lists run from
+    // Always Hidden to Visible.
+    static func row(movingFrom from: MenuBarSection, to: MenuBarSection, count: Int) -> Int {
+        to > from ? count : 0
+    }
+
     // The list's order after dropping `id` above `row`. `row` is NSTableView's
     // proposed row in the list as shown, which still contains the item when it
     // is moved within one list.

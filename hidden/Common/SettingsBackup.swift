@@ -30,12 +30,14 @@ enum SettingsBackup {
         case newerFormat
     }
 
-    // Set while a display switch is in effect: the profile to go back to.
-    static let beforeDisplayKey = "menuBarProfileBeforeDisplay"
-    // The same, for a switch made by a profile's schedule.
-    static let beforeScheduleKey = "menuBarProfileBeforeSchedule"
-    static let beforeAppKey = "menuBarProfileBeforeApp"
-    static let beforePlaceKey = "menuBarProfileBeforePlace"
+    // This Mac's profile switches in progress: the profile each trigger switched
+    // to, and the one to go back to. They belong to the settings being replaced.
+    static let switchKeys = [
+        "menuBarProfileBeforeDisplay",
+        "scheduledMenuBarProfile", "menuBarProfileBeforeSchedule",
+        "appMenuBarProfile", "menuBarProfileBeforeApp",
+        "placeMenuBarProfile", "menuBarProfileBeforePlace",
+    ]
 
     static func export(from defaults: UserDefaults) -> [String: Any] {
         var values: [String: Any] = [formatKey: format]
@@ -44,13 +46,18 @@ enum SettingsBackup {
                 values[key] = value
             }
         }
-        // Mid display switch, the active profile is the display's; the user's
-        // own choice is the one to carry over ("" means none).
-        if let before = defaults.string(forKey: beforeDisplayKey) ?? defaults.string(forKey: beforeScheduleKey)
-            ?? defaults.string(forKey: beforeAppKey) ?? defaults.string(forKey: beforePlaceKey) {
-            values["activeMenuBarProfile"] = before.isEmpty ? nil : before
-        }
+        // While a trigger's profile is active, the user's own choice is the one
+        // to carry over.
+        values["activeMenuBarProfile"] = UserDefaultsMenuBarProfilesStore(defaults: defaults).profiles.chosen
         return values
+    }
+
+    // Everything but the login item, which only Preferences can change.
+    static func apply(_ values: [String: Any], to defaults: UserDefaults) {
+        for key in keys where key != "isAutoStart" {
+            defaults.set(values[key], forKey: key)
+        }
+        switchKeys.forEach(defaults.removeObject)
     }
 
     // The values to apply from an exported file; anything unknown is dropped,

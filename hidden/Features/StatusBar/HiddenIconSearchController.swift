@@ -173,6 +173,13 @@ final class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindo
     func controlTextDidChange(_ obj: Notification) {
         selection = 0
         update()
+        announceSelection()
+    }
+
+    // The keyboard stays in the search field, so VoiceOver doesn't follow the
+    // highlighted row by itself.
+    private func announceSelection() {
+        VoiceOver.announce(shown.indices.contains(selection) ? shown[selection].name : emptyLabel.stringValue)
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
@@ -180,9 +187,11 @@ final class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindo
         case #selector(NSResponder.moveDown(_:)):
             selection = min(selection + 1, max(shown.count - 1, 0))
             update()
+            announceSelection()
         case #selector(NSResponder.moveUp(_:)):
             selection = max(selection - 1, 0)
             update()
+            announceSelection()
         case #selector(NSResponder.insertNewline(_:)):
             open()
         case #selector(NSResponder.cancelOperation(_:)):

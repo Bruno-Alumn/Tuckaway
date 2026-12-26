@@ -195,6 +195,11 @@ flowchart TD
   failed retries, keep the arrow on the engine's state. The controller passes in
   its side as closures and the delay is injected, so the unit tests play these
   races against the real `NativeVisibilityEngine` without waiting.
+- **`StatusBarEnvironment`** (`Features/StatusBar`): what the controller takes
+  from the system: the status bar, the engine, delays, the pointer, displays and
+  the Accessibility permission. `StatusBarControllerTests` replaces it, with
+  `Preferences.store`, to run the real controller without touching the
+  developer's menu bar or settings.
 - **`Preferences`** (`Common/Preferences.swift`): typed accessors over
   `UserDefaults`. Setters post `NotificationCenter` notifications that the
   controller and the Settings window observe; there is no other state store.

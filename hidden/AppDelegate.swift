@@ -50,6 +50,15 @@ class AppDelegate: NSObject, NSApplicationDelegate{
 
     private var profileHotKeys: [HotKey] = []
 
+    // While a shortcut is recorded, so pressing one of these reaches the
+    // recorder (which refuses it) instead of doing its job.
+    func pauseHotKeys(_ paused: Bool) {
+        for hotKey in [hotKey, presentationHotKey, findHotKey].compactMap({ $0 }) + profileHotKeys
+        where hotKey.isPaused != paused {
+            hotKey.isPaused = paused
+        }
+    }
+
     // Rebuilt whenever a profile's shortcut changes or a profile is deleted.
     // Releasing them all first frees the keys before any is registered again.
     func registerProfileHotKeys() {

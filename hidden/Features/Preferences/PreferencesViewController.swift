@@ -22,6 +22,7 @@ class PreferencesViewController: NSViewController {
     public var listening = false {
         didSet {
             model.isRecordingShortcut = listening
+            (NSApp.delegate as? AppDelegate)?.pauseHotKeys(listening)
             if listening {
                 startShortcutMonitor()
             } else if let shortcutMonitor {

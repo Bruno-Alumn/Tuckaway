@@ -13,6 +13,18 @@
 - **Menu Bar Items with several displays**: an icon on another display than the arrow could be listed in the wrong section. So could every icon in right-to-left languages.
 - **A display connected right after the Mac wakes** keeps the bar open again with "expand when an external display is connected" on.
 - **Notch overflow when the notched display isn't the main one**: the edge of the notch is now worked out from that display's own position.
+- **Always Hidden icons no longer come out of an open bar** (macOS 27): with separators hidden, an app opening or a wake showed them until the bar was next hidden.
+- **Ending presentation mode puts the bar back as it was** (macOS 27): if an app had opened or the Mac had slept meanwhile, every icon showed. Opening Menu Bar Items now ends presentation mode, so icons can be moved.
+- **Starting Tuckaway behind a full-screen app** (macOS 27): the icons couldn't be hidden then, and stayed visible after leaving full screen. Entering or leaving full screen also no longer counts as every icon changing for "Show hidden icons briefly when they change".
+- **A resolution change no longer reopens the bar** with "expand when an external display is connected" on; only connecting a display does.
+- **Overlapping profile triggers**: a profile whose display was unplugged, or whose schedule ended, could come back when another trigger ended. A profile you pick while docked now also stays if the display's own profile was already in use.
+- **Importing settings** no longer keeps a scheduled, app or place profile from switching, and exporting saves the profile you picked. A nonsense auto-collapse delay in a file is ignored.
+- **Recording a shortcut Tuckaway already uses** is refused with a beep instead of doing what the shortcut does.
+- **Updating with two people logged in**: another user's running copy could be taken for the relaunched one.
+
+### Added
+- **Move icons without dragging**: right-click an icon in Menu Bar Items and pick a list. It works from the keyboard and as VoiceOver actions too.
+- **VoiceOver**: the arrow offers Settings, Menu Bar Items, Find Hidden Icon and Quit as actions; Find Hidden Icon says which icon is selected; the question about a new app and the notice about a lost arrow are read out.
 
 ### Changed
 - **Less work while idle** (macOS 27): Tuckaway watches the pointer for ⌘-dragging only while ⌘ is held, not on every move, and lets macOS combine the update check with other work.

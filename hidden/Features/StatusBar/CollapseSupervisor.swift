@@ -97,6 +97,15 @@ final class CollapseSupervisor {
         return wasHiding
     }
 
+    // Something that can make a collapse fail is over: leaving a full-screen
+    // Space, where no icon can be read. Only a bar that should be hidden and
+    // couldn't be is tried again, never one the user left open.
+    func retryAfterFailure() {
+        guard failures > 0, engine.state == .expanded else { return }
+        failures = 0
+        collapseSoon()
+    }
+
     // Each call restarts the wait.
     func collapseSoon(after delay: TimeInterval = CollapseSupervisor.settleDelay) {
         pending?.cancel()

@@ -20,7 +20,7 @@ enum StatusItemPositions {
     private static let slotGap: Double = 50
 
     static func repairIfNeeded() {
-        let defaults = UserDefaults.standard
+        let defaults = Preferences.store
         let arrow = defaults.object(forKey: arrowKey) as? Double
         let separator = defaults.object(forKey: separatorKey) as? Double
         let alwaysHidden = defaults.object(forKey: alwaysHiddenKey) as? Double
@@ -42,7 +42,7 @@ enum StatusItemPositions {
     }
 
     static func pullArrowInside() {
-        let defaults = UserDefaults.standard
+        let defaults = Preferences.store
         guard let separator = defaults.object(forKey: separatorKey) as? Double else {
             reset()
             return
@@ -51,7 +51,7 @@ enum StatusItemPositions {
     }
 
     private static func reset() {
-        let defaults = UserDefaults.standard
+        let defaults = Preferences.store
         defaults.removeObject(forKey: arrowKey)
         defaults.removeObject(forKey: separatorKey)
         defaults.removeObject(forKey: alwaysHiddenKey)
@@ -80,9 +80,8 @@ class StatusBarController: MenuBarItemProvider {
     
     //MARK: - Variables
     private var timer:Timer? = nil
-    private var accessibilityPermission = AccessibilityPermissionTransition(
-        isTrusted: !Util.isAccessibilityPermissionMissing
-    )
+    private let environment: StatusBarEnvironment
+    private var accessibilityPermission: AccessibilityPermissionTransition
 
     //MARK: - BarItems
 
@@ -113,7 +112,7 @@ class StatusBarController: MenuBarItemProvider {
     // panel on every collapse until Tuckaway is relaunched.
     private var arrowNoticeDeclined = false
     private let hiddenIconSearch = HiddenIconSearchController()
-    private let profilesStore = UserDefaultsMenuBarProfilesStore()
+    private let profilesStore = UserDefaultsMenuBarProfilesStore(defaults: Preferences.store)
     private var newAppQueue = NewAppQuestionQueue()
     // The last answer to the new-app question, so it can be undone for a few
     // minutes (NewAppAnswerUndo).
@@ -121,6 +120,8 @@ class StatusBarController: MenuBarItemProvider {
     private var activeExpandCollapseFrame: CGRect?
     private var activeStatusItemScreen: NSScreen?
     private var didExpandForExternalDisplay = false
+    private var hadExternalDisplay: Bool
+    private var alwaysHiddenWorkItem: DispatchWorkItem?
     private var hasCollapsedSinceLaunch = false
     private var appliedExpandWhenExternalDisplay = Preferences.expandWhenExternalDisplayConnected
     private var configurationDragMonitor: Any?
@@ -138,9 +139,9 @@ class StatusBarController: MenuBarItemProvider {
     
     // How hiding is achieved (separator lengths) lives in the engine; this class
     // owns the items, the UI, and when to collapse or expand.
-    private lazy var menuBarEngine: MenuBarEngine = MenuBarEngineFactory.make(items: self)
+    private lazy var menuBarEngine: MenuBarEngine = environment.makeEngine(self)
     // When to hide again after an interrupted or failed collapse.
-    private lazy var collapseSupervisor = CollapseSupervisor(engine: menuBarEngine)
+    private lazy var collapseSupervisor = CollapseSupervisor(engine: menuBarEngine, after: environment.after)
     
     private let imgIconLine = NSImage(named:NSImage.Name("ic_line"))
     
@@ -170,6 +171,7 @@ class StatusBarController: MenuBarItemProvider {
     }
     
     private var isToggle = false
+    static let rapidClickDelay: TimeInterval = 0.3
     private var isManagingItems = false
     private var arrowRescueCount = 0
 
@@ -183,25 +185,8 @@ class StatusBarController: MenuBarItemProvider {
     private var windowClickObserver: ClickObserver?
     private var windowClickObserverLacksTap = false
 
-    // True while the pointer sits in any screen's menubar band: the strip above
-    // visibleFrame. With "Automatically hide and show the menu bar" that strip
-    // is empty even while the bar is shown, so then it's the menu bar's (or the
-    // notch's) height, but only while the menu bar is actually visible: on a
-    // full-screen Space the top of the app isn't the menu bar.
-    private var isMouseInMenuBar: Bool {
-        let mouse = NSEvent.mouseLocation
-        return NSScreen.screens.contains { screen in
-            let isShown = screen.frame.maxY - screen.visibleFrame.maxY >= 1 || NSMenu.menuBarVisible()
-            let height = screen.menuBarHeight
-            return isShown && mouse.x >= screen.frame.minX && mouse.x <= screen.frame.maxX
-                && mouse.y >= screen.frame.maxY - height && mouse.y <= screen.frame.maxY
-        }
-    }
-
-    // Any mouse button held, anywhere: a click or drag is still in progress.
-    private var isMouseButtonDown: Bool {
-        return NSEvent.pressedMouseButtons != 0
-    }
+    private var isMouseInMenuBar: Bool { environment.isMouseInMenuBar() }
+    private var isMouseButtonDown: Bool { environment.isMouseButtonDown() }
 
     // The preferences window is an ordinary app window, not in the menu bar, so
     // the mouse-in-menubar guard does not cover it. With "use full menu bar on
@@ -214,10 +199,13 @@ class StatusBarController: MenuBarItemProvider {
     }
     
     //MARK: - Methods
-    init() {
+    init(environment: StatusBarEnvironment = StatusBarEnvironment()) {
+        self.environment = environment
+        accessibilityPermission = AccessibilityPermissionTransition(isTrusted: !environment.isAccessibilityMissing())
+        hadExternalDisplay = environment.hasExternalDisplay()
         StatusItemPositions.repairIfNeeded()
-        btnExpandCollapse = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        btnSeparate = NSStatusBar.system.statusItem(withLength: 1)
+        btnExpandCollapse = environment.statusBar.statusItem(withLength: NSStatusItem.variableLength)
+        btnSeparate = environment.statusBar.statusItem(withLength: 1)
         setupUI()
         restoreRemovedStatusItems()
         setupCollapseSupervisor()
@@ -237,7 +225,8 @@ class StatusBarController: MenuBarItemProvider {
         updateScrollMonitor()
         updateWindowClickMonitor()
         NotificationCenter.default.addObserver(self, selector: #selector(handleScreenParametersChanged), name: NSApplication.didChangeScreenParametersNotification, object: nil)
-        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(handleWorkspaceMenuBarChange), name: NSWorkspace.didWakeNotification, object: nil)
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(handleWake), name: NSWorkspace.didWakeNotification, object: nil)
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(handleSpaceChange), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(handleApplicationActivated), name: NSWorkspace.didActivateApplicationNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(updateAutoHide), name: .prefsChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(fitSpacersToState), name: NativeVisibilityEngine.stateDidChange, object: nil)
@@ -259,8 +248,7 @@ class StatusBarController: MenuBarItemProvider {
 
     // Wait until macOS has placed both items; zero origins are not a valid order.
     private func collapseWhenGeometryReady(attempt: Int = 0) {
-        let delay = attempt == 0 ? 1.0 : 0.25
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+        environment.after(attempt == 0 ? 1.0 : 0.25, DispatchWorkItem { [weak self] in
             guard let self = self else { return }
             if self.isMenuBarGeometryReady || attempt >= 20 {
                 // Menu Bar Items keeps the bar open; it collapses when it closes.
@@ -270,11 +258,14 @@ class StatusBarController: MenuBarItemProvider {
             } else {
                 self.collapseWhenGeometryReady(attempt: attempt + 1)
             }
-        }
+        })
     }
 
     deinit {
         NotificationCenter.default.removeObserver(self)
+        for timer in [timer, nativeMenuWatchTimer, profileScheduleTimer, activityRevealTimer, hoverRowLeaveTimer] {
+            timer?.invalidate()
+        }
         commandKeyMonitors.forEach(NSEvent.removeMonitor)
         if let commandPointerMonitor {
             NSEvent.removeMonitor(commandPointerMonitor)
@@ -408,7 +399,7 @@ class StatusBarController: MenuBarItemProvider {
     // it (so click-through overlays don't count).
     private func appUnderPointer() -> pid_t? {
         guard let primaryScreenTop = NSScreen.screens.first?.frame.maxY,
-              !Util.isAccessibilityPermissionMissing else { return nil }
+              !environment.isAccessibilityMissing() else { return nil }
         let point = ExpandCollapseActionResolver.accessibilityPoint(forAppKitPoint: NSEvent.mouseLocation,
                                                                     primaryScreenTop: primaryScreenTop)
         var element: AXUIElement?
@@ -440,7 +431,7 @@ class StatusBarController: MenuBarItemProvider {
     private func isEmptyMenuBarClick() -> Bool {
         guard isMouseInMenuBar,
               let primaryScreenTop = NSScreen.screens.first?.frame.maxY,
-              !Util.isAccessibilityPermissionMissing else { return false }
+              !environment.isAccessibilityMissing() else { return false }
         let mouse = NSEvent.mouseLocation
         let point = ExpandCollapseActionResolver.accessibilityPoint(forAppKitPoint: mouse, primaryScreenTop: primaryScreenTop)
         var element: AXUIElement?
@@ -455,7 +446,13 @@ class StatusBarController: MenuBarItemProvider {
         activeExpandCollapseFrame = nil
         activeStatusItemScreen = nil
         let wasCollapsed = invalidateNativeLayoutAfterEnvironmentChange()
-        applyExternalDisplayPreference(force: wasCollapsed)
+        // macOS posts this for any change, such as a new resolution. Only a
+        // display coming or going may open a bar the user closed.
+        let hasExternalDisplay = environment.hasExternalDisplay()
+        if hasExternalDisplay != hadExternalDisplay {
+            hadExternalDisplay = hasExternalDisplay
+            applyExternalDisplayPreference(force: wasCollapsed)
+        }
         applyDisplayProfile()
     }
 
@@ -465,6 +462,19 @@ class StatusBarController: MenuBarItemProvider {
     @objc private func handleWorkspaceMenuBarChange() {
         invalidateNativeLayoutAfterEnvironmentChange()
         applyScheduledProfile()
+    }
+
+    @objc private func handleWake() {
+        handleWorkspaceMenuBarChange()
+        // The timer stood still, so it no longer fires on the minute.
+        updateProfileSchedule()
+    }
+
+    // While a full-screen app covers the menu bar no icon can be read, so a
+    // collapse then (at login, say) fails and is given up on.
+    @objc private func handleSpaceChange() {
+        guard !environment.isAccessibilityMissing() else { return }
+        collapseSupervisor.retryAfterFailure()
     }
 
     @objc private func handleApplicationActivated(_ notification: Notification) {
@@ -495,7 +505,7 @@ class StatusBarController: MenuBarItemProvider {
     private func setupCollapseSupervisor() {
         collapseSupervisor.hooks = CollapseSupervisor.Hooks(
             isUserBusy: { [weak self] in self.map { $0.isMouseInMenuBar || $0.isMouseButtonDown } ?? false },
-            isHeldOpen: { [weak self] in self?.didExpandForExternalDisplay ?? true },
+            isHeldOpen: { [weak self] in self.map { $0.didExpandForExternalDisplay || $0.isManagingItems } ?? true },
             requestCollapse: { [weak self] in self?.collapseMenuBar() },
             startAutoCollapse: { [weak self] in self?.autoCollapseIfNeeded() },
             updateArrow: { [weak self] in self?.updateExpandIcon() },
@@ -514,12 +524,29 @@ class StatusBarController: MenuBarItemProvider {
         let wasCollapsed = collapseSupervisor.layoutMayHaveChanged()
         if wasCollapsed && Preferences.areSeparatorsHidden {
             menuBarEngine.updateAlwaysHiddenSection(enabled: Preferences.alwaysHiddenSectionEnabled, separatorHidden: true)
+        } else {
+            hideAlwaysHiddenSectionSoon()
         }
         return wasCollapsed
     }
 
+    // With separators hidden the section stays hidden in an open bar too. Not
+    // right away: an app that just opened has no icon yet, and a restriction
+    // put back before it's read would hide the icon until the next full read.
+    private func hideAlwaysHiddenSectionSoon() {
+        alwaysHiddenWorkItem?.cancel()
+        guard Preferences.areSeparatorsHidden, Preferences.alwaysHiddenSectionEnabled else { return }
+        let workItem = DispatchWorkItem { [weak self] in
+            guard let self, self.menuBarEngine.state == .expanded, !self.isManagingItems, !self.isPresenting,
+                  Preferences.areSeparatorsHidden, Preferences.alwaysHiddenSectionEnabled else { return }
+            self.menuBarEngine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        }
+        alwaysHiddenWorkItem = workItem
+        environment.after(CollapseSupervisor.settleDelay, workItem)
+    }
+
     private func applyExternalDisplayPreference(force: Bool = false) {
-        if Preferences.expandWhenExternalDisplayConnected && Self.hasExternalDisplay {
+        if Preferences.expandWhenExternalDisplayConnected && environment.hasExternalDisplay() {
             guard isCollapsed || force else { return }
             didExpandForExternalDisplay = true
             expandMenubar(force: true)
@@ -536,7 +563,7 @@ class StatusBarController: MenuBarItemProvider {
         updateWindowClickMonitor()
         updateCommandKeyMonitor()
         guard accessibilityPermission.permissionWasRestored(
-            isTrusted: !Util.isAccessibilityPermissionMissing
+            isTrusted: !environment.isAccessibilityMissing()
         ) else { return }
         collapseMenuBar()
     }
@@ -567,12 +594,35 @@ class StatusBarController: MenuBarItemProvider {
             
             button.action = #selector(self.btnExpandCollapsePressed(sender:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            button.setAccessibilityCustomActions(accessibilityActions())
         }
         
-        btnExpandCollapse.autosaveName = "hiddenbar_expandcollapse";
-        btnSeparate.autosaveName = "hiddenbar_separate";
+        btnExpandCollapse.autosaveName = environment.autosavePrefix + "hiddenbar_expandcollapse";
+        btnSeparate.autosaveName = environment.autosavePrefix + "hiddenbar_separate";
     }
     
+    // Pressing the arrow with VoiceOver only shows or hides the icons; the menu
+    // needs a Control-click. These are its entries that lead everywhere else.
+    private func accessibilityActions() -> [NSAccessibilityCustomAction] {
+        func action(_ name: String, _ run: @escaping (StatusBarController) -> Void) -> NSAccessibilityCustomAction {
+            NSAccessibilityCustomAction(name: name.localized) { [weak self] in
+                guard let self else { return false }
+                // Not from inside the Accessibility request, which would wait.
+                DispatchQueue.main.async { run(self) }
+                return true
+            }
+        }
+        var actions = [
+            action("Manage Menu Bar Items…") { $0.openMenuBarItemManager() },
+            action("Settings…") { $0.openPreferenceViewControllerIfNeeded() },
+            action("Quit Tuckaway") { _ in NSApp.terminate(nil) },
+        ]
+        if Self.supportsHiddenIconSearch {
+            actions.insert(action("Find Hidden Icon…") { $0.showHiddenIconSearch() }, at: 0)
+        }
+        return actions
+    }
+
     @objc func btnExpandCollapsePressed(sender: NSStatusBarButton) {
         activeExpandCollapseFrame = sender.window?.frame
         activeStatusItemScreen = sender.window?.screen
@@ -658,7 +708,7 @@ class StatusBarController: MenuBarItemProvider {
         isToggle = true
         // Without Accessibility the collapse below cannot hide anything; show
         // the preferences, which explain what is missing, rather than no-op.
-        if !isCollapsed && Util.isAccessibilityPermissionMissing {
+        if !isCollapsed && environment.isAccessibilityMissing() {
             Util.showPrefWindow()
         }
         if isPresenting {
@@ -671,9 +721,9 @@ class StatusBarController: MenuBarItemProvider {
         } else {
             isCollapsed ? expandMenubar() : collapseMenuBar()
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+        environment.after(Self.rapidClickDelay, DispatchWorkItem { [weak self] in
             self?.isToggle = false
-        }
+        })
     }
 
     // While Menu Bar Items is open, the always-hidden section is shown too, so
@@ -681,6 +731,8 @@ class StatusBarController: MenuBarItemProvider {
     // comes back in endItemManagement().
     func prepareForItemManagement(completion: @escaping (MenuBarManagementLayout) -> Void) {
         isManagingItems = true
+        // Icons can't be moved while its restriction is held.
+        if isPresenting { togglePresentationMode() }
         expandMenubar(force: true)
         if Preferences.alwaysHiddenSectionEnabled {
             menuBarEngine.updateAlwaysHiddenSection(enabled: true, separatorHidden: false)
@@ -818,10 +870,10 @@ class StatusBarController: MenuBarItemProvider {
     }
 
     private func rebuildStatusItems() {
-        NSStatusBar.system.removeStatusItem(btnExpandCollapse)
-        NSStatusBar.system.removeStatusItem(btnSeparate)
-        btnExpandCollapse = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        btnSeparate = NSStatusBar.system.statusItem(withLength: 1)
+        environment.statusBar.removeStatusItem(btnExpandCollapse)
+        environment.statusBar.removeStatusItem(btnSeparate)
+        btnExpandCollapse = environment.statusBar.statusItem(withLength: NSStatusItem.variableLength)
+        btnSeparate = environment.statusBar.statusItem(withLength: 1)
         setupUI()
         restoreRemovedStatusItems()
         if MenuBarEngineFactory.usesNativeVisibility {
@@ -859,7 +911,7 @@ class StatusBarController: MenuBarItemProvider {
 
     private func startTimerToAutoHide() {
         timer?.invalidate()
-        self.timer = Timer.scheduledTimer(withTimeInterval: Preferences.numberOfSecondForAutoHide, repeats: false) { [weak self] _ in
+        self.timer = environment.autoCollapseTimer(Preferences.numberOfSecondForAutoHide) { [weak self] in
             guard let self = self, Preferences.isAutoHide else { return }
             // Collapsing mid-move would hide the icons being moved.
             if self.isManagingItems { return self.startTimerToAutoHide() }
@@ -997,11 +1049,11 @@ class StatusBarController: MenuBarItemProvider {
     private func updateSpacers() {
         let count = Preferences.spacerCount
         while spacerItems.count > count {
-            NSStatusBar.system.removeStatusItem(spacerItems.removeLast())
+            environment.statusBar.removeStatusItem(spacerItems.removeLast())
         }
         while spacerItems.count < count {
-            let item = NSStatusBar.system.statusItem(withLength: CGFloat(Preferences.spacerWidth.rawValue))
-            item.autosaveName = MenuBarSpacers.autosaveName(spacerItems.count + 1)
+            let item = environment.statusBar.statusItem(withLength: CGFloat(Preferences.spacerWidth.rawValue))
+            item.autosaveName = environment.autosavePrefix + MenuBarSpacers.autosaveName(spacerItems.count + 1)
             item.button?.setAccessibilityLabel("Spacer".localized)
             spacerItems.append(item)
         }
@@ -1048,7 +1100,7 @@ class StatusBarController: MenuBarItemProvider {
 
     private func recordVersions(of apps: [NSRunningApplication], reveal: Bool) {
         guard menuBarEngine is ActivityRevealing else { return }
-        var versions = AppVersions(known: UserDefaults.standard.dictionary(forKey: Self.appVersionsKey) as? [String: String] ?? [:])
+        var versions = AppVersions(known: Preferences.store.dictionary(forKey: Self.appVersionsKey) as? [String: String] ?? [:])
         var updated: [String] = []
         for app in apps {
             // Read directly: Bundle(url:) caches by path for the life of the process, so an
@@ -1058,7 +1110,7 @@ class StatusBarController: MenuBarItemProvider {
             else { continue }
             if versions.launched(bundle, version: version) { updated.append(bundle) }
         }
-        UserDefaults.standard.set(versions.known, forKey: Self.appVersionsKey)
+        Preferences.store.set(versions.known, forKey: Self.appVersionsKey)
         guard reveal, Preferences.revealUpdatedApps, isCollapsed, !isPresenting,
               let revealer = menuBarEngine as? ActivityRevealing else { return }
         for bundle in updated {
@@ -1941,18 +1993,9 @@ extension StatusBarController {
         guard menuBarEngine is ProfileApplying else { return }
         var profiles = profilesStore.profiles
         let before = profiles
-        profiles.displaysChanged(external: Self.hasExternalDisplay)
+        profiles.displaysChanged(external: environment.hasExternalDisplay())
         if profiles != before {
             applyProfiles(profiles)
-        }
-    }
-
-    // Any display that isn't the built-in one. Counting screens missed a
-    // MacBook closed at a desk (one screen, the external one).
-    static var hasExternalDisplay: Bool {
-        NSScreen.screens.contains { screen in
-            guard let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { return false }
-            return CGDisplayIsBuiltin(number.uint32Value) == 0
         }
     }
 
@@ -2195,6 +2238,9 @@ extension StatusBarController {
     @objc func togglePresentationMode() {
         guard let presenter = menuBarEngine as? PresentationModeProviding else { return }
         let presenting = !presenter.isPresenting
+        // From its shortcut; Menu Bar Items needs the icons.
+        guard !(presenting && isManagingItems) else { return }
+        let wasCollapsed = isCollapsed
         if presenting {
             timer?.invalidate()
             endNativeHiddenItemsRequest()
@@ -2202,6 +2248,9 @@ extension StatusBarController {
             newAppPrompt.hide()
         }
         presenter.setPresenting(presenting)
+        // The engine opens the bar if an app launch or a wake made it forget the
+        // layout meanwhile. The user had it hidden, so hide it again.
+        if !presenting && wasCollapsed && !isCollapsed { collapseSupervisor.collapseSoon(after: 0) }
         NSLog("PresentationMode: \(presenting ? "on" : "off")")
         if !presenting {
             showNextNewAppPrompt()
@@ -2427,15 +2476,15 @@ extension StatusBarController {
 
     private func toggleStatusBarIfNeeded() {
         if let existing = btnAlwaysHidden {
-            NSStatusBar.system.removeStatusItem(existing)
+            environment.statusBar.removeStatusItem(existing)
             btnAlwaysHidden = nil
         }
         let isEnabled = Preferences.alwaysHiddenSectionEnabled
         if isEnabled {
-            let item = NSStatusBar.system.statusItem(withLength: 0)
+            let item = environment.statusBar.statusItem(withLength: 0)
             item.button?.image = imgIconLine
             item.button?.appearsDisabled = true
-            item.autosaveName = "hiddenbar_terminate"
+            item.autosaveName = environment.autosavePrefix + "hiddenbar_terminate"
             item.isVisible = true
             btnAlwaysHidden = item
         }

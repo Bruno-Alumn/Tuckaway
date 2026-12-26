@@ -230,7 +230,7 @@ final class Updater {
     // 1.3.1 → 1.6.0 update on macOS 27.2 (it had worked from 1.3.0), and no
     // new process ever started. So it tries again until the app is running,
     // which also covers a new copy that quits because it still saw the old
-    // one in the list of running apps.
+    // one in the list of running apps. Another user's copy doesn't count.
     static let relaunchScript = """
         while /bin/kill -0 "$1" 2>/dev/null; do /bin/sleep 0.2; done
         attempt=0
@@ -238,7 +238,7 @@ final class Updater {
             attempt=$((attempt + 1))
             /bin/sleep "$6"
             "$4" "$2" && /bin/sleep "$7"
-            "$5" -qf "$2/Contents/MacOS/" && break
+            "$5" -U "$(/usr/bin/id -u)" -qf "$2/Contents/MacOS/" && break
         done
         /bin/rm -rf "$3"
         """

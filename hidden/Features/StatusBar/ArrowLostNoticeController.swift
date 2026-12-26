@@ -18,6 +18,8 @@ final class ArrowLostNoticeController: NSObject {
     }
 
     private let panel: NSPanel
+    private let titleLabel = NSTextField(labelWithString: "Tuckaway can't be reached".localized)
+    private let messageLabel = NSTextField(wrappingLabelWithString: "")
     private var actions: Actions?
 
     var isVisible: Bool {
@@ -43,10 +45,11 @@ final class ArrowLostNoticeController: NSObject {
         let icon = NSImageView(image: NSImage(systemSymbolName: "exclamationmark.triangle.fill",
                                               accessibilityDescription: nil) ?? NSImage())
         icon.contentTintColor = .systemOrange
-        let title = NSTextField(labelWithString: "Tuckaway can't be reached".localized)
+        let title = titleLabel
         title.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
-        let message = NSTextField(wrappingLabelWithString:
-            "The menu bar left no room for the arrow, so it is off screen. Repair Menu Bar puts it back near the right side of the bar.".localized)
+        let message = messageLabel
+        message.stringValue =
+            "The menu bar left no room for the arrow, so it is off screen. Repair Menu Bar puts it back near the right side of the bar.".localized
         message.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         message.textColor = .secondaryLabelColor
         message.preferredMaxLayoutWidth = 240
@@ -109,6 +112,7 @@ final class ArrowLostNoticeController: NSObject {
         let y = screen.menuBarBottom - size.height - 6
         panel.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
         panel.orderFrontRegardless()
+        VoiceOver.announce(titleLabel.stringValue + " " + messageLabel.stringValue)
     }
 
     func hide() {

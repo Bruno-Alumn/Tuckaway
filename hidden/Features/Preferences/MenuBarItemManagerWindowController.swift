@@ -154,15 +154,12 @@ final class MenuBarItemManagerViewController: NSViewController {
         help.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         help.textColor = .secondaryLabelColor
 
-        let headings: [MenuBarSection: (title: String, symbol: String)] = [
-            .alwaysHidden: ("Always Hidden".localized, "eye.slash.circle"),
-            .hidden: ("Hidden".localized, "eye.slash"),
-            .visible: ("Visible".localized, "eye")
-        ]
+        let symbols: [MenuBarSection: String] = [.alwaysHidden: "eye.slash.circle", .hidden: "eye.slash", .visible: "eye"]
         for section in MenuBarSection.leftToRight {
             let table = tables[section]!
             configure(table: table, identifier: "\(section)")
-            let header = makeHeader(title: headings[section]!.title, symbol: headings[section]!.symbol, countLabel: countLabels[section]!)
+            table.setAccessibilityLabel(Self.title(of: section))
+            let header = makeHeader(title: Self.title(of: section), symbol: symbols[section]!, countLabel: countLabels[section]!)
             columnViews[section] = makeColumn(header: header, table: table, emptyLabel: emptyLabels[section]!)
         }
         columnViews[.alwaysHidden]?.isHidden = !Preferences.alwaysHiddenSectionEnabled
@@ -224,6 +221,14 @@ final class MenuBarItemManagerViewController: NSViewController {
         columns.setContentHuggingPriority(.defaultLow, for: .vertical)
     }
 
+    private static func title(of section: MenuBarSection) -> String {
+        switch section {
+        case .alwaysHidden: return "Always Hidden".localized
+        case .hidden: return "Hidden".localized
+        case .visible: return "Visible".localized
+        }
+    }
+
     private func configure(table: NSTableView, identifier: String) {
         table.identifier = NSUserInterfaceItemIdentifier(identifier)
         table.headerView = nil
@@ -236,6 +241,9 @@ final class MenuBarItemManagerViewController: NSViewController {
         table.registerForDraggedTypes([Drag.type])
         table.setDraggingSourceOperationMask(.move, forLocal: true)
         table.draggingDestinationFeedbackStyle = .gap
+        let menu = NSMenu()
+        menu.delegate = self
+        table.menu = menu
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("item"))
         column.resizingMask = .autoresizingMask
         table.addTableColumn(column)
@@ -644,6 +652,7 @@ final class MenuBarItemManagerViewController: NSViewController {
                 self.movesInFlight -= 1
                 if !settled {
                     self.statusLabel.stringValue = String(format: "Couldn’t place %@ exactly; the lists show where it ended up.".localized, item.primaryName)
+                    VoiceOver.announce(self.statusLabel.stringValue)
                 }
                 // A refresh puts the bar back into item management (expanded,
                 // no auto-collapse); once the window is closed nothing would
@@ -690,6 +699,53 @@ final class MenuBarItemManagerViewController: NSViewController {
     private func setItems(_ items: [ManagedMenuBarItem], for table: NSTableView) {
         itemsBySection[section(of: table)] = items
     }
+
+    // MARK: Moving without dragging
+
+    private var shownSections: [MenuBarSection] {
+        MenuBarSection.leftToRight.filter { $0 != .alwaysHidden || Preferences.alwaysHiddenSectionEnabled }
+    }
+
+    // By identifier: the lists may have been read again since the menu opened.
+    private func moveItem(id: String, to section: MenuBarSection) {
+        guard let item = allItems.first(where: { $0.id == id }), item.section != section, let table = tables[section] else { return }
+        move(item, to: table, row: MenuBarItemMovePlan.row(movingFrom: item.section, to: section, count: items(for: table).count))
+    }
+
+    @objc private func movePicked(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String, let section = MenuBarSection(rawValue: sender.tag) else { return }
+        moveItem(id: id, to: section)
+    }
+
+    private func moveActions(for item: ManagedMenuBarItem) -> [NSAccessibilityCustomAction] {
+        shownSections.filter { $0 != item.section }.map { section in
+            NSAccessibilityCustomAction(name: Self.title(of: section)) { [weak self] in
+                self?.moveItem(id: item.id, to: section)
+                return self != nil
+            }
+        }
+    }
+}
+
+// The row's menu, also for the keyboard and VoiceOver: the list it's in is
+// checked, and picking another one moves it there.
+extension MenuBarItemManagerViewController: NSMenuDelegate {
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        guard let table = tables.values.first(where: { $0.menu === menu }) else { return }
+        // Opened from the keyboard, no row was clicked.
+        let row = table.clickedRow >= 0 ? table.clickedRow : table.selectedRow
+        let items = items(for: table)
+        guard items.indices.contains(row) else { return }
+        for section in shownSections {
+            let entry = NSMenuItem(title: Self.title(of: section), action: #selector(movePicked(_:)), keyEquivalent: "")
+            entry.target = self
+            entry.tag = section.rawValue
+            entry.representedObject = items[row].id
+            entry.state = section == items[row].section ? .on : .off
+            menu.addItem(entry)
+        }
+    }
 }
 
 extension MenuBarItemManagerViewController: NSTableViewDataSource, NSTableViewDelegate {
@@ -725,6 +781,7 @@ extension MenuBarItemManagerViewController: NSTableViewDataSource, NSTableViewDe
             stack.trailingAnchor.constraint(lessThanOrEqualTo: cell.trailingAnchor, constant: -2),
             stack.centerYAnchor.constraint(equalTo: cell.centerYAnchor)
         ])
+        cell.setAccessibilityCustomActions(moveActions(for: item))
         return cell
     }
 

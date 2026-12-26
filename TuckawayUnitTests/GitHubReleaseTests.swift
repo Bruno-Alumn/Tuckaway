@@ -229,10 +229,42 @@ final class SettingsBackupTests: XCTestCase {
     }
 
     func testExportMidDisplaySwitchKeepsTheUsersChoice() {
-        defaults.set("Desk", forKey: "activeMenuBarProfile")
-        defaults.set("Laptop", forKey: SettingsBackup.beforeDisplayKey)
+        let store = UserDefaultsMenuBarProfilesStore(defaults: defaults)
+        var profiles = MenuBarProfiles(profiles: ["Desk": ["a"], "Laptop": ["b"], "Play": ["c"]], active: "Laptop",
+                                       displayProfile: "Desk")
+        profiles.displaysChanged(external: true)
+        store.profiles = profiles
+        XCTAssertEqual(defaults.string(forKey: "activeMenuBarProfile"), "Desk")
         XCTAssertEqual(SettingsBackup.export(from: defaults)["activeMenuBarProfile"] as? String, "Laptop")
-        defaults.set("", forKey: SettingsBackup.beforeDisplayKey)
+
+        // Picked by hand while docked: that's the choice, not the one before.
+        store.profiles.active = "Play"
+        XCTAssertEqual(SettingsBackup.export(from: defaults)["activeMenuBarProfile"] as? String, "Play")
+
+        profiles.active = nil
+        profiles.beforeDisplay = nil
+        profiles.displaysChanged(external: true)
+        store.profiles = profiles
         XCTAssertNil(SettingsBackup.export(from: defaults)["activeMenuBarProfile"])
+    }
+
+    // A switch in progress from the old settings would keep the imported
+    // schedule from ever starting.
+    func testImportingForgetsSwitchesInProgress() throws {
+        let store = UserDefaultsMenuBarProfilesStore(defaults: defaults)
+        var profiles = MenuBarProfiles(profiles: ["Work": ["a"], "Home": ["b"]], active: "Home")
+        profiles.setSchedule(ProfileSchedule(start: 540, end: 1020), for: "Work")
+        profiles.timeChanged(minute: 600)
+        store.profiles = profiles
+        XCTAssertEqual(store.profiles.active, "Work")
+
+        let file = try SettingsBackup.importable(SettingsBackup.export(from: defaults))
+        SettingsBackup.apply(file, to: defaults)
+        XCTAssertEqual(store.profiles.active, "Home")
+        profiles = store.profiles
+        profiles.timeChanged(minute: 601)
+        XCTAssertEqual(profiles.active, "Work")
+        profiles.timeChanged(minute: 1020)
+        XCTAssertEqual(profiles.active, "Home")
     }
 }

@@ -55,7 +55,11 @@ before merging.
   window (`MenuBarItemDragger.ownItem` compares x directly), and
   `MenuBarRescue.isReachable` accepts an arrow pushed onto a neighbouring
   display; right-to-left, Notch Overflow still uses the area right of the notch;
-  an auto-hidden menu bar without a notch is assumed to be 22 pt; the Hidden Bar settings migration may find nothing for users
+  an auto-hidden menu bar without a notch is assumed to be 22 pt; an app that
+  launches while Always Hidden's restriction is held (separators hidden) and the
+  bar collapsed is hidden without the new-app question; Fast User Switching and
+  mirrored displays are untested; the new-app question and the lost-arrow notice
+  can't be answered with Return or Esc, as their panels never become key; the Hidden Bar settings migration may find nothing for users
   of the sandboxed App Store Hidden Bar (won't fix: its settings are in its
   sandbox container, and reading another app's container makes macOS 14+ ask
   for "data from other apps" on first launch); right-to-left, the repair assumes

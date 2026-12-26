@@ -146,7 +146,9 @@ final class ActivityRevealMonitor {
         for read in reads where !unread.contains(read.bundle) {
             merged[read.bundle, default: []] += read.signatures ?? []
         }
-        return merged
+        // On a full-screen Space macOS lists no icons for any app. That isn't
+        // every icon going away, and leaving it isn't every icon changing.
+        return merged.values.allSatisfy(\.isEmpty) ? [:] : merged
     }
 
     // Nil when the app didn't answer; empty when it says it has no icons.

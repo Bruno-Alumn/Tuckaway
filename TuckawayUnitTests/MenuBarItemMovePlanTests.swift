@@ -268,7 +268,24 @@ final class ActivityRevealTests: XCTestCase {
         XCTAssertEqual(tracker.changes(in: ActivityRevealMonitor.merged([("com.a", nil)])), [])
         XCTAssertEqual(tracker.changes(in: ActivityRevealMonitor.merged([("com.a", [quiet])])), [])
         // An icon that really goes away still counts.
-        XCTAssertEqual(tracker.changes(in: ActivityRevealMonitor.merged([("com.a", [])])), ["com.a"])
+        _ = tracker.changes(in: ActivityRevealMonitor.merged([("com.a", [quiet]), ("com.b", [quiet])]))
+        XCTAssertEqual(tracker.changes(in: ActivityRevealMonitor.merged([("com.a", []), ("com.b", [quiet])])), ["com.a"])
+    }
+
+    // On a full-screen Space no app reports an icon.
+    func testAFullScreenAppIsNotEveryIconChanging() {
+        var tracker = ActivityTracker()
+        let shown = ActivityRevealMonitor.merged([("com.a", [quiet]), ("com.b", [busy])])
+        _ = tracker.changes(in: shown)
+        XCTAssertEqual(tracker.changes(in: ActivityRevealMonitor.merged([("com.a", []), ("com.b", [])])), [])
+        XCTAssertEqual(tracker.changes(in: shown), [])
+    }
+
+    func testMovingWithoutDraggingLandsBesideTheBoundary() {
+        XCTAssertEqual(MenuBarItemMovePlan.row(movingFrom: .visible, to: .hidden, count: 3), 3)
+        XCTAssertEqual(MenuBarItemMovePlan.row(movingFrom: .hidden, to: .alwaysHidden, count: 2), 2)
+        XCTAssertEqual(MenuBarItemMovePlan.row(movingFrom: .hidden, to: .visible, count: 3), 0)
+        XCTAssertEqual(MenuBarItemMovePlan.row(movingFrom: .alwaysHidden, to: .hidden, count: 3), 0)
     }
 
     func testAnAppWithSeveralProcessesNeedsAnAnswerFromEach() {

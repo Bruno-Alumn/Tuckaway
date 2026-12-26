@@ -2164,6 +2164,69 @@ final class HiddenSeparatorsRereadTests: XCTestCase {
     }
 }
 
+// Triggers overlap: a display, a schedule, an app and a place can each switch.
+final class OverlappingProfileTriggerTests: XCTestCase {
+    private func profiles(active: String?) -> MenuBarProfiles {
+        var p = MenuBarProfiles(profiles: ["Home": ["h"], "Desk": ["d"], "Night": ["n"]], active: active, displayProfile: "Desk")
+        p.setSchedule(ProfileSchedule(start: 1200, end: 1400), for: "Night")
+        return p
+    }
+
+    func testUnpluggingDuringAWindowIsNotUndoneWhenItEnds() {
+        var p = profiles(active: "Home")
+        p.displaysChanged(external: true)
+        p.timeChanged(minute: 1200)
+        XCTAssertEqual(p.active, "Night")
+        p.displaysChanged(external: false)
+        XCTAssertEqual(p.active, "Night")
+        p.timeChanged(minute: 1400)
+        XCTAssertEqual(p.active, "Home", "not Desk, whose display is gone")
+    }
+
+    func testAWindowEndingWhileAnAppIsOpenIsNotUndoneWhenItQuits() {
+        var p = profiles(active: "Home")
+        p.setAppTrigger("com.game", for: "Desk")
+        p.timeChanged(minute: 1200)
+        p.appsChanged(running: ["com.game"])
+        p.timeChanged(minute: 1400)
+        XCTAssertEqual(p.active, "Desk")
+        p.appsChanged(running: [])
+        XCTAssertEqual(p.active, "Home")
+    }
+
+    // Both want the same profile: it stays until the last one ends.
+    func testAProfileStaysWhileAnotherTriggerWantsIt() {
+        var p = profiles(active: "Home")
+        p.setAppTrigger("com.game", for: "Night")
+        p.timeChanged(minute: 1200)
+        p.appsChanged(running: ["com.game"])
+        p.timeChanged(minute: 1400)
+        XCTAssertEqual(p.active, "Night")
+        p.appsChanged(running: [])
+        XCTAssertEqual(p.active, "Home")
+    }
+
+    func testAChoiceAfterDockingWithTheDisplaysProfileActiveSticks() {
+        var p = profiles(active: "Desk")
+        p.displaysChanged(external: true)
+        XCTAssertNil(p.switchReason(for: "Desk"), "the user picked it")
+        p.active = "Home"
+        p.displaysChanged(external: true)
+        XCTAssertEqual(p.active, "Home")
+        p.displaysChanged(external: false)
+        XCTAssertEqual(p.active, "Home")
+    }
+
+    func testTheChoiceUnderSeveralSwitches() {
+        var p = profiles(active: "Home")
+        p.displaysChanged(external: true)
+        p.timeChanged(minute: 1200)
+        XCTAssertEqual(p.chosen, "Home")
+        p.active = nil
+        XCTAssertNil(p.chosen)
+    }
+}
+
 final class ProfileShortcutToggleTests: XCTestCase {
     private var profiles = MenuBarProfiles(profiles: ["Work": ["a"], "Home": ["b"]])
 

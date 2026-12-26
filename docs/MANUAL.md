@@ -205,6 +205,8 @@ so every icon can be moved; both go back to normal when you close it.
 - **Drag between lists** to change whether an icon is hidden. Tuckaway performs
   the ⌘-drag in the real menu bar for you. On macOS 27, dragging into **Visible** keeps that app
   visible by name instead, since the icon can't be dragged past the arrow there.
+- **Right-click an icon** and pick a list to move it without dragging. This also
+  works from the keyboard and with VoiceOver.
 - Use the refresh button after you change the menu bar yourself.
 - Needs Accessibility permission. Without it, a **Grant Access** button shows.
 

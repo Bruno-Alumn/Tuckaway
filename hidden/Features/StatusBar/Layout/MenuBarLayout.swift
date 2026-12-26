@@ -422,15 +422,13 @@ struct MenuBarProfiles: Equatable {
     // Called on every display change with whether more than one is connected.
     mutating func displaysChanged(external: Bool) {
         if external {
-            guard let displayProfile, profiles[displayProfile] != nil, active != displayProfile,
-                  beforeDisplay == nil else { return }
+            // Also when it's the active one already, or a later choice would be
+            // taken for the state before docking and switched away.
+            guard let displayProfile, profiles[displayProfile] != nil, beforeDisplay == nil else { return }
             beforeDisplay = .from(active)
             active = displayProfile
-        } else if case .from(let previous)? = beforeDisplay {
-            beforeDisplay = nil
-            if active == displayProfile {
-                active = previous.flatMap { profiles[$0] != nil ? $0 : nil }
-            }
+        } else {
+            end(displayProfile, \.beforeDisplay)
         }
     }
 
@@ -443,8 +441,7 @@ struct MenuBarProfiles: Equatable {
     // when it ends, unless the user picked another profile in between: that
     // choice stays, as it does while docked.
     mutating func timeChanged(minute: Int) {
-        Self.follow(scheduledProfile(at: minute), current: &scheduled, before: &beforeSchedule,
-                    active: &active, profiles: profiles)
+        follow(scheduledProfile(at: minute), \.scheduled, \.beforeSchedule)
     }
 
     // The first profile, in menu order, whose app is open.
@@ -455,8 +452,7 @@ struct MenuBarProfiles: Equatable {
     // Called when apps open or quit, with the bundle IDs running now. Same
     // rules as the schedule.
     mutating func appsChanged(running: Set<String>) {
-        Self.follow(appTriggeredProfile(running: running), current: &appSwitched, before: &beforeApp,
-                    active: &active, profiles: profiles)
+        follow(appTriggeredProfile(running: running), \.appSwitched, \.beforeApp)
     }
 
     // The profile for this location. The place already in use holds until the
@@ -475,8 +471,7 @@ struct MenuBarProfiles: Equatable {
     // location (no permission, no fix) changes nothing, so the caller simply
     // doesn't call.
     mutating func locationChanged(latitude: Double, longitude: Double, accuracy: Double = 0) {
-        Self.follow(placeProfile(latitude: latitude, longitude: longitude, accuracy: accuracy),
-                    current: &placeSwitched, before: &beforePlace, active: &active, profiles: profiles)
+        follow(placeProfile(latitude: latitude, longitude: longitude, accuracy: accuracy), \.placeSwitched, \.beforePlace)
     }
 
     mutating func setPlace(_ place: ProfilePlace?, for name: String) {
@@ -499,18 +494,60 @@ struct MenuBarProfiles: Equatable {
 
     // Switches when `wanted` changes: to it, remembering what was in use, and
     // back when it ends, unless the user picked another profile meanwhile.
-    private static func follow(_ wanted: String?, current: inout String?, before: inout Switched?,
-                               active: inout String?, profiles: [String: [String]]) {
-        guard wanted != current else { return }
-        if let current, case .from(let previous)? = before, active == current {
-            active = previous.flatMap { profiles[$0] != nil ? $0 : nil }
-        }
-        before = nil
-        current = wanted
+    private mutating func follow(_ wanted: String?, _ current: WritableKeyPath<Self, String?>,
+                                 _ before: WritableKeyPath<Self, Switched?>) {
+        guard wanted != self[keyPath: current] else { return }
+        let ended = self[keyPath: current]
+        self[keyPath: current] = nil
+        end(ended, before)
+        self[keyPath: current] = wanted
         if let wanted, active != wanted {
-            before = .from(active)
+            self[keyPath: before] = .from(active)
             active = wanted
         }
+    }
+
+    // Undoes one trigger's switch to `name`. Triggers overlap: whichever ends
+    // later must not bring back a profile whose own trigger is over, so it takes
+    // over what this one would have gone back to.
+    private mutating func end(_ name: String?, _ before: WritableKeyPath<Self, Switched?>) {
+        guard case .from(let previous)? = self[keyPath: before] else { return }
+        self[keyPath: before] = nil
+        guard let name else { return }
+        for other in [\Self.beforeDisplay, \.beforeSchedule, \.beforeApp, \.beforePlace]
+        where self[keyPath: other] == .from(name) {
+            self[keyPath: other] = .from(previous)
+        }
+        guard active == name else { return }
+        // Another trigger wants the same profile now.
+        if scheduled == name {
+            beforeSchedule = beforeSchedule ?? .from(previous)
+        } else if appSwitched == name {
+            beforeApp = beforeApp ?? .from(previous)
+        } else if placeSwitched == name {
+            beforePlace = beforePlace ?? .from(previous)
+        } else if displayProfile != name || beforeDisplay == nil {
+            active = existing(previous)
+        }
+    }
+
+    private func existing(_ name: String?) -> String? {
+        name.flatMap { profiles[$0] != nil ? $0 : nil }
+    }
+
+    // The active profile without the triggers: what the user picked last.
+    var chosen: String? {
+        var chosen = active
+        // At most one step per trigger.
+        for _ in 0..<4 {
+            let switches = [(displayProfile, beforeDisplay), (scheduled, beforeSchedule),
+                            (appSwitched, beforeApp), (placeSwitched, beforePlace)]
+            guard let name = chosen,
+                  let before = switches.first(where: { $0.0 == name && $0.1 != nil && $0.1 != .from(name) })?.1,
+                  case .from(let previous) = before else { break }
+            chosen = previous
+        }
+        return existing(chosen)
     }
 
     // Changing or removing a schedule doesn't switch anything by itself; the
@@ -538,7 +575,7 @@ struct MenuBarProfiles: Equatable {
         if placeSwitched == name, beforePlace != nil { return .place(places[name]?.label) }
         if appSwitched == name, beforeApp != nil, let bundle = appTriggers[name] { return .app(bundle) }
         if scheduled == name, beforeSchedule != nil { return .schedule }
-        if displayProfile == name, beforeDisplay != nil { return .display }
+        if displayProfile == name, let beforeDisplay, beforeDisplay != .from(name) { return .display }
         return nil
     }
 
@@ -601,12 +638,7 @@ struct MenuBarProfiles: Equatable {
     // A switch already made for the old choice is undone first, so the new one
     // starts clean (and unplugging restores what the user had).
     mutating func setDisplayProfile(_ name: String?) {
-        if case .from(let previous)? = beforeDisplay {
-            beforeDisplay = nil
-            if active == displayProfile {
-                active = previous.flatMap { profiles[$0] != nil ? $0 : nil }
-            }
-        }
+        end(displayProfile, \.beforeDisplay)
         displayProfile = name
     }
 

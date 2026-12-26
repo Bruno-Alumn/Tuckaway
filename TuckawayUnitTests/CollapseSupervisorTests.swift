@@ -248,6 +248,21 @@ final class CollapseSupervisorTests: XCTestCase {
         XCTAssertEqual(autoCollapses, before + 1)
     }
 
+    func testRetryingAfterFailuresOnlyWhenTheBarShouldBeHidden() {
+        supervisor.retryAfterFailure()
+        XCTAssertTrue(scheduled.isEmpty, "nothing failed")
+        supervisor.collapse()
+        visibility.fail(0)
+        supervisor.retryAfterFailure()
+        fireLastDelay()
+        visibility.succeed(1)
+        XCTAssertEqual(engine.state, .collapsed)
+
+        engine.expand()
+        supervisor.retryAfterFailure()
+        XCTAssertEqual(scheduled.count, 1, "the user opened it")
+    }
+
     func testMissingAccessibilityReportsAFailure() {
         inventory.isAuthorized = false
         supervisor.collapse()

@@ -105,6 +105,7 @@ final class NewMenuBarAppPromptController: NSObject {
         let y = screen.menuBarBottom - size.height - 6
         panel.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
         panel.orderFrontRegardless()
+        VoiceOver.announce(titleLabel.stringValue + " " + messageLabel.stringValue)
     }
 
     func hide() {
