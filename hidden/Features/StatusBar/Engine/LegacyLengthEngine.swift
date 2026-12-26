@@ -22,16 +22,19 @@ final class LegacyLengthEngine: MenuBarEngine {
     private var hideMechanismChecked = false
     private var hideDegraded = false
     private let isMacOS27OrLater: Bool
+    private let defaults: UserDefaults
 
     // Also from the first moment of a later launch, before any collapse.
     private var hasGivenUp: Bool {
-        isMacOS27OrLater && (hideDegraded || UserDefaults.standard.bool(forKey: "didShowMacOS27HideUnavailableNotice"))
+        isMacOS27OrLater && (hideDegraded || defaults.bool(forKey: "didShowMacOS27HideUnavailableNotice"))
     }
 
     init(items: MenuBarItemProvider,
          screenWidths: @escaping () -> [CGFloat] = { NSScreen.screens.map { $0.frame.width } },
-         isMacOS27OrLater: Bool = ProcessInfo.processInfo.isMacOS27OrLater) {
+         isMacOS27OrLater: Bool = ProcessInfo.processInfo.isMacOS27OrLater,
+         defaults: UserDefaults = .standard) {
         self.isMacOS27OrLater = isMacOS27OrLater
+        self.defaults = defaults
         self.items = items
         self.screenWidths = screenWidths
     }
@@ -130,13 +133,13 @@ final class LegacyLengthEngine: MenuBarEngine {
         guard !hideDegraded else { return }
         hideDegraded = true
         expand()
-        if UserDefaults.standard.bool(forKey: "areSeparatorsHidden") {
+        if defaults.bool(forKey: "areSeparatorsHidden") {
             items?.alwaysHiddenItem?.length = expandedLength
         }
         NSLog("HideMechanism: degraded - macOS 27 hide unavailable (#360)")
         NotificationCenter.default.post(name: Notification.Name("legacyHideUnavailable"), object: nil)
-        guard !UserDefaults.standard.bool(forKey: "didShowMacOS27HideUnavailableNotice") else { return }
-        UserDefaults.standard.set(true, forKey: "didShowMacOS27HideUnavailableNotice")
+        guard !defaults.bool(forKey: "didShowMacOS27HideUnavailableNotice") else { return }
+        defaults.set(true, forKey: "didShowMacOS27HideUnavailableNotice")
         presentHideUnavailableAlert()
     }
 

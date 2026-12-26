@@ -673,9 +673,19 @@ final class UserDefaultsMenuBarProfilesStore {
                                            places: places)
             profiles.switched = Self.switchedKeys.compactMapValues(defaults.string(forKey:))
             let chosen = defaults.string(forKey: Self.chosenKey)
-            let switches = (defaults.array(forKey: Self.switchesKey) as? [[String]])?.compactMap { entry -> MenuBarProfiles.Switch? in
+            var switches = (defaults.array(forKey: Self.switchesKey) as? [[String]])?.compactMap { entry -> MenuBarProfiles.Switch? in
                 guard entry.count == 2, let trigger = MenuBarProfiles.Trigger(rawValue: entry[0]) else { return nil }
                 return MenuBarProfiles.Switch(trigger: trigger, profile: entry[1])
+            }
+            let saved = switches.map { $0.last?.profile ?? chosen }
+            // It also renames profiles, and moves a trigger to the profile already
+            // in use without a link.
+            for (index, item) in (switches ?? []).enumerated() where defaults.object(forKey: Self.beforeKeys[item.trigger]!) == nil {
+                let isGone = profiles.profiles[item.profile] == nil
+                let now = item.trigger == .display ? (isGone ? profiles.displayProfile : nil) : profiles.switched[item.trigger]
+                guard let now, now != item.profile, isGone || now == saved else { continue }
+                switches?[index].profile = now
+                profiles.switched[item.trigger] = now
             }
             let hasLinks = Self.beforeKeys.values.contains { defaults.object(forKey: $0) != nil }
             let top = switches.map { $0.last?.profile ?? chosen }

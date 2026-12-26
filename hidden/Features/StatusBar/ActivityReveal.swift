@@ -68,6 +68,8 @@ final class ActivityRevealMonitor {
     private var tracker = ActivityTracker()
     private var revealedUntil: [String: Date] = [:]
     private var isReading = false
+    // Goes up when watching stops, so a read still running then is dropped.
+    private var session = 0
 
     var isRevealing: Bool { !revealedUntil.isEmpty }
 
@@ -83,6 +85,8 @@ final class ActivityRevealMonitor {
     func tick(watching: Set<String>?, reveal: @escaping (Set<String>) -> Void) {
         guard let watching else {
             tracker.reset()
+            session += 1
+            isReading = false
             if !revealedUntil.isEmpty {
                 revealedUntil = [:]
                 reveal([])
@@ -98,8 +102,9 @@ final class ActivityRevealMonitor {
         guard !watching.isEmpty else { return tracker.reset() }
         guard !isReading else { return }
         isReading = true
+        let session = self.session
         read(watching.subtracting(Self.ignoredOwners)) { [weak self] signatures in
-            guard let self else { return }
+            guard let self, session == self.session else { return }
             self.isReading = false
             let changed = self.tracker.changes(in: signatures)
             guard !changed.isEmpty else { return }

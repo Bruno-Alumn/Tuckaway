@@ -47,7 +47,8 @@ final class StatusBarControllerTests: XCTestCase {
     // One that can also reveal icons, as the macOS 27 engine does.
     private final class RevealingEngine: FakeEngine, ActivityRevealing {
         var appsWatchedForActivity: Set<String> { [] }
-        func setRevealedApps(_ bundles: Set<String>) {}
+        var revealed: Set<String> = []
+        func setRevealedApps(_ bundles: Set<String>) { revealed = bundles }
     }
 
     // The App Store version's, which can only widen its separators.
@@ -234,9 +235,11 @@ final class StatusBarControllerTests: XCTestCase {
         launch()
         engine.canCollapse = false
         postToWorkspace(NSWorkspace.didWakeNotification)
-        fireLastDelay()
+        let retry = delays.removeLast()
+        retry.work.perform()
         XCTAssertEqual(engine.state, .expanded)
         engine.canCollapse = true
+        XCTAssertEqual(delays.last?.delay, CollapseSupervisor.settleDelay)
         fireLastDelay()
         XCTAssertEqual(engine.state, .collapsed)
     }
@@ -345,6 +348,27 @@ final class StatusBarControllerTests: XCTestCase {
         Preferences.store.set(true, forKey: UserDefaults.Key.revealUpdatedApps)
         engine = RevealingEngine()
         launch()
+        XCTAssertFalse(controller.isWatchingActivity)
+    }
+
+    // Opening the app opens the bar, which used to end the reveal at once.
+    func testAnUpdatedAppShowsOnceTheBarIsHiddenAgain() throws {
+        let finder = try XCTUnwrap(NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first)
+        Preferences.store.set(true, forKey: UserDefaults.Key.revealUpdatedApps)
+        let engine = RevealingEngine()
+        self.engine = engine
+        launch()
+        Preferences.store.set(["com.apple.finder": "an older one"], forKey: "knownAppVersions")
+        controller.runningApplicationsChanged(launched: [finder])
+        XCTAssertEqual(engine.state, .expanded)
+        XCTAssertEqual(engine.revealed, [])
+        fireLastDelay()
+        XCTAssertEqual(engine.state, .collapsed)
+        XCTAssertEqual(engine.revealed, ["com.apple.finder"])
+        XCTAssertTrue(controller.isWatchingActivity, "to end it on time")
+
+        controller.expandCollapseIfNeeded()
+        XCTAssertEqual(engine.revealed, [])
         XCTAssertFalse(controller.isWatchingActivity)
     }
 
@@ -477,6 +501,7 @@ final class StatusBarControllerTests: XCTestCase {
 
     // Deleting a profile, say, registers them all again.
     func testShortcutsRegisteredWhileRecordingStayPaused() throws {
+        guard StatusBarController.supportsPresentationMode else { throw XCTSkip("Profiles need macOS 27") }
         // F19 with every modifier, for the moment before it's paused.
         let key = GlobalKeybindPreferences(function: false, control: true, command: true, shift: true, option: true, capsLock: false,
                                            carbonFlags: 0x1B00, characters: nil, keyCode: 80)

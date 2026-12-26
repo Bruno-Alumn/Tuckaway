@@ -833,12 +833,11 @@ final class LegacyLengthEngineTests: XCTestCase {
 
     // Widening the separator there only pushes icons around.
     func testAlwaysHiddenSectionStaysNarrowAfterHidingIsGivenUp() {
-        let key = "didShowMacOS27HideUnavailableNotice"
-        let saved = UserDefaults.standard.object(forKey: key)
-        defer { UserDefaults.standard.set(saved, forKey: key) }
-        UserDefaults.standard.set(true, forKey: key)
+        let suite = TestDefaults("HidingGivenUp")
+        defer { suite.remove() }
+        suite.defaults.set(true, forKey: "didShowMacOS27HideUnavailableNotice")
         let items = FakeItems()
-        let engine = LegacyLengthEngine(items: items, screenWidths: { [900] }, isMacOS27OrLater: true)
+        let engine = LegacyLengthEngine(items: items, screenWidths: { [900] }, isMacOS27OrLater: true, defaults: suite.defaults)
         engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
         XCTAssertEqual(items.alwaysHiddenItem?.length, 20, "an earlier launch gave up")
         var result: CollapseResult?
@@ -849,7 +848,7 @@ final class LegacyLengthEngineTests: XCTestCase {
         engine.updateAlwaysHiddenSection(enabled: false, separatorHidden: true)
         XCTAssertEqual(items.alwaysHiddenItem?.length, 0)
 
-        let older = LegacyLengthEngine(items: items, screenWidths: { [900] }, isMacOS27OrLater: false)
+        let older = LegacyLengthEngine(items: items, screenWidths: { [900] }, isMacOS27OrLater: false, defaults: suite.defaults)
         older.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
         XCTAssertEqual(items.alwaysHiddenItem?.length, 1800)
     }
@@ -2485,6 +2484,35 @@ final class OverlappingProfileTriggerTests: XCTestCase {
         var p = reading(active: "Night", [.schedule: ("Night", "Desk")], saved: docked)
         XCTAssertEqual(p.switches.map(\.trigger), [.display, .schedule])
         p.timeChanged(minute: 1400)
+        p.displaysChanged(external: false)
+        XCTAssertEqual(p.active, "Home")
+
+        // It moved the schedule to the profile an app already used, with no link.
+        var shared = profiles(active: "Home")
+        shared.setAppTrigger("com.game", for: "Desk")
+        shared.timeChanged(minute: 1200)
+        shared.appsChanged(running: ["com.game"])
+        p = reading(active: "Desk", [.schedule: ("Desk", nil)], saved: shared)
+        p.appsChanged(running: [])
+        XCTAssertEqual(p.active, "Desk", "the schedule's window is still on")
+        p.timeChanged(minute: 1000)
+        XCTAssertEqual(p.active, "Home")
+
+        // It renamed the profiles in use.
+        var renamed = night
+        renamed.profiles["Late"] = renamed.profiles.removeValue(forKey: "Night")
+        p = reading(active: "Late", [.schedule: ("Late", nil)], saved: renamed)
+        p.timeChanged(minute: 1000)
+        XCTAssertEqual(p.active, "Home")
+        renamed = MenuBarProfiles(profiles: ["Home": [], "Desk": []], active: "Home", displayProfile: "Desk")
+        renamed.displaysChanged(external: true)
+        store.profiles = renamed
+        suite.defaults.set(["Home": [], "Office": []] as [String: [String]], forKey: "menuBarProfiles")
+        suite.defaults.set("Office", forKey: "activeMenuBarProfile")
+        suite.defaults.set("Office", forKey: "displayMenuBarProfile")
+        p = store.profiles
+        p.displaysChanged(external: true)
+        XCTAssertEqual(p.active, "Office")
         p.displaysChanged(external: false)
         XCTAssertEqual(p.active, "Home")
 

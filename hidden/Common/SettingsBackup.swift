@@ -64,7 +64,8 @@ enum SettingsBackup {
     // read as empty, which the next change then saved, and a schedule, place or
     // shortcut without its profile kept working with no way to remove it.
     private static func cleaned(_ plist: [String: Any]) -> [String: Any] {
-        var values = plist.filter { $0.value is NSNumber || $0.value is String || $0.value is Data || $0.value is [String] }
+        var values = plist.filter { $0.value is NSNumber || $0.value is String || $0.value is Data }
+        values["keptVisibleMenuBarApps"] = (plist["keptVisibleMenuBarApps"] as? [Any])?.compactMap { $0 as? String }
         let saved = plist["menuBarProfiles"] as? [String: Any]
         let profiles = (saved ?? [:]).compactMapValues { $0 as? [String] }.filter { !$0.key.isEmpty }
         values["menuBarProfiles"] = saved.map { _ in profiles }
@@ -84,10 +85,19 @@ enum SettingsBackup {
             if let name = values[key] as? String, profiles[name] == nil { values[key] = nil }
         }
         if let data = values["profileShortcuts"] as? Data {
-            let shortcuts = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-            values["profileShortcuts"] = shortcuts.flatMap { try? JSONSerialization.data(withJSONObject: $0.filter { profiles[$0.key] != nil }) }
+            let shortcuts = (try? JSONDecoder().decode([String: Shortcut].self, from: data)) ?? [:]
+            values["profileShortcuts"] = try? JSONEncoder().encode(shortcuts.filter { profiles[$0.key] != nil }.compactMapValues(\.keys))
         }
         return values
+    }
+
+    // Nil when it can't be read, so the others still can.
+    private struct Shortcut: Decodable {
+        let keys: GlobalKeybindPreferences?
+
+        init(from decoder: Decoder) {
+            keys = try? GlobalKeybindPreferences(from: decoder)
+        }
     }
 
     static func data(from values: [String: Any]) throws -> Data {

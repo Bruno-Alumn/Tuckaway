@@ -22,6 +22,7 @@
 - **An app that opens while the bar is hidden is no longer missed** (macOS 27): with Always Hidden and hidden separators on, its icon could be hidden without the new-app question. Always Hidden icons now show for about two seconds after an app opens, like the other hidden icons.
 - **A hide that fails after a wake or display change is tried again with Auto-collapse off** too, up to three times.
 - **"Show hidden icons briefly when they change" notices a single hidden icon that goes away and comes back**, and Tuckaway no longer checks for changes while the bar is open.
+- **"Show an app's hidden icon for a moment after it updates"** works again: the app opening ended it before it could be seen.
 - **The separate bar opened by hovering closes when the pointer leaves**: if it took longer than a moment to open, it stayed.
 - **Leaving Menu Bar Items and coming right back** no longer lets the bar hide while you arrange icons.
 - **Save Current Layout and Use Current Layout** could do nothing if an app opened at that moment (macOS 27). Now you hear a beep or see a message.

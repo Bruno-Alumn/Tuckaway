@@ -1,2 +1,2 @@
-"NSLocationUsageDescription" = "Tuckaway 仅使用你的位置来切换到你为某个地点（如家或公司）设置的描述文件。位置信息只保留在你的 Mac 上。";
-"NSLocationAlwaysAndWhenInUseUsageDescription" = "Tuckaway 仅使用你的位置来切换到你为某个地点（如家或公司）设置的描述文件。位置信息只保留在你的 Mac 上。";
+"NSLocationUsageDescription" = "Tuckaway 仅使用你的位置来切换到你为某个地点（如家或公司）设置的配置文件。位置信息只保留在你的 Mac 上。";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Tuckaway 仅使用你的位置来切换到你为某个地点（如家或公司）设置的配置文件。位置信息只保留在你的 Mac 上。";

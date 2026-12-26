@@ -230,24 +230,33 @@ final class SettingsBackupTests: XCTestCase {
 
     // One bad entry used to empty the whole list.
     func testKeepsTheGoodEntriesOfADamagedFile() throws {
-        let shortcuts = try JSONSerialization.data(withJSONObject: ["Work": ["keyCode": 1], "Gone": ["keyCode": 2]])
+        let key = GlobalKeybindPreferences(function: false, control: false, command: true, shift: false, option: false, capsLock: false,
+                                           carbonFlags: 1 << 8, characters: "h", keyCode: 4)
+        let good = String(decoding: try JSONEncoder().encode(key), as: UTF8.self)
+        let shortcuts = Data("{\"Work\": \(good), \"Home\": {\"keyCode\": 1}, \"Gone\": \(good)}".utf8)
         let imported = try SettingsBackup.importable([
             SettingsBackup.formatKey: 1,
-            "menuBarProfiles": ["Work": ["a"], "Play": [1], "": ["b"]] as [String: Any],
+            "menuBarProfiles": ["Work": ["a"], "Home": ["h"], "Play": [1], "": ["b"]] as [String: Any],
+            "keptVisibleMenuBarApps": ["com.a", 5] as [Any],
             "activeMenuBarProfile": "Gone", "displayMenuBarProfile": "Work",
             "menuBarProfileSchedules": ["Work": [540, 1020], "Play": [1, 2], "Gone": [1, 2]] as [String: Any],
             "menuBarProfileApps": ["Work": 5, "Gone": "com.a"] as [String: Any],
             "menuBarProfilePlaces": ["Work": [52.1, 4.3, 200.0], "Gone": [0.0, 0.0, 1.0]],
             "profileShortcuts": shortcuts,
         ])
-        XCTAssertEqual(imported["menuBarProfiles"] as? [String: [String]], ["Work": ["a"]])
+        XCTAssertEqual(imported["menuBarProfiles"] as? [String: [String]], ["Work": ["a"], "Home": ["h"]])
+        XCTAssertEqual(imported["keptVisibleMenuBarApps"] as? [String], ["com.a"])
         XCTAssertNil(imported["activeMenuBarProfile"])
         XCTAssertEqual(imported["displayMenuBarProfile"] as? String, "Work")
         XCTAssertEqual(imported["menuBarProfileSchedules"] as? [String: [Int]], ["Work": [540, 1020]])
         XCTAssertEqual(imported["menuBarProfileApps"] as? [String: String], [:])
         XCTAssertEqual(imported["menuBarProfilePlaces"] as? [String: [Double]], ["Work": [52.1, 4.3, 200]])
-        let kept = try JSONSerialization.jsonObject(with: XCTUnwrap(imported["profileShortcuts"] as? Data)) as? [String: Any]
-        XCTAssertEqual(kept.map { Set($0.keys) }, ["Work"])
+        let kept = try JSONDecoder().decode([String: GlobalKeybindPreferences].self, from: XCTUnwrap(imported["profileShortcuts"] as? Data))
+        XCTAssertEqual(kept.mapValues(\.keyCode), ["Work": 4])
+
+        // Too large for a number, which raised an exception.
+        _ = try SettingsBackup.importable([SettingsBackup.formatKey: 1, "menuBarProfiles": ["Work": ["a"]],
+                                           "profileShortcuts": Data(#"{"Work": {"keyCode": -1e400}}"#.utf8)])
 
         for place in [[91, 0, 1], [0, 181, 1], [0, 0, 0], [0, 0, Double.infinity], [Double.nan, 0, 1], [0, 0]] {
             let imported = try SettingsBackup.importable([

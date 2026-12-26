@@ -105,6 +105,8 @@ class StatusBarController: MenuBarItemProvider {
     private var activityRevealTimer: Timer?
     private var spacerItems: [NSStatusItem] = []
     private let activityReveal = ActivityRevealMonitor()
+    // Shown when the bar next hides, unless the user opens it first.
+    private var updatedApps: Set<String> = []
     private var hoverRowLeaveTimer: Timer?
     private let newAppPrompt = NewMenuBarAppPromptController()
     private let arrowNotice = ArrowLostNoticeController()
@@ -235,7 +237,7 @@ class StatusBarController: MenuBarItemProvider {
         NotificationCenter.default.addObserver(self, selector: #selector(updateHiddenCount), name: NativeVisibilityEngine.hiddenItemsDidChange, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(handleLockOrSleep), name: NSWorkspace.screensDidSleepNotification, object: nil)
         DistributedNotificationCenter.default().addObserver(self, selector: #selector(handleLockOrSleep), name: NSNotification.Name("com.apple.screenIsLocked"), object: nil)
-        recordVersions(of: NSWorkspace.shared.runningApplications, reveal: false)
+        recordVersions(of: NSWorkspace.shared.runningApplications)
         observeRunningApplications()
         NotificationCenter.default.addObserver(self, selector: #selector(updateExpandIcon), name: .transparentExpandIconToggle, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(handleLegacyHideUnavailable), name: .legacyHideUnavailable, object: nil)
@@ -712,6 +714,8 @@ class StatusBarController: MenuBarItemProvider {
         //prevented rapid click cause icon show many in Dock
         if isToggle {return}
         isToggle = true
+        // A row opened by clicking stays until the next click.
+        hoverRowLeaveTimer?.invalidate()
         // Without Accessibility the collapse below cannot hide anything; show
         // the preferences, which explain what is missing, rather than no-op.
         if !isCollapsed && environment.isAccessibilityMissing() {
@@ -812,6 +816,7 @@ class StatusBarController: MenuBarItemProvider {
             NSApp.deactivate()
         }
         rescueArrowIfSwallowed()
+        revealUpdatedApps()
         // The collapse at launch is where "expand with an external display"
         // first applies. After that a collapse is the user's and wins until
         // the displays change; re-applying it here undid every collapse.
@@ -888,6 +893,7 @@ class StatusBarController: MenuBarItemProvider {
     }
 
     private func expandMenubar(force: Bool = false) {
+        updatedApps = []
         collapseSupervisor.cancelCollapseSoon()
         guard self.isCollapsed || force else {return}
         hiddenItemsCaptureShieldController.hide()
@@ -1100,18 +1106,23 @@ class StatusBarController: MenuBarItemProvider {
         }
     }
 
-    private func runningApplicationsChanged(launched: [NSRunningApplication]) {
+    func runningApplicationsChanged(launched: [NSRunningApplication]) {
         applyAppTriggeredProfile()
         dropQuestionsAboutQuitApps()
         // Background-only apps can't own a status item, and there are many of them.
         let launched = launched.filter { $0.activationPolicy != .prohibited }
         guard !launched.isEmpty else { return }
-        recordVersions(of: launched, reveal: true)
-        handleWorkspaceMenuBarChange()
+        let updated = recordVersions(of: launched)
+        // Opening opens a hidden bar for a moment, so the icon is revealed once
+        // the bar is hidden again.
+        if invalidateNativeLayoutAfterEnvironmentChange(), !isPresenting { updatedApps.formUnion(updated) }
+        applyScheduledProfile()
     }
 
-    private func recordVersions(of apps: [NSRunningApplication], reveal: Bool) {
-        guard menuBarEngine is ActivityRevealing else { return }
+    // Returns the ones that were seen before with another version.
+    @discardableResult
+    private func recordVersions(of apps: [NSRunningApplication]) -> [String] {
+        guard menuBarEngine is ActivityRevealing else { return [] }
         var versions = AppVersions(known: Preferences.store.dictionary(forKey: Self.appVersionsKey) as? [String: String] ?? [:])
         var updated: [String] = []
         for app in apps {
@@ -1123,11 +1134,14 @@ class StatusBarController: MenuBarItemProvider {
             if versions.launched(bundle, version: version) { updated.append(bundle) }
         }
         Preferences.store.set(versions.known, forKey: Self.appVersionsKey)
-        guard reveal, Preferences.revealUpdatedApps, isCollapsed, !isPresenting,
+        return updated
+    }
+
+    private func revealUpdatedApps() {
+        guard Preferences.revealUpdatedApps, !updatedApps.isEmpty,
               let revealer = menuBarEngine as? ActivityRevealing else { return }
-        for bundle in updated {
-            revealer.setRevealedApps(activityReveal.revealUpdated(bundle))
-        }
+        updatedApps.forEach { revealer.setRevealedApps(activityReveal.revealUpdated($0)) }
+        updatedApps = []
         updateActivityReveal()
     }
 

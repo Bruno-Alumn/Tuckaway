@@ -339,6 +339,20 @@ final class ActivityRevealTests: XCTestCase {
         monitor.tick(watching: ["com.a"]) { _ in }
         XCTAssertEqual(reads, 2)
     }
+
+    // The bar opened meanwhile, so what it saw is no baseline for the next time.
+    func testAReadThatOutlivesTheWatchingIsDropped() {
+        var pending: [([String: [ActivitySignature]]) -> Void] = []
+        var revealed: [Set<String>] = []
+        let monitor = ActivityRevealMonitor(read: { _, completion in pending.append(completion) }, now: Date.init)
+        monitor.tick(watching: ["com.a"]) { revealed.append($0) }
+        monitor.tick(watching: nil) { revealed.append($0) }
+        pending[0](["com.a": [quiet]])
+        monitor.tick(watching: ["com.a"]) { revealed.append($0) }
+        XCTAssertEqual(pending.count, 2)
+        pending[1](["com.a": [busy]])
+        XCTAssertEqual(revealed, [])
+    }
 }
 
 final class MenuBarSpacersTests: XCTestCase {
