@@ -135,8 +135,9 @@ enum KeyboardLayout {
         var characters = [UniChar](repeating: 0, count: 8)
         let status = layout.withUnsafeBytes { bytes -> OSStatus in
             guard let layout = bytes.bindMemory(to: UCKeyboardLayout.self).baseAddress else { return OSStatus(paramErr) }
+            // Asked what the key shows, it also gives a dead key's accent.
             return UCKeyTranslate(layout, UInt16(truncatingIfNeeded: keyCode), UInt16(kUCKeyActionDisplay), 0, UInt32(LMGetKbdType()),
-                                  OptionBits(kUCKeyTranslateNoDeadKeysMask), &deadKeys, characters.count, &length, &characters)
+                                  0, &deadKeys, characters.count, &length, &characters)
         }
         guard status == noErr, length > 0 else { return nil }
         let text = String(utf16CodeUnits: characters, count: length)

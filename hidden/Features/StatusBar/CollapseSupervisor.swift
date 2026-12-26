@@ -42,6 +42,9 @@ final class CollapseSupervisor {
     // This collapse puts back a bar that was hidden, so nobody is watching it.
     private var isHidingAgain = false
     private var pending: DispatchWorkItem?
+    // A change left the bar hidden in name (a call shows everything), so it may
+    // still turn out that it can't be hidden again.
+    private var isHiddenWithoutLayout = false
     // The bar is open only until things settle.
     var isCollapsePending: Bool { pending != nil }
 
@@ -84,6 +87,10 @@ final class CollapseSupervisor {
     // matches, and let auto-collapse try again.
     @objc private func engineStateChanged() {
         hooks.updateArrow()
+        if engine.state == .expanded, isHiddenWithoutLayout {
+            isHiddenWithoutLayout = false
+            collapseSoon()
+        }
         guard engine.state == .expanded, failures < Self.maxFailures else { return }
         hooks.startAutoCollapse()
     }
@@ -101,6 +108,7 @@ final class CollapseSupervisor {
         let isWaiting = pending != nil
         let wasHiding = engine.state.isCollapsedOrCollapsing || isWaiting
         engine.invalidateLayout()
+        isHiddenWithoutLayout = engine.state == .collapsed
         if wasHiding && engine.state != .collapsed {
             hooks.didFailToCollapse()
             collapseSoon()
@@ -135,6 +143,7 @@ final class CollapseSupervisor {
 
     // The user or an option decided meanwhile.
     func cancelCollapseSoon() {
+        isHiddenWithoutLayout = false
         pending?.cancel()
         pending = nil
     }

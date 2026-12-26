@@ -28,7 +28,7 @@ forbidden=(
     '/usr/sbin/diskutil'
     '/bin/sh$'
     'relaunchScript'
-    '(^|[^A-Za-z])7Updater'
+    '8Tuckaway7Updater'
     # The engine and clock behind the private calls.
     'NativeVisibilityEngineC'
     'NativeVisibilityBridgeC'
@@ -45,8 +45,8 @@ while IFS= read -r binary; do
     # Every architecture's text and symbols; `strings -` reads the whole file.
     # nm fails on a binary without symbols, which is fine.
     text=$(strings -a - "$binary") || { echo "Can't read $binary" >&2; exit 2; }
-    text+=$'\n'$(nm -arch all "$binary" 2>/dev/null || true)
     [ -n "$text" ] || { echo "Nothing readable in $binary" >&2; exit 2; }
+    text+=$'\n'$(nm -arch all "$binary" 2>/dev/null || true)
     code=0
     found=$(grep -E -- "$pattern" <<< "$text") || code=$?
     [ "$code" -le 1 ] || exit 2

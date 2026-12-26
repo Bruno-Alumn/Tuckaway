@@ -738,12 +738,12 @@ final class MenuBarItemManagerViewController: NSViewController {
     private func visibleByName(in items: [ManagedMenuBarItem]) -> Set<String> {
         guard let arrowFrame = layout?.expandCollapseFrame else { return [] }
         let isLTR = Constant.isUsingLTRLanguage
-        return Set(items.filter { item in
-            guard item.section == .visible else { return false }
-            let x = MenuBarLayoutResolver.x(of: CGRect(origin: item.center, size: .zero), alignedWith: arrowFrame,
-                                            displays: layout?.displays ?? [], isLTR: isLTR)
-            return isLTR ? x < arrowFrame.minX : x > arrowFrame.maxX
-        }.map(\.id))
+        let centers = items.filter { $0.section == .visible }.map { item in
+            (item.id, MenuBarLayoutResolver.x(of: CGRect(origin: item.center, size: .zero), alignedWith: arrowFrame,
+                                              displays: layout?.displays ?? [], isLTR: isLTR))
+        }
+        return MenuBarItemMovePlan.visibleByName(Dictionary(centers, uniquingKeysWith: { first, _ in first }), arrow: arrowFrame,
+                                                 marksVisibleApps: MenuBarEngineFactory.usesNativeVisibility, isLTR: isLTR)
     }
 
     private func row(moving step: MenuBarItemMovePlan.Step, _ item: ManagedMenuBarItem) -> Int? {

@@ -92,6 +92,16 @@ Things learned on 2026-11-05 in a macOS 27.2 VM (terminal-mac):
 - **Expand across full menu bar caption:** reads well and doesn't crowd the
   Appearance section.
 
+- **Clicks on the arrow and VoiceOver**: a click, an Option-click (hides the
+  separators) and a Control-click (the menu) still do that, also twice in a row
+  and right after another click; with VoiceOver on, ⌃⌥Space on the arrow only
+  shows or hides, and its **Show Menu** action opens the menu. Tested only with
+  made-up events.
+- **Unplugging a display with "Expand with an external display" on**: the bar
+  hides about two seconds later, and with Menu Bar Items open only once it closes.
+- **Login Items**: with Launch at login on, turn Tuckaway off in System Settings ›
+  General › Login Items; Check Your Setup says so and its button opens that pane.
+
 ## macOS 13–26 only
 
 Needs a Mac on 26 or earlier.

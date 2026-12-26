@@ -34,6 +34,15 @@ final class SetupCheckTests: XCTestCase {
         XCTAssertEqual(SetupCheck.issues(noAccess), [.missingAccessibility])
     }
 
+    // Hiding works regardless, so it comes last and on every system.
+    func testALoginItemMacOSTurnedOffIsReported() {
+        for native in [true, false] {
+            var off = inputs(runsNativeHiding: native)
+            off.isLoginItemOff = true
+            XCTAssertEqual(SetupCheck.issues(off), [.loginItemOff])
+        }
+    }
+
     // The sandboxed build shows Export and Import; without this both panels fail.
     func testTheSandboxedBuildMayReadAndWriteTheFilesTheUserPicks() throws {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()

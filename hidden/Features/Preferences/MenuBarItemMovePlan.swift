@@ -76,6 +76,14 @@ enum MenuBarItemMovePlan {
         (to > from) == isLTR ? count : 0
     }
 
+    // Which of the Visible list's items, given by where their icons are, sit on
+    // the hidden side of the arrow: apps kept visible by name. On macOS 13–26
+    // nothing is; there the arrow has visible icons on both sides.
+    static func visibleByName(_ centers: [String: CGFloat], arrow: CGRect, marksVisibleApps: Bool, isLTR: Bool) -> Set<String> {
+        guard marksVisibleApps else { return [] }
+        return Set(centers.filter { isLTR ? $0.value < arrow.minX : $0.value > arrow.maxX }.keys)
+    }
+
     enum Step: Int { case up = -1, down = 1 }
 
     // Where Move Up and Move Down put an item, as the row it's dropped above:

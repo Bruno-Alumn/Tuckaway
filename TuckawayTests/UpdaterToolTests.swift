@@ -17,6 +17,72 @@ final class UpdaterToolTests: XCTestCase {
     }
 }
 
+final class UpdaterCheckTests: XCTestCase {
+    private var answers: [(Data?, URLResponse?, Error?) -> Void] = []
+    private var delivered: [() -> Void] = []
+    private var alerts: [String] = []
+    private var whileAlertIsOpen: () -> Void = {}
+    private var updater: Updater!
+    private var defaults: TestDefaults!
+
+    override func setUp() {
+        super.setUp()
+        defaults = TestDefaults("Updater")
+        Preferences.store = defaults.defaults
+        updater = Updater(fetch: { [unowned self] in answers.append($1) }, deliver: { [unowned self] in delivered.append($0) },
+                          present: { [unowned self] in
+                              alerts.append($0.messageText)
+                              whileAlertIsOpen()
+                              return .alertSecondButtonReturn
+                          })
+    }
+
+    override func tearDown() {
+        Preferences.store = .standard
+        defaults.remove()
+        super.tearDown()
+    }
+
+    private func answer(_ index: Int, version: String) {
+        let json = #"{"tag_name": "v\#(version)", "html_url": "https://example.com", "draft": false, "prerelease": false, "assets": []}"#
+        answers[index](Data(json.utf8), HTTPURLResponse(url: Updater.latestReleaseURL, statusCode: 200, httpVersion: nil, headerFields: nil), nil)
+    }
+
+    // An alert opened straight from the network's callback, or from the main
+    // queue, would hold up everything else there.
+    func testTheAnswerWaitsForTheRunLoop() {
+        updater.checkForUpdates()
+        answer(0, version: "999.0")
+        XCTAssertEqual(alerts, [])
+        delivered.removeFirst()()
+        XCTAssertEqual(alerts, [String(format: "Tuckaway %@ is available".localized, "999.0")])
+    }
+
+    // The arrow's menu may still work then. A check left running made Install
+    // do nothing.
+    func testNoCheckStartsWhileAnUpdateIsOffered() {
+        whileAlertIsOpen = { [unowned self] in updater.checkForUpdates() }
+        updater.checkForUpdates()
+        answer(0, version: "999.0")
+        delivered.removeFirst()()
+        XCTAssertEqual(answers.count, 1)
+        XCTAssertEqual(alerts.count, 1)
+        whileAlertIsOpen = {}
+        updater.checkForUpdates()
+        XCTAssertEqual(answers.count, 2, "once it's answered")
+    }
+
+    func testAskingTwiceAnswersOnce() {
+        updater.checkForUpdates()
+        updater.checkForUpdates()
+        XCTAssertEqual(answers.count, 1)
+        answers[0](nil, nil, nil)
+        delivered.removeFirst()()
+        XCTAssertEqual(alerts, ["Couldn’t check for updates".localized])
+        XCTAssertNil(Preferences.lastUpdateCheck, "no answer, so not a check")
+    }
+}
+
 final class UpdaterRelaunchScriptTests: XCTestCase {
     private var folder: URL!
 

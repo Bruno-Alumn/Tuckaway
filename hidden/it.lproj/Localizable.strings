@@ -307,3 +307,9 @@
 "The start and end can’t be the same." = "L’inizio e la fine non possono coincidere.";
 "Couldn’t read your menu bar" = "Impossibile leggere la barra dei menu";
 "Tuckaway couldn’t tell which icons are visible, so nothing was saved. Try again in a moment." = "Tuckaway non è riuscito a stabilire quali icone sono visibili, quindi non è stato salvato nulla. Riprova tra un momento.";
+"Show Menu" = "Mostra menu";
+"Presentation mode is on" = "La modalità presentazione è attiva";
+"Presentation mode is off" = "La modalità presentazione è disattivata";
+"Profile: %@" = "Profilo: %@";
+"Tuckaway won't open at login: it's turned off in Login Items." = "Tuckaway non si aprirà al login: è disattivato in Elementi login.";
+"Turn Tuckaway on in System Settings, or turn Launch at login off here." = "Attiva Tuckaway in Impostazioni di Sistema oppure disattiva qui “Apri al login”.";

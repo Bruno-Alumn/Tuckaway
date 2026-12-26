@@ -31,6 +31,10 @@ struct StatusBarEnvironment {
     var click = Self.postClick
     var requestAccessibility = Util.requestAccessibilityPermission
     var mouseLocation = { NSEvent.mouseLocation }
+    var currentEvent = { NSApp.currentEvent }
+    var liveModifierFlags = { NSEvent.modifierFlags }
+    // On the clock of NSEvent.timestamp.
+    var uptime = { ProcessInfo.processInfo.systemUptime }
     // The row of hidden icons, a window of its own.
     var makeSeparateBar = { HiddenItemsBarPanelController() }
     // How long ago an app opened; nil when macOS doesn't say.

@@ -54,7 +54,7 @@ class AppDelegate: NSObject, NSApplicationDelegate{
     var presentationHotKey: HotKey? {
         didSet {
             presentationHotKey?.keyDownHandler = { [weak self] in
-                self?.statusBarController.togglePresentationMode()
+                self?.statusBarController.togglePresentationModeFromShortcut()
             }
         }
     }
@@ -91,7 +91,7 @@ class AppDelegate: NSObject, NSApplicationDelegate{
             guard profiles[name] != nil else { return nil }
             let hotKey = HotKey(keyCombo: KeyCombo(carbonKeyCode: key.keyCode, carbonModifiers: key.carbonFlags))
             hotKey.keyDownHandler = { [weak self] in
-                self?.statusBarController.toggleProfile(named: name)
+                self?.statusBarController.toggleProfileFromShortcut(named: name)
             }
             if areHotKeysPaused { hotKey.isPaused = true }
             return hotKey

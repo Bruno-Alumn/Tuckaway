@@ -29,9 +29,28 @@ final class Updater {
     // check then reports its result as if the user had asked.
     private var userAskedDuringCheck = false
     private var isChecking = false
+    // A check started from the menu meanwhile would still be running when the
+    // user picks Install, which then did nothing.
+    private var isOffering = false
     private var timer: Timer?
 
-    private init() {}
+    // Replaced by tests, which have no network and may not show an alert.
+    private let fetch: (URLRequest, @escaping (Data?, URLResponse?, Error?) -> Void) -> Void
+    private let deliver: (@escaping () -> Void) -> Void
+    private let present: (NSAlert) -> NSApplication.ModalResponse
+
+    init(fetch: @escaping (URLRequest, @escaping (Data?, URLResponse?, Error?) -> Void) -> Void = {
+             URLSession.shared.dataTask(with: $0, completionHandler: $1).resume()
+         },
+         deliver: @escaping (@escaping () -> Void) -> Void = RunLoop.afterMainQueue,
+         present: @escaping (NSAlert) -> NSApplication.ModalResponse = {
+             NSApp.activate(ignoringOtherApps: true)
+             return $0.runModal()
+         }) {
+        self.fetch = fetch
+        self.deliver = deliver
+        self.present = present
+    }
 
     // MARK: - Scheduling
 
@@ -88,6 +107,7 @@ final class Updater {
             }
             return
         }
+        guard !isOffering else { return }
         isBusy = true
         isChecking = true
         userAskedDuringCheck = false
@@ -95,14 +115,14 @@ final class Updater {
         let request = GitHubRelease.updateRequest(url: Self.latestReleaseURL,
                                                   currentVersion: Bundle.main.releaseVersionNumber ?? "0")
 
-        URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
+        fetch(request) { [weak self] data, response, error in
             let release: GitHubRelease?
             if error == nil, (response as? HTTPURLResponse)?.statusCode == 200, let data {
                 release = try? JSONDecoder().decode(GitHubRelease.self, from: data)
             } else {
                 release = nil
             }
-            RunLoop.afterMainQueue {
+            self?.deliver {
                 guard let self else { return }
                 self.isBusy = false
                 self.isChecking = false
@@ -114,7 +134,7 @@ final class Updater {
                 self.handle(release: release, userInitiated: userInitiated || self.userAskedDuringCheck)
                 self.userAskedDuringCheck = false
             }
-        }.resume()
+        }
     }
 
     private func handle(release: GitHubRelease?, userInitiated: Bool) {
@@ -149,8 +169,10 @@ final class Updater {
         alert.addButton(withTitle: "Later".localized)
         alert.addButton(withTitle: "Skip This Version".localized)
 
-        NSApp.activate(ignoringOtherApps: true)
-        switch alert.runModal() {
+        isOffering = true
+        let choice = present(alert)
+        isOffering = false
+        switch choice {
         case .alertFirstButtonReturn:
             if canInstall, let asset = release.appPackage {
                 install(asset, version: version, fallback: release.htmlURL)
@@ -504,8 +526,7 @@ final class Updater {
         }
         alert.addButton(withTitle: "Open Release Page".localized)
         alert.addButton(withTitle: "Cancel".localized)
-        NSApp.activate(ignoringOtherApps: true)
-        if alert.runModal() == .alertFirstButtonReturn {
+        if present(alert) == .alertFirstButtonReturn {
             NSWorkspace.shared.open(fallback)
         }
     }
@@ -514,8 +535,7 @@ final class Updater {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = message
-        NSApp.activate(ignoringOtherApps: true)
-        alert.runModal()
+        _ = present(alert)
     }
 }
 #endif

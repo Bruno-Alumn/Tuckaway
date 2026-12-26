@@ -307,3 +307,9 @@
 "The start and end can’t be the same." = "The start and end can’t be the same.";
 "Couldn’t read your menu bar" = "Couldn’t read your menu bar";
 "Tuckaway couldn’t tell which icons are visible, so nothing was saved. Try again in a moment." = "Tuckaway couldn’t tell which icons are visible, so nothing was saved. Try again in a moment.";
+"Show Menu" = "Show Menu";
+"Presentation mode is on" = "Presentation mode is on";
+"Presentation mode is off" = "Presentation mode is off";
+"Profile: %@" = "Profile: %@";
+"Tuckaway won't open at login: it's turned off in Login Items." = "Tuckaway won't open at login: it's turned off in Login Items.";
+"Turn Tuckaway on in System Settings, or turn Launch at login off here." = "Turn Tuckaway on in System Settings, or turn Launch at login off here.";

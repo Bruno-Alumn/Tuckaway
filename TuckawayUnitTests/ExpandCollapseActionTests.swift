@@ -60,6 +60,20 @@ final class ExpandCollapseActionTests: XCTestCase {
         XCTAssertFalse(ExpandCollapseActionResolver.isOptionPressed(eventFlags: nil, liveFlags: .shift))
     }
 
+    func testOnlyARecentNewMouseUpIsAClick() {
+        func isClick(_ type: NSEvent.EventType = .leftMouseUp, at timestamp: TimeInterval = 100, lastPress: TimeInterval? = nil) -> Bool {
+            ExpandCollapseActionResolver.isClick(type, at: timestamp, lastPress: lastPress, now: 100.1)
+        }
+        XCTAssertTrue(isClick())
+        XCTAssertTrue(isClick(.rightMouseUp, lastPress: 99.9))
+        XCTAssertTrue(isClick(at: 99), "a busy Mac is late")
+        XCTAssertTrue(isClick(at: 0, lastPress: 0), "without a time there is nothing to go by")
+        XCTAssertFalse(isClick(at: 90))
+        XCTAssertFalse(isClick(lastPress: 100), "VoiceOver, after a click on the arrow")
+        XCTAssertFalse(isClick(.keyUp))
+        XCTAssertFalse(isClick(.systemDefined))
+    }
+
     func testOtherMouseEventTogglesSeparators() {
         // Preserves the old else-branch: any non-left/right click lands on the
         // separators toggle.

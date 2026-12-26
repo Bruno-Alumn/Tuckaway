@@ -132,6 +132,9 @@ final class StatusBarControllerTests: XCTestCase {
     private var appAge: TimeInterval?
     private var accessibilityRequests = 0
     private var canClickIcons = false
+    private var isAccessibilityMissing = false
+    private var currentEvent: NSEvent?
+    private var liveFlags: NSEvent.ModifierFlags = []
     private var clicks: [CGPoint] = []
 
     override func setUp() {
@@ -148,6 +151,9 @@ final class StatusBarControllerTests: XCTestCase {
         accessibilityRequests = 0
         canClickIcons = false
         clicks = []
+        isAccessibilityMissing = false
+        currentEvent = nil
+        liveFlags = []
     }
 
     override func tearDown() {
@@ -184,7 +190,10 @@ final class StatusBarControllerTests: XCTestCase {
         environment.isMouseInMenuBar = { [unowned self] in isMouseInMenuBar }
         environment.isMouseButtonDown = { [unowned self] in isMouseButtonDown }
         environment.externalDisplays = { [unowned self] in externalDisplays }
-        environment.isAccessibilityMissing = { false }
+        environment.isAccessibilityMissing = { [unowned self] in isAccessibilityMissing }
+        environment.currentEvent = { [unowned self] in currentEvent }
+        environment.liveModifierFlags = { [unowned self] in liveFlags }
+        environment.uptime = { 100 }
         environment.canClickIcons = { [unowned self] in canClickIcons }
         environment.click = { [unowned self] in clicks.append($0) }
         environment.requestAccessibility = { [unowned self] in accessibilityRequests += 1 }
@@ -261,6 +270,53 @@ final class StatusBarControllerTests: XCTestCase {
 
         externalDisplays = []
         displaysChange()
+        XCTAssertEqual(engine.collapses, 0, "the arrow is still where the display was")
+        fireLastDelay()
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
+    func testUnpluggingADisplayWaitsForMenuBarItemsToClose() {
+        Preferences.expandWhenExternalDisplayConnected = true
+        launch()
+        externalDisplays = [2]
+        displaysChange()
+        controller.prepareForItemManagement { _ in }
+        delays = []
+        externalDisplays = []
+        displaysChange()
+        fireLastDelay()
+        XCTAssertEqual(engine.collapses, 0, "the icons are being arranged")
+        controller.endItemManagement()
+        fireLastDelay()
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
+    func testADisplayThatComesBackMeanwhileKeepsTheBarOpen() {
+        Preferences.expandWhenExternalDisplayConnected = true
+        launch()
+        externalDisplays = [2]
+        displaysChange()
+        controller.prepareForItemManagement { _ in }
+        externalDisplays = []
+        displaysChange()
+        externalDisplays = [3]
+        displaysChange()
+        delays = []
+        controller.endItemManagement()
+        fireLastDelay()
+        XCTAssertEqual(engine.state, .expanded)
+    }
+
+    func testGrantingAccessWaitsForMenuBarItemsToClose() {
+        isAccessibilityMissing = true
+        launch()
+        controller.prepareForItemManagement { _ in }
+        delays = []
+        isAccessibilityMissing = false
+        NotificationCenter.default.post(name: .accessibilityPermissionChanged, object: nil)
+        XCTAssertEqual(engine.collapses, 0)
+        controller.endItemManagement()
+        fireLastDelay()
         XCTAssertEqual(engine.state, .collapsed)
     }
 
@@ -665,6 +721,68 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertTrue(names.contains("Quit Tuckaway".localized))
     }
 
+    func testTheWholeMenuCanBeOpenedWithVoiceOver() {
+        launch()
+        let names = controller.toggleItem.button?.accessibilityCustomActions()?.map(\.name) ?? []
+        XCTAssertEqual(names.first, "Show Menu".localized)
+    }
+
+    private func press(_ type: NSEvent.EventType?, at timestamp: TimeInterval = 100, flags: NSEvent.ModifierFlags = []) throws {
+        currentEvent = type.flatMap {
+            $0 == .keyDown
+                ? NSEvent.keyEvent(with: $0, location: .zero, modifierFlags: [], timestamp: timestamp, windowNumber: 0, context: nil,
+                                   characters: " ", charactersIgnoringModifiers: " ", isARepeat: false, keyCode: 49)
+                : NSEvent.mouseEvent(with: $0, location: .zero, modifierFlags: [], timestamp: timestamp, windowNumber: 0, context: nil,
+                                     eventNumber: 0, clickCount: 1, pressure: 0)
+        }
+        liveFlags = flags
+        controller.btnExpandCollapsePressed(sender: try XCTUnwrap(controller.toggleItem.button))
+    }
+
+    // Its keys are Control and Option, and the event in hand is an old one.
+    func testAVoiceOverPressOnlyShowsOrHides() throws {
+        launch()
+        let separatorsHidden = Preferences.areSeparatorsHidden
+        try press(.keyDown, flags: [.control, .option])
+        XCTAssertEqual(engine.state, .expanded)
+        try press(.leftMouseUp, at: 40, flags: [.control, .option])
+        XCTAssertEqual(engine.state, .collapsed)
+        try press(.leftMouseUp)
+        XCTAssertEqual(engine.state, .expanded)
+        try press(.leftMouseUp, flags: [.control, .option])
+        XCTAssertEqual(engine.state, .collapsed, "the event of the click before")
+        XCTAssertEqual(Preferences.areSeparatorsHidden, separatorsHidden)
+    }
+
+    func testAnOptionClickStillTogglesTheSeparators() throws {
+        launch()
+        let separatorsHidden = Preferences.areSeparatorsHidden
+        try press(.leftMouseUp, flags: .option)
+        XCTAssertNotEqual(Preferences.areSeparatorsHidden, separatorsHidden)
+    }
+
+    func testShortcutsSayWhatTheyChanged() {
+        let post = VoiceOver.post
+        defer { VoiceOver.post = post }
+        var said: [String] = []
+        VoiceOver.post = { said.append($0) }
+        launch()
+        controller.togglePresentationModeFromShortcut()
+        controller.togglePresentationModeFromShortcut()
+        XCTAssertEqual(said, ["Presentation mode is on".localized, "Presentation mode is off".localized])
+        said = []
+        let store = UserDefaultsMenuBarProfilesStore(defaults: Preferences.store)
+        var profiles = MenuBarProfiles()
+        profiles.save("Work", apps: ["a"])
+        profiles.active = nil
+        store.profiles = profiles
+        controller.toggleProfileFromShortcut(named: "Work")
+        controller.toggleProfileFromShortcut(named: "Work")
+        controller.toggleProfileFromShortcut(named: "Gone")
+        XCTAssertEqual(said, [String(format: "Profile: %@".localized, "Work"),
+                              String(format: "Profile: %@".localized, "Use the Arrow".localized)])
+    }
+
     // Both showed only as a button without a name.
     func testTheSeparatorsHaveNames() {
         Preferences.store.set(true, forKey: UserDefaults.Key.alwaysHiddenSectionEnabled)
@@ -856,10 +974,103 @@ final class StatusBarControllerTests: XCTestCase {
 
         // Hidden by the user, with the arrow back.
         engine.state = .collapsed
-        arrowFrame = NSScreen.screens[0].frame
+        arrowFrame = NSScreen.screens[0].frame.insetBy(dx: 100, dy: 100)
         controller.rescueArrow()
         controller.expandCollapseIfNeeded()
         XCTAssertNotNil(autoCollapse)
+    }
+
+    // Each loss after a repair that worked is a new one.
+    func testAnArrowThatWasRepairedCanBeRepairedAgain() throws {
+        try XCTSkipIf(NSScreen.screens.isEmpty)
+        Preferences.isAutoHide = true
+        launch()
+        for _ in 0...MenuBarRescue.maxRepairs {
+            engine.state = .collapsed
+            arrowFrame = CGRect(x: -50_000, y: -50_000, width: 20, height: 20)
+            autoCollapse = nil
+            controller.rescueArrow()
+            XCTAssertNotNil(autoCollapse, "repaired, not given up on")
+            engine.state = .collapsed
+            arrowFrame = NSScreen.screens[0].frame.insetBy(dx: 100, dy: 100)
+            controller.rescueArrow()
+        }
+    }
+
+    // Before macOS has placed the arrow nothing shows that a repair worked.
+    func testAnArrowNotPlacedYetDoesntCountAsRepaired() throws {
+        try XCTSkipIf(NSScreen.screens.isEmpty)
+        launch()
+        for _ in 0...MenuBarRescue.maxRepairs {
+            for frame in [CGRect(x: -50_000, y: -50_000, width: 20, height: 20), .zero] {
+                engine.state = .collapsed
+                arrowFrame = frame
+                controller.rescueArrow()
+            }
+        }
+        Preferences.isAutoHide = true
+        autoCollapse = nil
+        engine.state = .collapsed
+        controller.expandCollapseIfNeeded()
+        XCTAssertNil(autoCollapse, "given up on")
+    }
+
+    // MARK: The separate bar
+
+    private func row(widths: [CGFloat], centers: [CGFloat]) -> (view: HiddenItemsBarView, panel: CGRect, scrolls: Bool) {
+        let view = HiddenItemsBarView(frame: .zero)
+        view.configure(items: zip(widths, centers).map { width, x in
+            HiddenItemsBarItem(image: NSImage(size: CGSize(width: width, height: 20)), sourceRect: CGRect(x: x - width / 2, y: 0, width: width, height: 20),
+                               windowNumber: 0)
+        }, clickHandler: { _ in })
+        let layout = HiddenItemsBarPanelController.layout(
+            contentSize: view.preferredContentSize, itemCenters: centers, screenFrame: CGRect(x: 1000, y: 0, width: 800, height: 600),
+            visibleFrame: CGRect(x: 1000, y: 0, width: 800, height: 576), menuBarBottom: 576)
+        view.frame = CGRect(origin: .zero, size: layout.contentSize)
+        return (view, layout.panelFrame, layout.scrolls)
+    }
+
+    func testAShortSeparateBarCentresItsIcons() throws {
+        let row = row(widths: [24, 30], centers: [1300, 1340])
+        XCTAssertEqual(row.panel, CGRect(x: 1240, y: 542, width: 160, height: 30))
+        let icons = row.view.layoutItemRects()
+        XCTAssertEqual(try XCTUnwrap(icons.first).minX, 160 - (try XCTUnwrap(icons.last)).maxX, accuracy: 0.01)
+        XCTAssertFalse(row.scrolls)
+    }
+
+    func testTheSeparateBarStaysOnItsScreen() {
+        XCTAssertEqual(row(widths: [24], centers: [1010]).panel.minX, 1008)
+        XCTAssertEqual(row(widths: [24], centers: [1795]).panel.maxX, 1792)
+    }
+
+    func testALongSeparateBarScrollsFromItsFirstIcon() throws {
+        let row = row(widths: Array(repeating: 30, count: 40), centers: Array(repeating: 1400, count: 40))
+        XCTAssertTrue(row.scrolls)
+        XCTAssertEqual(row.panel.width, 784)
+        let icons = row.view.layoutItemRects()
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(icons.first).minX, 0)
+        XCTAssertLessThanOrEqual(try XCTUnwrap(icons.last).maxX, row.view.frame.width)
+    }
+
+    // MARK: Show Notch Items
+
+    private final class HidingEngine: FakeEngine, HiddenAppReporting {
+        func isHiding(_ bundle: String) -> Bool { bundle == "hidden" }
+    }
+
+    func testNotchItemsLeaveOutWhatTuckawayHides() {
+        engine = HidingEngine()
+        launch()
+        func isListed(_ bundle: String?, _ path: String = "/Applications/A.app") -> Bool {
+            NotchOverflowController.mayShowIcons(bundleURL: URL(fileURLWithPath: path), bundleIdentifier: bundle, isHidden: controller.isHiding)
+        }
+        XCTAssertFalse(isListed("hidden"))
+        XCTAssertTrue(isListed("shown"))
+        XCTAssertTrue(isListed(nil))
+        XCTAssertFalse(isListed("shown", "/Library/Helper.xpc"))
+        engine = FakeEngine()
+        launch()
+        XCTAssertTrue(isListed("hidden"), "an engine that can't tell hides nothing from the list")
     }
 
     // MARK: Menus and profiles

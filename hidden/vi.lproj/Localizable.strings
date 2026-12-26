@@ -305,3 +305,9 @@
 "The start and end can’t be the same." = "Thời điểm bắt đầu và kết thúc không được trùng nhau.";
 "Couldn’t read your menu bar" = "Không thể đọc thanh menu";
 "Tuckaway couldn’t tell which icons are visible, so nothing was saved. Try again in a moment." = "Tuckaway không xác định được biểu tượng nào đang hiển thị nên chưa lưu gì. Hãy thử lại sau giây lát.";
+"Show Menu" = "Hiện menu";
+"Presentation mode is on" = "Chế độ trình bày đang bật";
+"Presentation mode is off" = "Chế độ trình bày đang tắt";
+"Profile: %@" = "Hồ sơ: %@";
+"Tuckaway won't open at login: it's turned off in Login Items." = "Tuckaway sẽ không mở khi đăng nhập: ứng dụng đang bị tắt trong Mục đăng nhập.";
+"Turn Tuckaway on in System Settings, or turn Launch at login off here." = "Bật Tuckaway trong Cài đặt Hệ thống hoặc tắt “Mở khi đăng nhập” tại đây.";

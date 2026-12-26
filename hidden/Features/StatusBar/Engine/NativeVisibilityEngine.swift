@@ -720,6 +720,9 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
         assertion?.invalidate()
         assertion = nil
         watchClock()
+        // The notice of a short recording can come after it ended, and then
+        // looks like no change; its end has to put the restriction back.
+        isCaptureActive = true
     }
 
     private func captureActivityDidChange() {
@@ -745,7 +748,12 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
         switch state {
         case .collapsed:
             withLayout { [weak self] layout in
-                guard let self = self, let layout = layout else { return }
+                guard let self = self else { return }
+                guard let layout = layout else {
+                    self.isPeeking = false
+                    self.state = .expanded
+                    return self.setSeparatorsVisible(true)
+                }
                 self.activate(allowing: layout.bundles(in: self.isPeeking ? [.visible, .hidden] : [.visible])) { _ in }
             }
         case .expanded:

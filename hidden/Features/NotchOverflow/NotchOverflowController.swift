@@ -260,7 +260,7 @@ class NotchOverflowController: NSObject {
   private func getAllMenuBarExtras(isHidden: (String) -> Bool) -> [MenuBarExtraInfo] {
     let myPID = ProcessInfo.processInfo.processIdentifier
     let apps = NSWorkspace.shared.runningApplications
-      .filter { $0.processIdentifier != myPID && $0.bundleURL?.pathExtension == "app" && $0.bundleIdentifier.map(isHidden) != true }
+      .filter { $0.processIdentifier != myPID && Self.mayShowIcons(bundleURL: $0.bundleURL, bundleIdentifier: $0.bundleIdentifier, isHidden: isHidden) }
     var perApp = [[MenuBarExtraInfo]](repeating: [], count: apps.count)
     let lock = NSLock()
     DispatchQueue.concurrentPerform(iterations: apps.count) { index in
@@ -270,6 +270,10 @@ class NotchOverflowController: NSObject {
       lock.unlock()
     }
     return perApp.flatMap { $0 }
+  }
+
+  static func mayShowIcons(bundleURL: URL?, bundleIdentifier: String?, isHidden: (String) -> Bool) -> Bool {
+    bundleURL?.pathExtension == "app" && bundleIdentifier.map(isHidden) != true
   }
 
   private static func menuBarExtras(of app: NSRunningApplication) -> [MenuBarExtraInfo] {

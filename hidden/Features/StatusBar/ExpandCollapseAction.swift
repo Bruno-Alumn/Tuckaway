@@ -71,6 +71,17 @@ enum ExpandCollapseActionResolver {
         return (eventFlags?.contains(.option) ?? false) || liveFlags.contains(.option)
     }
 
+    // Whether the event at hand is the click behind a press on the arrow. For an
+    // Accessibility press (VoiceOver, Voice Control) it's whatever came before:
+    // a key, an old click, or the one that pressed the arrow the last time.
+    // Taking a click for one of those would lose Option and Control, so only
+    // what can't be this click is ruled out.
+    static func isClick(_ type: NSEvent.EventType, at timestamp: TimeInterval, lastPress: TimeInterval?, now: TimeInterval) -> Bool {
+        guard type == .leftMouseUp || type == .rightMouseUp else { return false }
+        guard timestamp > 0 else { return true }
+        return timestamp != lastPress && now - timestamp < 2
+    }
+
     // A nil event type means there is no real NSEvent behind the press, which is
     // what assistive synthesis (VoiceOver AXPress) produces: treat it as a plain
     // left click so VoiceOver users can toggle the bar at all.

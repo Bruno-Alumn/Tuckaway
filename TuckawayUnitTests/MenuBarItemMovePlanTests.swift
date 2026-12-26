@@ -7,6 +7,18 @@ import CoreGraphics
 import XCTest
 
 final class MenuBarItemMovePlanTests: XCTestCase {
+    func testAppsAreVisibleByNameOnlyWhereTheyCanBeKept() {
+        let arrow = CGRect(x: 500, y: 0, width: 20, height: 24)
+        let centers: [String: CGFloat] = ["left": 480, "right": 540]
+        func byName(marks: Bool, isLTR: Bool = true) -> Set<String> {
+            MenuBarItemMovePlan.visibleByName(centers, arrow: arrow, marksVisibleApps: marks, isLTR: isLTR)
+        }
+        XCTAssertEqual(byName(marks: true), ["left"])
+        XCTAssertEqual(byName(marks: true, isLTR: false), ["right"])
+        // On macOS 13–26 what is between the separator and the arrow is visible by its place.
+        XCTAssertEqual(byName(marks: false), [])
+    }
+
     func testMoveUpAndDown() {
         let ids = ["a", "b", "c"]
         func moved(_ step: MenuBarItemMovePlan.Step, _ index: Int, skipping: Set<String> = []) -> [String]? {

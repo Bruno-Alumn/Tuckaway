@@ -86,6 +86,11 @@ enum AutoStart {
         return ok
     }
 
+    // Registered, but switched off in System Settings › Login Items.
+    static func isTurnedOffByUser(service: LoginItemServing = SMAppService.mainApp) -> Bool {
+        service.status == .requiresApproval
+    }
+
     // macOS answers .notFound for an app it has never registered, which also
     // doesn't open at login.
     private static func isOff(_ status: SMAppService.Status) -> Bool {

@@ -681,6 +681,19 @@ final class NativeVisibilityEngineTests: XCTestCase {
         XCTAssertEqual(engine.state, .collapsed)
     }
 
+    // The notice of a short recording comes after it ended, so the activation
+    // that ran into it is the only thing that saw it.
+    func testACaptureOnlyAnActivationSawStillHidesAgain() {
+        let engine = makeEngine()
+        engine.collapse { _ in }
+        capture.isActive = true
+        XCTAssertTrue(visibility.succeed(0).isInvalidated)
+        capture.set(false)
+        XCTAssertEqual(visibility.requests.count, 2)
+        visibility.succeed(1)
+        XCTAssertTrue(engine.isHiding("com.hidden"))
+    }
+
     func testUnchangedCaptureStateLeavesTheRestrictionAlone() {
         let engine = makeEngine()
         engine.collapse { _ in }

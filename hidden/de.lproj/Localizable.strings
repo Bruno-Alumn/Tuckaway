@@ -307,3 +307,9 @@
 "The start and end can’t be the same." = "Beginn und Ende dürfen nicht gleich sein.";
 "Couldn’t read your menu bar" = "Die Menüleiste konnte nicht gelesen werden";
 "Tuckaway couldn’t tell which icons are visible, so nothing was saved. Try again in a moment." = "Tuckaway konnte nicht feststellen, welche Symbole sichtbar sind. Es wurde nichts gesichert. Versuche es gleich noch einmal.";
+"Show Menu" = "Menü anzeigen";
+"Presentation mode is on" = "Präsentationsmodus ist ein";
+"Presentation mode is off" = "Präsentationsmodus ist aus";
+"Profile: %@" = "Profil: %@";
+"Tuckaway won't open at login: it's turned off in Login Items." = "Tuckaway öffnet sich nicht bei der Anmeldung: In den Anmeldeobjekten ist es ausgeschaltet.";
+"Turn Tuckaway on in System Settings, or turn Launch at login off here." = "Aktiviere Tuckaway in den Systemeinstellungen oder schalte hier „Bei Anmeldung öffnen“ aus.";

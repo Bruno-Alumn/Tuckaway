@@ -307,3 +307,9 @@
 "The start and end can’t be the same." = "Початок і кінець не можуть збігатися.";
 "Couldn’t read your menu bar" = "Не вдалося прочитати смугу меню";
 "Tuckaway couldn’t tell which icons are visible, so nothing was saved. Try again in a moment." = "Tuckaway не вдалося визначити, які значки видимі, тому нічого не збережено. Спробуйте ще раз за мить.";
+"Show Menu" = "Показати меню";
+"Presentation mode is on" = "Режим презентації увімкнено";
+"Presentation mode is off" = "Режим презентації вимкнено";
+"Profile: %@" = "Профіль: %@";
+"Tuckaway won't open at login: it's turned off in Login Items." = "Tuckaway не відкриється під час входу: його вимкнено в «Автозапуску».";
+"Turn Tuckaway on in System Settings, or turn Launch at login off here." = "Увімкніть Tuckaway у Системних параметрах або вимкніть тут «Запускати під час входу».";

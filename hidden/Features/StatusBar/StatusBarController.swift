@@ -176,6 +176,10 @@ class StatusBarController: MenuBarItemProvider {
     private var isToggle = false
     static let rapidClickDelay: TimeInterval = 0.3
     private var isManagingItems = false
+    // Something wanted the bar hidden meanwhile.
+    private var hidesAfterManaging = false
+    // When the last click on the arrow was, on the clock of NSEvent.timestamp.
+    private var lastPress: TimeInterval?
     private var didAskForAccessibility = false
     private var arrowRescueCount = 0
     // Repairs didn't bring the arrow back; it's reachable only in an open bar.
@@ -464,7 +468,7 @@ class StatusBarController: MenuBarItemProvider {
         let before = externalDisplays
         externalDisplays = environment.externalDisplays()
         if !externalDisplays.isSubset(of: before) || (externalDisplays.isEmpty && !before.isEmpty) {
-            applyExternalDisplayPreference(force: wasCollapsed)
+            applyExternalDisplayPreference(force: wasCollapsed, displaysChanged: true)
         }
         applyDisplayProfile()
         // It's also posted for changes of brightness range, say.
@@ -598,13 +602,27 @@ class StatusBarController: MenuBarItemProvider {
         environment.after(delay, workItem)
     }
 
-    private func applyExternalDisplayPreference(force: Bool = false) {
+    private func applyExternalDisplayPreference(force: Bool = false, displaysChanged: Bool = false) {
         if Preferences.expandWhenExternalDisplayConnected && !environment.externalDisplays().isEmpty {
-            guard isCollapsed || force else { return }
+            // Open only for Menu Bar Items counts as hidden.
+            guard isCollapsed || force || hidesAfterManaging else { return }
+            hidesAfterManaging = false
             didExpandForExternalDisplay = true
             expandMenubar(force: true)
         } else if didExpandForExternalDisplay {
             didExpandForExternalDisplay = false
+            hideUnlessManaging(afterSettling: displaysChanged)
+        }
+    }
+
+    // Not under the icons being arranged in Menu Bar Items; then once it closes.
+    private func hideUnlessManaging(afterSettling: Bool = false) {
+        if isManagingItems {
+            hidesAfterManaging = true
+        } else if afterSettling {
+            // The arrow is still where it was on the display that's gone.
+            collapseSupervisor.collapseSoon()
+        } else {
             collapseMenuBar()
         }
     }
@@ -618,7 +636,7 @@ class StatusBarController: MenuBarItemProvider {
         guard accessibilityPermission.permissionWasRestored(
             isTrusted: !environment.isAccessibilityMissing()
         ) else { return }
-        collapseMenuBar()
+        hideUnlessManaging()
     }
 
     private func restoreRemovedStatusItems() {
@@ -656,23 +674,27 @@ class StatusBarController: MenuBarItemProvider {
     }
     
     // Pressing the arrow with VoiceOver only shows or hides the icons; the menu
-    // needs a Control-click. These are its entries that lead everywhere else.
+    // needs a Control-click. These open it, and its entries that lead everywhere else.
     private func accessibilityActions() -> [NSAccessibilityCustomAction] {
         func action(_ name: String, _ run: @escaping (StatusBarController) -> Void) -> NSAccessibilityCustomAction {
             NSAccessibilityCustomAction(name: name.localized) { [weak self] in
                 guard let self else { return false }
                 // Not from inside the Accessibility request, which would wait.
-                DispatchQueue.main.async { run(self) }
+                RunLoop.afterMainQueue { run(self) }
                 return true
             }
         }
         var actions = [
+            // Also what has no action of its own, such as profiles.
+            action("Show Menu") { controller in
+                if let button = controller.btnExpandCollapse.button { controller.showContextMenu(from: button) }
+            },
             action("Manage Menu Bar Items…") { $0.openMenuBarItemManager() },
             action("Settings…") { $0.openPreferenceViewControllerIfNeeded() },
             action("Quit Tuckaway") { _ in NSApp.terminate(nil) },
         ]
         if Self.supportsHiddenIconSearch {
-            actions.insert(action("Find Hidden Icon…") { $0.showHiddenIconSearch() }, at: 0)
+            actions.insert(action("Find Hidden Icon…") { $0.showHiddenIconSearch() }, at: 1)
         }
         return actions
     }
@@ -680,11 +702,15 @@ class StatusBarController: MenuBarItemProvider {
     @objc func btnExpandCollapsePressed(sender: NSStatusBarButton) {
         activeExpandCollapseFrame = sender.window?.frame
         activeStatusItemScreen = sender.window?.screen
-        let event = NSApp.currentEvent
-        // AXPress synthesis carries no NSEvent; the resolver maps nil to .toggle
-        // so VoiceOver can operate the bar.
-        let optionPressed = ExpandCollapseActionResolver.isOptionPressed(eventFlags: event?.modifierFlags, liveFlags: NSEvent.modifierFlags)
-        let controlPressed = (event?.modifierFlags.contains(.control) ?? false) || NSEvent.modifierFlags.contains(.control)
+        // An Accessibility press has no event of its own, and VoiceOver's keys
+        // include Option; the resolver maps nil to .toggle.
+        let event = environment.currentEvent().flatMap { event in
+            ExpandCollapseActionResolver.isClick(event.type, at: event.timestamp, lastPress: lastPress, now: environment.uptime()) ? event : nil
+        }
+        if let event { lastPress = event.timestamp }
+        let liveFlags = event == nil ? [] : environment.liveModifierFlags()
+        let optionPressed = ExpandCollapseActionResolver.isOptionPressed(eventFlags: event?.modifierFlags, liveFlags: liveFlags)
+        let controlPressed = (event?.modifierFlags.contains(.control) ?? false) || liveFlags.contains(.control)
         switch ExpandCollapseActionResolver.action(eventType: event?.type, optionPressed: optionPressed, controlPressed: controlPressed) {
         case .toggle:
             self.expandCollapseIfNeeded()
@@ -807,6 +833,10 @@ class StatusBarController: MenuBarItemProvider {
         if Preferences.alwaysHiddenSectionEnabled {
             menuBarEngine.updateAlwaysHiddenSection(enabled: true, separatorHidden: Preferences.areSeparatorsHidden)
         }
+        if hidesAfterManaging {
+            hidesAfterManaging = false
+            collapseSupervisor.collapseSoon()
+        }
         autoCollapseIfNeeded()
     }
 
@@ -885,13 +915,18 @@ class StatusBarController: MenuBarItemProvider {
     }
 
     func rescueArrow() {
-        let action = MenuBarRescue.action(arrowFrame: environment.arrowFrame(btnExpandCollapse),
+        let arrowFrame = environment.arrowFrame(btnExpandCollapse)
+        let action = MenuBarRescue.action(arrowFrame: arrowFrame,
                                           screenFrames: NSScreen.screens.map(\.frame),
                                           isCollapsed: isCollapsed,
                                           repairsSoFar: arrowRescueCount)
         switch action {
         case .none:
-            if isCollapsed { isArrowLost = false }
+            // Not before macOS has placed it: only a hidden bar with the arrow
+            // in it shows that a repair worked, and the next loss is a new one.
+            guard isCollapsed, let arrowFrame, arrowFrame.origin != .zero else { return }
+            isArrowLost = false
+            arrowRescueCount = 0
         case .giveUp:
             // First, or auto-collapse would hide the bar and lose the arrow
             // again, over and over.
@@ -1271,9 +1306,11 @@ class StatusBarController: MenuBarItemProvider {
     }
 
     @objc func showNotchOverflow() {
-        notchOverflowController.showOverflowMenuFromSeparator(near: btnExpandCollapse) { [weak self] app in
-            (self?.menuBarEngine as? HiddenAppReporting)?.isHiding(app) == true
-        }
+        notchOverflowController.showOverflowMenuFromSeparator(near: btnExpandCollapse) { [weak self] in self?.isHiding($0) == true }
+    }
+
+    func isHiding(_ app: String) -> Bool {
+        (menuBarEngine as? HiddenAppReporting)?.isHiding(app) == true
     }
     
     @objc func toggleAutoHide() {
@@ -2375,7 +2412,14 @@ extension StatusBarController {
         applyProfiles(profiles)
     }
 
-    // A profile's shortcut.
+    // From its shortcut, which nothing on screen may answer.
+    func toggleProfileFromShortcut(named name: String) {
+        let before = activeProfileName
+        toggleProfile(named: name)
+        guard activeProfileName != before else { return }
+        VoiceOver.announce(String(format: "Profile: %@".localized, activeProfileName ?? "Use the Arrow".localized))
+    }
+
     func toggleProfile(named name: String) {
         guard menuBarEngine is ProfileApplying else { return }
         var profiles = profilesStore.profiles
@@ -2396,6 +2440,14 @@ extension StatusBarController {
 
     var isPresenting: Bool {
         (menuBarEngine as? PresentationModeProviding)?.isPresenting ?? false
+    }
+
+    // From its shortcut, which nothing on screen may answer.
+    func togglePresentationModeFromShortcut() {
+        let wasPresenting = isPresenting
+        togglePresentationMode()
+        guard isPresenting != wasPresenting else { return }
+        VoiceOver.announce(isPresenting ? "Presentation mode is on".localized : "Presentation mode is off".localized)
     }
 
     // Hides every app's icon but the arrow, for screen sharing or recording.

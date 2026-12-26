@@ -307,3 +307,9 @@
 "The start and end can’t be the same." = "Başlangıç ve bitiş aynı olamaz.";
 "Couldn’t read your menu bar" = "Menü çubuğu okunamadı";
 "Tuckaway couldn’t tell which icons are visible, so nothing was saved. Try again in a moment." = "Tuckaway hangi simgelerin görünür olduğunu belirleyemedi, bu yüzden hiçbir şey kaydedilmedi. Birazdan yeniden deneyin.";
+"Show Menu" = "Menüyü Göster";
+"Presentation mode is on" = "Sunum modu açık";
+"Presentation mode is off" = "Sunum modu kapalı";
+"Profile: %@" = "Profil: %@";
+"Tuckaway won't open at login: it's turned off in Login Items." = "Tuckaway oturum açılınca açılmayacak: Oturum Açma Öğeleri’nde kapalı.";
+"Turn Tuckaway on in System Settings, or turn Launch at login off here." = "Sistem Ayarları’nda Tuckaway’i açın ya da buradan “Girişte başlat” seçeneğini kapatın.";

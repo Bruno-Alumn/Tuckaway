@@ -42,8 +42,12 @@ final class GlobalShortcutTests: XCTestCase {
     }
 
     func testTheShortcutTitlesAreReadAgain() {
-        let previous = Preferences.globalKey
-        defer { Preferences.globalKey = previous }
+        let defaults = TestDefaults("Shortcuts")
+        Preferences.store = defaults.defaults
+        defer {
+            Preferences.store = .standard
+            defaults.remove()
+        }
         Preferences.globalKey = shortcut(flags: 1 << 8)
         let model = GeneralSettingsModel()
         model.refreshShortcutTitles()
@@ -51,6 +55,56 @@ final class GlobalShortcutTests: XCTestCase {
         GlobalKeybindPreferences.currentCharacter = { _ in "q" }
         model.refreshShortcutTitles()
         XCTAssertEqual(model.shortcutTitle, "Q")
+    }
+
+    // Keeps observers to itself; the real one would reach every app.
+    private final class RecordingCenter: DistributedNotificationCenter, @unchecked Sendable {
+        var observed: [(observer: AnyObject, selector: Selector, name: Notification.Name?, behavior: SuspensionBehavior)] = []
+        override func addObserver(_ observer: Any, selector: Selector, name: NSNotification.Name?, object: String?,
+                                  suspensionBehavior: SuspensionBehavior) {
+            observed.append((observer as AnyObject, selector, name, suspensionBehavior))
+        }
+        var removals = 0
+        override func removeObserver(_ observer: Any) {
+            removals += 1
+        }
+    }
+
+    func testAnotherKeyboardLayoutRefreshesTheTitles() throws {
+        let defaults = TestDefaults("Shortcuts"), previousCenter = PreferencesViewController.keyboardLayoutCenter
+        Preferences.store = defaults.defaults
+        defer {
+            Preferences.store = .standard
+            defaults.remove()
+            PreferencesViewController.keyboardLayoutCenter = previousCenter
+        }
+        let center = RecordingCenter()
+        PreferencesViewController.keyboardLayoutCenter = center
+        Preferences.globalKey = shortcut(flags: 1 << 8)
+        let settings = PreferencesViewController.initWithStoryboard()
+        _ = settings.view
+        let observed = try XCTUnwrap(center.observed.first)
+        XCTAssertEqual(center.observed.count, 1)
+        XCTAssertEqual(observed.name?.rawValue, kTISNotifySelectedKeyboardInputSourceChanged as String)
+        XCTAssertEqual(observed.behavior, .deliverImmediately, "Tuckaway is rarely in front")
+        let model = try XCTUnwrap(observed.observer as? GeneralSettingsModel)
+        XCTAssertEqual(model.shortcutTitle, "A")
+        GlobalKeybindPreferences.currentCharacter = { _ in "q" }
+        // A center of this test's own to deliver it.
+        let local = NotificationCenter()
+        local.addObserver(model, selector: observed.selector, name: observed.name, object: nil)
+        local.post(name: try XCTUnwrap(observed.name), object: nil)
+        XCTAssertEqual(model.shortcutTitle, "Q")
+    }
+
+    // One without a view, which AppKit would keep until later.
+    func testClosingSettingsStopsWatchingTheKeyboard() {
+        let previous = PreferencesViewController.keyboardLayoutCenter
+        defer { PreferencesViewController.keyboardLayoutCenter = previous }
+        let center = RecordingCenter()
+        PreferencesViewController.keyboardLayoutCenter = center
+        autoreleasepool { _ = PreferencesViewController() }
+        XCTAssertEqual(center.removals, 1)
     }
 
     func testARefusedShortcutSaysWhy() {

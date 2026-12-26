@@ -305,3 +305,9 @@
 "The start and end can’t be the same." = "開始時間和結束時間不能相同。";
 "Couldn’t read your menu bar" = "無法讀取選單列";
 "Tuckaway couldn’t tell which icons are visible, so nothing was saved. Try again in a moment." = "Tuckaway 無法確定哪些圖像可見，因此未儲存任何內容。請稍後再試一次。";
+"Show Menu" = "顯示選單";
+"Presentation mode is on" = "簡報模式已開啟";
+"Presentation mode is off" = "簡報模式已關閉";
+"Profile: %@" = "設定檔：%@";
+"Tuckaway won't open at login: it's turned off in Login Items." = "Tuckaway 不會在登入時打開：它在「登入項目」中已被關閉。";
+"Turn Tuckaway on in System Settings, or turn Launch at login off here." = "在系統設定中開啟 Tuckaway，或在這裡關閉「登入時打開」。";

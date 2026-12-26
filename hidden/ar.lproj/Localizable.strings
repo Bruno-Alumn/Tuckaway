@@ -307,3 +307,9 @@
 "The start and end can’t be the same." = "لا يمكن أن يكون وقتا البدء والانتهاء متطابقين.";
 "Couldn’t read your menu bar" = "تعذرت قراءة شريط القوائم";
 "Tuckaway couldn’t tell which icons are visible, so nothing was saved. Try again in a moment." = "تعذر على Tuckaway تحديد الأيقونات الظاهرة، لذلك لم يُحفظ شيء. حاول مرة أخرى بعد لحظات.";
+"Show Menu" = "إظهار القائمة";
+"Presentation mode is on" = "وضع العرض التقديمي مفعّل";
+"Presentation mode is off" = "وضع العرض التقديمي متوقف";
+"Profile: %@" = "الملف الشخصي: %@";
+"Tuckaway won't open at login: it's turned off in Login Items." = "لن يُفتح Tuckaway عند تسجيل الدخول: فهو متوقف في عناصر تسجيل الدخول.";
+"Turn Tuckaway on in System Settings, or turn Launch at login off here." = "شغّل Tuckaway في إعدادات النظام، أو أوقف «الفتح عند تسجيل الدخول» هنا.";

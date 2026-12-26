@@ -85,6 +85,16 @@ before merging.
   still mix a few terms. `Main.strings` is partly English, but its menus never
   show.
 
+- **Menu-bar direction (found 2026-12-26, not measured).** `Constant.isUsingLTRLanguage`
+  asks the app's language, but macOS lays the menu bar out by the system's. The
+  two differ on a Hebrew, Persian or Urdu system (no translation, so Tuckaway
+  runs in English) and on an Arabic one with Tuckaway set to another language;
+  there the hidden and visible sides would be swapped. Confirm on such a system
+  first: a wrong guess would break Arabic, which works now.
+- **Always-hidden icons after a call with hidden separators (macOS 27).** The
+  separator is out of the bar when the call ends, so icons next to it may be read
+  as Hidden instead of Always Hidden. Needs a real call to see.
+
 - **#351 external-monitor visible bar (26.4).** The widest-attached-screen fix is
   code-only; confirm no full-width bar leak on a real second monitor.
 - **24h memory dogfood (#361, #326, #386).** Stress cycling found no leak; a long-uptime

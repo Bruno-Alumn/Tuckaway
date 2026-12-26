@@ -10,12 +10,16 @@ import Cocoa
 import Carbon
 import CoreLocation
 import HotKey
+import ServiceManagement
 import SwiftUI
 import UniformTypeIdentifiers
 
 // The General tab. The storyboard scene only provides the (empty) view the
 // tab controller displays; the content is the SwiftUI settings view below.
 class PreferencesViewController: NSViewController {
+
+    // Replaced by tests: a post to the real one reaches every app.
+    static var keyboardLayoutCenter = DistributedNotificationCenter.default()
 
     private let model = GeneralSettingsModel()
     private var shortcutMonitor: Any?
@@ -55,7 +59,7 @@ class PreferencesViewController: NSViewController {
         NotificationCenter.default.addObserver(model, selector: #selector(GeneralSettingsModel.refresh), name: .accessibilityPermissionChanged, object: nil)
         NotificationCenter.default.addObserver(model, selector: #selector(GeneralSettingsModel.refresh), name: .profileChanged, object: nil)
         // Another keyboard layout puts other letters on the shortcuts' keys.
-        DistributedNotificationCenter.default().addObserver(
+        Self.keyboardLayoutCenter.addObserver(
             model, selector: #selector(GeneralSettingsModel.refreshShortcutTitles),
             name: Notification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String), object: nil,
             suspensionBehavior: .deliverImmediately)
@@ -75,7 +79,7 @@ class PreferencesViewController: NSViewController {
         if let shortcutMonitor { NSEvent.removeMonitor(shortcutMonitor) }
         // Balance the viewDidLoad observers (PRs #335/#346).
         NotificationCenter.default.removeObserver(model)
-        DistributedNotificationCenter.default().removeObserver(model)
+        Self.keyboardLayoutCenter.removeObserver(model)
         NotificationCenter.default.removeObserver(self)
     }
 
@@ -302,7 +306,8 @@ final class GeneralSettingsModel: ObservableObject {
             isArrowOnScreen: controller?.isArrowOnScreenForSetupCheck ?? true,
             placesNeedLocation: !profilePlaces.isEmpty && controller?.locationAccessDenied == true,
             usesMenuBarClicks: Preferences.clickEmptyMenuBarToToggle || Preferences.scrollMenuBarToToggle
-                || Preferences.collapseOnWindowClick
+                || Preferences.collapseOnWindowClick,
+            isLoginItemOff: Preferences.isAutoStart && AutoStart.mayRegisterThisCopy && AutoStart.isTurnedOffByUser()
         )
         setupIssues = SetupCheck.issues(inputs)
     }
@@ -322,6 +327,8 @@ final class GeneralSettingsModel: ObservableObject {
             statusBarController?.repairArrowPosition()
         case .missingLocation:
             Self.openLocationSettings()
+        case .loginItemOff:
+            SMAppService.openSystemSettingsLoginItems()
         }
         runSetupCheck()
     }
@@ -1089,6 +1096,8 @@ struct GeneralSettingsView: View {
             return "The arrow is off screen, so there is no way to open Tuckaway's menu.".localized
         case .missingLocation:
             return "Profiles set to a place can't switch without Location access.".localized
+        case .loginItemOff:
+            return "Tuckaway won't open at login: it's turned off in Login Items.".localized
         }
     }
 
@@ -1106,6 +1115,8 @@ struct GeneralSettingsView: View {
             return "Repair puts the arrow back near the right side of the bar.".localized
         case .missingLocation:
             return "Turn Tuckaway on in Location Services, or stop using the profile at a place.".localized
+        case .loginItemOff:
+            return "Turn Tuckaway on in System Settings, or turn Launch at login off here.".localized
         }
     }
 
@@ -1118,7 +1129,7 @@ struct GeneralSettingsView: View {
         case .missingScreenRecording, .separateBarCannotClick, .menuBarClicksNeedAccess: return "Open Settings…".localized
         case .nothingToHide: return "Menu Bar Items…".localized
         case .arrowOffScreen: return "Repair".localized
-        case .missingLocation: return "Open Settings…".localized
+        case .missingLocation, .loginItemOff: return "Open Settings…".localized
         }
     }
 

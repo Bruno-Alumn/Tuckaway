@@ -81,26 +81,29 @@ class HiddenItemsBarPanelController: NSObject {
         contentView.menuProvider = menuProvider
         contentView.startNamingHoveredIcon()
 
-        let contentSize = contentView.preferredContentSize
-        let panelWidth = max(160, min(contentSize.width, capture.screen.visibleFrame.width - 16))
-        let needsHorizontalScroll = contentSize.width > panelWidth
-        let scrollerHeight = needsHorizontalScroll ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .overlay) : 0
-        let panelHeight = max(28, contentSize.height + scrollerHeight)
-        let screenFrame = capture.screen.frame
-        let visibleFrame = capture.screen.visibleFrame
-        let itemsMidX = capture.items.reduce(0) { $0 + $1.sourceRect.midX } / CGFloat(max(capture.items.count, 1))
-        let centeredX = itemsMidX - panelWidth / 2
-        let minX = screenFrame.minX + 8
-        let maxX = screenFrame.maxX - panelWidth - 8
-        let panelX = min(max(centeredX, minX), maxX)
-        let panelY = max(capture.screen.menuBarBottom - panelHeight - 4, visibleFrame.minY + 8)
-
-        // As wide as the panel, which has a minimum: the view centres the icons.
-        contentView.frame = NSRect(origin: .zero, size: CGSize(width: max(contentSize.width, panelWidth), height: contentSize.height))
-        scrollView.hasHorizontalScroller = needsHorizontalScroll
-        scrollView.frame = NSRect(origin: .zero, size: CGSize(width: panelWidth, height: panelHeight))
-        panel.setFrame(NSRect(x: panelX, y: panelY, width: panelWidth, height: panelHeight), display: true)
+        let layout = Self.layout(contentSize: contentView.preferredContentSize, itemCenters: capture.items.map(\.sourceRect.midX),
+                                 screenFrame: capture.screen.frame, visibleFrame: capture.screen.visibleFrame,
+                                 menuBarBottom: capture.screen.menuBarBottom)
+        contentView.frame = NSRect(origin: .zero, size: layout.contentSize)
+        scrollView.hasHorizontalScroller = layout.scrolls
+        scrollView.frame = NSRect(origin: .zero, size: layout.panelFrame.size)
+        panel.setFrame(layout.panelFrame, display: true)
         panel.orderFrontRegardless()
+    }
+
+    // The row centred under the icons it shows, kept on their screen.
+    static func layout(contentSize: CGSize, itemCenters: [CGFloat], screenFrame: CGRect, visibleFrame: CGRect,
+                       menuBarBottom: CGFloat) -> (panelFrame: CGRect, contentSize: CGSize, scrolls: Bool) {
+        let panelWidth = max(160, min(contentSize.width, visibleFrame.width - 16))
+        let scrolls = contentSize.width > panelWidth
+        let scrollerHeight = scrolls ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .overlay) : 0
+        let panelHeight = max(28, contentSize.height + scrollerHeight)
+        let itemsMidX = itemCenters.reduce(0, +) / CGFloat(max(itemCenters.count, 1))
+        let panelX = min(max(itemsMidX - panelWidth / 2, screenFrame.minX + 8), screenFrame.maxX - panelWidth - 8)
+        let panelY = max(menuBarBottom - panelHeight - 4, visibleFrame.minY + 8)
+        return (CGRect(x: panelX, y: panelY, width: panelWidth, height: panelHeight),
+                // As wide as the panel, which has a minimum: the view centres the icons.
+                CGSize(width: max(contentSize.width, panelWidth), height: contentSize.height), scrolls)
     }
 
     func hide() {
@@ -492,7 +495,7 @@ final class HiddenItemsBarView: NSView {
         clickHandler?(items[index].sourceRect.midX)
     }
 
-    private func layoutItemRects() -> [CGRect] {
+    func layoutItemRects() -> [CGRect] {
         let contentSize = preferredContentSize
         var currentX = (bounds.width - (contentSize.width - Metrics.paddingX * 2)) / 2
         let itemHeight = contentSize.height - Metrics.paddingY * 2
