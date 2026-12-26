@@ -86,6 +86,26 @@ final class CoordinateSpaceTests: XCTestCase {
     }
 }
 
+final class MenuBarPanelPlacementTests: XCTestCase {
+    func testAPanelHangsUnderTheArrowAndStaysOnItsScreen() {
+        let screen = CGRect(x: -1920, y: 100, width: 1920, height: 1080)
+        func frame(arrowX: CGFloat) -> CGRect {
+            MenuBarCoordinateSpace.panelFrame(size: CGSize(width: 300, height: 100), below: CGRect(x: arrowX, y: 1156, width: 20, height: 24),
+                                              screen: screen, menuBarBottom: 1156)
+        }
+        XCTAssertEqual(frame(arrowX: -1000), CGRect(x: -1140, y: 1050, width: 300, height: 100))
+        XCTAssertEqual(frame(arrowX: -10).maxX, -8)
+        XCTAssertEqual(frame(arrowX: 1400).maxX, -8, "an arrow still on the display that went away")
+        XCTAssertEqual(frame(arrowX: -5000).minX, -1912)
+    }
+
+    func testOnlyTheFirstScreenHasAMenuBarWithoutSeparateSpaces() {
+        XCTAssertEqual(MenuBarCoordinateSpace.screensWithMenuBar(["main", "side"], haveSeparateSpaces: true), ["main", "side"])
+        XCTAssertEqual(MenuBarCoordinateSpace.screensWithMenuBar(["main", "side"], haveSeparateSpaces: false), ["main"])
+        XCTAssertEqual(MenuBarCoordinateSpace.screensWithMenuBar([String](), haveSeparateSpaces: false), [])
+    }
+}
+
 final class MenuBarIconWindowTests: XCTestCase {
     private let icon = CGRect(x: 1000, y: 0, width: 30, height: 24)
 

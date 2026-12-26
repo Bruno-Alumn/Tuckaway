@@ -42,7 +42,7 @@
 - **Shortcuts with arrow, Home, End, Page Up, Page Down, Tab or Forward Delete keys** show the key's symbol instead of a blank or "Fn".
 - **Profiles**: saving under a name already in use no longer replaces that profile; a schedule that starts and ends at the same time is refused instead of never running; deleting the profile in use switches right away to another one that an open app triggers, and deleting any other keeps the one you picked; recording a shortcut for a profile that was deleted meanwhile no longer saves it; and the schedule's times are right on the day the clocks go forward.
 - **Menu Bar Items names Control Center's icons** in every language, not just English and Chinese.
-- **Translations**: Tuckaway uses the name macOS 27 gives its privacy setting, each language uses one word for "icon" and "menu bar" where several were mixed (Ukrainian, Arabic, Traditional Chinese), and a few wrong or cut-off texts are corrected.
+- **Translations**: Tuckaway uses the name macOS 27 gives its privacy setting, each language uses one word for "icon" and "menu bar" where several were mixed (Ukrainian, Arabic, Traditional Chinese), spacers and separators have different names in Arabic and Ukrainian, and a few wrong or cut-off texts are corrected.
 - **A profile's schedule starts again the next day** even if the Mac slept from inside one day's window to inside the next, after you had picked another profile.
 - **The profile you picked stays** when you delete the profile a place or schedule wanted, or remove its schedule, app or place, or rename one. Deleting the profile you picked lets the triggers switch again, and none of these edits puts an older trigger's profile over a newer one's.
 - **"Use at This Place…" no longer saves an old or very rough location.** With no better one it says the location wasn't found.
@@ -54,12 +54,19 @@
 - **A lost arrow** (macOS 13–26): the repair is no longer undone by macOS forgetting the repaired place, and if it can't be repaired, the bar stays open instead of opening and closing over and over.
 - **A removed spacer comes back where it was** when you add it again.
 - **Export and Import Settings** in the App Store version couldn't open or save a file.
+- **Settings files**: exporting over an old file no longer leaves half a file if it fails; a setting with a value of the wrong kind keeps its default instead of switching off; of two equal shortcuts in a file only the first is used; an app the file keeps visible isn't asked about; and a file that can't be opened, or a login item that can't be changed, says so.
+- **The new-app question and the lost-arrow notice follow the arrow** when a display is unplugged or changes size. They could stay off the screen.
+- **The top of a second display no longer counts as the menu bar** with "Displays have separate Spaces" off, where it has none.
+- **Clicking or scrolling the menu bar, and collapsing when you click into a window**, on macOS 13–26: these need Accessibility, which nothing said. Turning one on now asks for it, and Check Your Setup names it.
+- **Holding ⌘ over the bar opens it for dragging** with Caps Lock on too, and a recorded shortcut no longer shows ⇪, which it ignores.
+- **Shortcuts for features this macOS doesn't have** no longer keep their keys from being recorded.
+- **Tuckaway asks for Device Control and Data Access by that name everywhere on macOS 27.** Settings, Menu Bar Items and the notch menu still said Accessibility.
 - **Smaller fixes**: apps kept visible in imported settings aren't asked about again; Start at Login can be turned off when macOS doesn't know Tuckaway; a custom auto-collapse delay shows as the nearest choice; and VoiceOver names the shortcut each button is for.
 - **Updating with two people logged in**: another user's running copy could be taken for the relaunched one.
 
 ### Added
 - **Move icons without dragging**: right-click an icon in Menu Bar Items and pick a list. It works from the keyboard and as VoiceOver actions too.
-- **VoiceOver**: the arrow offers Settings, Menu Bar Items, Quit and, on macOS 27, Find Hidden Icon as actions; Find Hidden Icon says which icon is selected; the question about a new app and the notice about a lost arrow are read out. Text fields in profile dialogs have names, and icons in the separate bar offer their right-click menu as actions.
+- **VoiceOver**: the arrow offers Settings, Menu Bar Items, Quit and, on macOS 27, Find Hidden Icon as actions; Find Hidden Icon says which icon is selected; the question about a new app and the notice about a lost arrow are read out. Text fields in profile dialogs have names, and icons in the separate bar offer their right-click menu as actions. The separators have names, and opening the separate bar, Check Your Setup's results and Menu Bar Items' messages are read out.
 
 ### Changed
 - **Less work while idle** (macOS 27): Tuckaway watches the pointer for ⌘-dragging only while ⌘ is held, not on every move, and lets macOS combine the update check with other work.

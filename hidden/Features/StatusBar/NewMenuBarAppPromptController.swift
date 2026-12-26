@@ -99,13 +99,14 @@ final class NewMenuBarAppPromptController: NSObject {
         titleLabel.stringValue = String(format: "Keep %@ visible?".localized, name)
         messageLabel.stringValue = "Its new menu bar icon landed on the hidden side, so Tuckaway is showing it until you choose.".localized
 
-        panel.contentView?.layoutSubtreeIfNeeded()
-        let size = panel.contentView?.fittingSize ?? CGSize(width: 300, height: 100)
-        let x = min(max(arrowFrame.midX - size.width / 2, screen.frame.minX + 8), screen.frame.maxX - size.width - 8)
-        let y = screen.menuBarBottom - size.height - 6
-        panel.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
+        panel.place(below: arrowFrame, on: screen)
         panel.orderFrontRegardless()
         VoiceOver.announce(titleLabel.stringValue + " " + messageLabel.stringValue)
+    }
+
+    // After the displays changed.
+    func move(below arrowFrame: CGRect, on screen: NSScreen) {
+        panel.place(below: arrowFrame, on: screen)
     }
 
     func hide() {

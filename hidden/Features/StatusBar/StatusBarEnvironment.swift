@@ -48,14 +48,14 @@ struct StatusBarEnvironment {
         mouseUp.post(tap: .cghidEventTap)
     }
 
-    // True while the pointer sits in any screen's menubar band: the strip above
+    // True while the pointer sits in the band of any menu bar: the strip above
     // visibleFrame. With "Automatically hide and show the menu bar" that strip
     // is empty even while the bar is shown, so then it's the menu bar's (or the
     // notch's) height, but only while the menu bar is actually visible: on a
     // full-screen Space the top of the app isn't the menu bar.
     private static func isMouseInMenuBar() -> Bool {
         let mouse = NSEvent.mouseLocation
-        return NSScreen.screens.contains { screen in
+        return NSScreen.withMenuBar.contains { screen in
             let isShown = screen.frame.maxY - screen.visibleFrame.maxY >= 1 || NSMenu.menuBarVisible()
             let height = screen.menuBarHeight
             return isShown && mouse.x >= screen.frame.minX && mouse.x <= screen.frame.maxX

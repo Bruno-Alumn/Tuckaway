@@ -665,6 +665,14 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertTrue(names.contains("Quit Tuckaway".localized))
     }
 
+    // Both showed only as a button without a name.
+    func testTheSeparatorsHaveNames() {
+        Preferences.store.set(true, forKey: UserDefaults.Key.alwaysHiddenSectionEnabled)
+        launch()
+        XCTAssertEqual(controller.separatorItem.button?.accessibilityLabel(), "Separator".localized)
+        XCTAssertEqual(controller.alwaysHiddenItem?.button?.accessibilityLabel(), "Always-hidden separator".localized)
+    }
+
     func testFindHiddenIconSaysWhichIconIsSelected() throws {
         let post = VoiceOver.post
         defer { VoiceOver.post = post }
@@ -972,6 +980,20 @@ final class StatusBarControllerTests: XCTestCase {
     }
 
     // MARK: Shortcuts
+
+    // Its row isn't in Settings, so the keys couldn't be freed either.
+    func testShortcutsOfMissingFeaturesDontTakeTheirKeys() {
+        func key(_ keyCode: UInt32) -> GlobalKeybindPreferences {
+            GlobalKeybindPreferences(function: false, control: false, command: true, shift: false, option: false, capsLock: false,
+                                     carbonFlags: 1 << 8, characters: "h", keyCode: keyCode)
+        }
+        Preferences.globalKey = key(1)
+        Preferences.presentationModeKey = key(2)
+        Preferences.findHiddenIconKey = key(3)
+        Preferences.profileShortcuts = ["Work": key(4)]
+        XCTAssertEqual(ShortcutKind.saved(presentation: false, find: false).map(\.0), [.toggle])
+        XCTAssertEqual(ShortcutKind.saved(presentation: true, find: true).map(\.0), [.toggle, .presentation, .find, .profile("Work")])
+    }
 
     // Deleting a profile, say, registers them all again.
     func testShortcutsRegisteredWhileRecordingStayPaused() throws {

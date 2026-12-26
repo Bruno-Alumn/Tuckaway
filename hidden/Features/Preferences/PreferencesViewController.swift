@@ -209,13 +209,19 @@ enum ShortcutKind: Equatable {
     case toggle, presentation, find
     case profile(String)
 
-    // Every shortcut Tuckaway has saved, profiles' included.
+    // Every shortcut Tuckaway has saved, profiles' included. The ones for features
+    // this Mac doesn't have aren't registered or shown, so their keys are free.
     static var saved: [(ShortcutKind, GlobalKeybindPreferences)] {
+        saved(presentation: StatusBarController.supportsPresentationMode, find: StatusBarController.supportsHiddenIconSearch)
+    }
+
+    static func saved(presentation: Bool, find: Bool) -> [(ShortcutKind, GlobalKeybindPreferences)] {
         let fixed: [(ShortcutKind, GlobalKeybindPreferences?)] = [
-            (.toggle, Preferences.globalKey), (.presentation, Preferences.presentationModeKey), (.find, Preferences.findHiddenIconKey),
+            (.toggle, Preferences.globalKey), (.presentation, presentation ? Preferences.presentationModeKey : nil),
+            (.find, find ? Preferences.findHiddenIconKey : nil),
         ]
         return fixed.compactMap { kind, key in key.map { (kind, $0) } }
-            + Preferences.profileShortcuts.map { (.profile($0.key), $0.value) }
+            + (presentation ? Preferences.profileShortcuts : [:]).map { (.profile($0.key), $0.value) }
     }
 
     // Whether `shortcut` is already another one's keys. Re-recording the same
@@ -279,7 +285,9 @@ final class GeneralSettingsModel: ObservableObject {
             hiddenIconCount: controller?.hiddenIconCountForSetupCheck ?? 0,
             layoutIsReadable: controller?.layoutIsReadableForSetupCheck,
             isArrowOnScreen: controller?.isArrowOnScreenForSetupCheck ?? true,
-            placesNeedLocation: !profilePlaces.isEmpty && controller?.locationAccessDenied == true
+            placesNeedLocation: !profilePlaces.isEmpty && controller?.locationAccessDenied == true,
+            usesMenuBarClicks: Preferences.clickEmptyMenuBarToToggle || Preferences.scrollMenuBarToToggle
+                || Preferences.collapseOnWindowClick
         )
         setupIssues = SetupCheck.issues(inputs)
     }
@@ -289,7 +297,7 @@ final class GeneralSettingsModel: ObservableObject {
         switch issue {
         case .hidingUnavailable:
             statusBarController?.openMacOS27Notice()
-        case .missingAccessibility, .separateBarCannotClick:
+        case .missingAccessibility, .separateBarCannotClick, .menuBarClicksNeedAccess:
             Util.requestAccessibilityPermission()
         case .missingScreenRecording:
             if !CGPreflightScreenCaptureAccess() { CGRequestScreenCaptureAccess() }
@@ -561,13 +569,7 @@ final class GeneralSettingsModel: ObservableObject {
         return binding({ Preferences.isAutoStart }) { wanted in
             Preferences.isAutoStart = wanted
             // On failure the pref reverts; tell the user why instead of swallowing the error.
-            if Preferences.isAutoStart != wanted {
-                let alert = NSAlert()
-                alert.messageText = "Could not update the login item".localized
-                alert.informativeText = "Check System Settings > General > Login Items and make sure Tuckaway is allowed.".localized
-                alert.alertStyle = .warning
-                alert.runModal()
-            }
+            if Preferences.isAutoStart != wanted { Util.showLoginItemFailure() }
         }
     }
 
@@ -588,7 +590,10 @@ final class GeneralSettingsModel: ObservableObject {
     }
 
     var collapseOnWindowClick: Binding<Bool> {
-        return binding({ Preferences.collapseOnWindowClick }) { Preferences.collapseOnWindowClick = $0 }
+        return binding({ Preferences.collapseOnWindowClick }) {
+            Preferences.collapseOnWindowClick = $0
+            Self.askForClickAccess(ifOn: $0)
+        }
     }
 
     var autoCollapseOnFocusChange: Binding<Bool> {
@@ -612,11 +617,24 @@ final class GeneralSettingsModel: ObservableObject {
     }
 
     var scrollMenuBarToToggle: Binding<Bool> {
-        return binding({ Preferences.scrollMenuBarToToggle }) { Preferences.scrollMenuBarToToggle = $0 }
+        return binding({ Preferences.scrollMenuBarToToggle }) {
+            Preferences.scrollMenuBarToToggle = $0
+            Self.askForClickAccess(ifOn: $0)
+        }
     }
 
     var clickEmptyMenuBarToToggle: Binding<Bool> {
-        return binding({ Preferences.clickEmptyMenuBarToToggle }) { Preferences.clickEmptyMenuBarToToggle = $0 }
+        return binding({ Preferences.clickEmptyMenuBarToToggle }) {
+            Preferences.clickEmptyMenuBarToToggle = $0
+            Self.askForClickAccess(ifOn: $0)
+        }
+    }
+
+    // These ask Accessibility what is under the pointer. On macOS 27 a notice
+    // already asks for it; before, hiding works without, so nothing else would.
+    private static func askForClickAccess(ifOn isOn: Bool) {
+        guard isOn, !MenuBarEngineFactory.usesNativeVisibility, !AXIsProcessTrusted() else { return }
+        Util.requestAccessibilityPermission()
     }
 
     var expandWhenExternalDisplayConnected: Binding<Bool> {
@@ -949,10 +967,16 @@ struct GeneralSettingsView: View {
             HStack(spacing: 10) {
                 Image(systemName: "stethoscope")
                     .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
                 Text(verbatim: "Nothing hides? Check what's missing.".localized)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                Button("Check Your Setup".localized) { model.runSetupCheck() }
+                Button("Check Your Setup".localized) {
+                    model.runSetupCheck()
+                    let issues = model.setupIssues ?? []
+                    VoiceOver.announce(issues.isEmpty ? "Everything looks right.".localized
+                                       : issues.map(Self.explanation).joined(separator: " "))
+                }
                     .controlSize(.small)
             }
             if let issues = model.setupIssues {
@@ -998,6 +1022,8 @@ struct GeneralSettingsView: View {
             return "The separate hidden-items bar needs Screen Recording to capture the icons.".localized
         case .separateBarCannotClick:
             return "The separate hidden-items bar needs Accessibility access to click its icons.".localized
+        case .menuBarClicksNeedAccess:
+            return "Showing and hiding icons by clicking or scrolling the menu bar, or by clicking into a window, needs Accessibility access.".localized
         case .nothingToHide:
             return "Every icon is on the visible side, so collapsing hides nothing.".localized
         case .arrowOffScreen:
@@ -1011,7 +1037,7 @@ struct GeneralSettingsView: View {
         switch issue {
         case .hidingUnavailable:
             return nil
-        case .missingAccessibility, .separateBarCannotClick:
+        case .missingAccessibility, .separateBarCannotClick, .menuBarClicksNeedAccess:
             return "Turn Tuckaway on in System Settings, then come back here.".localized
         case .missingScreenRecording:
             return "Allow it in System Settings, or turn the separate bar off.".localized
@@ -1030,7 +1056,7 @@ struct GeneralSettingsView: View {
         switch issue {
         case .hidingUnavailable: return "Learn More".localized
         case .missingAccessibility: return nil
-        case .missingScreenRecording, .separateBarCannotClick: return "Open Settings…".localized
+        case .missingScreenRecording, .separateBarCannotClick, .menuBarClicksNeedAccess: return "Open Settings…".localized
         case .nothingToHide: return "Menu Bar Items…".localized
         case .arrowOffScreen: return "Repair".localized
         case .missingLocation: return "Open Settings…".localized
@@ -1041,7 +1067,7 @@ struct GeneralSettingsView: View {
         HStack(spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(.orange)
-            Text(verbatim: "Tuckaway needs Accessibility access to hide icons.".localized)
+            Text(verbatim: "Tuckaway needs Device Control and Data Access to hide icons.".localized)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             Button("Open Settings…".localized) {

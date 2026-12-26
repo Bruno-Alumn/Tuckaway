@@ -20,6 +20,18 @@ enum MenuBarCoordinateSpace {
         return max(strip >= 1 ? strip : notchHeight, standardHeight)
     }
 
+    // The screens that have a menu bar. With "Displays have separate Spaces" off
+    // that's only the first, and the top of any other belongs to its windows.
+    static func screensWithMenuBar<Screen>(_ screens: [Screen], haveSeparateSpaces: Bool) -> [Screen] {
+        haveSeparateSpaces ? screens : Array(screens.prefix(1))
+    }
+
+    // A panel hanging from the menu bar, centered on the arrow but on the screen.
+    static func panelFrame(size: CGSize, below arrow: CGRect, screen: CGRect, menuBarBottom: CGFloat) -> CGRect {
+        let x = min(max(arrow.midX - size.width / 2, screen.minX + 8), screen.maxX - size.width - 8)
+        return CGRect(x: x, y: menuBarBottom - 6 - size.height, width: size.width, height: size.height)
+    }
+
     struct Conversion {
         // The primary screen's top edge in AppKit's coordinates. Quartz calls it
         // zero, so this is the one number both spaces share.

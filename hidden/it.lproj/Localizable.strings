@@ -13,6 +13,8 @@
 "Auto-collapse" = "Riduzione automatica";
 "Show separators" = "Mostra separatori";
 "Hide separators" = "Nascondi separatori";
+"Separator" = "Separatore";
+"Always-hidden separator" = "Separatore «Sempre nascosti»";
 "Manage Menu Bar Items…" = "Gestisci elementi della barra dei menu…";
 "Check for Updates…" = "Verifica aggiornamenti…";
 "Settings…" = "Impostazioni…";
@@ -22,6 +24,7 @@
 "Hidden Behind Notch (%d)" = "Nascosti sotto il notch (%d)";
 "Visible (%d)" = "Visibili (%d)";
 "No items found (grant Accessibility permission)" = "Nessun elemento trovato (concedi l’accesso ad Accessibilità)";
+"No items found (grant Device Control and Data Access)" = "Nessun elemento trovato (concedi «Controllo del dispositivo e accesso ai dati»)";
 "Hidden items unavailable" = "Elementi nascosti non disponibili";
 "Show hidden items in separate bar" = "Mostra elementi nascosti in una barra separata";
 
@@ -76,7 +79,7 @@
 "Shown" = "Visibili";
 "Hold ⌘ and drag icons to the left of the arrow to hide them." = "Tieni premuto ⌘ e trascina le icone a sinistra della freccia per nasconderle.";
 "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "Nella barra dei menu del Mac, tieni premuto ⌘ e trascina le icone\ntra le sezioni per configurare Tuckaway.";
-"Tuckaway needs Accessibility access to hide icons." = "Tuckaway ha bisogno dell’accesso ad Accessibilità per nascondere le icone.";
+"Tuckaway needs Device Control and Data Access to hide icons." = "Tuckaway ha bisogno di «Controllo del dispositivo e accesso ai dati» per nascondere le icone.";
 "Open Settings…" = "Apri Impostazioni…";
 
 /* Menu Bar Items tab */
@@ -87,6 +90,7 @@
 "Enable Tuckaway in System Settings, then return and refresh." = "Abilita Tuckaway in Impostazioni di Sistema, poi torna qui e aggiorna.";
 "Scanning menu bar items…" = "Ricerca degli elementi della barra dei menu…";
 "Accessibility permission is required to list and move menu bar items." = "È necessario l’accesso ad Accessibilità per elencare e spostare gli elementi della barra dei menu.";
+"Device Control and Data Access is required to list and move menu bar items." = "È necessario «Controllo del dispositivo e accesso ai dati» per elencare e spostare gli elementi della barra dei menu.";
 "No manageable menu bar items were found." = "Nessun elemento gestibile trovato nella barra dei menu.";
 "Drop an item to apply the real menu bar position." = "Le modifiche vengono applicate alla barra dei menu appena rilasci.";
 "Drop items here" = "Trascina gli elementi qui";
@@ -138,6 +142,7 @@
 "Find Hidden Icon…" = "Trova icona nascosta…";
 "Search hidden icons" = "Cerca tra le icone nascoste";
 "No hidden icons" = "Nessuna icona nascosta";
+"Hidden icons" = "Icone nascoste";
 "No matches" = "Nessun risultato";
 "An update is being installed" = "È in corso l’installazione di un aggiornamento";
 "Tuckaway will relaunch when it’s done." = "Tuckaway si riavvierà al termine.";
@@ -253,13 +258,14 @@
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway non può vedere le icone della barra dei menu senza «Controllo del dispositivo e accesso ai dati».";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "La barra separata delle icone nascoste richiede «Registrazione schermo».";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "La barra separata delle icone nascoste ha bisogno dell’accesso ad Accessibilità per fare clic sulle sue icone.";
+"Showing and hiding icons by clicking or scrolling the menu bar, or by clicking into a window, needs Accessibility access." = "Per mostrare e nascondere le icone facendo clic o scorrendo sulla barra dei menu, o facendo clic in una finestra, è necessario l’accesso ad Accessibilità.";
 "Every icon is on the visible side, so collapsing hides nothing." = "Tutte le icone sono sul lato visibile: nascondere non nasconde nulla.";
 "The arrow is off screen, so there is no way to open Tuckaway's menu." = "La freccia è fuori dallo schermo: il menu di Tuckaway non si può aprire.";
 "Turn Tuckaway on in System Settings, then come back here." = "Attiva Tuckaway in Impostazioni di Sistema e torna qui.";
 "Allow it in System Settings, or turn the separate bar off." = "Consentilo in Impostazioni di Sistema oppure disattiva la barra separata.";
 "Hold ⌘ and drag an icon to the left of the arrow." = "Tieni premuto ⌘ e trascina un'icona a sinistra della freccia.";
 "Repair puts the arrow back near the right side of the bar." = "Ripara rimette la freccia vicino al bordo destro della barra.";
-"Menu Bar Items…" = "Barra dei menu…";
+"Menu Bar Items…" = "Elementi della barra dei menu…";
 "Repair" = "Ripara";
 
 /* What's New after an update */

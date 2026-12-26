@@ -11,6 +11,8 @@
 "Auto-collapse" = "自動的に折りたたむ";
 "Show separators" = "区切りを表示";
 "Hide separators" = "区切りを非表示";
+"Separator" = "区切り";
+"Always-hidden separator" = "「常に非表示」の区切り";
 "Manage Menu Bar Items…" = "メニューバー項目を管理…";
 "Check for Updates…" = "アップデートを確認…";
 "Settings…" = "設定…";
@@ -20,6 +22,7 @@
 "Hidden Behind Notch (%d)" = "ノッチの裏に隠れた項目（%d）";
 "Visible (%d)" = "表示中（%d）";
 "No items found (grant Accessibility permission)" = "項目が見つかりません（アクセシビリティの許可が必要です）";
+"No items found (grant Device Control and Data Access)" = "項目が見つかりません（「デバイスの制御とデータへのアクセス」の許可が必要です）";
 "Hidden items unavailable" = "非表示の項目を取得できません";
 "Show hidden items in separate bar" = "非表示の項目を別のバーに表示";
 
@@ -74,7 +77,7 @@
 "Shown" = "表示";
 "Hold ⌘ and drag icons to the left of the arrow to hide them." = "⌘キーを押しながらアイコンを矢印の左側にドラッグすると非表示になります。";
 "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "Macのメニューバーで⌘キーを押しながら、アイコンを\nセクション間でドラッグしてTuckawayを設定します。";
-"Tuckaway needs Accessibility access to hide icons." = "アイコンを非表示にするには、Tuckawayにアクセシビリティへのアクセスを許可する必要があります。";
+"Tuckaway needs Device Control and Data Access to hide icons." = "アイコンを非表示にするには、Tuckaway に「デバイスの制御とデータへのアクセス」を許可する必要があります。";
 "Open Settings…" = "設定を開く…";
 
 /* Menu Bar Items tab */
@@ -85,6 +88,7 @@
 "Enable Tuckaway in System Settings, then return and refresh." = "システム設定でTuckawayを有効にしてから、戻って更新してください。";
 "Scanning menu bar items…" = "メニューバー項目をスキャン中…";
 "Accessibility permission is required to list and move menu bar items." = "メニューバー項目の一覧表示と移動には、アクセシビリティの許可が必要です。";
+"Device Control and Data Access is required to list and move menu bar items." = "メニューバー項目の一覧表示と移動には、「デバイスの制御とデータへのアクセス」の許可が必要です。";
 "No manageable menu bar items were found." = "管理できるメニューバー項目が見つかりませんでした。";
 "Drop an item to apply the real menu bar position." = "ドロップするとすぐにメニューバーに反映されます。";
 "Drop items here" = "ここに項目をドロップ";
@@ -136,6 +140,7 @@
 "Find Hidden Icon…" = "隠れているアイコンを検索…";
 "Search hidden icons" = "隠れているアイコンを検索";
 "No hidden icons" = "隠れているアイコンはありません";
+"Hidden icons" = "隠れているアイコン";
 "No matches" = "一致する項目はありません";
 "An update is being installed" = "アップデートをインストール中です";
 "Tuckaway will relaunch when it’s done." = "完了すると Tuckaway が再起動します。";
@@ -181,7 +186,7 @@
 "Rename this profile" = "プロファイルの名前を変更";
 "Rename" = "名前を変更";
 "A profile named “%@” already exists." = "“%@”という名前のプロファイルはすでにあります。";
-"Delete the profile “%@”?" = "プロファイル“%@”を削除しますか?";
+"Delete the profile “%@”?" = "プロファイル“%@”を削除しますか？";
 "Delete" = "削除";
 "Rename…" = "名前を変更…";
 "Use Current Layout" = "現在のレイアウトを使用";
@@ -251,6 +256,7 @@
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "「デバイスの制御とデータへのアクセス」がないと、Tuckaway はメニューバーのアイコンを読み取れません。";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "別表示の非表示アイコンバーには「画面収録」の許可が必要です。";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "別表示の非表示アイコンバーでアイコンをクリックするには、アクセシビリティへのアクセスを許可する必要があります。";
+"Showing and hiding icons by clicking or scrolling the menu bar, or by clicking into a window, needs Accessibility access." = "メニューバーのクリックやスクロール、ウインドウ内のクリックでアイコンの表示を切り替えるには、アクセシビリティの許可が必要です。";
 "Every icon is on the visible side, so collapsing hides nothing." = "すべてのアイコンが表示側にあるため、折りたたんでも何も隠れません。";
 "The arrow is off screen, so there is no way to open Tuckaway's menu." = "矢印が画面外にあり、Tuckaway のメニューを開けません。";
 "Turn Tuckaway on in System Settings, then come back here." = "システム設定で Tuckaway をオンにしてから、ここに戻ってください。";

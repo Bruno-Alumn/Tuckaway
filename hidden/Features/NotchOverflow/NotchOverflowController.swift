@@ -173,7 +173,9 @@ class NotchOverflowController: NSObject {
     // Empty state
     if hiddenExtras.isEmpty && visibleExtras.isEmpty {
       let emptyItem = NSMenuItem(
-        title: "No items found (grant Accessibility permission)".localized,
+        title: Util.hasRenamedAccessibilityPane
+          ? "No items found (grant Device Control and Data Access)".localized
+          : "No items found (grant Accessibility permission)".localized,
         action: nil, keyEquivalent: "")
       emptyItem.isEnabled = false
       menu.addItem(emptyItem)

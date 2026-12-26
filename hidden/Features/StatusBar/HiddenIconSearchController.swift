@@ -106,7 +106,7 @@ final class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindo
         selection = 0
         emptyLabel.stringValue = "No hidden icons".localized
         update()
-        place(below: arrowFrame, on: screen)
+        panel.place(below: arrowFrame, on: screen)
         present(panel)
         panel.makeFirstResponder(searchField)
         announceSelection()
@@ -115,14 +115,6 @@ final class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindo
     func hide() {
         panel.orderOut(nil)
         onOpen = nil
-    }
-
-    private func place(below arrowFrame: CGRect, on screen: NSScreen) {
-        panel.contentView?.layoutSubtreeIfNeeded()
-        let size = panel.contentView?.fittingSize ?? CGSize(width: Self.width, height: 100)
-        let x = min(max(arrowFrame.midX - size.width / 2, screen.frame.minX + 8), screen.frame.maxX - size.width - 8)
-        let top = screen.menuBarBottom - 6
-        panel.setFrame(NSRect(x: x, y: top - size.height, width: size.width, height: size.height), display: true)
     }
 
     private func update() {

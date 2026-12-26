@@ -13,6 +13,8 @@
 "Auto-collapse" = "طي تلقائي";
 "Show separators" = "إظهار الفواصل";
 "Hide separators" = "إخفاء الفواصل";
+"Separator" = "فاصل";
+"Always-hidden separator" = "فاصل قسم «مخفية دائمًا»";
 "Manage Menu Bar Items…" = "إدارة عناصر شريط القوائم…";
 "Check for Updates…" = "التحقق من وجود تحديثات…";
 "Settings…" = "الإعدادات…";
@@ -22,6 +24,7 @@
 "Hidden Behind Notch (%d)" = "مخفية خلف الشق (%d)";
 "Visible (%d)" = "ظاهرة (%d)";
 "No items found (grant Accessibility permission)" = "لم يتم العثور على عناصر (امنح إذن تسهيلات الاستخدام)";
+"No items found (grant Device Control and Data Access)" = "لم يتم العثور على عناصر (امنح إذن «التحكم في الأجهزة والوصول إلى البيانات»)";
 "Hidden items unavailable" = "العناصر المخفية غير متاحة";
 "Show hidden items in separate bar" = "إظهار العناصر المخفية في شريط منفصل";
 
@@ -76,7 +79,7 @@
 "Shown" = "ظاهرة";
 "Hold ⌘ and drag icons to the left of the arrow to hide them." = "اضغط مطولًا على ⌘ واسحب الأيقونات إلى يمين السهم لإخفائها.";
 "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "في شريط القوائم على Mac، اضغط مطولًا على ⌘ واسحب الأيقونات\nبين الأقسام لتكوين Tuckaway.";
-"Tuckaway needs Accessibility access to hide icons." = "يحتاج Tuckaway إلى إذن تسهيلات الاستخدام لإخفاء الأيقونات.";
+"Tuckaway needs Device Control and Data Access to hide icons." = "يحتاج Tuckaway إلى «التحكم في الأجهزة والوصول إلى البيانات» لإخفاء الأيقونات.";
 "Open Settings…" = "فتح الإعدادات…";
 
 /* Menu Bar Items tab */
@@ -87,6 +90,7 @@
 "Enable Tuckaway in System Settings, then return and refresh." = "قم بتمكين Tuckaway في إعدادات النظام، ثم عُد وانقر على تحديث.";
 "Scanning menu bar items…" = "جارٍ فحص عناصر شريط القوائم…";
 "Accessibility permission is required to list and move menu bar items." = "يلزم إذن تسهيلات الاستخدام لعرض عناصر شريط القوائم ونقلها.";
+"Device Control and Data Access is required to list and move menu bar items." = "يلزم إذن «التحكم في الأجهزة والوصول إلى البيانات» لعرض عناصر شريط القوائم ونقلها.";
 "No manageable menu bar items were found." = "لم يتم العثور على عناصر في شريط القوائم يمكن إدارتها.";
 "Drop an item to apply the real menu bar position." = "تُطبَّق التغييرات على شريط القوائم فور الإفلات.";
 "Drop items here" = "أفلت العناصر هنا";
@@ -138,6 +142,7 @@
 "Find Hidden Icon…" = "البحث عن أيقونة مخفية…";
 "Search hidden icons" = "البحث في الأيقونات المخفية";
 "No hidden icons" = "لا توجد أيقونات مخفية";
+"Hidden icons" = "الأيقونات المخفية";
 "No matches" = "لا توجد نتائج";
 "An update is being installed" = "يجري تثبيت تحديث";
 "Tuckaway will relaunch when it’s done." = "سيُعاد تشغيل Tuckaway عند الانتهاء.";
@@ -210,14 +215,14 @@
 "Show hidden icons briefly when they change" = "إظهار الأيقونات المخفية لحظات عندما تتغير";
 
 /* Menu bar spacers (#159) */
-"Spacers" = "الفواصل";
+"Spacers" = "المسافات الفارغة";
 "None" = "لا شيء";
-"Spacer width" = "عرض الفاصل";
+"Spacer width" = "عرض المسافة الفارغة";
 "Narrow" = "ضيق";
 "Medium" = "متوسط";
 "Wide" = "عريض";
-"Hold ⌘ and drag a spacer between icons to group them." = "اضغط مع الاستمرار على ⌘ واسحب فاصلًا بين الأيقونات لتجميعها.";
-"Spacer" = "فاصل";
+"Hold ⌘ and drag a spacer between icons to group them." = "اضغط مع الاستمرار على ⌘ واسحب مسافة فارغة بين الأيقونات لتجميعها.";
+"Spacer" = "مسافة فارغة";
 
 /* What "Use the full MenuBar on expanding" does (#143) */
 "While expanded, Tuckaway comes to the front, so the current app's menus leave the menu bar and icons get its whole width. They come back when it collapses." = "أثناء التوسيع، يصبح Tuckaway في المقدمة، فتختفي قوائم التطبيق الحالي من شريط القوائم وتحصل الأيقونات على عرضه كاملًا. وتعود القوائم عند الطي.";
@@ -253,6 +258,7 @@
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "لا يستطيع Tuckaway رؤية أيقونات شريط القوائم دون «التحكم في الأجهزة والوصول إلى البيانات».";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "يحتاج شريط العناصر المخفية المنفصل إلى «تسجيل الشاشة» لالتقاط الأيقونات.";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "يحتاج شريط العناصر المخفية المنفصل إلى إذن تسهيلات الاستخدام للنقر على أيقوناته.";
+"Showing and hiding icons by clicking or scrolling the menu bar, or by clicking into a window, needs Accessibility access." = "يتطلب إظهار الأيقونات وإخفاؤها بالنقر أو التمرير على شريط القوائم، أو بالنقر داخل نافذة، إذن تسهيلات الاستخدام.";
 "Every icon is on the visible side, so collapsing hides nothing." = "كل الأيقونات في الجهة الظاهرة، لذا لا يخفي الطي شيئًا.";
 "The arrow is off screen, so there is no way to open Tuckaway's menu." = "السهم خارج الشاشة، لذا لا توجد طريقة لفتح قائمة Tuckaway.";
 "Turn Tuckaway on in System Settings, then come back here." = "شغّل Tuckaway في إعدادات النظام ثم عُد إلى هنا.";
@@ -273,7 +279,7 @@
 "Tuckaway can now arrange your menu bar." = "يمكن لـ Tuckaway الآن ترتيب شريط القوائم.";
 "Choose the “com.apple.MenuBar” folder to let Tuckaway arrange your menu bar." = "اختر المجلد “com.apple.MenuBar” للسماح لـ Tuckaway بترتيب شريط القوائم.";
 "Allow" = "سماح";
-"Use “%@” at this place" = "استخدام \"%@\" في هذا المكان";
+"Use “%@” at this place" = "استخدام “%@” في هذا المكان";
 "Tuckaway switches to this profile while your Mac is near where it is now, and back to the one you were using when it leaves. A profile you pick in between stays." = "ينتقل Tuckaway إلى هذا الملف الشخصي ما دام جهاز Mac قريبًا من مكانه الحالي، ويعود إلى الملف الذي كنت تستخدمه عندما يغادره. يبقى الملف الذي تختاره في هذه الأثناء.";
 "Within" = "ضمن";
 "Tuckaway can't use your location" = "لا يمكن لـ Tuckaway استخدام موقعك";

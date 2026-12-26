@@ -466,6 +466,19 @@ class StatusBarController: MenuBarItemProvider {
             applyExternalDisplayPreference(force: wasCollapsed)
         }
         applyDisplayProfile()
+        hiddenIconSearch.hide()
+        guard newAppPrompt.isVisible || arrowNotice.isVisible else { return }
+        // The arrow's own window follows a little later.
+        environment.after(0.5, DispatchWorkItem { [weak self] in self?.movePanelsToArrow() })
+    }
+
+    // The new-app question and the lost-arrow notice stay until answered, so
+    // they'd be left on a display that's gone, or away from the menu bar.
+    private func movePanelsToArrow() {
+        guard let screen = btnExpandCollapse.button?.window?.screen ?? NSScreen.main ?? NSScreen.screens.first else { return }
+        let arrowFrame = btnExpandCollapse.button?.window?.frame ?? .zero
+        if newAppPrompt.isVisible { newAppPrompt.move(below: arrowFrame, on: screen) }
+        if arrowNotice.isVisible { arrowNotice.move(below: arrowFrame, on: screen) }
     }
 
     // A new status item or a wake can change the Accessibility inventory just
@@ -618,6 +631,7 @@ class StatusBarController: MenuBarItemProvider {
     private func setupUI() {
         if let button = btnSeparate.button {
             button.image = self.imgIconLine
+            button.setAccessibilityLabel("Separator".localized)
             button.target = self
             button.action = #selector(self.showContextMenuFromSeparator(sender:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -1337,7 +1351,7 @@ extension StatusBarController {
             if !isCollapsed && !isManagingItems { collapseSupervisor.collapseSoon(after: 1) }
             return
         }
-        guard event.type != .leftMouseUp, flags == .command,
+        guard event.type != .leftMouseUp, ExpandCollapseActionResolver.isOnlyCommand(flags),
               isCollapsed, isMouseInMenuBar, !isMouseButtonDown, !isPresenting
         else { return }
         isExpandedForCommand = true
@@ -2615,6 +2629,7 @@ extension StatusBarController {
         if isEnabled {
             let item = environment.statusBar.statusItem(withLength: 0)
             item.button?.image = imgIconLine
+            item.button?.setAccessibilityLabel("Always-hidden separator".localized)
             item.button?.appearsDisabled = true
             item.autosaveName = environment.autosavePrefix + "hiddenbar_terminate"
             item.isVisible = true

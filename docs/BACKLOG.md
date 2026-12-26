@@ -121,6 +121,20 @@ before merging.
   it, so only that app is added to the allow-list. Measure first, on a real bar:
   whether an item created *while* hidden is listed at all (existing ones are),
   and where it sits once shown.
+- **The App Store binary contains direct-build code** that never runs there: the
+  updater, `MenuBarLayoutStore`'s private `_CFPreferences…WithContainer` names and
+  `NativeVisibilityEngine`. App Review may flag the names. Compiling them out needs
+  Import's relaunch to stop using `Updater` first, and a signed sandboxed copy to
+  test. Whether the sandbox allows that relaunch and the Accessibility prompt on
+  macOS 13–26 is also unmeasured.
+- **Reordering within a list in Menu Bar Items is drag-only.** Moving between lists
+  works from the keyboard and with VoiceOver; Move Up / Move Down don't exist yet.
+- **Two refusals only beep**: recording a shortcut Tuckaway already uses, and
+  saving a layout that can't be read. A message would say why.
+- **A shortcut's label keeps the letter it was recorded with** after switching to
+  another keyboard layout; the key itself stays the same.
+- **The separate bar on macOS 13–26 can't be cancelled while it opens** (about
+  0.3 s, `expandHiddenItemsBar`): a display change in that moment isn't noticed.
 - **Which windows keep a hidden icon showing** (macOS 27, `MenuBarIconWindow`) is
   a rule not yet measured in real apps: a normal-level window counts as the icon's
   only if its top is within 40 pt below it, it overlaps the icon sideways, and it's

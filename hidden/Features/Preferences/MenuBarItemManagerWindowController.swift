@@ -332,6 +332,7 @@ final class MenuBarItemManagerViewController: NSViewController {
         let prompt = [kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary
         AXIsProcessTrustedWithOptions(prompt)
         statusLabel.stringValue = "Enable Tuckaway in System Settings, then return and refresh.".localized
+        VoiceOver.announce(statusLabel.stringValue)
     }
 
     // On macOS 27, moves rewrite MenuBarAgent's order once the user lets
@@ -348,6 +349,7 @@ final class MenuBarItemManagerViewController: NSViewController {
             self.statusLabel.stringValue = granted
                 ? "Tuckaway can now arrange your menu bar.".localized
                 : "Choose the “com.apple.MenuBar” folder to let Tuckaway arrange your menu bar.".localized
+            VoiceOver.announce(self.statusLabel.stringValue)
         }
     }
 
@@ -476,7 +478,9 @@ final class MenuBarItemManagerViewController: NSViewController {
         }
         updateCounts()
         if found.isEmpty, !accessibilityTrusted {
-            statusLabel.stringValue = "Accessibility permission is required to list and move menu bar items.".localized
+            statusLabel.stringValue = Util.hasRenamedAccessibilityPane
+                ? "Device Control and Data Access is required to list and move menu bar items.".localized
+                : "Accessibility permission is required to list and move menu bar items.".localized
             permissionButton.isHidden = false
         } else {
             // A quiet re-check keeps any message a failed move just showed.
@@ -487,6 +491,7 @@ final class MenuBarItemManagerViewController: NSViewController {
             }
             permissionButton.isHidden = true
         }
+        if found.isEmpty, !onlyIfChanged { VoiceOver.announce(statusLabel.stringValue) }
         endScan()
     }
 

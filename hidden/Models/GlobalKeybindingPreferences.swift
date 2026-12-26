@@ -98,9 +98,6 @@ struct GlobalKeybindPreferences: Codable, CustomStringConvertible {
         if self.shift {
             stringBuilder += "⇧"
         }
-        if self.capsLock {
-            stringBuilder += "⇪"
-        }
         if let name = specialKeyName ?? functionKeyName {
             stringBuilder += name
             return stringBuilder

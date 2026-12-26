@@ -346,14 +346,15 @@ nothing at launch when it only hosts unit tests.
 
 ## Security posture
 
-- **App Store build:** sandboxed, hardened runtime, no network entitlement, no
-  file I/O, no IPC surface, no shell or subprocess use.
+- **App Store build:** sandboxed, hardened runtime, no network entitlement, no IPC
+  surface. It reads and writes only settings files the user picks. Import
+  relaunches through the updater's `/bin/sh` script, its only subprocess.
 - **Direct build:** unsandboxed, because native hiding and the Accessibility
   inventory don't work in the sandbox.
   - It loads one private framework, `MenuBarClientCore`, only through the
     exception-catching shim.
-  - Its only network request is the update check. The updater is also the only
-    code that runs subprocesses (`diskutil`/`hdiutil`, `ditto`, `codesign`,
+  - Its only network request is the update check. Apart from
+    Import's relaunch, the updater is the only code that runs subprocesses (`diskutil`/`hdiutil`, `ditto`, `codesign`,
     `xattr`, and the `/bin/sh` relauncher). They get fixed tool paths and pass paths as
     arguments, never interpolated into a shell string.
 - **Both builds:**

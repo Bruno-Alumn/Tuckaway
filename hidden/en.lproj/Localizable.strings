@@ -13,6 +13,8 @@
 "Auto-collapse" = "Auto-collapse";
 "Show separators" = "Show separators";
 "Hide separators" = "Hide separators";
+"Separator" = "Separator";
+"Always-hidden separator" = "Always-hidden separator";
 "Manage Menu Bar Items…" = "Manage Menu Bar Items…";
 "Check for Updates…" = "Check for Updates…";
 "Settings…" = "Settings…";
@@ -22,6 +24,7 @@
 "Hidden Behind Notch (%d)" = "Hidden Behind Notch (%d)";
 "Visible (%d)" = "Visible (%d)";
 "No items found (grant Accessibility permission)" = "No items found (grant Accessibility permission)";
+"No items found (grant Device Control and Data Access)" = "No items found (grant Device Control and Data Access)";
 "Hidden items unavailable" = "Hidden items unavailable";
 "Show hidden items in separate bar" = "Show hidden items in separate bar";
 
@@ -76,7 +79,7 @@
 "Shown" = "Shown";
 "Hold ⌘ and drag icons to the left of the arrow to hide them." = "Hold ⌘ and drag icons to the left of the arrow to hide them.";
 "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway.";
-"Tuckaway needs Accessibility access to hide icons." = "Tuckaway needs Accessibility access to hide icons.";
+"Tuckaway needs Device Control and Data Access to hide icons." = "Tuckaway needs Device Control and Data Access to hide icons.";
 "Open Settings…" = "Open Settings…";
 
 /* Menu Bar Items tab */
@@ -87,6 +90,7 @@
 "Enable Tuckaway in System Settings, then return and refresh." = "Enable Tuckaway in System Settings, then return and refresh.";
 "Scanning menu bar items…" = "Scanning menu bar items…";
 "Accessibility permission is required to list and move menu bar items." = "Accessibility permission is required to list and move menu bar items.";
+"Device Control and Data Access is required to list and move menu bar items." = "Device Control and Data Access is required to list and move menu bar items.";
 "No manageable menu bar items were found." = "No manageable menu bar items were found.";
 "Drop an item to apply the real menu bar position." = "Changes apply to your menu bar as soon as you drop.";
 "Drop items here" = "Drop items here";
@@ -138,6 +142,7 @@
 "Find Hidden Icon…" = "Find Hidden Icon…";
 "Search hidden icons" = "Search hidden icons";
 "No hidden icons" = "No hidden icons";
+"Hidden icons" = "Hidden icons";
 "No matches" = "No matches";
 "An update is being installed" = "An update is being installed";
 "Tuckaway will relaunch when it’s done." = "Tuckaway will relaunch when it’s done.";
@@ -253,6 +258,7 @@
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway can't see your menu bar icons without Device Control and Data Access.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "The separate hidden-items bar needs Screen Recording to capture the icons.";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "The separate hidden-items bar needs Accessibility access to click its icons.";
+"Showing and hiding icons by clicking or scrolling the menu bar, or by clicking into a window, needs Accessibility access." = "Showing and hiding icons by clicking or scrolling the menu bar, or by clicking into a window, needs Accessibility access.";
 "Every icon is on the visible side, so collapsing hides nothing." = "Every icon is on the visible side, so collapsing hides nothing.";
 "The arrow is off screen, so there is no way to open Tuckaway's menu." = "The arrow is off screen, so there is no way to open Tuckaway's menu.";
 "Turn Tuckaway on in System Settings, then come back here." = "Turn Tuckaway on in System Settings, then come back here.";

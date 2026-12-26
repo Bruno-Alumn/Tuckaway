@@ -98,7 +98,7 @@ private enum SettingsBackupFlow {
         panel.allowedContentTypes = [.propertyList]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            try SettingsBackup.data(from: SettingsBackup.export(from: .standard)).write(to: url)
+            try SettingsBackup.write(SettingsBackup.export(from: .standard), to: url)
         } catch {
             alert("Couldn’t export settings".localized, error.localizedDescription)
         }
@@ -108,9 +108,15 @@ private enum SettingsBackupFlow {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.propertyList]
         guard panel.runModal() == .OK, let url = panel.url else { return }
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch {
+            return alert("Couldn’t import settings".localized, error.localizedDescription)
+        }
         let values: [String: Any]
         do {
-            values = try SettingsBackup.importable(SettingsBackup.values(from: Data(contentsOf: url)))
+            values = try SettingsBackup.importable(SettingsBackup.values(from: data))
         } catch SettingsBackup.ImportError.newerFormat {
             return alert("Couldn’t import settings".localized,
                          "This file comes from a newer version of Tuckaway. Update Tuckaway, then try again.".localized)
@@ -129,6 +135,7 @@ private enum SettingsBackupFlow {
         // Goes through the setter, which registers or removes the login item.
         if let autoStart = values[UserDefaults.Key.isAutoStart] as? Bool {
             Preferences.isAutoStart = autoStart
+            if Preferences.isAutoStart != autoStart { Util.showLoginItemFailure() }
         }
         relaunch()
     }

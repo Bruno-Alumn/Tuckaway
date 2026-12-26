@@ -100,6 +100,7 @@ class HiddenItemsBarPanelController: NSObject {
         scrollView.frame = NSRect(origin: .zero, size: CGSize(width: panelWidth, height: panelHeight))
         panel.setFrame(NSRect(x: panelX, y: panelY, width: panelWidth, height: panelHeight), display: true)
         panel.orderFrontRegardless()
+        VoiceOver.announce("Hidden icons".localized)
     }
 
     func hide() {

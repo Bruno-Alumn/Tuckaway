@@ -58,6 +58,12 @@ struct MenuBarScrollGesture {
 }
 
 enum ExpandCollapseActionResolver {
+    // ⌘ and nothing else held, as for dragging an icon. Caps Lock is a state,
+    // not a key being held.
+    static func isOnlyCommand(_ flags: NSEvent.ModifierFlags) -> Bool {
+        flags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock) == .command
+    }
+
     // On macOS 27 the mouse-up event a status bar button hands to its action
     // carries empty modifier flags even while Option is held (#434), so the live
     // keyboard state is consulted as well.

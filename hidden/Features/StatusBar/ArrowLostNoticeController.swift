@@ -109,13 +109,14 @@ final class ArrowLostNoticeController: NSObject {
 
     func show(below arrowFrame: CGRect, on screen: NSScreen, actions: Actions) {
         self.actions = actions
-        panel.contentView?.layoutSubtreeIfNeeded()
-        let size = panel.contentView?.fittingSize ?? CGSize(width: 320, height: 120)
-        let x = min(max(arrowFrame.midX - size.width / 2, screen.frame.minX + 8), screen.frame.maxX - size.width - 8)
-        let y = screen.menuBarBottom - size.height - 6
-        panel.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
+        panel.place(below: arrowFrame, on: screen)
         panel.orderFrontRegardless()
         VoiceOver.announce(titleLabel.stringValue + " " + messageLabel.stringValue)
+    }
+
+    // After the displays changed.
+    func move(below arrowFrame: CGRect, on screen: NSScreen) {
+        panel.place(below: arrowFrame, on: screen)
     }
 
     func hide() {

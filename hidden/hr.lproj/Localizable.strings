@@ -13,6 +13,8 @@
 "Auto-collapse" = "Automatsko sklapanje";
 "Show separators" = "Prikaži razdjelnike";
 "Hide separators" = "Sakrij razdjelnike";
+"Separator" = "Razdjelnik";
+"Always-hidden separator" = "Razdjelnik odjeljka „Uvijek skriveno“";
 "Manage Menu Bar Items…" = "Upravljaj stavkama trake s izbornicima…";
 "Check for Updates…" = "Provjeri ima li ažuriranja…";
 "Settings…" = "Postavke…";
@@ -22,6 +24,7 @@
 "Hidden Behind Notch (%d)" = "Skriveno iza ureza (%d)";
 "Visible (%d)" = "Vidljivo (%d)";
 "No items found (grant Accessibility permission)" = "Nema stavki (dodijelite dopuštenje za Pristupačnost)";
+"No items found (grant Device Control and Data Access)" = "Nema stavki (dodijelite dopuštenje „Upravljanje uređajem i pristup podacima“)";
 "Hidden items unavailable" = "Skrivene stavke nisu dostupne";
 "Show hidden items in separate bar" = "Prikaži skrivene stavke u zasebnoj traci";
 
@@ -76,7 +79,7 @@
 "Shown" = "Prikazano";
 "Hold ⌘ and drag icons to the left of the arrow to hide them." = "Držite ⌘ i povucite ikone lijevo od strelice da biste ih sakrili.";
 "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "U traci s izbornicima Maca držite ⌘ i povlačite ikone\nizmeđu odjeljaka da biste konfigurirali Tuckaway.";
-"Tuckaway needs Accessibility access to hide icons." = "Za skrivanje ikona Tuckaway treba dopuštenje za Pristupačnost.";
+"Tuckaway needs Device Control and Data Access to hide icons." = "Za skrivanje ikona Tuckaway treba dopuštenje „Upravljanje uređajem i pristup podacima“.";
 "Open Settings…" = "Otvori Postavke…";
 
 /* Menu Bar Items tab */
@@ -87,6 +90,7 @@
 "Enable Tuckaway in System Settings, then return and refresh." = "Uključite Tuckaway u Postavkama sustava, a zatim se vratite i osvježite.";
 "Scanning menu bar items…" = "Pretraživanje stavki trake s izbornicima…";
 "Accessibility permission is required to list and move menu bar items." = "Za prikaz i premještanje stavki trake s izbornicima potrebno je dopuštenje za Pristupačnost.";
+"Device Control and Data Access is required to list and move menu bar items." = "Za prikaz i premještanje stavki trake s izbornicima potrebno je dopuštenje „Upravljanje uređajem i pristup podacima“.";
 "No manageable menu bar items were found." = "Nisu pronađene stavke trake s izbornicima kojima se može upravljati.";
 "Drop an item to apply the real menu bar position." = "Promjene se primjenjuju na traku s izbornicima čim ispustite stavku.";
 "Drop items here" = "Ispustite stavke ovdje";
@@ -138,6 +142,7 @@
 "Find Hidden Icon…" = "Pronađi skrivenu ikonu…";
 "Search hidden icons" = "Pretraži skrivene ikone";
 "No hidden icons" = "Nema skrivenih ikona";
+"Hidden icons" = "Skrivene ikone";
 "No matches" = "Nema rezultata";
 "An update is being installed" = "Instalira se ažuriranje";
 "Tuckaway will relaunch when it’s done." = "Tuckaway će se ponovno pokrenuti kad završi.";
@@ -155,7 +160,7 @@
 "Show the icon of the app you're using" = "Prikaži ikonu aplikacije koju koristiš";
 "Profiles" = "Profili";
 "Use the Arrow" = "Koristi strelicu";
-"Save Current Layout as Profile…" = "Spremi trenutačni raspored kao profil…";
+"Save Current Layout as Profile…" = "Spremi trenutačni razmještaj kao profil…";
 "Delete Profile" = "Obriši profil";
 "Name this profile" = "Imenuj ovaj profil";
 "It keeps the apps that are visible right now." = "Zadržava aplikacije koje su sada vidljive.";
@@ -186,7 +191,7 @@
 "Delete the profile “%@”?" = "Obrisati profil „%@”?";
 "Delete" = "Obriši";
 "Rename…" = "Preimenuj…";
-"Use Current Layout" = "Koristi trenutni raspored";
+"Use Current Layout" = "Koristi trenutačni razmještaj";
 "Remove App" = "Ukloni aplikaciju";
 "Delete Profile…" = "Obriši profil…";
 "Edit %@" = "Uredi %@";
@@ -253,13 +258,14 @@
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway ne može vidjeti ikone trake izbornika bez „Upravljanja uređajem i pristupa podacima“.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Odvojena traka skrivenih ikona treba „Snimanje zaslona“.";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "Odvojena traka skrivenih ikona treba dopuštenje za Pristupačnost kako bi kliknula svoje ikone.";
+"Showing and hiding icons by clicking or scrolling the menu bar, or by clicking into a window, needs Accessibility access." = "Za prikaz i skrivanje ikona klikom ili pomicanjem na traci s izbornicima, ili klikom u prozor, potrebno je dopuštenje za Pristupačnost.";
 "Every icon is on the visible side, so collapsing hides nothing." = "Sve su ikone na vidljivoj strani pa skupljanje ništa ne skriva.";
 "The arrow is off screen, so there is no way to open Tuckaway's menu." = "Strelica je izvan zaslona pa se izbornik Tuckawayja ne može otvoriti.";
 "Turn Tuckaway on in System Settings, then come back here." = "Uključi Tuckaway u Postavkama sustava, pa se vrati ovamo.";
 "Allow it in System Settings, or turn the separate bar off." = "Dopusti to u Postavkama sustava ili isključi odvojenu traku.";
 "Hold ⌘ and drag an icon to the left of the arrow." = "Drži ⌘ i povuci ikonu lijevo od strelice.";
 "Repair puts the arrow back near the right side of the bar." = "Popravak vraća strelicu uz desni rub trake.";
-"Menu Bar Items…" = "Stavke trake izbornika…";
+"Menu Bar Items…" = "Stavke trake s izbornicima…";
 "Repair" = "Popravi";
 
 /* What's New after an update */

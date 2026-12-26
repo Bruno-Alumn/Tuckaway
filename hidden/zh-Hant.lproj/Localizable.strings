@@ -11,6 +11,8 @@
 "Auto-collapse" = "自動收合";
 "Show separators" = "顯示分隔線";
 "Hide separators" = "隱藏分隔線";
+"Separator" = "分隔線";
+"Always-hidden separator" = "「永遠隱藏」分隔線";
 "Manage Menu Bar Items…" = "管理選單列項目…";
 "Check for Updates…" = "檢查更新項目…";
 "Settings…" = "設定…";
@@ -20,6 +22,7 @@
 "Hidden Behind Notch (%d)" = "被瀏海遮住（%d）";
 "Visible (%d)" = "可見（%d）";
 "No items found (grant Accessibility permission)" = "找不到項目（請授予「輔助使用」權限）";
+"No items found (grant Device Control and Data Access)" = "找不到項目（請授予「裝置控制和資料取用」權限）";
 "Hidden items unavailable" = "無法讀取隱藏項目";
 "Show hidden items in separate bar" = "在獨立列中顯示隱藏項目";
 
@@ -74,7 +77,7 @@
 "Shown" = "顯示";
 "Hold ⌘ and drag icons to the left of the arrow to hide them." = "按住 ⌘ 並將圖像拖移到箭頭左側即可隱藏。";
 "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "在 Mac 的選單列中，按住 ⌘ 並在區域之間\n拖移圖像來設定 Tuckaway。";
-"Tuckaway needs Accessibility access to hide icons." = "Tuckaway 需要「輔助使用」權限才能隱藏圖像。";
+"Tuckaway needs Device Control and Data Access to hide icons." = "Tuckaway 需要「裝置控制和資料取用」權限才能隱藏圖像。";
 "Open Settings…" = "打開設定…";
 
 /* Menu Bar Items tab */
@@ -85,6 +88,7 @@
 "Enable Tuckaway in System Settings, then return and refresh." = "請在「系統設定」中啟用 Tuckaway，然後返回並重新整理。";
 "Scanning menu bar items…" = "正在掃描選單列項目…";
 "Accessibility permission is required to list and move menu bar items." = "需要「輔助使用」權限才能列出和移動選單列項目。";
+"Device Control and Data Access is required to list and move menu bar items." = "需要「裝置控制和資料取用」權限才能列出和移動選單列項目。";
 "No manageable menu bar items were found." = "找不到可管理的選單列項目。";
 "Drop an item to apply the real menu bar position." = "放開後變更會立即套用到選單列。";
 "Drop items here" = "將項目拖移到這裡";
@@ -136,6 +140,7 @@
 "Find Hidden Icon…" = "尋找隱藏的圖像…";
 "Search hidden icons" = "搜尋隱藏的圖像";
 "No hidden icons" = "沒有隱藏的圖像";
+"Hidden icons" = "隱藏的圖像";
 "No matches" = "沒有符合的項目";
 "An update is being installed" = "正在安裝更新";
 "Tuckaway will relaunch when it’s done." = "完成後 Tuckaway 將重新啟動。";
@@ -181,7 +186,7 @@
 "Rename this profile" = "重新命名此設定檔";
 "Rename" = "重新命名";
 "A profile named “%@” already exists." = "已有名為「%@」的設定檔。";
-"Delete the profile “%@”?" = "要刪除設定檔「%@」嗎?";
+"Delete the profile “%@”?" = "要刪除設定檔「%@」嗎？";
 "Delete" = "刪除";
 "Rename…" = "重新命名⋯";
 "Use Current Layout" = "使用目前佈局";
@@ -193,13 +198,13 @@
 "%@ and %d more" = "%@及其他%d個";
 
 /* The date the clock drops while collapsed (macOS 13–26) */
-"While icons are hidden, macOS drops the date from the clock because the menu bar looks full. To keep it, set Show Date to Always in Clock Options." = "隱藏圖像時,選單列看起來已滿,macOS 會從時鐘中移除日期。若要保留,請在時鐘選項中將「顯示日期」設為「永遠」。";
+"While icons are hidden, macOS drops the date from the clock because the menu bar looks full. To keep it, set Show Date to Always in Clock Options." = "隱藏圖像時，選單列看起來已滿，macOS 會從時鐘中移除日期。若要保留，請在時鐘選項中將「顯示日期」設為「永遠」。";
 "Clock Options…" = "時鐘選項⋯";
 
 /* A profile used at set times of day */
 "Schedule…" = "排程⋯";
 "Use “%@” at set times" = "在設定時間使用「%@」";
-"Tuckaway switches to this profile when the time starts, and back to the one you were using when it ends. A profile you pick in between stays." = "開始時間到時,Tuckaway 會切換到此設定檔,結束時切換回你之前使用的設定檔。期間你手動選擇的設定檔會保留。";
+"Tuckaway switches to this profile when the time starts, and back to the one you were using when it ends. A profile you pick in between stays." = "開始時間到時，Tuckaway 會切換到此設定檔，結束時切換回你之前使用的設定檔。期間你手動選擇的設定檔會保留。";
 "Switch automatically" = "自動切換";
 "From" = "從";
 "To" = "到";
@@ -214,17 +219,17 @@
 "Narrow" = "窄";
 "Medium" = "中";
 "Wide" = "寬";
-"Hold ⌘ and drag a spacer between icons to group them." = "按住 ⌘ 並將間隔拖到圖像之間,即可將圖像分組。";
+"Hold ⌘ and drag a spacer between icons to group them." = "按住 ⌘ 並將間隔拖到圖像之間，即可將圖像分組。";
 "Spacer" = "間隔";
 
 /* What "Use the full MenuBar on expanding" does (#143) */
-"While expanded, Tuckaway comes to the front, so the current app's menus leave the menu bar and icons get its whole width. They come back when it collapses." = "展開時,Tuckaway 會切換到前景,目前 App 的選單會離開選單列,圖像可使用整個寬度。收合後選單會恢復。";
+"While expanded, Tuckaway comes to the front, so the current app's menus leave the menu bar and icons get its whole width. They come back when it collapses." = "展開時，Tuckaway 會切換到前景，目前 App 的選單會離開選單列，圖像可使用整個寬度。收合後選單會恢復。";
 
 /* A profile used while an app is open */
 "Use While an App Is Open…" = "在 App 開啟時使用⋯";
 "Stop Following %@" = "停止跟隨「%@」";
 "While %@ is open" = "「%@」開啟時";
-"Choose an app. While it's open, Tuckaway uses “%@”." = "選擇一個 App。它開啟時,Tuckaway 會使用「%@」。";
+"Choose an app. While it's open, Tuckaway uses “%@”." = "選擇一個 App。它開啟時，Tuckaway 會使用「%@」。";
 "Choose" = "選擇";
 
 /* Revealing an app's icon after it updates (#28) */
@@ -251,6 +256,7 @@
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "沒有「裝置控制和資料取用」，Tuckaway 無法讀取選單列圖像。";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "獨立隱藏圖像列需要「螢幕錄影」才能擷取圖像。";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "獨立隱藏圖像列需要「輔助使用」權限才能點按其中的圖像。";
+"Showing and hiding icons by clicking or scrolling the menu bar, or by clicking into a window, needs Accessibility access." = "透過按一下或捲動選單列，或按一下視窗來顯示和隱藏圖像，需要「輔助使用」權限。";
 "Every icon is on the visible side, so collapsing hides nothing." = "所有圖像都在可見一側，收合時不會隱藏任何東西。";
 "The arrow is off screen, so there is no way to open Tuckaway's menu." = "箭頭在螢幕外，無法開啟 Tuckaway 的選單。";
 "Turn Tuckaway on in System Settings, then come back here." = "在系統設定中開啟 Tuckaway，然後回到這裡。";

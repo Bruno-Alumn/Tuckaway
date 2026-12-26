@@ -104,7 +104,7 @@ final class SystemMenuBarClock: MenuBarClockProviding {
     // Keeps the Accessibility lookups to clicks in a menu bar.
     private static func isInMenuBar(_ location: CGPoint) -> Bool {
         guard let primaryHeight = NSScreen.screens.first?.frame.maxY else { return false }
-        return NSScreen.screens.contains { screen in
+        return NSScreen.withMenuBar.contains { screen in
             let top = primaryHeight - screen.frame.maxY
             let height = screen.menuBarHeight
             return location.x >= screen.frame.minX && location.x <= screen.frame.maxX

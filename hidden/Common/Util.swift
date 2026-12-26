@@ -24,6 +24,15 @@ class Util {
         return AutoStart.apply(enabled: isAutoStart)
     }
     
+    // Why Start at Login didn't change, instead of a switch that flips back.
+    static func showLoginItemFailure() {
+        let alert = NSAlert()
+        alert.messageText = "Could not update the login item".localized
+        alert.informativeText = "Check System Settings > General > Login Items and make sure Tuckaway is allowed.".localized
+        alert.alertStyle = .warning
+        alert.runModal()
+    }
+
     static func showPrefWindow() {
         let prefWindow = PreferencesWindowController.shared.window
         prefWindow?.bringToFront()
@@ -33,6 +42,12 @@ class Util {
     // the permission the arrow does nothing, so the UI checks this to explain why.
     static var isAccessibilityPermissionMissing: Bool {
         return MenuBarEngineFactory.usesNativeVisibility && !AXIsProcessTrusted()
+    }
+
+    // macOS 27 renamed the Accessibility pane in Privacy & Security.
+    static var hasRenamedAccessibilityPane: Bool {
+        if #available(macOS 27.0, *) { return true }
+        return false
     }
 
     // The prompt adds Tuckaway to the Accessibility list (so the user only has

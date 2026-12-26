@@ -23,6 +23,9 @@ struct SetupCheck {
         // macOS 13–26, where hiding needs no permission but clicking an icon in
         // the separate bar does.
         case separateBarCannotClick
+        // macOS 13–26: clicking or scrolling the menu bar, or clicking into a
+        // window, asks Accessibility what is under the pointer.
+        case menuBarClicksNeedAccess
         // Icons are all on the visible side, so collapsing would hide nothing.
         case nothingToHide
         // The arrow was left off screen (macOS 13–26); repairing it puts it back.
@@ -43,6 +46,7 @@ struct SetupCheck {
         let layoutIsReadable: Bool?
         let isArrowOnScreen: Bool
         var placesNeedLocation = false
+        var usesMenuBarClicks = false
     }
 
     // The issues to show, most likely to matter first. A build that can't hide,
@@ -51,11 +55,12 @@ struct SetupCheck {
         guard !inputs.hidingUnavailable else { return [.hidingUnavailable] }
         // macOS 13–26: hiding needs no permission. The arrow is the one thing
         // that can go wrong; on 27 Tuckaway's own items are always shown. The
-        // separate bar does need permissions.
+        // separate bar and clicks on the menu bar do need permissions.
         guard inputs.runsNativeHiding else {
             var issues: [Issue] = inputs.isArrowOnScreen ? [] : [.arrowOffScreen]
             if inputs.usesSeparateBar && !inputs.isScreenRecordingGranted { issues.append(.missingScreenRecording) }
             if inputs.usesSeparateBar && !inputs.isAccessibilityGranted { issues.append(.separateBarCannotClick) }
+            if inputs.usesMenuBarClicks && !inputs.isAccessibilityGranted { issues.append(.menuBarClicksNeedAccess) }
             return issues
         }
         guard inputs.isAccessibilityGranted else { return [.missingAccessibility] }

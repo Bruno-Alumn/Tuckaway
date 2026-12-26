@@ -10,6 +10,15 @@ import XCTest
 
 final class ExpandCollapseActionTests: XCTestCase {
 
+    // With Caps Lock on, holding ⌘ over the bar no longer opened it for a drag.
+    func testCapsLockDoesntCountAsAHeldModifier() {
+        XCTAssertTrue(ExpandCollapseActionResolver.isOnlyCommand(.command))
+        XCTAssertTrue(ExpandCollapseActionResolver.isOnlyCommand([.command, .capsLock]))
+        XCTAssertFalse(ExpandCollapseActionResolver.isOnlyCommand(.capsLock))
+        XCTAssertFalse(ExpandCollapseActionResolver.isOnlyCommand([.command, .shift]))
+        XCTAssertFalse(ExpandCollapseActionResolver.isOnlyCommand([.command, .option, .capsLock]))
+    }
+
     // Assistive synthesis (VoiceOver AXPress) produces no NSEvent; a nil event
     // must still toggle the bar, matching a plain left click.
     func testNilEventToggles() {

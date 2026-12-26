@@ -11,6 +11,8 @@
 "Auto-collapse" = "Tự động thu gọn";
 "Show separators" = "Hiện dấu phân cách";
 "Hide separators" = "Ẩn dấu phân cách";
+"Separator" = "Dấu phân cách";
+"Always-hidden separator" = "Dấu phân cách “Luôn ẩn”";
 "Manage Menu Bar Items…" = "Quản lý mục thanh menu…";
 "Check for Updates…" = "Kiểm tra bản cập nhật…";
 "Settings…" = "Cài đặt…";
@@ -20,6 +22,7 @@
 "Hidden Behind Notch (%d)" = "Bị tai thỏ che (%d)";
 "Visible (%d)" = "Đang hiện (%d)";
 "No items found (grant Accessibility permission)" = "Không tìm thấy mục nào (hãy cấp quyền Trợ năng)";
+"No items found (grant Device Control and Data Access)" = "Không tìm thấy mục nào (hãy cấp quyền “Điều khiển thiết bị và truy cập dữ liệu”)";
 "Hidden items unavailable" = "Không thể hiển thị các mục ẩn";
 "Show hidden items in separate bar" = "Hiện các mục ẩn trong thanh riêng";
 
@@ -74,7 +77,7 @@
 "Shown" = "Hiện";
 "Hold ⌘ and drag icons to the left of the arrow to hide them." = "Giữ ⌘ và kéo biểu tượng sang bên trái mũi tên để ẩn chúng.";
 "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "Trên thanh menu của máy Mac, giữ ⌘ và kéo biểu tượng\ngiữa các vùng để cấu hình Tuckaway.";
-"Tuckaway needs Accessibility access to hide icons." = "Tuckaway cần quyền truy cập Trợ năng để ẩn biểu tượng.";
+"Tuckaway needs Device Control and Data Access to hide icons." = "Tuckaway cần quyền “Điều khiển thiết bị và truy cập dữ liệu” để ẩn biểu tượng.";
 "Open Settings…" = "Mở Cài đặt…";
 
 /* Menu Bar Items tab */
@@ -85,6 +88,7 @@
 "Enable Tuckaway in System Settings, then return and refresh." = "Bật Tuckaway trong Cài đặt hệ thống, sau đó quay lại và làm mới.";
 "Scanning menu bar items…" = "Đang quét các mục thanh menu…";
 "Accessibility permission is required to list and move menu bar items." = "Cần quyền Trợ năng để liệt kê và di chuyển các mục thanh menu.";
+"Device Control and Data Access is required to list and move menu bar items." = "Cần quyền “Điều khiển thiết bị và truy cập dữ liệu” để liệt kê và di chuyển các mục thanh menu.";
 "No manageable menu bar items were found." = "Không tìm thấy mục thanh menu nào có thể quản lý.";
 "Drop an item to apply the real menu bar position." = "Thay đổi được áp dụng cho thanh menu ngay khi bạn thả.";
 "Drop items here" = "Thả mục vào đây";
@@ -136,6 +140,7 @@
 "Find Hidden Icon…" = "Tìm biểu tượng bị ẩn…";
 "Search hidden icons" = "Tìm trong các biểu tượng bị ẩn";
 "No hidden icons" = "Không có biểu tượng bị ẩn";
+"Hidden icons" = "Các biểu tượng bị ẩn";
 "No matches" = "Không có kết quả";
 "An update is being installed" = "Đang cài đặt bản cập nhật";
 "Tuckaway will relaunch when it’s done." = "Tuckaway sẽ khởi động lại khi hoàn tất.";
@@ -251,6 +256,7 @@
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway không thể thấy các biểu tượng thanh menu nếu thiếu “Điều khiển thiết bị và truy cập dữ liệu”.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Thanh biểu tượng ẩn riêng cần “Ghi màn hình”.";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "Thanh biểu tượng ẩn riêng cần quyền truy cập Trợ năng để bấm vào các biểu tượng của nó.";
+"Showing and hiding icons by clicking or scrolling the menu bar, or by clicking into a window, needs Accessibility access." = "Cần quyền Trợ năng để hiện và ẩn biểu tượng khi bấm hoặc cuộn trên thanh menu, hoặc khi bấm vào một cửa sổ.";
 "Every icon is on the visible side, so collapsing hides nothing." = "Mọi biểu tượng đều ở phía hiển thị nên thu gọn không ẩn gì.";
 "The arrow is off screen, so there is no way to open Tuckaway's menu." = "Mũi tên nằm ngoài màn hình nên không mở được menu Tuckaway.";
 "Turn Tuckaway on in System Settings, then come back here." = "Bật Tuckaway trong Cài đặt Hệ thống rồi quay lại đây.";

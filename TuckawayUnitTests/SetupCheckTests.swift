@@ -43,6 +43,19 @@ final class SetupCheckTests: XCTestCase {
         XCTAssertEqual(entitlements?["com.apple.security.files.user-selected.read-write"] as? Bool, true)
     }
 
+    // On macOS 27 nothing hides without it, which is its own issue.
+    func testClicksOnTheMenuBarNeedAccessibilityBeforeMacOS27() {
+        for native in [true, false] {
+            for granted in [true, false] {
+                var clicks = inputs(runsNativeHiding: native, accessibility: granted)
+                clicks.usesMenuBarClicks = true
+                let expected: [SetupCheck.Issue] = granted ? [] : native ? [.missingAccessibility] : [.menuBarClicksNeedAccess]
+                XCTAssertEqual(SetupCheck.issues(clicks), expected)
+            }
+        }
+        XCTAssertEqual(SetupCheck.issues(inputs(runsNativeHiding: false, accessibility: false)), [])
+    }
+
     func testAWorkingSetupReportsNothing() {
         XCTAssertEqual(SetupCheck.issues(inputs()), [])
         XCTAssertEqual(SetupCheck.issues(inputs(runsNativeHiding: false)), [])
