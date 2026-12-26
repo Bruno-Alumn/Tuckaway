@@ -64,9 +64,14 @@ final class StatusBarControllerTests: XCTestCase {
     private final class PeekingEngine: FakeEngine, HiddenSectionPeeking {
         var hiddenItems: [MenuBarInventoryItem] = []
         let isPeeking = false
-        func peekHiddenSection(completion: @escaping (Bool) -> Void) { completion(false) }
+        var canPeek = false
+        func peekHiddenSection(completion: @escaping (Bool) -> Void) { completion(canPeek) }
         func endPeek() {}
-        func refreshHiddenItemFrames(completion: @escaping ([MenuBarInventoryItem]) -> Void) { completion(hiddenItems) }
+        var asked: [[MenuBarInventoryItem]] = []
+        func refreshHiddenItemFrames(listed: [MenuBarInventoryItem], completion: @escaping ([MenuBarInventoryItem]) -> Void) {
+            asked.append(listed)
+            completion(hiddenItems)
+        }
     }
 
     // The App Store version's, which can only widen its separators.
@@ -1106,9 +1111,22 @@ final class StatusBarControllerTests: XCTestCase {
         engine.hiddenItems = [item("a", x: 130), item("b", x: 160)]
         controller.openHiddenIcon(at: listed[1].frame, listed: listed)
         XCTAssertEqual(clicks.map(\.x), [170])
+        XCTAssertEqual(engine.asked, [listed], "one of them may show for now")
         engine.hiddenItems = [item("a", x: 130)]
         controller.openHiddenIcon(at: listed[1].frame, listed: listed)
         XCTAssertEqual(clicks.count, 1, "gone, so nothing else is clicked")
+    }
+
+    func testAPickInAHiddenBarAsksAboutTheWholeList() {
+        let engine = PeekingEngine()
+        engine.canPeek = true
+        self.engine = engine
+        canClickIcons = true
+        launch()
+        let listed = [MenuBarInventoryItem(bundleIdentifier: "a", frame: CGRect(x: 100, y: 0, width: 20, height: 20))]
+        controller.openHiddenIcon(at: listed[0].frame, listed: listed)
+        delays.last?.work.perform()
+        XCTAssertEqual(engine.asked, [listed])
     }
 
     // MARK: What is under the pointer

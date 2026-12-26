@@ -1849,7 +1849,7 @@ extension StatusBarController {
 
     private enum NativeSeparateBarTiming {
         // How long macOS takes to lay out the bar after the restriction changes.
-        static let reflowDelay: DispatchTimeInterval = .milliseconds(200)
+        static let reflowDelay: TimeInterval = 0.2
         // How long a click waits for the app to open a menu before the icon is
         // hidden again, and how often it checks whether that menu is still open.
         static let menuOpenGrace: TimeInterval = 1.5
@@ -1909,7 +1909,7 @@ extension StatusBarController {
                 DispatchQueue.main.asyncAfter(deadline: .now() + NativeSeparateBarTiming.reflowDelay) { [weak self] in
                     guard let self, request == self.nativeHiddenItemsRequest else { return }
                     // Where the icons are now, not where the last full read saw them.
-                    peeker.refreshHiddenItemFrames { [weak self] fresh in
+                    peeker.refreshHiddenItemFrames(listed: []) { [weak self] fresh in
                         guard let self, request == self.nativeHiddenItemsRequest else { return }
                         let hiddenItems = fresh
                             .filter { display.accessibilityFrame.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
@@ -1985,11 +1985,11 @@ extension StatusBarController {
         peeker.peekHiddenSection { [weak self] succeeded in
             guard let self, request == self.nativeHiddenItemsRequest else { return }
             guard succeeded else { return self.expandMenubar() }
-            DispatchQueue.main.asyncAfter(deadline: .now() + NativeSeparateBarTiming.reflowDelay) { [weak self] in
+            self.environment.after(NativeSeparateBarTiming.reflowDelay, DispatchWorkItem { [weak self] in
                 guard let self, request == self.nativeHiddenItemsRequest else { return }
                 // The icon may have shifted since the row was captured; click
                 // where it is now.
-                peeker.refreshHiddenItemFrames { [weak self] fresh in
+                peeker.refreshHiddenItemFrames(listed: listed) { [weak self] fresh in
                     guard let self, request == self.nativeHiddenItemsRequest else { return }
                     guard let target = MenuBarStripGeometry.currentFrame(ofItemAt: frame, in: listed, among: fresh) else {
                         // Its app quit, took the icon away, or is too busy to say where it is.
@@ -2000,7 +2000,7 @@ extension StatusBarController {
                     self.environment.click(CGPoint(x: target.midX, y: target.midY))
                     self.endPeekWhenMenuCloses(owner: owner, icon: target, ignoring: windowsBefore, request: request)
                 }
-            }
+            })
         }
     }
 
@@ -2087,7 +2087,7 @@ extension StatusBarController {
             clickNativeHiddenItem(at: frame, listed: listed)
         } else if canForwardClicksToMenuBarItems(), let peeker = hiddenSectionPeeker {
             // The list may be older than the bar: an icon moved, or changed width.
-            peeker.refreshHiddenItemFrames { [weak self] fresh in
+            peeker.refreshHiddenItemFrames(listed: listed) { [weak self] fresh in
                 guard let self, !self.isCollapsed else { return }
                 guard let target = MenuBarStripGeometry.currentFrame(ofItemAt: frame, in: listed, among: fresh) else {
                     return NSSound.beep()

@@ -237,11 +237,14 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
         isPeeking || (state == .expanded && !isPresenting)
     }
 
-    func refreshHiddenItemFrames(completion: @escaping ([MenuBarInventoryItem]) -> Void) {
-        let before = hiddenItems
+    func refreshHiddenItemFrames(listed: [MenuBarInventoryItem] = [], completion: @escaping ([MenuBarInventoryItem]) -> Void) {
+        let current = Set(hiddenItems.compactMap(\.bundleIdentifier))
         // Also the hidden apps that had no icon the last time.
-        let listed = Set(before.compactMap(\.bundleIdentifier))
-        let bundles = listed.union(effectiveLayout?.bundles(in: [.hidden]) ?? [])
+        let hidden = current.union(effectiveLayout?.bundles(in: [.hidden]) ?? [])
+        let shownSince = Set(listed.compactMap(\.bundleIdentifier)).subtracting(hidden)
+        func isShownSince(_ item: MenuBarInventoryItem) -> Bool { item.bundleIdentifier.map(shownSince.contains) ?? false }
+        let before = hiddenItems + listed.filter(isShownSince)
+        let bundles = hidden.union(shownSince)
         guard isHiddenSectionShowing, !bundles.isEmpty else { return completion(hiddenItems) }
         inventory.snapshot(of: bundles) { [weak self] items in
             guard let self else { return }
@@ -254,7 +257,9 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
                 .sorted { $0.frame.minX < $1.frame.minX }
             // A list made meanwhile (another profile, an app shown for now) stays, but a
             // click asked for these icons and needs where they are.
-            if Set(self.hiddenItems.compactMap(\.bundleIdentifier)) == listed { self.hiddenItems = fresh }
+            if Set(self.hiddenItems.compactMap(\.bundleIdentifier)) == current {
+                self.hiddenItems = fresh.filter { !isShownSince($0) }
+            }
             completion(fresh)
         }
     }
@@ -608,7 +613,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     // click would go to that one.
     private static func places(of busy: Set<String>, in old: [MenuBarInventoryItem],
                                besides answered: [MenuBarInventoryItem]) -> [MenuBarInventoryItem] {
-        let kept = old.filter { item in item.bundleIdentifier.map(busy.contains) ?? false }
+        let kept = old.filter { item in item.hasIcon && item.bundleIdentifier.map(busy.contains) ?? false }
         let moved = Set(kept.filter { item in
             answered.contains { $0.hasIcon && ($0.covers(item) || item.covers($0)) }
         }.map(\.bundleIdentifier))

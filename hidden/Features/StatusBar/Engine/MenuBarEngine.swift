@@ -60,7 +60,9 @@ protocol HiddenSectionPeeking: AnyObject {
     // While they show (peeking or expanded), re-reads where the hidden icons are now: the bar is anchored
     // on the arrow's side, so a visible icon that changed width since the last
     // full read shifts them. Updates hiddenItems; completes on the main queue.
-    func refreshHiddenItemFrames(completion: @escaping ([MenuBarInventoryItem]) -> Void)
+    // Also with the icons in `listed`, a list made before: one of its apps may
+    // show for now, and isn't in hiddenItems then.
+    func refreshHiddenItemFrames(listed: [MenuBarInventoryItem], completion: @escaping ([MenuBarInventoryItem]) -> Void)
 }
 
 // macOS 27: which apps' icons are out of the bar right now. Accessibility goes

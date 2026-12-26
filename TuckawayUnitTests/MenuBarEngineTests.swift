@@ -1716,6 +1716,25 @@ final class FreshHiddenFramesTests: XCTestCase {
         }
     }
 
+    // Shown for now after the list was made, so no longer hidden, but still picked.
+    func testAPickedAppThatShowsMeanwhileIsRead() {
+        let (engine, inventory) = makePeekableEngine()
+        let listed = engine.hiddenItems
+        engine.setRevealedApps(["com.busy"])
+        XCTAssertEqual(engine.hiddenItems.map(\.bundleIdentifier), ["com.hidden"])
+        inventory.items = [item("com.busy", x: 1030), item("com.hidden", x: 1070), item("com.visible", x: 1400)]
+        var fresh: [MenuBarInventoryItem] = []
+        engine.refreshHiddenItemFrames(listed: listed) { fresh = $0 }
+        XCTAssertEqual(MenuBarStripGeometry.currentFrame(ofItemAt: listed[0].frame, in: listed, among: fresh)?.minX, 1030)
+        XCTAssertEqual(engine.hiddenItems, [item("com.hidden", x: 1070)], "it isn't hidden now")
+        // Too busy to answer, it is where the list had it.
+        inventory.items[0] = MenuBarInventoryItem(bundleIdentifier: "com.busy", frame: .zero, isUnreadable: true)
+        inventory.items[1] = item("com.hidden", x: 1100)
+        engine.refreshHiddenItemFrames(listed: listed) { fresh = $0 }
+        XCTAssertEqual(fresh, listed)
+        XCTAssertEqual(engine.hiddenItems, [item("com.hidden", x: 1100)])
+    }
+
     // The engine doesn't keep it.
     private let items = FakeItems()
     private func makePeekableEngine() -> (NativeVisibilityEngine, FakeInventory) {
@@ -2999,6 +3018,16 @@ final class HiddenSeparatorsRereadTests: XCTestCase {
         inventory.items = [item("com.always", x: 900), item("com.hidden", x: 1062), item("com.visible", x: 1102)]
         engine.refreshHiddenItemFrames { _ in }
         XCTAssertEqual(engine.hiddenItems, [item("com.hidden", x: 1062), item("com.visible", x: 1102)], "back once it answers")
+    }
+
+    // An item without a width takes no place, so nothing can take it away.
+    func testABusyAppsEmptyItemDoesntCostItItsIcon() {
+        inventory.items = [item("com.always", x: 900), item("com.hidden", x: 1100), item("com.hidden", x: 1200, width: 0), item("com.visible", x: 1200)]
+        engine.readVisibleApps { _ in }
+        XCTAssertEqual(engine.hiddenItems, [item("com.hidden", x: 1100), item("com.visible", x: 1200)])
+        inventory.items = [item("com.always", x: 900), unreadable("com.hidden"), item("com.visible", x: 1200)]
+        engine.readVisibleApps { _ in }
+        XCTAssertEqual(engine.hiddenItems, [item("com.hidden", x: 1100), item("com.visible", x: 1200)])
     }
 
     // Right of the arrow it needs no question, and the profile decides.
