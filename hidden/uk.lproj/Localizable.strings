@@ -252,6 +252,7 @@
 "Everything looks right." = "Усе виглядає правильно.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway не бачить значків смуги меню без дозволу «Керування пристроями й доступ до даних».";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Окремій смузі прихованих значків потрібен «Запис екрана».";
+"The separate hidden-items bar needs Accessibility access to click its icons." = "Окремій смузі прихованих значків потрібен доступ до функції «Доступність», щоб натискати її значки.";
 "Every icon is on the visible side, so collapsing hides nothing." = "Усі значки з видимого боку, тож згортання нічого не приховує.";
 "The arrow is off screen, so there is no way to open Tuckaway's menu." = "Стрілка за межами екрана, тож меню Tuckaway не відкрити.";
 "Turn Tuckaway on in System Settings, then come back here." = "Увімкніть Tuckaway у Системних параметрах і поверніться сюди.";

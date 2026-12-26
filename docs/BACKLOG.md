@@ -78,7 +78,7 @@ before merging.
   than 2 s after opening while icons are hidden stays hidden without the new-app
   question until the next full read: the next time the bar opens and hides, or
   with Always Hidden and hidden separators on, the next app that opens, wake or
-  display change. The Arabic
+  display change (why it isn't fixed: "Late icons" below). The Arabic
   texts about Repair say the right edge; right-to-left that may be the left
   (see the repair note above). Profile summaries join app names with a Latin
   comma in every language. French, Italian, Croatian and Simplified Chinese
@@ -111,6 +111,22 @@ before merging.
   swapping it flashes, whether a long allow-list is accepted, and where a new
   icon sits relative to the separator that isn't there. A smaller step is not
   to reveal at all when the app that opened already has a section.
+
+- **Late icons** (macOS 27). An icon added more than 2 s after its app opened is
+  missed while icons are hidden. Reopening the bar to read it would flash every
+  hidden icon, and polling for it costs work. A design without a flash: after an
+  app opens, read only that app's `AXExtrasMenuBar` a few times (say 3, 6, 12 and
+  30 s later, off the main thread, stopping when it quits or the bar opens). When
+  an item appears, a new app goes to `pending` and one with a known section keeps
+  it, so only that app is added to the allow-list. Measure first, on a real bar:
+  whether an item created *while* hidden is listed at all (existing ones are),
+  and where it sits once shown.
+- **A window opened from the separate bar keeps the hidden icons showing** (macOS
+  27) for as long as it's open, on purpose (`endPeekWhenMenuCloses`). For an
+  ordinary window that is long; telling it from a popover needs its window level
+  measured in several apps.
+- **Export contains the coordinates of profiles' places** (MANUAL says so). Leaving
+  them out, or asking, is a product choice.
 
 ## Done since the Hidden Bar fork
 

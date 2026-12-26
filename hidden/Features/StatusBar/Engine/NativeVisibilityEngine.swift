@@ -237,14 +237,18 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
         activate(allowing: layout.bundles(in: [.visible])) { _ in }
     }
 
+    private var isHiddenSectionShowing: Bool {
+        isPeeking || (state == .expanded && !isPresenting)
+    }
+
     func refreshHiddenItemFrames(completion: @escaping ([MenuBarInventoryItem]) -> Void) {
         let bundles = Set(hiddenItems.compactMap(\.bundleIdentifier))
-        guard isPeeking, !bundles.isEmpty else { return completion(hiddenItems) }
+        guard isHiddenSectionShowing, !bundles.isEmpty else { return completion(hiddenItems) }
         inventory.snapshot(of: bundles) { [weak self] items in
             guard let self else { return }
             let fresh = items.filter { !$0.isUnreadable && $0.frame.width > 0 }
             // Keep the old frames if the read came back short (an app timed out).
-            if Set(fresh.compactMap(\.bundleIdentifier)) == bundles, self.isPeeking {
+            if Set(fresh.compactMap(\.bundleIdentifier)) == bundles, self.isHiddenSectionShowing {
                 self.hiddenItems = fresh
             }
             completion(self.hiddenItems)

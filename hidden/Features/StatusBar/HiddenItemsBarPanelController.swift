@@ -29,7 +29,7 @@ struct HiddenItemsBarItem {
     var bundleIdentifier: String? = nil
 }
 
-final class HiddenItemsBarPanelController: NSObject {
+class HiddenItemsBarPanelController: NSObject {
     private let panel: NSPanel
     private let scrollView: NSScrollView
     private let contentView: HiddenItemsBarView

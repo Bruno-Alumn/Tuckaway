@@ -273,7 +273,7 @@ final class GeneralSettingsModel: ObservableObject {
             hidingUnavailable: Preferences.didShowMacOS27HideUnavailableNotice
                 && !MenuBarEngineFactory.usesNativeVisibility,
             runsNativeHiding: MenuBarEngineFactory.usesNativeVisibility,
-            isAccessibilityGranted: !Util.isAccessibilityPermissionMissing,
+            isAccessibilityGranted: AXIsProcessTrusted(),
             usesSeparateBar: Preferences.showHiddenItemsInSeparateBar,
             isScreenRecordingGranted: CGPreflightScreenCaptureAccess(),
             hiddenIconCount: controller?.hiddenIconCountForSetupCheck ?? 0,
@@ -289,7 +289,7 @@ final class GeneralSettingsModel: ObservableObject {
         switch issue {
         case .hidingUnavailable:
             statusBarController?.openMacOS27Notice()
-        case .missingAccessibility:
+        case .missingAccessibility, .separateBarCannotClick:
             Util.requestAccessibilityPermission()
         case .missingScreenRecording:
             if !CGPreflightScreenCaptureAccess() { CGRequestScreenCaptureAccess() }
@@ -336,6 +336,8 @@ final class GeneralSettingsModel: ObservableObject {
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         let newName = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !newName.isEmpty, newName != name else { return }
+        // Deleted meanwhile, from the arrow's menu.
+        guard profileNames.contains(name) else { return NSSound.beep() }
         if statusBarController?.renameProfile(name, to: newName) != true {
             Self.inform(String(format: "A profile named “%@” already exists.".localized, newName))
         }
@@ -775,12 +777,12 @@ struct GeneralSettingsView: View {
                     settingsToggle("Show hidden icons briefly when they change", isOn: model.revealIconsOnActivity)
                     settingsToggle("Show an app's hidden icon for a moment after it updates", isOn: model.revealUpdatedApps)
                 }
-                LabeledContent(Self.label("Shortcut")) { shortcutRecorder(.toggle) }
+                LabeledContent(Self.label("Shortcut")) { shortcutRecorder(.toggle, name: "Shortcut".localized) }
                 if StatusBarController.supportsPresentationMode {
-                    LabeledContent(Self.label("Presentation Mode")) { shortcutRecorder(.presentation) }
+                    LabeledContent(Self.label("Presentation Mode")) { shortcutRecorder(.presentation, name: "Presentation Mode".localized) }
                 }
                 if StatusBarController.supportsHiddenIconSearch {
-                    LabeledContent(Self.label("Find Hidden Icon")) { shortcutRecorder(.find) }
+                    LabeledContent(Self.label("Find Hidden Icon")) { shortcutRecorder(.find, name: "Find Hidden Icon".localized) }
                 }
             }
 
@@ -789,7 +791,7 @@ struct GeneralSettingsView: View {
                     ForEach(model.profileNames, id: \.self) { name in
                         LabeledContent {
                             HStack(spacing: 6) {
-                                shortcutRecorder(.profile(name))
+                                shortcutRecorder(.profile(name), name: name)
                                 profileMenu(name)
                             }
                         } label: {
@@ -994,6 +996,8 @@ struct GeneralSettingsView: View {
             return "Tuckaway can't see your menu bar icons without Device Control and Data Access.".localized
         case .missingScreenRecording:
             return "The separate hidden-items bar needs Screen Recording to capture the icons.".localized
+        case .separateBarCannotClick:
+            return "The separate hidden-items bar needs Accessibility access to click its icons.".localized
         case .nothingToHide:
             return "Every icon is on the visible side, so collapsing hides nothing.".localized
         case .arrowOffScreen:
@@ -1007,7 +1011,7 @@ struct GeneralSettingsView: View {
         switch issue {
         case .hidingUnavailable:
             return nil
-        case .missingAccessibility:
+        case .missingAccessibility, .separateBarCannotClick:
             return "Turn Tuckaway on in System Settings, then come back here.".localized
         case .missingScreenRecording:
             return "Allow it in System Settings, or turn the separate bar off.".localized
@@ -1026,7 +1030,7 @@ struct GeneralSettingsView: View {
         switch issue {
         case .hidingUnavailable: return "Learn More".localized
         case .missingAccessibility: return nil
-        case .missingScreenRecording: return "Open Settings…".localized
+        case .missingScreenRecording, .separateBarCannotClick: return "Open Settings…".localized
         case .nothingToHide: return "Menu Bar Items…".localized
         case .arrowOffScreen: return "Repair".localized
         case .missingLocation: return "Open Settings…".localized
@@ -1123,7 +1127,8 @@ struct GeneralSettingsView: View {
         return (parts + [apps]).joined(separator: " · ")
     }
 
-    private func shortcutRecorder(_ kind: ShortcutKind) -> some View {
+    // `name` is the row's, so VoiceOver tells the rows' buttons apart.
+    private func shortcutRecorder(_ kind: ShortcutKind, name: String) -> some View {
         let title: String? = {
             switch kind {
             case .toggle: return model.shortcutTitle
@@ -1142,7 +1147,7 @@ struct GeneralSettingsView: View {
                         .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("Clear".localized)
+                .accessibilityLabel(Text(verbatim: "\(name): \("Clear".localized)"))
                 .help("Clear".localized)
             }
             Button {
@@ -1152,6 +1157,7 @@ struct GeneralSettingsView: View {
                     .frame(minWidth: 80)
             }
             .controlSize(.small)
+            .accessibilityLabel(Text(verbatim: "\(name): \(shortcutButtonTitle(title: title, isRecording: isRecording))"))
         }
     }
 

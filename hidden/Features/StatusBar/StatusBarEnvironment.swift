@@ -26,6 +26,17 @@ struct StatusBarEnvironment {
     var isMouseButtonDown = { NSEvent.pressedMouseButtons != 0 }
     var externalDisplays = Self.externalDisplays
     var isAccessibilityMissing = { Util.isAccessibilityPermissionMissing }
+    // Clicking an icon for the user needs Accessibility with either engine.
+    var canClickIcons = { AXIsProcessTrusted() }
+    var requestAccessibility = Util.requestAccessibilityPermission
+    var mouseLocation = { NSEvent.mouseLocation }
+    // The row of hidden icons, a window of its own.
+    var makeSeparateBar = { HiddenItemsBarPanelController() }
+    // How long ago an app opened; nil when macOS doesn't say.
+    var appAge: (NSRunningApplication) -> TimeInterval? = { $0.launchDate.map { -$0.timeIntervalSinceNow } }
+    // Off in tests, whose panels would show on the developer's screen.
+    var showsArrowLostNotice = true
+    var arrowFrame: (NSStatusItem) -> CGRect? = { $0.button?.window?.frame }
 
     // True while the pointer sits in any screen's menubar band: the strip above
     // visibleFrame. With "Automatically hide and show the menu bar" that strip

@@ -252,6 +252,7 @@
 "Everything looks right." = "Sve izgleda ispravno.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway ne može vidjeti ikone trake izbornika bez „Upravljanja uređajem i pristupa podacima“.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Odvojena traka skrivenih ikona treba „Snimanje zaslona“.";
+"The separate hidden-items bar needs Accessibility access to click its icons." = "Odvojena traka skrivenih ikona treba dopuštenje za Pristupačnost kako bi kliknula svoje ikone.";
 "Every icon is on the visible side, so collapsing hides nothing." = "Sve su ikone na vidljivoj strani pa skupljanje ništa ne skriva.";
 "The arrow is off screen, so there is no way to open Tuckaway's menu." = "Strelica je izvan zaslona pa se izbornik Tuckawayja ne može otvoriti.";
 "Turn Tuckaway on in System Settings, then come back here." = "Uključi Tuckaway u Postavkama sustava, pa se vrati ovamo.";

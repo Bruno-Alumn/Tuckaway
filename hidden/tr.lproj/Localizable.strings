@@ -252,6 +252,7 @@
 "Everything looks right." = "Her şey doğru görünüyor.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway, “Aygıt Denetimi ve Veri Erişimi” olmadan menü çubuğu simgelerinizi göremez.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Ayrı gizli simge çubuğu simgeleri yakalamak için “Ekran Kaydı” ister.";
+"The separate hidden-items bar needs Accessibility access to click its icons." = "Ayrı gizli simge çubuğunun simgelerine tıklayabilmesi için Erişilebilirlik iznine ihtiyacı var.";
 "Every icon is on the visible side, so collapsing hides nothing." = "Tüm simgeler görünür tarafta olduğu için daraltma hiçbir şeyi gizlemez.";
 "The arrow is off screen, so there is no way to open Tuckaway's menu." = "Ok ekran dışında, Tuckaway menüsü açılamıyor.";
 "Turn Tuckaway on in System Settings, then come back here." = "Sistem Ayarları’nda Tuckaway’i açın ve buraya dönün.";

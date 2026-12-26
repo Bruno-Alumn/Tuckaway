@@ -263,6 +263,14 @@ enum MenuBarStripGeometry {
         return now.indices.contains(rank) ? now[rank] : nil
     }
 
+    // Where the icon that was at `frame` is now, or `frame` if it can't be told.
+    static func currentFrame(ofItemAt frame: CGRect, in previous: [MenuBarInventoryItem],
+                             among items: [MenuBarInventoryItem]) -> CGRect {
+        let center = CGPoint(x: frame.midX, y: frame.midY)
+        return previous.first { $0.frame.contains(center) }
+            .flatMap { counterpart(of: $0, among: items, in: previous) }?.frame ?? frame
+    }
+
     // The pixels of `frame` in an image of `strip` taken at `scale` pixels per
     // point, rounded outward to whole pixels and kept inside the image.
     static func pixelRect(of frame: CGRect, in strip: CGRect, scale: CGFloat) -> CGRect? {
@@ -300,7 +308,9 @@ struct NewMenuBarAppTracker: Equatable {
         }
         let found = bundles.subtracting(known)
         self.known = known.union(found)
-        let hidden = found.filter { layout.sections[$0] != .visible }
+        // One kept visible in imported settings, or before this list was lost, has
+        // been decided on.
+        let hidden = found.filter { layout.sections[$0] != .visible && !kept.contains($0) }
         pending.formUnion(hidden)
         return hidden.sorted()
     }
@@ -369,6 +379,12 @@ struct ProfileSchedule: Equatable {
         if isEmpty { return false }
         return start < end ? (start..<end).contains(minute) : minute >= start || minute < end
     }
+
+    // The day the window holding this minute began: the day before, in the part
+    // of a night window after midnight.
+    func startDay(at minute: Int, on day: Int) -> Int {
+        start > end && minute < end ? day - 1 : day
+    }
 }
 
 // A place a profile is used at: a point and how far from it still counts, in
@@ -404,6 +420,20 @@ struct MenuBarProfiles: Equatable {
         var profile: String
     }
 
+    // What the triggers go by right now. Nil is not known.
+    struct Conditions {
+        var running: Set<String> = []
+        var minute: Int?
+        var day: Int?
+        var location: Location?
+    }
+
+    struct Location {
+        let latitude: Double
+        let longitude: Double
+        var accuracy: Double = 0
+    }
+
     var profiles: [String: [String]] = [:]
     // The user's own choice; nil is the arrow's layout.
     fileprivate(set) var chosen: String?
@@ -414,6 +444,9 @@ struct MenuBarProfiles: Equatable {
     // The profile each trigger last switched to, also after the user picked
     // another one: it's not switched to again until the trigger starts anew.
     fileprivate(set) var switched: [Trigger: String] = [:]
+    // The day the schedule's current window began. A Mac asleep between two
+    // windows only sees the same profile wanted before and after.
+    fileprivate(set) var scheduleStartDay: Int?
 
     // Used while a second display is connected.
     private(set) var displayProfile: String?
@@ -456,9 +489,22 @@ struct MenuBarProfiles: Equatable {
 
     // Called every minute and on wake. Switches when a window starts and back
     // when it ends, unless the user picked another profile in between: that
-    // choice stays, as it does while docked.
-    mutating func timeChanged(minute: Int) {
+    // choice stays, as it does while docked. `day` counts calendar days; nil
+    // leaves two windows of the same profile indistinguishable.
+    mutating func timeChanged(minute: Int, day: Int?) {
+        let start = scheduleStart(at: minute, on: day)
+        // A choice made over the last window doesn't stand against a new one.
+        // The first start seen (after an update, say) is only recorded.
+        if let start, let last = scheduleStartDay, start > last, !switches.contains(where: { $0.trigger == .schedule }) {
+            switched[.schedule] = nil
+        }
         follow(scheduledProfile(at: minute), .schedule)
+        scheduleStartDay = start
+    }
+
+    private func scheduleStart(at minute: Int, on day: Int?) -> Int? {
+        guard let day, let schedule = scheduledProfile(at: minute).flatMap({ schedules[$0] }) else { return nil }
+        return schedule.startDay(at: minute, on: day)
     }
 
     // The first profile, in menu order, whose app is open.
@@ -493,22 +539,27 @@ struct MenuBarProfiles: Equatable {
 
     // Changing a schedule, app or place takes effect at its next check. Removing
     // the one that is switched to its profile ends that switch.
-    mutating func setPlace(_ place: ProfilePlace?, for name: String) {
+    mutating func setPlace(_ place: ProfilePlace?, for name: String, now: Conditions) {
         guard profiles[name] != nil else { return }
+        let overridden = overriddenTriggers(of: name)
         places[name] = place
-        if place == nil { end(.place, ifSwitchedTo: name) }
+        if place == nil { end(.place, ifSwitchedTo: name, overridden: overridden, now: now) }
     }
 
-    mutating func setAppTrigger(_ bundle: String?, for name: String) {
+    mutating func setAppTrigger(_ bundle: String?, for name: String, now: Conditions) {
         guard profiles[name] != nil else { return }
+        let overridden = overriddenTriggers(of: name)
         appTriggers[name] = bundle
-        if bundle == nil { end(.app, ifSwitchedTo: name) }
+        if bundle == nil { end(.app, ifSwitchedTo: name, overridden: overridden, now: now) }
     }
 
-    mutating func setSchedule(_ schedule: ProfileSchedule?, for name: String) {
+    mutating func setSchedule(_ schedule: ProfileSchedule?, for name: String, now: Conditions) {
         guard profiles[name] != nil else { return }
+        let overridden = overriddenTriggers(of: name)
         schedules[name] = schedule
-        if schedule == nil { end(.schedule, ifSwitchedTo: name) }
+        // Another start time doesn't make it a new window.
+        if switched[.schedule] == name { scheduleStartDay = nil }
+        if schedule == nil { end(.schedule, ifSwitchedTo: name, overridden: overridden, now: now) }
     }
 
     // Switches when what a trigger wants changes, and ends its switch when it
@@ -520,8 +571,36 @@ struct MenuBarProfiles: Equatable {
         if let wanted { switches.append(Switch(trigger: trigger, profile: wanted)) }
     }
 
-    private mutating func end(_ trigger: Trigger, ifSwitchedTo name: String) {
-        if switched[trigger] == name { follow(nil, trigger) }
+    private mutating func end(_ trigger: Trigger, ifSwitchedTo name: String, overridden: Set<Trigger>, now: Conditions) {
+        guard switched[trigger] == name else { return }
+        follow(nil, trigger)
+        if overridden.contains(trigger) { keepChoice(over: trigger, now: now) }
+    }
+
+    // The triggers that want this profile while the user's own choice is in use.
+    private func overriddenTriggers(of name: String) -> Set<Trigger> {
+        Set(switched.filter { trigger, profile in
+            profile == name && !switches.contains { $0.trigger == trigger }
+        }.keys)
+    }
+
+    // That choice also stands against the next profile the trigger wants now:
+    // it's recorded as already switched to.
+    private mutating func keepChoice(over trigger: Trigger, now: Conditions) {
+        switch trigger {
+        case .app:
+            switched[.app] = appTriggeredProfile(running: now.running)
+        case .schedule:
+            switched[.schedule] = now.minute.flatMap(scheduledProfile)
+            scheduleStartDay = now.minute.flatMap { scheduleStart(at: $0, on: now.day) }
+        case .place:
+            switched[.place] = now.location.flatMap {
+                placeProfile(latitude: $0.latitude, longitude: $0.longitude, accuracy: $0.accuracy)
+            }
+        case .display:
+            // Only one profile can be the display's.
+            break
+        }
     }
 
     enum SwitchReason: Equatable {
@@ -582,17 +661,11 @@ struct MenuBarProfiles: Equatable {
         profiles[name] = apps.sorted()
     }
 
-    // `running` and `minute` are what the app triggers and schedules go by now.
     // Where the user picked another profile over the deleted one's switch, that
-    // choice also stands against the next profile the same trigger wants.
-    mutating func delete(_ name: String, running: Set<String> = [], minute: Int? = nil) {
-        let overridden = Set(switched.filter { trigger, profile in
-            profile == name && !switches.contains { $0.trigger == trigger }
-        }.keys)
-        defer {
-            if overridden.contains(.app) { switched[.app] = appTriggeredProfile(running: running) }
-            if overridden.contains(.schedule), let minute { switched[.schedule] = scheduledProfile(at: minute) }
-        }
+    // choice stays. One who had picked the deleted profile has no choice left.
+    mutating func delete(_ name: String, now: Conditions) {
+        let overridden = chosen == name ? [] : overriddenTriggers(of: name)
+        defer { overridden.forEach { keepChoice(over: $0, now: now) } }
         if displayProfile == name { displayProfile = nil }
         schedules[name] = nil
         appTriggers[name] = nil
@@ -655,13 +728,14 @@ final class UserDefaultsMenuBarProfilesStore {
         .display: "displaySwitchedMenuBarProfile", .schedule: "scheduledMenuBarProfile",
         .app: "appMenuBarProfile", .place: "placeMenuBarProfile",
     ]
+    private static let scheduleStartKey = "scheduledMenuBarProfileStartDay"
     // Up to 2.0.2: what to go back to after each trigger, "" for no profile.
     private static let beforeKeys: [MenuBarProfiles.Trigger: String] = [
         .display: "menuBarProfileBeforeDisplay", .schedule: "menuBarProfileBeforeSchedule",
         .app: "menuBarProfileBeforeApp", .place: "menuBarProfileBeforePlace",
     ]
     // Everything that describes a switch in progress rather than a choice.
-    static let switchKeys = [chosenKey, switchesKey] + switchedKeys.values + beforeKeys.values
+    static let switchKeys = [chosenKey, switchesKey, scheduleStartKey] + switchedKeys.values + beforeKeys.values
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -684,6 +758,7 @@ final class UserDefaultsMenuBarProfilesStore {
                                            appTriggers: defaults.dictionary(forKey: Self.appTriggersKey) as? [String: String] ?? [:],
                                            places: places)
             profiles.switched = Self.switchedKeys.compactMapValues(defaults.string(forKey:))
+            profiles.scheduleStartDay = defaults.object(forKey: Self.scheduleStartKey) as? Int
             let chosen = defaults.string(forKey: Self.chosenKey)
             var switches = (defaults.array(forKey: Self.switchesKey) as? [[String]])?.compactMap { entry -> MenuBarProfiles.Switch? in
                 guard entry.count == 2, let trigger = MenuBarProfiles.Trigger(rawValue: entry[0]) else { return nil }
@@ -734,6 +809,7 @@ final class UserDefaultsMenuBarProfilesStore {
             defaults.set(newValue.places.compactMapValues(\.label), forKey: Self.placeLabelsKey)
             defaults.set(newValue.chosen, forKey: Self.chosenKey)
             defaults.set(newValue.switches.map { [$0.trigger.rawValue, $0.profile] }, forKey: Self.switchesKey)
+            defaults.set(newValue.scheduleStartDay, forKey: Self.scheduleStartKey)
             for (trigger, key) in Self.switchedKeys {
                 defaults.set(newValue.switched[trigger], forKey: key)
             }

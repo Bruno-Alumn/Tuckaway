@@ -252,6 +252,7 @@
 "Everything looks right." = "Alles sieht richtig aus.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway kann deine Menüleistensymbole ohne „Gerätesteuerung und Datenzugriff“ nicht sehen.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Für die separate Leiste mit ausgeblendeten Symbolen ist „Bildschirmaufnahme“ nötig.";
+"The separate hidden-items bar needs Accessibility access to click its icons." = "Die separate Leiste mit ausgeblendeten Symbolen benötigt Zugriff auf Bedienungshilfen, um ihre Symbole anzuklicken.";
 "Every icon is on the visible side, so collapsing hides nothing." = "Alle Symbole stehen auf der sichtbaren Seite, Ausblenden versteckt also nichts.";
 "The arrow is off screen, so there is no way to open Tuckaway's menu." = "Der Pfeil liegt außerhalb des Bildschirms, das Menü von Tuckaway ist nicht erreichbar.";
 "Turn Tuckaway on in System Settings, then come back here." = "Aktiviere Tuckaway in den Systemeinstellungen und komm hierher zurück.";

@@ -252,6 +252,7 @@
 "Everything looks right." = "Wszystko wygląda dobrze.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway nie widzi ikon paska menu bez dostępu „Sterowanie urządzeniami i dostęp do danych”.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Osobny pasek ukrytych ikon wymaga „Nagrywania ekranu”.";
+"The separate hidden-items bar needs Accessibility access to click its icons." = "Osobny pasek ukrytych ikon wymaga dostępu do Dostępności, aby klikać swoje ikony.";
 "Every icon is on the visible side, so collapsing hides nothing." = "Wszystkie ikony są po widocznej stronie, więc zwijanie niczego nie ukrywa.";
 "The arrow is off screen, so there is no way to open Tuckaway's menu." = "Strzałka jest poza ekranem, więc menu Tuckaway nie da się otworzyć.";
 "Turn Tuckaway on in System Settings, then come back here." = "Włącz Tuckaway w Ustawieniach systemowych i wróć tutaj.";

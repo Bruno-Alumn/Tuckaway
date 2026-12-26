@@ -67,13 +67,13 @@ enum SettingsBackup {
         var values = plist.filter { $0.value is NSNumber || $0.value is String || $0.value is Data }
         values["keptVisibleMenuBarApps"] = (plist["keptVisibleMenuBarApps"] as? [Any])?.compactMap { $0 as? String }
         let saved = plist["menuBarProfiles"] as? [String: Any]
-        let profiles = (saved ?? [:]).compactMapValues { $0 as? [String] }.filter { !$0.key.isEmpty }
+        let profiles = (saved ?? [:]).compactMapValues { $0 as? [String] }.filter { !$0.key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         values["menuBarProfiles"] = saved.map { _ in profiles }
         func entries<T>(_ key: String, _ value: (Any) -> T?) {
             guard let entries = plist[key] as? [String: Any] else { return }
             values[key] = entries.filter { profiles[$0.key] != nil }.compactMapValues(value)
         }
-        entries("menuBarProfileSchedules") { ($0 as? [Int]).flatMap { $0.count == 2 && $0.allSatisfy((0...1440).contains) ? $0 : nil } }
+        entries("menuBarProfileSchedules") { ($0 as? [Int]).flatMap { $0.count == 2 && $0[0] != $0[1] && $0.allSatisfy((0...1440).contains) ? $0 : nil } }
         entries("menuBarProfileApps") { $0 as? String }
         entries("menuBarProfilePlaces") { value -> [Double]? in
             guard let place = value as? [Double], place.count == 3, (-90...90).contains(place[0]),

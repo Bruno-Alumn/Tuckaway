@@ -76,13 +76,19 @@ enum AutoStart {
             if enabled {
                 if service.status != .enabled { try service.register() }
             } else {
-                if service.status != .notRegistered { try service.unregister() }
+                if !isOff(service.status) { try service.unregister() }
             }
         } catch {
             NSLog("AutoStart: \(enabled ? "register" : "unregister") failed: \(error.localizedDescription)")
         }
-        let ok = service.status == (enabled ? SMAppService.Status.enabled : .notRegistered)
+        let ok = enabled ? service.status == .enabled : isOff(service.status)
         NSLog("AutoStart: status = \(service.status.rawValue)")
         return ok
+    }
+
+    // macOS answers .notFound for an app it has never registered, which also
+    // doesn't open at login.
+    private static func isOff(_ status: SMAppService.Status) -> Bool {
+        status == .notRegistered || status == .notFound
     }
 }

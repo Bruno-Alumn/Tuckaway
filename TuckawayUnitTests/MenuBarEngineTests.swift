@@ -2073,6 +2073,120 @@ final class DeletedProfileTests: XCTestCase {
         XCTAssertEqual(p.active, "Two", "the next time it starts")
     }
 
+    // Every trigger, ended by deleting its profile or by removing the trigger, over
+    // each kind of choice.
+    func testAChoiceStandsHoweverItsTriggerEnds() {
+        let day = ProfileSchedule(start: 0, end: 1439)
+        let here = ProfilePlace(latitude: 52, longitude: 4, radius: 200)
+        let now = MenuBarProfiles.Conditions(running: ["com.app"], minute: 60, day: 1,
+                                             location: MenuBarProfiles.Location(latitude: 52, longitude: 4))
+        func check(_ p: inout MenuBarProfiles) {
+            p.appsChanged(running: now.running)
+            p.timeChanged(minute: 61, day: 1)
+            p.locationChanged(latitude: 52, longitude: 4)
+        }
+        for trigger in [MenuBarProfiles.Trigger.app, .schedule, .place] {
+            for choice in ["Mine", nil, "One"] {
+                for deletes in [true, false] {
+                    var p = MenuBarProfiles(profiles: ["One": [], "Two": [], "Mine": []])
+                    for name in ["One", "Two"] {
+                        switch trigger {
+                        case .app: p.setAppTrigger("com.app", for: name)
+                        case .schedule: p.setSchedule(day, for: name)
+                        default: p.setPlace(here, for: name)
+                        }
+                    }
+                    check(&p)
+                    XCTAssertEqual(p.active, "One")
+                    p.active = choice
+                    if deletes {
+                        p.delete("One", now: now)
+                    } else {
+                        switch trigger {
+                        case .app: p.setAppTrigger(nil, for: "One", now: now)
+                        case .schedule: p.setSchedule(nil, for: "One", now: now)
+                        default: p.setPlace(nil, for: "One", now: now)
+                        }
+                    }
+                    check(&p)
+                    // Deleting the very profile that was picked leaves no choice.
+                    let expected = deletes && choice == "One" ? "Two" : choice
+                    XCTAssertEqual(p.active, expected, "\(trigger), \(choice ?? "none"), \(deletes ? "deleted" : "removed")")
+                }
+            }
+        }
+    }
+
+    // Asleep from inside one window to inside the next, the same profile is
+    // wanted before and after.
+    func testAScheduleStartsAgainTheNextDay() {
+        for (schedule, minute, next) in [(ProfileSchedule(start: 540, end: 1020), 600, 2),
+                                         (ProfileSchedule(start: 0, end: 1440), 600, 2),
+                                         (ProfileSchedule(start: 1320, end: 360), 1380, 2)] {
+            var p = MenuBarProfiles(profiles: ["Work": [], "Mine": []], schedules: ["Work": schedule])
+            p.timeChanged(minute: minute, day: 1)
+            XCTAssertEqual(p.active, "Work")
+            p.active = "Mine"
+            p.timeChanged(minute: minute + 1, day: 1)
+            XCTAssertEqual(p.active, "Mine")
+            p.timeChanged(minute: minute, day: next)
+            XCTAssertEqual(p.active, "Work")
+        }
+    }
+
+    func testANightIsOneWindow() {
+        var p = MenuBarProfiles(profiles: ["Night": [], "Mine": []], schedules: ["Night": ProfileSchedule(start: 1320, end: 360)])
+        p.timeChanged(minute: 1380, day: 1)
+        p.active = "Mine"
+        p.timeChanged(minute: 60, day: 2)
+        XCTAssertEqual(p.active, "Mine", "past midnight")
+        p.timeChanged(minute: 1380, day: 2)
+        XCTAssertEqual(p.active, "Night", "the next night")
+    }
+
+    // Settings from before the day was saved.
+    func testAnUnknownStartDayDoesntOverrideAChoice() {
+        var p = MenuBarProfiles(profiles: ["Work": [], "Mine": []], schedules: ["Work": ProfileSchedule(start: 540, end: 1020)])
+        p.timeChanged(minute: 600, day: nil)
+        p.active = "Mine"
+        p.timeChanged(minute: 601, day: 5)
+        XCTAssertEqual(p.active, "Mine")
+        p.setSchedule(ProfileSchedule(start: 560, end: 1000), for: "Work")
+        p.timeChanged(minute: 602, day: 5)
+        XCTAssertEqual(p.active, "Mine", "other times for the same window")
+        p.timeChanged(minute: 600, day: 6)
+        XCTAssertEqual(p.active, "Work")
+    }
+
+    // A switch in effect isn't made again, which would put it over a newer one.
+    func testANewDayDoesntReorderSwitches() {
+        var p = MenuBarProfiles(profiles: ["Work": [], "Desk": []], displayProfile: "Desk",
+                                schedules: ["Work": ProfileSchedule(start: 0, end: 1440)])
+        p.timeChanged(minute: 600, day: 1)
+        p.displaysChanged(external: true)
+        p.timeChanged(minute: 600, day: 2)
+        XCTAssertEqual(p.active, "Desk")
+    }
+
+    func testTheStartDayIsSaved() {
+        let suite = TestDefaults("StartDay")
+        defer { suite.remove() }
+        let store = UserDefaultsMenuBarProfilesStore(defaults: suite.defaults)
+        var p = MenuBarProfiles(profiles: ["Work": [], "Mine": []], schedules: ["Work": ProfileSchedule(start: 540, end: 1020)])
+        p.timeChanged(minute: 600, day: 1)
+        p.active = "Mine"
+        store.profiles = p
+        p = store.profiles
+        p.timeChanged(minute: 600, day: 2)
+        XCTAssertEqual(p.active, "Work")
+    }
+
+    func testAKeptAppIsntAskedAbout() {
+        var tracker = NewMenuBarAppTracker(known: [], kept: ["x"])
+        XCTAssertEqual(tracker.observe(MenuBarLayout(sections: ["x": .hidden, "y": .hidden])), ["y"])
+        XCTAssertEqual(tracker.pending, ["y"])
+    }
+
     func testDeletingTheProfileInUseMovesOnToTheNextTrigger() {
         let day = ProfileSchedule(start: 0, end: 1439)
         var p = MenuBarProfiles(profiles: ["One": [], "Two": []], schedules: ["One": day, "Two": day])
@@ -2181,6 +2295,27 @@ final class EngineInteractionTests: XCTestCase {
         visibility.fail(visibility.requests.count - 1)
         XCTAssertEqual(engine.state, .expanded)
         XCTAssertFalse(engine.isPeeking)
+    }
+
+    // Find Hidden Icon clicks in the open bar too.
+    func testAnOpenBarsIconsAreReadAgainBeforeAClick() {
+        let engine = makeEngine()
+        store.tracker = NewMenuBarAppTracker(known: ["com.hidden", "com.new", "com.visible"])
+        engine.collapse { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+        engine.expand()
+        let old = engine.hiddenItems
+        inventory.items = [item("com.new", x: 1000), item("com.hidden", x: 1060), item("com.visible", x: 1400)]
+        var fresh: [MenuBarInventoryItem] = []
+        engine.refreshHiddenItemFrames { fresh = $0 }
+        let hidden = old.first { $0.bundleIdentifier == "com.hidden" }!
+        XCTAssertEqual(MenuBarStripGeometry.currentFrame(ofItemAt: hidden.frame, in: old, among: fresh).minX, 1060)
+        XCTAssertEqual(MenuBarStripGeometry.currentFrame(ofItemAt: hidden.frame, in: old, among: []), hidden.frame)
+
+        engine.setPresenting(true)
+        inventory.items = [item("com.new", x: 1), item("com.hidden", x: 2), item("com.visible", x: 1400)]
+        engine.refreshHiddenItemFrames { fresh = $0 }
+        XCTAssertEqual(fresh.first { $0.bundleIdentifier == "com.hidden" }?.frame.minX, 1060, "not while they're hidden")
     }
 
     func testSavingDoesntCancelAnActivationInFlight() {
@@ -2613,4 +2748,15 @@ final class ProfileShortcutToggleTests: XCTestCase {
         profiles.toggle("Gone")
         XCTAssertEqual(profiles.active, "Work")
     }
+}
+
+// Most tests don't care about the day, or about what else a trigger could want.
+extension MenuBarProfiles {
+    mutating func timeChanged(minute: Int) { timeChanged(minute: minute, day: nil) }
+    mutating func delete(_ name: String, running: Set<String> = [], minute: Int? = nil) {
+        delete(name, now: Conditions(running: running, minute: minute))
+    }
+    mutating func setSchedule(_ schedule: ProfileSchedule?, for name: String) { setSchedule(schedule, for: name, now: Conditions()) }
+    mutating func setAppTrigger(_ bundle: String?, for name: String) { setAppTrigger(bundle, for: name, now: Conditions()) }
+    mutating func setPlace(_ place: ProfilePlace?, for name: String) { setPlace(place, for: name, now: Conditions()) }
 }

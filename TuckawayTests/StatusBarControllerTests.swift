@@ -1,4 +1,5 @@
 import AppKit
+import CoreLocation
 import XCTest
 @testable import Tuckaway
 
@@ -20,6 +21,7 @@ final class StatusBarControllerTests: XCTestCase {
         var invalidations = 0
         var alwaysHidden: (enabled: Bool, separatorHidden: Bool)?
         var profile: Set<String>?
+        var visibleApps: [String]?
         private(set) var isPresenting = false
         // As the native engine does when asked during a collapse.
         var startsPresentingOnExpand = false
@@ -47,7 +49,7 @@ final class StatusBarControllerTests: XCTestCase {
             if !presenting && opensAfterPresenting { state = .expanded }
         }
         func setProfile(_ apps: Set<String>?) { profile = apps }
-        func readVisibleApps(completion: @escaping ([String]?) -> Void) { completion(nil) }
+        func readVisibleApps(completion: @escaping ([String]?) -> Void) { completion(visibleApps) }
     }
 
     // One that can also reveal icons, as the macOS 27 engine does.
@@ -76,6 +78,14 @@ final class StatusBarControllerTests: XCTestCase {
         func invalidateLayout() {}
     }
 
+    // The separate bar without a window.
+    private final class FakeSeparateBar: HiddenItemsBarPanelController {
+        var isShown = false
+        override var isVisible: Bool { isShown }
+        override var frame: CGRect { CGRect(x: 100, y: 100, width: 200, height: 30) }
+        override func hide() { isShown = false }
+    }
+
     private final class MenuTarget: NSObject {
         let onPick: () -> Void
         init(onPick: @escaping () -> Void) { self.onPick = onPick }
@@ -94,6 +104,11 @@ final class StatusBarControllerTests: XCTestCase {
     private var isMouseInMenuBar = false
     private var isMouseButtonDown = false
     private var externalDisplays: Set<CGDirectDisplayID> = []
+    private var separateBar: FakeSeparateBar!
+    private var mouseLocation = CGPoint.zero
+    private var arrowFrame: CGRect?
+    private var appAge: TimeInterval?
+    private var accessibilityRequests = 0
 
     override func setUp() {
         super.setUp()
@@ -102,6 +117,11 @@ final class StatusBarControllerTests: XCTestCase {
         defaults.register(defaults: AppDelegate.defaultPreferenceValues)
         Preferences.store = defaults
         engine = FakeEngine()
+        separateBar = FakeSeparateBar()
+        mouseLocation = .zero
+        arrowFrame = nil
+        appAge = nil
+        accessibilityRequests = 0
     }
 
     override func tearDown() {
@@ -137,6 +157,13 @@ final class StatusBarControllerTests: XCTestCase {
         environment.isMouseButtonDown = { [unowned self] in isMouseButtonDown }
         environment.externalDisplays = { [unowned self] in externalDisplays }
         environment.isAccessibilityMissing = { false }
+        environment.canClickIcons = { false }
+        environment.requestAccessibility = { [unowned self] in accessibilityRequests += 1 }
+        environment.mouseLocation = { [unowned self] in mouseLocation }
+        environment.makeSeparateBar = { [unowned self] in separateBar }
+        environment.arrowFrame = { [unowned self] _ in arrowFrame }
+        environment.appAge = { [unowned self] _ in appAge }
+        environment.showsArrowLostNotice = false
         return environment
     }
 
@@ -237,6 +264,14 @@ final class StatusBarControllerTests: XCTestCase {
         controller.expandCollapseIfNeeded()
         activate()
         XCTAssertEqual(engine.state, .collapsed, "at once otherwise")
+
+        controller.expandCollapseIfNeeded()
+        delays = []
+        appAge = 1
+        activate()
+        XCTAssertEqual(engine.state, .expanded, "an app that just opened")
+        fireLastDelay()
+        XCTAssertEqual(engine.state, .collapsed)
     }
 
     // Right after a wake the bar is open only because it waits to hide again.
@@ -678,7 +713,120 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertTrue(kept)
     }
 
+    // MARK: Separate bar
+
+    // Its clicks go to where the icons were.
+    func testAChangeToTheMenuBarClosesTheSeparateBar() {
+        launch()
+        separateBar.isShown = true
+        postToWorkspace(NSWorkspace.didWakeNotification)
+        XCTAssertFalse(separateBar.isShown)
+    }
+
+    func testADisplayChangeClosesTheSeparatorEnginesBar() {
+        let engine = SeparatorEngine()
+        controller = StatusBarController(environment: environment(engine: engine))
+        engine.state = .collapsed
+        separateBar.isShown = true
+        displaysChange()
+        XCTAssertFalse(separateBar.isShown)
+        XCTAssertEqual(engine.state, .collapsed)
+        XCTAssertEqual(controller.toggleItem.button?.image?.name(), Assets.expandImage?.name())
+    }
+
+    func testAutoCollapseWaitsWhileThePointerIsInTheSeparateBar() throws {
+        Preferences.isAutoHide = true
+        launch()
+        controller.expandCollapseIfNeeded()
+        separateBar.isShown = true
+        mouseLocation = CGPoint(x: 150, y: 110)
+        try XCTUnwrap(autoCollapse)()
+        XCTAssertTrue(separateBar.isShown)
+        mouseLocation = CGPoint(x: 150, y: 400)
+        try XCTUnwrap(autoCollapse)()
+        XCTAssertFalse(separateBar.isShown)
+    }
+
+    // The separator engine hides without it, so the row opened and its clicks did nothing.
+    func testAClickInTheSeparateBarWithoutAccessibilityOpensTheMenuBar() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        launch()
+        let capture = HiddenItemsBarCapture(items: [], screen: screen, separatorFrame: .zero, menuBarOverlayFrame: .zero,
+                                            prefersDarkBackground: false, backgroundImage: nil)
+        for _ in 0..<2 {
+            engine.state = .collapsed
+            separateBar.isShown = true
+            controller.activateHiddenItem(atSourceX: 0, from: capture)
+            XCTAssertFalse(separateBar.isShown)
+            XCTAssertEqual(engine.state, .expanded)
+        }
+        XCTAssertEqual(accessibilityRequests, 1, "once, not on every click")
+    }
+
+    // MARK: A lost arrow
+
+    func testRepairingTheArrowKeepsTheRepairedPosition() {
+        launch()
+        // macOS deletes it with the item.
+        let key = "NSStatusItem Preferred Position \(Self.autosavePrefix)hiddenbar_expandcollapse"
+        UserDefaults.standard.set(321.0, forKey: key)
+        controller.repairArrowPosition()
+        XCTAssertEqual(UserDefaults.standard.double(forKey: key), 321)
+    }
+
+    func testAnArrowThatCantBeRepairedStopsAutoCollapse() throws {
+        try XCTSkipIf(NSScreen.screens.isEmpty)
+        Preferences.isAutoHide = true
+        launch()
+        arrowFrame = CGRect(x: -50_000, y: -50_000, width: 20, height: 20)
+        for _ in 0..<MenuBarRescue.maxRepairs {
+            controller.rescueArrow()
+            XCTAssertEqual(engine.state, .expanded)
+            engine.state = .collapsed
+        }
+        autoCollapse = nil
+        controller.rescueArrow()
+        XCTAssertEqual(engine.state, .expanded)
+        XCTAssertNil(autoCollapse, "it would lose the arrow again")
+
+        // Hidden by the user, with the arrow back.
+        engine.state = .collapsed
+        arrowFrame = NSScreen.screens[0].frame
+        controller.rescueArrow()
+        controller.expandCollapseIfNeeded()
+        XCTAssertNotNil(autoCollapse)
+    }
+
     // MARK: Menus and profiles
+
+    func testAnInaccurateOrOldLocationIsntUsed() {
+        func isUsable(accuracy: Double, age: TimeInterval) -> Bool {
+            let now = Date()
+            return ProfileLocationMonitor.isUsable(
+                CLLocation(coordinate: CLLocationCoordinate2D(latitude: 52, longitude: 4), altitude: 0, horizontalAccuracy: accuracy,
+                           verticalAccuracy: 0, timestamp: now.addingTimeInterval(-age)), maxAge: 600, now: now)
+        }
+        XCTAssertTrue(isUsable(accuracy: 100, age: 60))
+        XCTAssertFalse(isUsable(accuracy: 100, age: 601))
+        XCTAssertFalse(isUsable(accuracy: 1000, age: 60))
+        XCTAssertFalse(isUsable(accuracy: -1, age: 60))
+    }
+
+    func testAProfileThatIsGoneCantBeUpdated() {
+        engine.visibleApps = ["a"]
+        launch()
+        let store = UserDefaultsMenuBarProfilesStore(defaults: Preferences.store)
+        store.profiles = MenuBarProfiles(profiles: ["One": []])
+        var results: [Bool] = []
+        controller.updateProfileToCurrentLayout("Gone") { results.append($0) }
+        controller.updateProfileToCurrentLayout("One") { results.append($0) }
+        XCTAssertEqual(results, [false, true])
+        XCTAssertEqual(store.profiles.profiles, ["One": ["a"]])
+    }
+
+    func testACustomDelayShowsAsTheNearestChoice() {
+        XCTAssertEqual([1, 5, 12, 14, 29, 50, 900].map(SelectedSecond.secondToPossition), [0, 0, 1, 2, 3, 4, 4])
+    }
 
     // The main menu never shows, but text fields get ⌘V and the rest from it.
     func testTheMainMenuHandlesTheEditingShortcuts() throws {

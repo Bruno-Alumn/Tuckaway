@@ -250,6 +250,7 @@
 "Everything looks right." = "Mọi thứ có vẻ đúng.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway không thể thấy các biểu tượng thanh menu nếu thiếu “Điều khiển thiết bị và truy cập dữ liệu”.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Thanh biểu tượng ẩn riêng cần “Ghi màn hình”.";
+"The separate hidden-items bar needs Accessibility access to click its icons." = "Thanh biểu tượng ẩn riêng cần quyền truy cập Trợ năng để bấm vào các biểu tượng của nó.";
 "Every icon is on the visible side, so collapsing hides nothing." = "Mọi biểu tượng đều ở phía hiển thị nên thu gọn không ẩn gì.";
 "The arrow is off screen, so there is no way to open Tuckaway's menu." = "Mũi tên nằm ngoài màn hình nên không mở được menu Tuckaway.";
 "Turn Tuckaway on in System Settings, then come back here." = "Bật Tuckaway trong Cài đặt Hệ thống rồi quay lại đây.";

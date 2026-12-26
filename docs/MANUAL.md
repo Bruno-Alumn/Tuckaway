@@ -104,13 +104,13 @@ Work) so the profile's row and the Profiles menu say which place. While the Mac 
 close, Tuckaway uses the profile, and when it leaves, goes back to the one you
 had, by the same rules as a schedule. The first time, macOS asks to let
 Tuckaway use your location; it's only checked while some profile has a place,
-to the nearest hundred meters, and never leaves your Mac. **Move Place Here…**
+to the nearest hundred meters, and Tuckaway sends it nowhere. **Move Place Here…**
 replaces the saved place with where the Mac is now, and **Stop Using at a
 Place** removes it.
 
 A scheduled profile switches on when its time starts (or when the Mac wakes
 inside it) and back to the profile you were using when it ends. Picking another
-profile in between stays until the next time starts. A window that ends before
+profile in between stays until the next time starts, on another day too. A window that ends before
 it starts, such as 22:00 to 7:00, runs overnight. If two windows overlap, the
 first profile in the menu wins.
 
@@ -217,7 +217,8 @@ Version and build number, links to the source and issue tracker, **Check for
 Updates…** (direct-download build), and **Export Settings…** / **Import
 Settings…**. Export saves Tuckaway's options, shortcuts and kept-visible apps to
 a `.plist`; Import loads one (from this or another Mac), asks first, and
-relaunches Tuckaway to apply it. Icon positions belong to macOS and aren't
+relaunches Tuckaway to apply it. The file holds your profiles too, with the
+coordinates of any place they're used at, so mind who you share it with. Icon positions belong to macOS and aren't
 included, nor is this Mac's update and launch bookkeeping.
 
 > **Always-hidden section, current behavior:** items in the always-hidden zone

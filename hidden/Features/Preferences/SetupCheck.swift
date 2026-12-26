@@ -20,6 +20,9 @@ struct SetupCheck {
         case missingAccessibility
         // Screen Recording is off, which the separate hidden-items bar needs.
         case missingScreenRecording
+        // macOS 13–26, where hiding needs no permission but clicking an icon in
+        // the separate bar does.
+        case separateBarCannotClick
         // Icons are all on the visible side, so collapsing would hide nothing.
         case nothingToHide
         // The arrow was left off screen (macOS 13–26); repairing it puts it back.
@@ -47,9 +50,13 @@ struct SetupCheck {
     static func issues(_ inputs: Inputs) -> [Issue] {
         guard !inputs.hidingUnavailable else { return [.hidingUnavailable] }
         // macOS 13–26: hiding needs no permission. The arrow is the one thing
-        // that can go wrong; on 27 Tuckaway's own items are always shown.
+        // that can go wrong; on 27 Tuckaway's own items are always shown. The
+        // separate bar does need permissions.
         guard inputs.runsNativeHiding else {
-            return inputs.isArrowOnScreen ? [] : [.arrowOffScreen]
+            var issues: [Issue] = inputs.isArrowOnScreen ? [] : [.arrowOffScreen]
+            if inputs.usesSeparateBar && !inputs.isScreenRecordingGranted { issues.append(.missingScreenRecording) }
+            if inputs.usesSeparateBar && !inputs.isAccessibilityGranted { issues.append(.separateBarCannotClick) }
+            return issues
         }
         guard inputs.isAccessibilityGranted else { return [.missingAccessibility] }
         var issues: [Issue] = []

@@ -250,6 +250,7 @@
 "Everything looks right." = "問題は見つかりませんでした。";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "「デバイスの制御とデータへのアクセス」がないと、Tuckaway はメニューバーのアイコンを読み取れません。";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "別表示の非表示アイコンバーには「画面収録」の許可が必要です。";
+"The separate hidden-items bar needs Accessibility access to click its icons." = "別表示の非表示アイコンバーでアイコンをクリックするには、アクセシビリティへのアクセスを許可する必要があります。";
 "Every icon is on the visible side, so collapsing hides nothing." = "すべてのアイコンが表示側にあるため、折りたたんでも何も隠れません。";
 "The arrow is off screen, so there is no way to open Tuckaway's menu." = "矢印が画面外にあり、Tuckaway のメニューを開けません。";
 "Turn Tuckaway on in System Settings, then come back here." = "システム設定で Tuckaway をオンにしてから、ここに戻ってください。";

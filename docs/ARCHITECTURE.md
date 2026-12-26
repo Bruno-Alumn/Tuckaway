@@ -114,7 +114,11 @@ frontmost app's menus.
   (`MenuBarProfiles.displaysChanged`, using `CGDisplayIsBuiltin`, so a closed
   MacBook at a desk counts), a schedule, an app or a place. `chosen` is the user's
   pick and `switches` the triggers in effect over it, oldest first; the last one
-  decides, and each ends on its own. Picking a profile clears them.
+  decides, and each ends on its own. Picking a profile clears them. `switched`
+  keeps what each trigger last wanted, so a pick isn't overridden until the trigger
+  starts anew; for a schedule `scheduleStartDay` tells today's window from
+  yesterday's. When a trigger goes away under a pick, what it wants next counts as
+  switched to already (`keepChoice`).
 - **Find Hidden Icon.** `HiddenIconSearchController` lists `hiddenItems` by name in
   a key-capable non-activating panel; opening one reuses the separate bar's
   peek-and-click (`clickNativeHiddenItem`). Filtering is `HiddenIconSearch`.
@@ -253,6 +257,7 @@ flowchart TD
   (`MenuBarStripCapture`), crops each icon at the Accessibility frames from the
   last unrestricted read, and ends the peek. A click peeks again, clicks the
   real icon and ends the peek once the windows the click opened have closed.
+  Any layout change closes the row: its clicks go to positions.
 - **`NotchOverflowController`**: on notched Macs, lists icons the notch covers
   in a menu (**Show Notch Items**). Its geometry is pure and unit-tested.
 - **`Updater`** (`Features/Update`): see [Updates](#updates).

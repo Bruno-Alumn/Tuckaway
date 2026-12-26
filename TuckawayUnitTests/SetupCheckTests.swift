@@ -34,9 +34,25 @@ final class SetupCheckTests: XCTestCase {
         XCTAssertEqual(SetupCheck.issues(noAccess), [.missingAccessibility])
     }
 
+    // The sandboxed build shows Export and Import; without this both panels fail.
+    func testTheSandboxedBuildMayReadAndWriteTheFilesTheUserPicks() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("hidden/Hidden.entitlements")
+        let entitlements = try PropertyListSerialization.propertyList(from: Data(contentsOf: file), format: nil) as? [String: Any]
+        XCTAssertEqual(entitlements?["com.apple.security.app-sandbox"] as? Bool, true)
+        XCTAssertEqual(entitlements?["com.apple.security.files.user-selected.read-write"] as? Bool, true)
+    }
+
     func testAWorkingSetupReportsNothing() {
         XCTAssertEqual(SetupCheck.issues(inputs()), [])
         XCTAssertEqual(SetupCheck.issues(inputs(runsNativeHiding: false)), [])
+    }
+
+    // Hiding needs no permission there, but the separate bar does.
+    func testTheSeparateBarsPermissionsAreCheckedBeforeMacOS27() {
+        XCTAssertEqual(SetupCheck.issues(inputs(runsNativeHiding: false, accessibility: false, screenRecording: false)), [])
+        XCTAssertEqual(SetupCheck.issues(inputs(runsNativeHiding: false, accessibility: false, separateBar: true, screenRecording: false)),
+                       [.missingScreenRecording, .separateBarCannotClick])
     }
 
     // The App Store build on macOS 27 can't hide anything, so "everything looks
@@ -79,7 +95,7 @@ final class SetupCheckTests: XCTestCase {
     // arrow is the one thing that can be lost.
     func testOlderSystemsOnlyCheckTheArrow() {
         XCTAssertEqual(SetupCheck.issues(inputs(runsNativeHiding: false, accessibility: false,
-                                               separateBar: true, screenRecording: false, hiddenIcons: 0)),
+                                               screenRecording: false, hiddenIcons: 0)),
                        [])
         XCTAssertEqual(SetupCheck.issues(inputs(runsNativeHiding: false, arrowOnScreen: false)), [.arrowOffScreen])
     }

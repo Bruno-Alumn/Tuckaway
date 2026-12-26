@@ -252,6 +252,7 @@
 "Everything looks right." = "Everything looks right.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway can't see your menu bar icons without Device Control and Data Access.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "The separate hidden-items bar needs Screen Recording to capture the icons.";
+"The separate hidden-items bar needs Accessibility access to click its icons." = "The separate hidden-items bar needs Accessibility access to click its icons.";
 "Every icon is on the visible side, so collapsing hides nothing." = "Every icon is on the visible side, so collapsing hides nothing.";
 "The arrow is off screen, so there is no way to open Tuckaway's menu." = "The arrow is off screen, so there is no way to open Tuckaway's menu.";
 "Turn Tuckaway on in System Settings, then come back here." = "Turn Tuckaway on in System Settings, then come back here.";
