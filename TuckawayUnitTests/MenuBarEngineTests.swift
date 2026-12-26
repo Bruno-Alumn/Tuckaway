@@ -1575,6 +1575,12 @@ final class HiddenIconSearchTests: XCTestCase {
         XCTAssertEqual(HiddenIconSearch.matches(names, query: "CAFE", name: { $0 }), ["Bartender Café"])
         XCTAssertEqual(HiddenIconSearch.matches(names, query: "zzz", name: { $0 }), [])
     }
+
+    // As a Japanese or Chinese input method types them.
+    func testFullWidthLettersMatch() {
+        XCTAssertEqual(HiddenIconSearch.matches(names, query: "ｌｕ", name: { $0 }), ["LuLu"])
+        XCTAssertEqual(HiddenIconSearch.matches(names, query: "ｃｏｄｅ", name: { $0 }), ["Kimi Code"])
+    }
 }
 
 final class ActiveAppIconTests: XCTestCase {

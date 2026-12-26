@@ -221,13 +221,14 @@ extension MenuBarDisplay {
 }
 
 // Filters hidden icons by name for Find Hidden Icon. Names that start with the
-// query come first, then ones that contain it; case and accents don't matter.
+// query come first, then ones that contain it; case, accents and full-width
+// letters don't matter.
 // An empty query keeps every entry in its order.
 enum HiddenIconSearch {
     static func matches<Entry>(_ entries: [Entry], query: String, name: (Entry) -> String) -> [Entry] {
         let query = query.trimmingCharacters(in: .whitespaces)
         guard !query.isEmpty else { return entries }
-        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive, .widthInsensitive]
         var prefixed: [Entry] = []
         var containing: [Entry] = []
         for entry in entries {

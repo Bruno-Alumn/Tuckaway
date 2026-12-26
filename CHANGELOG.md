@@ -77,6 +77,7 @@
 - **Move Up and Move Down on macOS 13–26** no longer skip visible icons left of the arrow.
 - **An app that hangs no longer freezes Tuckaway** when you click or scroll the menu bar, or click into that app's window, with those options on.
 - **"Install and Relaunch" could do nothing** if you had chosen Check for Updates again while the message was open.
+- **Find Hidden Icon** finds names typed in full-width letters, as Japanese and Chinese input methods can.
 
 ### Added
 - **Move icons without dragging**: right-click an icon in Menu Bar Items and pick a list, or Move Up and Move Down to reorder it. It works from the keyboard and as VoiceOver actions too.
