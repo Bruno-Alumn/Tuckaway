@@ -136,6 +136,9 @@ before merging.
     saved places are filtered to the arrow's display and none is left.
   - *Saving a layout while a hidden app hangs* still adds that app if Tuckaway
     started, or the app restarted, while it hung: nothing says yet where its icon was.
+  - *Dragging the Always Hidden separator past an app that hangs* (macOS 27): the
+    app goes back to Always Hidden when it answers, until the bar is next read in
+    full. Its section from before it hung is remembered, not which side it's on.
   - *Two icons of one app in Menu Bar Items* are told apart by their order in
     Accessibility. If macOS lists them by position, swapping them swaps their
     names, and the selection goes to the other one. Needs a real menu bar.

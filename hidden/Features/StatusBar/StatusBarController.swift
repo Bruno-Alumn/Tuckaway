@@ -2366,14 +2366,20 @@ extension StatusBarController {
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return }
-        var profiles = profilesStore.profiles
         // Replacing one is what Use Current Layout is for.
-        guard profiles.profiles[name] == nil else {
+        guard profilesStore.profiles.profiles[name] == nil else {
             return GeneralSettingsModel.inform(String(format: "A profile named “%@” already exists.".localized, name))
         }
+        addProfile(name, keeping: apps)
+    }
+
+    func addProfile(_ name: String, keeping apps: [String]) {
+        var profiles = profilesStore.profiles
         profiles.save(name, apps: apps)
         profiles.active = name
         applyProfiles(profiles)
+        // What was answered is in this layout, so undoing it changes this one.
+        newAppAnswer?.profile = name
     }
 
     @objc private func deleteProfile(_ sender: NSMenuItem) {
@@ -2695,10 +2701,11 @@ extension StatusBarController {
         dropNewAppUndo(bundle)
         newAppReporter?.resolveNewApp(bundle, keepVisible: true)
         // With a profile active, keeping an app visible has to reach the profile.
-        guard let profile else { return }
-        var profiles = profilesStore.profiles
-        profiles.add(bundle, to: profile)
-        applyProfiles(profiles)
+        if let profile {
+            var profiles = profilesStore.profiles
+            profiles.add(bundle, to: profile)
+            applyProfiles(profiles)
+        }
     }
 
     // Decided again (by the undo or in Menu Bar Items), so the old answer has

@@ -299,13 +299,15 @@ final class GeneralSettingsModel: ObservableObject {
 
     // Whether these settings are on screen. Rechecks go on without them.
     var isShown = true
+    private var lastSaidIssues: [SetupCheck.Issue]?
 
     // Unlike the first time, nobody asked, so only a change is worth saying. And
     // before the icons are read, finding nothing doesn't mean all is well.
     private func runSetupCheckAgain() {
-        let before = setupIssues, inputs = setupInputs()
+        let before = lastSaidIssues, inputs = setupInputs()
         setupIssues = SetupCheck.issues(inputs)
         guard isShown, setupIssues != before, setupIssues != [] || inputs.layoutIsReadable != false else { return }
+        lastSaidIssues = setupIssues
         announceSetupIssues()
     }
 
@@ -319,6 +321,7 @@ final class GeneralSettingsModel: ObservableObject {
     // already in hand or a system query that doesn't block.
     func runSetupCheck() {
         setupIssues = SetupCheck.issues(setupInputs())
+        lastSaidIssues = setupIssues
     }
 
     // Replaced by tests.

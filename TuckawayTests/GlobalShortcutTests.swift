@@ -157,6 +157,19 @@ final class GlobalShortcutTests: XCTestCase {
         layoutIsReadable = false
         model.recheckSetup()
         XCTAssertEqual(said.count, 1, "the icons aren't read yet")
+        layoutIsReadable = true
+        model.recheckSetup()
+        XCTAssertEqual(said.count, 1, "nothing changed since it was last said")
+        isAccessibilityGranted = false
+        model.recheckSetup()
+        XCTAssertEqual(said.count, 2)
+        isAccessibilityGranted = true
+        layoutIsReadable = false
+        model.recheckSetup()
+        XCTAssertEqual(said.count, 2)
+        layoutIsReadable = true
+        model.recheckSetup()
+        XCTAssertEqual(said.dropFirst(2), ["Everything looks right.".localized], "now they are")
     }
 
     // It stopped listening without a word.
@@ -164,11 +177,11 @@ final class GlobalShortcutTests: XCTestCase {
         let beep = PreferencesViewController.beep
         defer { PreferencesViewController.beep = beep }
         // If the key were accepted, it would be saved.
-        let store = Preferences.store, suite = "TuckawayTests.shortcut"
-        Preferences.store = try XCTUnwrap(UserDefaults(suiteName: suite))
+        let defaults = TestDefaults("Shortcuts")
+        Preferences.store = defaults.defaults
         defer {
-            Preferences.store.removePersistentDomain(forName: suite)
-            Preferences.store = store
+            Preferences.store = .standard
+            defaults.remove()
         }
         var beeps = 0
         PreferencesViewController.beep = { beeps += 1 }

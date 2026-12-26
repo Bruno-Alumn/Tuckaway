@@ -1542,6 +1542,11 @@ final class StatusBarControllerTests: XCTestCase {
         controller.newAppAnswer = NewAppAnswerUndo(bundle: "com.new", wasKeptVisible: true, answeredAt: Date(), profile: "Work")
         XCTAssertTrue(controller.renameProfile("Work", to: "Office"))
         XCTAssertEqual(controller.newAppAnswer?.profile, "Office")
+        // The answer is part of a layout saved after it.
+        controller.newAppAnswer?.profile = nil
+        controller.addProfile("Trip", keeping: ["com.new", "com.old"])
+        controller.undo(controller.newAppAnswer!)
+        XCTAssertEqual(store.profiles.profiles["Trip"], ["com.old"])
     }
 
     // Renamed or deleted while the Mac's location was looked up.
