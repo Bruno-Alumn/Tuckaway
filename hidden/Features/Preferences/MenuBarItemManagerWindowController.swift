@@ -89,7 +89,7 @@ final class MenuBarItemManagerViewController: NSViewController {
     private let countLabels = Dictionary(uniqueKeysWithValues: MenuBarSection.leftToRight.map { ($0, NSTextField(labelWithString: "")) })
     private let emptyLabels = Dictionary(uniqueKeysWithValues: MenuBarSection.leftToRight.map { ($0, NSTextField(labelWithString: "")) })
     private var columnViews: [MenuBarSection: NSView] = [:]
-    private let statusLabel = NSTextField(wrappingLabelWithString: "")
+    let statusLabel = NSTextField(wrappingLabelWithString: "")
     private let permissionButton = NSButton(title: "Grant Access".localized, target: nil, action: nil)
     private let refreshButton = NSButton(title: "", target: nil, action: nil)
     private let layoutAccessButton = NSButton(title: "Allow Moving Icons…".localized, target: nil, action: nil)
@@ -100,6 +100,8 @@ final class MenuBarItemManagerViewController: NSViewController {
     private var needsRefresh = false
     // Real menu-bar moves run one at a time, in drop order, off the main thread.
     private let moveQueue = DispatchQueue(label: "com.brunoalumn.tuckaway.item-moves")
+    // Moves the real icon. Replaced by tests.
+    lazy var moveInBar: (@escaping () -> Void) -> Void = { [moveQueue] in moveQueue.async(execute: $0) }
     var movesInFlight = 0
     // Not the window: on another tab this one is gone while that stays.
     private var isShown = false
@@ -479,10 +481,20 @@ final class MenuBarItemManagerViewController: NSViewController {
         let changed = MenuBarSection.leftToRight.contains { section in
             newItems[section, default: []].map(\.id) != itemsBySection[section, default: []].map(\.id)
         }
+        let selected = tables.values.compactMap { table in
+            items(for: table).indices.contains(table.selectedRow) ? (items(for: table)[table.selectedRow].id, table) : nil
+        }
         // Fresh frames either way, so the next move aims at where items really are.
         itemsBySection = newItems
         if changed || !onlyIfChanged {
-            tables.values.forEach { $0.reloadData() }
+            tables.values.forEach {
+                $0.reloadData()
+                $0.deselectAll(nil)
+            }
+            // Two may end up in one list; the one in focus goes last and stays.
+            let focused = view.window?.firstResponder
+            selected.filter { $0.1 !== focused }.forEach { select($0, insteadOfIn: $1) }
+            selected.filter { $0.1 === focused }.forEach { select($0, insteadOfIn: $1) }
         }
         updateCounts()
         if found.isEmpty, !accessibilityTrusted {
@@ -575,6 +587,15 @@ final class MenuBarItemManagerViewController: NSViewController {
         }
     }
 
+    // Keys act on the selected row of the list in focus, so both follow the icon.
+    private func select(_ id: String, insteadOfIn table: NSTableView) {
+        for list in tables.values {
+            guard let row = items(for: list).firstIndex(where: { $0.id == id }) else { continue }
+            list.selectRowIndexes([row], byExtendingSelection: false)
+            if list !== table, let window = table.window, window.firstResponder === table { window.makeFirstResponder(list) }
+        }
+    }
+
     // Updates the lists at once, then makes the real menu bar match in the
     // background. A quiet re-scan afterwards corrects the lists if macOS put
     // the item somewhere else.
@@ -592,6 +613,7 @@ final class MenuBarItemManagerViewController: NSViewController {
         let destinationIDs = MenuBarItemMovePlan.inserting(item.id, into: items(for: table).map(\.id), aboveRow: row)
         guard let newIndex = destinationIDs.firstIndex(of: item.id) else { return }
         let oldIndex = items(for: fromTable).firstIndex { $0.id == item.id }
+        let wasSelected = oldIndex == fromTable.selectedRow
         if fromTable === table && oldIndex == newIndex { return }
 
         let movedItem = item.moved(to: toSection)
@@ -617,7 +639,18 @@ final class MenuBarItemManagerViewController: NSViewController {
             if let oldIndex { fromTable.removeRows(at: IndexSet(integer: oldIndex), withAnimation: .effectFade) }
             table.insertRows(at: IndexSet(integer: newIndex), withAnimation: .effectGap)
         }
+        if wasSelected {
+            select(item.id, insteadOfIn: fromTable)
+            table.scrollRowToVisible(newIndex)
+        }
         updateCounts()
+        // An earlier move's failure says nothing about this one.
+        statusLabel.stringValue = idleStatus
+        // With no action the bar stays as it is, and so will the list.
+        if action != .none {
+            VoiceOver.announce(fromTable === table ? "\(item.primaryName), \(newIndex + 1)/\(destination.count)"
+                               : "\(item.primaryName), \(Self.title(of: toSection))")
+        }
 
         switch action {
         case .keepVisible:
@@ -655,7 +688,7 @@ final class MenuBarItemManagerViewController: NSViewController {
             anchorAutosaveName = toSection == .alwaysHidden ? "hiddenbar_terminate" : "hiddenbar_expandcollapse"
         }
         let movingNames = Self.appNames(of: item.element)
-        moveQueue.async { [weak self] in
+        moveInBar { [weak self] in
             // Rewriting MenuBarAgent's order places the whole app at once; the
             // drags below then only check it, or take over if it didn't land.
             if Self.writePosition(of: movingNames, side, of: anchorNames, autosaveName: anchorAutosaveName) {

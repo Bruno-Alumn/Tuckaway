@@ -1706,6 +1706,95 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(menu.items.count, 2, "Hidden and Visible")
     }
 
+    private func managedItem(_ id: String, x: CGFloat, _ section: MenuBarSection = .hidden) -> ManagedMenuBarItem {
+        // Not a real element: moving it in the bar does nothing.
+        ManagedMenuBarItem(id: id, element: AXUIElementCreateSystemWide(), bundleIdentifier: "com.\(id)", appName: id, title: "",
+                           icon: nil, position: CGPoint(x: x, y: 0), size: CGSize(width: 20, height: 20), section: section)
+    }
+
+    // It stayed on the row, so the next key moved another icon.
+    func testTheSelectionInMenuBarItemsStaysOnItsIcon() throws {
+        let manager = MenuBarItemManagerViewController()
+        _ = manager.view
+        let hidden = try XCTUnwrap(manager.tables[.hidden]), visible = try XCTUnwrap(manager.tables[.visible])
+        let window = NSWindow(contentRect: .zero, styleMask: [], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView?.addSubview(manager.view)
+        let items = [managedItem("a", x: 0), managedItem("b", x: 100), managedItem("c", x: 200)]
+        manager.apply(found: items, accessibilityTrusted: true)
+        hidden.selectRowIndexes([1], byExtendingSelection: false)
+        XCTAssertTrue(window.makeFirstResponder(hidden))
+        manager.apply(found: [managedItem("x", x: -100)] + items, accessibilityTrusted: true)
+        XCTAssertEqual(hidden.selectedRow, 2)
+        XCTAssertEqual(visible.selectedRow, -1)
+        // On the other side of the arrow now, keys go on with it there.
+        manager.apply(found: [items[0], managedItem("b", x: 500, .visible), items[2]], accessibilityTrusted: true)
+        XCTAssertEqual(hidden.selectedRow, -1)
+        XCTAssertEqual(visible.selectedRow, 0)
+        XCTAssertTrue(window.firstResponder === visible)
+        manager.apply(found: [items[0]], accessibilityTrusted: true)
+        XCTAssertEqual(hidden.selectedRow, -1, "gone")
+        // Each list has a selection; the one in focus is what keys act on.
+        for focus in [MenuBarSection.hidden, .visible] {
+            manager.apply(found: [items[0], managedItem("v", x: 500, .visible)], accessibilityTrusted: true)
+            hidden.selectRowIndexes([0], byExtendingSelection: false)
+            visible.selectRowIndexes([0], byExtendingSelection: false)
+            XCTAssertTrue(window.makeFirstResponder(manager.tables[focus]))
+            manager.apply(found: [managedItem("a", x: 400, .visible), managedItem("v", x: 500, .visible)], accessibilityTrusted: true)
+            XCTAssertEqual(visible.selectedRow, focus == .hidden ? 0 : 1)
+            XCTAssertTrue(window.firstResponder === visible)
+        }
+    }
+
+    func testMovingAnIconWithTheKeyboardKeepsItSelectedAndSaysWhere() throws {
+        let post = VoiceOver.post
+        defer { VoiceOver.post = post }
+        var said: [String] = []
+        VoiceOver.post = { said.append($0) }
+        let manager = MenuBarItemManagerViewController()
+        _ = manager.view
+        let hidden = try XCTUnwrap(manager.tables[.hidden]), visible = try XCTUnwrap(manager.tables[.visible])
+        let window = NSWindow(contentRect: .zero, styleMask: [], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView?.addSubview(manager.view)
+        manager.moveInBar = { _ in }
+        manager.apply(found: [managedItem("a", x: 0), managedItem("b", x: 100), managedItem("v", x: 500, .visible)], accessibilityTrusted: true)
+        hidden.selectRowIndexes([1], byExtendingSelection: false)
+        XCTAssertTrue(window.makeFirstResponder(hidden))
+        manager.currentEventType = { .keyDown }
+        func pick(_ title: String, in table: NSTableView) throws {
+            let menu = try XCTUnwrap(table.menu)
+            manager.menuNeedsUpdate(menu)
+            let entry = try XCTUnwrap(menu.items.first { $0.title == title.localized })
+            _ = try XCTUnwrap(entry.target as? NSObject).perform(XCTUnwrap(entry.action), with: entry)
+        }
+        manager.statusLabel.stringValue = "An earlier move failed"
+        try pick("Move Up", in: hidden)
+        XCTAssertEqual(hidden.selectedRow, 0)
+        XCTAssertEqual(said, ["b, 1/2"])
+        XCTAssertNotEqual(manager.statusLabel.stringValue, "An earlier move failed")
+        try pick("Visible", in: hidden)
+        XCTAssertEqual(hidden.selectedRow, -1)
+        XCTAssertGreaterThanOrEqual(visible.selectedRow, 0)
+        XCTAssertTrue(window.firstResponder === visible)
+        XCTAssertEqual(said.last, "b, " + "Visible".localized)
+    }
+
+    // The lists are built in code, in a window that doesn't work out Tab's order.
+    func testTabReachesEveryListInMenuBarItems() throws {
+        let settings = try XCTUnwrap(NSStoryboard(name: "Main", bundle: nil)
+            .instantiateController(withIdentifier: "MainWindow") as? PreferencesWindowController)
+        let window = try XCTUnwrap(settings.window)
+        XCTAssertFalse(window.isVisible)
+        let tabs = try XCTUnwrap(window.contentViewController as? NSTabViewController)
+        tabs.selectedTabViewItemIndex = 1
+        let manager = try XCTUnwrap(tabs.tabViewItems[1].viewController as? MenuBarItemManagerViewController)
+        let start = try XCTUnwrap(manager.tables[.hidden])
+        var reached: [NSView] = [start]
+        while let next = reached.last?.nextValidKeyView, !reached.contains(next) { reached.append(next) }
+        XCTAssertTrue(reached.contains(try XCTUnwrap(manager.tables[.visible])), "\(reached)")
+    }
+
     func testMenuBarItemsOffersMovingWithinAList() throws {
         let manager = MenuBarItemManagerViewController()
         _ = manager.view

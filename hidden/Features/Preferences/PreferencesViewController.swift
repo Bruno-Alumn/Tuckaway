@@ -70,11 +70,13 @@ class PreferencesViewController: NSViewController {
 
     override func viewWillAppear() {
         super.viewWillAppear()
+        model.isShown = true
         model.refresh()
     }
 
     override func viewDidDisappear() {
         super.viewDidDisappear()
+        model.isShown = false
         model.refusedShortcut = nil
     }
 
@@ -147,6 +149,9 @@ class PreferencesViewController: NSViewController {
         }
     }
 
+    // Replaced by tests.
+    static var beep = { NSSound.beep() }
+
     public func updateGlobalShortcut(_ event: NSEvent) {
         self.listening = false
 
@@ -165,7 +170,7 @@ class PreferencesViewController: NSViewController {
 
         // Reject unmodified typing without deleting the existing shortcut.
         // Function keys are valid standalone global shortcuts.
-        guard newGlobalKeybind.isValidGlobalShortcut else { return }
+        guard newGlobalKeybind.isValidGlobalShortcut else { return Self.beep() }
 
         // Two of Tuckaway's shortcuts on the same keys: only one would fire.
         if ShortcutKind.conflicts(newGlobalKeybind, recording: model.recordingKind, with: ShortcutKind.saved) {
@@ -182,25 +187,22 @@ class PreferencesViewController: NSViewController {
         case .toggle:
             appDelegate.hotKey = nil
             Preferences.globalKey = newGlobalKeybind
-            model.shortcutTitle = newGlobalKeybind.description
             appDelegate.hotKey = HotKey(keyCombo: combo)
         case .presentation:
             appDelegate.presentationHotKey = nil
             Preferences.presentationModeKey = newGlobalKeybind
-            model.presentationShortcutTitle = newGlobalKeybind.description
             appDelegate.presentationHotKey = HotKey(keyCombo: combo)
         case .find:
             appDelegate.findHotKey = nil
             Preferences.findHiddenIconKey = newGlobalKeybind
-            model.findShortcutTitle = newGlobalKeybind.description
             appDelegate.findHotKey = HotKey(keyCombo: combo)
         case .profile(let name):
             // Deleted or renamed from the arrow's menu while recording.
             guard UserDefaultsMenuBarProfilesStore().profiles.profiles[name] != nil else { return NSSound.beep() }
             Preferences.profileShortcuts[name] = newGlobalKeybind
             appDelegate.registerProfileHotKeys()
-            model.refreshProfiles()
         }
+        model.didRecord(newGlobalKeybind)
     }
 
     // Shows the modifiers held so far while recording.
@@ -292,14 +294,37 @@ final class GeneralSettingsModel: ObservableObject {
     }
 
     @objc func recheckSetup() {
-        if setupIssues != nil { runSetupCheck() }
+        if setupIssues != nil { runSetupCheckAgain() }
+    }
+
+    // Whether these settings are on screen. Rechecks go on without them.
+    var isShown = true
+
+    // Unlike the first time, nobody asked, so only a change is worth saying. And
+    // before the icons are read, finding nothing doesn't mean all is well.
+    private func runSetupCheckAgain() {
+        let before = setupIssues, inputs = setupInputs()
+        setupIssues = SetupCheck.issues(inputs)
+        guard isShown, setupIssues != before, setupIssues != [] || inputs.layoutIsReadable != false else { return }
+        announceSetupIssues()
+    }
+
+    func announceSetupIssues() {
+        guard let setupIssues else { return }
+        VoiceOver.announce(setupIssues.isEmpty ? "Everything looks right.".localized
+                           : setupIssues.map(\.explanation).joined(separator: " "))
     }
 
     // Runs the checks against what the app can see right now. Every input is
     // already in hand or a system query that doesn't block.
     func runSetupCheck() {
-        let controller = statusBarController
-        let inputs = SetupCheck.Inputs(
+        setupIssues = SetupCheck.issues(setupInputs())
+    }
+
+    // Replaced by tests.
+    lazy var setupInputs: () -> SetupCheck.Inputs = { [weak self] in
+        let controller = self?.statusBarController
+        return SetupCheck.Inputs(
             hidingUnavailable: Preferences.didShowMacOS27HideUnavailableNotice
                 && !MenuBarEngineFactory.usesNativeVisibility,
             runsNativeHiding: MenuBarEngineFactory.usesNativeVisibility,
@@ -309,12 +334,11 @@ final class GeneralSettingsModel: ObservableObject {
             hiddenIconCount: controller?.hiddenIconCountForSetupCheck ?? 0,
             layoutIsReadable: controller?.layoutIsReadableForSetupCheck,
             isArrowOnScreen: controller?.isArrowOnScreenForSetupCheck ?? true,
-            placesNeedLocation: !profilePlaces.isEmpty && controller?.locationAccessDenied == true,
+            placesNeedLocation: self?.profilePlaces.isEmpty == false && controller?.locationAccessDenied == true,
             usesMenuBarClicks: Preferences.clickEmptyMenuBarToToggle || Preferences.scrollMenuBarToToggle
                 || Preferences.collapseOnWindowClick,
             isLoginItemOff: Preferences.isAutoStart && AutoStart.mayRegisterThisCopy && AutoStart.isTurnedOffByUser()
         )
-        setupIssues = SetupCheck.issues(inputs)
     }
 
     // Fixes an issue where the app can do it without a detour.
@@ -335,11 +359,21 @@ final class GeneralSettingsModel: ObservableObject {
         case .loginItemOff:
             SMAppService.openSystemSettingsLoginItems()
         }
-        runSetupCheck()
+        runSetupCheckAgain()
     }
 
     private static func readClockDropsDate() -> Bool {
         ClockDateSetting.dropsDateWhileCollapsed(hidesWithSeparator: !MenuBarEngineFactory.usesNativeVisibility)
+    }
+
+    func didRecord(_ shortcut: GlobalKeybindPreferences) {
+        switch recordingKind {
+        case .toggle: shortcutTitle = shortcut.description
+        case .presentation: presentationShortcutTitle = shortcut.description
+        case .find: findShortcutTitle = shortcut.description
+        case .profile: refreshProfiles()
+        }
+        VoiceOver.announce(shortcut.description)
     }
 
     func refuseRecording() {
@@ -468,6 +502,7 @@ final class GeneralSettingsModel: ObservableObject {
 
     private func askForPlace(_ name: String, at location: CLLocation?) {
         guard let statusBarController else { return }
+        guard profileNames.contains(name) else { return NSSound.beep() }
         guard let location else { return self.explainMissingLocation(denied: statusBarController.locationAccessDenied) }
         let alert = NSAlert()
         alert.messageText = String(format: "Use “%@” at this place".localized, name)
@@ -501,7 +536,8 @@ final class GeneralSettingsModel: ObservableObject {
                                  radius: Self.placeRadii[max(0, radius.indexOfSelectedItem)])
         let typed = label.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         place.label = typed.isEmpty ? nil : typed
-        statusBarController.setPlace(place, forProfile: name)
+        // It may have been deleted or renamed from the arrow's menu meanwhile.
+        if !statusBarController.setPlace(place, forProfile: name) { NSSound.beep() }
     }
 
     func clearProfilePlace(_ name: String) {
@@ -1047,9 +1083,7 @@ struct GeneralSettingsView: View {
                 Spacer(minLength: 0)
                 Button("Check Your Setup".localized) {
                     model.runSetupCheck()
-                    let issues = model.setupIssues ?? []
-                    VoiceOver.announce(issues.isEmpty ? "Everything looks right.".localized
-                                       : issues.map(Self.explanation).joined(separator: " "))
+                    model.announceSetupIssues()
                 }
                     .controlSize(.small)
             }
@@ -1064,7 +1098,7 @@ struct GeneralSettingsView: View {
                         Image(systemName: "exclamationmark.circle")
                             .foregroundStyle(.orange)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: Self.explanation(of: issue))
+                            Text(verbatim: issue.explanation)
                                 .font(.caption)
                                 .fixedSize(horizontal: false, vertical: true)
                             if let hint = Self.hint(of: issue) {
@@ -1085,30 +1119,7 @@ struct GeneralSettingsView: View {
         }
     }
 
-    // What the check found, in the user's words, and the one thing that fixes it.
-    private static func explanation(of issue: SetupCheck.Issue) -> String {
-        switch issue {
-        case .hidingUnavailable:
-            return "Menu bar hiding isn't available on macOS 27".localized
-        case .missingAccessibility:
-            return "Tuckaway can't see your menu bar icons without Device Control and Data Access.".localized
-        case .missingScreenRecording:
-            return "The separate hidden-items bar needs Screen Recording to capture the icons.".localized
-        case .separateBarCannotClick:
-            return "The separate hidden-items bar needs Accessibility access to click its icons.".localized
-        case .menuBarClicksNeedAccess:
-            return "Showing and hiding icons by clicking or scrolling the menu bar, or by clicking into a window, needs Accessibility access.".localized
-        case .nothingToHide:
-            return "Every icon is on the visible side, so collapsing hides nothing.".localized
-        case .arrowOffScreen:
-            return "The arrow is off screen, so there is no way to open Tuckaway's menu.".localized
-        case .missingLocation:
-            return "Profiles set to a place can't switch without Location access.".localized
-        case .loginItemOff:
-            return "Tuckaway won't open at login: it's turned off in Login Items.".localized
-        }
-    }
-
+    // The one thing that fixes what the check found.
     private static func hint(of issue: SetupCheck.Issue) -> String? {
         switch issue {
         case .hidingUnavailable:
@@ -1347,5 +1358,31 @@ private struct MenuBarPreview: View {
 private extension GeneralSettingsView {
     static var labelAlwaysHidden: String {
         return "⭐️Always Hidden".localized.replacingOccurrences(of: "⭐️", with: "")
+    }
+}
+
+private extension SetupCheck.Issue {
+    // What the check found, in the user's words.
+    var explanation: String {
+        switch self {
+        case .hidingUnavailable:
+            return "Menu bar hiding isn't available on macOS 27".localized
+        case .missingAccessibility:
+            return "Tuckaway can't see your menu bar icons without Device Control and Data Access.".localized
+        case .missingScreenRecording:
+            return "The separate hidden-items bar needs Screen Recording to capture the icons.".localized
+        case .separateBarCannotClick:
+            return "The separate hidden-items bar needs Accessibility access to click its icons.".localized
+        case .menuBarClicksNeedAccess:
+            return "Showing and hiding icons by clicking or scrolling the menu bar, or by clicking into a window, needs Accessibility access.".localized
+        case .nothingToHide:
+            return "Every icon is on the visible side, so collapsing hides nothing.".localized
+        case .arrowOffScreen:
+            return "The arrow is off screen, so there is no way to open Tuckaway's menu.".localized
+        case .missingLocation:
+            return "Profiles set to a place can't switch without Location access.".localized
+        case .loginItemOff:
+            return "Tuckaway won't open at login: it's turned off in Login Items.".localized
+        }
     }
 }

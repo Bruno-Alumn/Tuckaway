@@ -126,6 +126,75 @@ final class GlobalShortcutTests: XCTestCase {
         XCTAssertEqual(center.removals, 1)
     }
 
+    func testTheSetupCheckSaysWhatChanged() {
+        let post = VoiceOver.post
+        defer { VoiceOver.post = post }
+        var said: [String] = []
+        VoiceOver.post = { said.append($0) }
+        let model = GeneralSettingsModel()
+        var isAccessibilityGranted = false, layoutIsReadable = true
+        model.setupInputs = {
+            SetupCheck.Inputs(hidingUnavailable: false, runsNativeHiding: true, isAccessibilityGranted: isAccessibilityGranted,
+                              usesSeparateBar: false, isScreenRecordingGranted: true, hiddenIconCount: 1, layoutIsReadable: layoutIsReadable,
+                              isArrowOnScreen: true)
+        }
+        model.recheckSetup()
+        model.runSetupCheck()
+        XCTAssertEqual(model.setupIssues, [.missingAccessibility])
+        model.recheckSetup()
+        XCTAssertEqual(said, [], "nothing changed")
+        isAccessibilityGranted = true
+        model.recheckSetup()
+        XCTAssertEqual(said, ["Everything looks right.".localized])
+        model.recheckSetup()
+        XCTAssertEqual(said.count, 1)
+        isAccessibilityGranted = false
+        model.isShown = false
+        model.recheckSetup()
+        XCTAssertEqual(said.count, 1, "Settings is closed")
+        model.isShown = true
+        isAccessibilityGranted = true
+        layoutIsReadable = false
+        model.recheckSetup()
+        XCTAssertEqual(said.count, 1, "the icons aren't read yet")
+    }
+
+    // It stopped listening without a word.
+    func testAKeyThatCantBeAShortcutBeeps() throws {
+        let beep = PreferencesViewController.beep
+        defer { PreferencesViewController.beep = beep }
+        // If the key were accepted, it would be saved.
+        let store = Preferences.store, suite = "TuckawayTests.shortcut"
+        Preferences.store = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer {
+            Preferences.store.removePersistentDomain(forName: suite)
+            Preferences.store = store
+        }
+        var beeps = 0
+        PreferencesViewController.beep = { beeps += 1 }
+        let settings = PreferencesViewController.initWithStoryboard()
+        _ = settings.view
+        settings.updateGlobalShortcut(try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+            characters: "a", charactersIgnoringModifiers: "a", isARepeat: false, keyCode: 0)))
+        XCTAssertEqual(beeps, 1)
+    }
+
+    func testASavedShortcutIsShownAndSaid() {
+        let post = VoiceOver.post
+        defer { VoiceOver.post = post }
+        var said: [String] = []
+        VoiceOver.post = { said.append($0) }
+        let model = GeneralSettingsModel()
+        for (kind, title) in [(ShortcutKind.toggle, \GeneralSettingsModel.shortcutTitle),
+                              (.presentation, \.presentationShortcutTitle), (.find, \.findShortcutTitle)] {
+            model.recordingKind = kind
+            model.didRecord(shortcut(keyCode: 79))
+            XCTAssertEqual(model[keyPath: title], "F18")
+        }
+        XCTAssertEqual(said, ["F18", "F18", "F18"])
+    }
+
     func testARefusedShortcutSaysWhy() {
         let post = VoiceOver.post
         defer { VoiceOver.post = post }
