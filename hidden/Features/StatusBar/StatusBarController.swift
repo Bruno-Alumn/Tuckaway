@@ -602,7 +602,7 @@ class StatusBarController: MenuBarItemProvider {
 
     private func applyExternalDisplayPreference(force: Bool = false, displaysChanged: Bool = false) {
         if Preferences.expandWhenExternalDisplayConnected && !environment.externalDisplays().isEmpty {
-            // Open only for Menu Bar Items counts as hidden.
+            // Due to hide once Menu Bar Items closes counts as hidden.
             guard isCollapsed || force || hidesAfterManaging else { return }
             hidesAfterManaging = false
             didExpandForExternalDisplay = true
@@ -812,6 +812,7 @@ class StatusBarController: MenuBarItemProvider {
     // Calls back with nil when the arrow isn't in the bar to measure.
     func prepareForItemManagement(completion: @escaping (MenuBarManagementLayout?) -> Void) {
         isManagingItems = true
+        if collapseSupervisor.isCollapsePending { hidesAfterManaging = true }
         // Icons can't be moved while its restriction is held.
         if isPresenting { togglePresentationMode() }
         expandMenubar(force: true)
@@ -991,7 +992,7 @@ class StatusBarController: MenuBarItemProvider {
 
     private func expandMenubar(force: Bool = false) {
         activityReveal.forgetUpdated()
-        collapseSupervisor.cancelCollapseSoon()
+        collapseSupervisor.willExpand()
         guard self.isCollapsed || force else {return}
         hiddenItemsCaptureShieldController.hide()
         hiddenItemsBarController.hide()

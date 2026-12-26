@@ -311,5 +311,5 @@
 "Presentation mode is on" = "Le mode présentation est activé";
 "Presentation mode is off" = "Le mode présentation est désactivé";
 "Profile: %@" = "Profil : %@";
-"Tuckaway won't open at login: it's turned off in Login Items." = "Tuckaway ne s’ouvrira pas à la connexion : il est désactivé dans les éléments d’ouverture.";
+"Tuckaway won't open at login: it's turned off in Login Items." = "Tuckaway ne s’ouvrira pas à la connexion : il est désactivé dans Réglages Système > Général > Ouverture.";
 "Turn Tuckaway on in System Settings, or turn Launch at login off here." = "Activez Tuckaway dans Réglages Système, ou désactivez « Ouvrir à la connexion » ici.";

@@ -97,6 +97,25 @@ final class GlobalShortcutTests: XCTestCase {
         XCTAssertEqual(model.shortcutTitle, "Q")
     }
 
+    // Coming back from System Settings, where what it found was fixed.
+    func testTheSetupCheckRunsAgainWhenTuckawayIsBackInFront() throws {
+        let previous = PreferencesViewController.keyboardLayoutCenter
+        defer { PreferencesViewController.keyboardLayoutCenter = previous }
+        let center = RecordingCenter()
+        PreferencesViewController.keyboardLayoutCenter = center
+        let settings = PreferencesViewController.initWithStoryboard()
+        _ = settings.view
+        let model = try XCTUnwrap(center.observed.first?.observer as? GeneralSettingsModel)
+        var checks = 0
+        let subscription = model.$setupIssues.dropFirst().sink { _ in checks += 1 }
+        defer { subscription.cancel() }
+        NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: nil)
+        XCTAssertEqual(checks, 0, "not before the user ran it")
+        model.runSetupCheck()
+        NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: nil)
+        XCTAssertEqual(checks, 2)
+    }
+
     // One without a view, which AppKit would keep until later.
     func testClosingSettingsStopsWatchingTheKeyboard() {
         let previous = PreferencesViewController.keyboardLayoutCenter

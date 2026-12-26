@@ -33,7 +33,7 @@ struct AccessibilityHit {
         }
     }
 
-    // `point` in Accessibility coordinates.
+    // Waits for the app there. `point` in Accessibility coordinates.
     private static func read(at point: CGPoint) -> AccessibilityHit? {
         var element: AXUIElement?
         guard AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &element) == .success,

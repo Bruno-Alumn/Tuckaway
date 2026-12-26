@@ -51,6 +51,13 @@ final class AutoStartTests: XCTestCase {
         XCTAssertFalse(AutoStart.apply(enabled: true, service: service))
     }
 
+    func testOnlyAnItemTheUserSwitchedOffCountsAsTurnedOff() {
+        XCTAssertTrue(AutoStart.isTurnedOffByUser(service: FakeLoginItem(status: .requiresApproval)))
+        for status in [SMAppService.Status.enabled, .notRegistered, .notFound] {
+            XCTAssertFalse(AutoStart.isTurnedOffByUser(service: FakeLoginItem(status: status)))
+        }
+    }
+
     func testEnableCallsRegisterWhenNotRegistered() {
         let service = FakeLoginItem(status: .notRegistered)
         _ = AutoStart.apply(enabled: true, service: service)

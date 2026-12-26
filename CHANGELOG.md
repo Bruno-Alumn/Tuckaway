@@ -71,7 +71,7 @@
 - **Updating with two people logged in**: another user's running copy could be taken for the relaunched one.
 - **VoiceOver and Voice Control on the arrow** only show or hide the icons. A press could turn "Hide separators" on or off instead, because VoiceOver's own keys include Option.
 - **Unplugging the external display** that kept the bar open no longer hides it before macOS has moved the menu bar, or while Menu Bar Items is open; it hides afterwards. The same goes for granting Accessibility access with Menu Bar Items open.
-- **After a call** (macOS 27): if the displays changed during it, every icon could stay out while Tuckaway thought they were hidden. It now tries again. A recording of a moment could also leave them out.
+- **After a call** (macOS 27): if the menu bar couldn't be read just then, for example because a display changed, every icon could stay out while Tuckaway thought they were hidden. It now tries again. A recording of a moment could also leave them out.
 - **A lost arrow that was repaired** (macOS 13–26) is repaired again the next time, however often that happens.
 - **Move Up and Move Down on macOS 13–26** no longer skip visible icons left of the arrow.
 - **An app that hangs no longer freezes Tuckaway** when you click or scroll the menu bar, or click into that app's window, with those options on.
@@ -81,7 +81,7 @@
 - **Move icons without dragging**: right-click an icon in Menu Bar Items and pick a list, or Move Up and Move Down to reorder it. It works from the keyboard and as VoiceOver actions too.
 - **VoiceOver**: the arrow offers Settings, Menu Bar Items, Quit and, on macOS 27, Find Hidden Icon as actions; Find Hidden Icon says which icon is selected; the question about a new app and the notice about a lost arrow are read out. Text fields in profile dialogs have names, and icons in the separate bar offer their right-click menu as actions. The separators have names, and opening the separate bar, Check Your Setup's results and Menu Bar Items' messages are read out.
 - **Show Menu** as a VoiceOver action on the arrow, for what has no action of its own, such as saving a profile. The shortcuts for presentation mode and profiles say what they switched to.
-- **Check Your Setup** says when Launch at login is on but Tuckaway is turned off in macOS's Login Items.
+- **Check Your Setup** says when Launch at login is on but Tuckaway is turned off in macOS's Login Items. It also checks again when you come back from System Settings.
 
 ### Changed
 - **The App Store version** no longer contains the updater or any private macOS interface, not even unused.

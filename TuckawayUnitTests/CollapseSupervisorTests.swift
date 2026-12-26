@@ -259,6 +259,7 @@ final class CollapseSupervisorTests: XCTestCase {
         visibility.succeed(1)
         XCTAssertEqual(engine.state, .collapsed)
 
+        supervisor.willExpand()
         engine.expand()
         supervisor.retryAfterFailure()
         XCTAssertEqual(scheduled.count, 1, "the user opened it")
@@ -334,11 +335,24 @@ final class CollapseSupervisorTests: XCTestCase {
         XCTAssertEqual(engine.state, .collapsed)
     }
 
+    // Nothing said that anything changed, as when a dock with the microphone goes.
+    func testABarThatCouldntBeReadAfterACallIsRetried() {
+        collapseSuccessfully()
+        capture.set(true)
+        displays = []
+        capture.set(false)
+        XCTAssertEqual(engine.state, .expanded)
+        displays = [Self.display]
+        fireLastDelay()
+        visibility.succeed(visibility.requests.count - 1)
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
     func testABarTheUserOpenedInACallStaysOpen() {
         collapseSuccessfully()
         capture.set(true)
         supervisor.layoutMayHaveChanged()
-        supervisor.cancelCollapseSoon()
+        supervisor.willExpand()
         scheduled = []
         engine.expand()
         XCTAssertTrue(scheduled.isEmpty)

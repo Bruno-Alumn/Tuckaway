@@ -72,6 +72,33 @@ final class UpdaterCheckTests: XCTestCase {
         XCTAssertEqual(answers.count, 2, "once it's answered")
     }
 
+    func testAskingDuringTheDailyCheckGetsAnAnswer() {
+        updater.check(userInitiated: false)
+        answers[0](nil, nil, nil)
+        delivered.removeFirst()()
+        XCTAssertEqual(alerts, [], "nobody asked")
+        updater.check(userInitiated: false)
+        updater.checkForUpdates()
+        answers[1](nil, nil, nil)
+        delivered.removeFirst()()
+        XCTAssertEqual(alerts.count, 1)
+    }
+
+    // Asked with the message about the check before still open.
+    func testAskingDuringAnEarlierAnswerIsAnsweredToo() {
+        whileAlertIsOpen = { [unowned self] in
+            whileAlertIsOpen = {}
+            updater.check(userInitiated: false)
+            updater.checkForUpdates()
+        }
+        updater.checkForUpdates()
+        answers[0](nil, nil, nil)
+        delivered.removeFirst()()
+        answers[1](nil, nil, nil)
+        delivered.removeFirst()()
+        XCTAssertEqual(alerts.count, 2)
+    }
+
     func testAskingTwiceAnswersOnce() {
         updater.checkForUpdates()
         updater.checkForUpdates()

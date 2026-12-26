@@ -311,6 +311,20 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(engine.state, .expanded)
     }
 
+    func testOpeningMenuBarItemsOnlyPutsOffAHideThatWasComing() {
+        launch()
+        postToWorkspace(NSWorkspace.didWakeNotification)
+        controller.prepareForItemManagement { _ in }
+        delays = []
+        controller.endItemManagement()
+        // Straight back in.
+        controller.prepareForItemManagement { _ in }
+        delays = []
+        controller.endItemManagement()
+        fireLastDelay()
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
     func testGrantingAccessWaitsForMenuBarItemsToClose() {
         isAccessibilityMissing = true
         launch()

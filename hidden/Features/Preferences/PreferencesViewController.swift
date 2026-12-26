@@ -58,6 +58,9 @@ class PreferencesViewController: NSViewController {
         NotificationCenter.default.addObserver(model, selector: #selector(GeneralSettingsModel.refresh), name: .prefsChanged, object: nil)
         NotificationCenter.default.addObserver(model, selector: #selector(GeneralSettingsModel.refresh), name: .accessibilityPermissionChanged, object: nil)
         NotificationCenter.default.addObserver(model, selector: #selector(GeneralSettingsModel.refresh), name: .profileChanged, object: nil)
+        // Back from System Settings, where the user may have fixed what it found.
+        NotificationCenter.default.addObserver(model, selector: #selector(GeneralSettingsModel.recheckSetup),
+                                               name: NSApplication.didBecomeActiveNotification, object: nil)
         // Another keyboard layout puts other letters on the shortcuts' keys.
         Self.keyboardLayoutCenter.addObserver(
             model, selector: #selector(GeneralSettingsModel.refreshShortcutTitles),
@@ -284,10 +287,12 @@ final class GeneralSettingsModel: ObservableObject {
         clockDropsDate = Self.readClockDropsDate()
         refreshProfiles()
         // A permission the user just granted makes an old result misleading.
-        if setupIssues != nil {
-            runSetupCheck()
-        }
+        recheckSetup()
         objectWillChange.send()
+    }
+
+    @objc func recheckSetup() {
+        if setupIssues != nil { runSetupCheck() }
     }
 
     // Runs the checks against what the app can see right now. Every input is

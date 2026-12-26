@@ -91,7 +91,7 @@ final class Updater {
         return ReleaseVersion(Bundle.main.releaseVersionNumber ?? "") ?? ReleaseVersion("0")!
     }
 
-    private func check(userInitiated: Bool) {
+    func check(userInitiated: Bool) {
         guard Self.isSupported else {
             if userInitiated { NSWorkspace.shared.open(Self.releasesPageURL) }
             return
@@ -131,8 +131,10 @@ final class Updater {
                 if release != nil {
                     Preferences.lastUpdateCheck = Date()
                 }
-                self.handle(release: release, userInitiated: userInitiated || self.userAskedDuringCheck)
+                // Before the message: another check can start while it's open.
+                let userAsked = userInitiated || self.userAskedDuringCheck
                 self.userAskedDuringCheck = false
+                self.handle(release: release, userInitiated: userAsked)
             }
         }
     }
