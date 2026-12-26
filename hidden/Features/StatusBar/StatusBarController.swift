@@ -541,8 +541,13 @@ class StatusBarController: MenuBarItemProvider {
 
     private func setupCollapseSupervisor() {
         collapseSupervisor.hooks = CollapseSupervisor.Hooks(
-            isUserBusy: { [weak self] in self.map { $0.isMouseInMenuBar || $0.isMouseButtonDown } ?? false },
-            isHeldOpen: { [weak self] in self.map { $0.didExpandForExternalDisplay || $0.isManagingItems } ?? true },
+            isUserBusy: { [weak self] in self.map { $0.isMouseInMenuBar || $0.isMouseInSeparateBar || $0.isMouseButtonDown } ?? false },
+            isHeldOpen: { [weak self] in
+                guard let self, !self.didExpandForExternalDisplay else { return true }
+                // Asked when it's time to hide, so that is owed once Menu Bar Items closes.
+                if self.isManagingItems { self.hidesAfterManaging = true }
+                return self.isManagingItems
+            },
             requestCollapse: { [weak self] in self?.collapseMenuBar() },
             startAutoCollapse: { [weak self] in self?.autoCollapseIfNeeded() },
             isAutoCollapseOn: { Preferences.isAutoHide },
@@ -784,6 +789,7 @@ class StatusBarController: MenuBarItemProvider {
         //prevented rapid click cause icon show many in Dock
         if isToggle {return}
         isToggle = true
+        hidesAfterManaging = false
         // A row opened by clicking stays until the next click.
         hoverRowLeaveTimer?.invalidate()
         // Without Accessibility the collapse below cannot hide anything; show
@@ -812,7 +818,7 @@ class StatusBarController: MenuBarItemProvider {
     // Calls back with nil when the arrow isn't in the bar to measure.
     func prepareForItemManagement(completion: @escaping (MenuBarManagementLayout?) -> Void) {
         isManagingItems = true
-        if collapseSupervisor.isCollapsePending { hidesAfterManaging = true }
+        if collapseSupervisor.isCollapsePending || menuBarEngine.state == .calibrating { hidesAfterManaging = true }
         // Icons can't be moved while its restriction is held.
         if isPresenting { togglePresentationMode() }
         expandMenubar(force: true)

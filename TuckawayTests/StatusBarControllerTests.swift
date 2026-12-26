@@ -325,6 +325,55 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(engine.state, .collapsed)
     }
 
+    func testOpeningMenuBarItemsWhileTheBarIsHidingOnlyPutsItOff() {
+        launch(collapsed: false)
+        engine.state = .calibrating
+        controller.prepareForItemManagement { _ in }
+        delays = []
+        controller.endItemManagement()
+        fireLastDelay()
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
+    func testAHideThatComesUpInMenuBarItemsIsMadeAfterwards() {
+        launch()
+        controller.prepareForItemManagement { _ in }
+        controller.expandCollapseIfNeeded()
+        XCTAssertEqual(engine.state, .collapsed)
+        postToWorkspace(NSWorkspace.didWakeNotification)
+        fireLastDelay()
+        XCTAssertEqual(engine.state, .expanded)
+        delays = []
+        controller.endItemManagement()
+        fireLastDelay()
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
+    func testABarOpenedInMenuBarItemsStaysOpenAfterwards() {
+        launch()
+        postToWorkspace(NSWorkspace.didWakeNotification)
+        controller.prepareForItemManagement { _ in }
+        controller.expandCollapseIfNeeded()
+        controller.expandCollapseIfNeeded()
+        delays = []
+        controller.endItemManagement()
+        fireLastDelay()
+        XCTAssertEqual(engine.state, .expanded)
+    }
+
+    func testARetryWaitsWhileThePointerIsInTheSeparateBar() {
+        launch()
+        postToWorkspace(NSWorkspace.didWakeNotification)
+        separateBar.isShown = true
+        mouseLocation = CGPoint(x: 150, y: 110)
+        fireLastDelay()
+        XCTAssertEqual(engine.collapses, 0)
+        XCTAssertTrue(separateBar.isShown)
+        mouseLocation = .zero
+        fireLastDelay()
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
     func testGrantingAccessWaitsForMenuBarItemsToClose() {
         isAccessibilityMissing = true
         launch()

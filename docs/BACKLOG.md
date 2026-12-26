@@ -91,6 +91,12 @@ before merging.
   runs in English) and on an Arabic one with Tuckaway set to another language;
   there the hidden and visible sides would be swapped. Confirm on such a system
   first: a wrong guess would break Arabic, which works now.
+- **Small gaps found 2026-12-26, not fixed.** With a hidden icon's menu open
+  from the separate bar, a call that ends with a bar that can't be read hides
+  the icon under its menu (macOS 27). Check Your Setup drops "every icon is on
+  the visible side" while the bar can't be read. A click on the arrow handled
+  2 s late or more loses Option and Control, and VoiceOver's press within 2 s
+  of a click elsewhere in Tuckaway still counts as an Option-click.
 - **Always-hidden icons after a call with hidden separators (macOS 27).** The
   separator is out of the bar when the call ends, so icons next to it may be read
   as Hidden instead of Always Hidden. Needs a real call to see.
