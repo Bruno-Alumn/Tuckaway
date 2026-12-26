@@ -30,15 +30,6 @@ enum SettingsBackup {
         case newerFormat
     }
 
-    // This Mac's profile switches in progress: the profile each trigger switched
-    // to, and the one to go back to. They belong to the settings being replaced.
-    static let switchKeys = [
-        "menuBarProfileBeforeDisplay",
-        "scheduledMenuBarProfile", "menuBarProfileBeforeSchedule",
-        "appMenuBarProfile", "menuBarProfileBeforeApp",
-        "placeMenuBarProfile", "menuBarProfileBeforePlace",
-    ]
-
     static func export(from defaults: UserDefaults) -> [String: Any] {
         var values: [String: Any] = [formatKey: format]
         for key in keys {
@@ -57,7 +48,8 @@ enum SettingsBackup {
         for key in keys where key != "isAutoStart" {
             defaults.set(values[key], forKey: key)
         }
-        switchKeys.forEach(defaults.removeObject)
+        // Profile switches in progress belong to the settings being replaced.
+        UserDefaultsMenuBarProfilesStore.switchKeys.forEach(defaults.removeObject)
     }
 
     // The values to apply from an exported file; anything unknown is dropped,

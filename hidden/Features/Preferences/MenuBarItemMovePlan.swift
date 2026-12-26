@@ -69,10 +69,10 @@ enum MenuBarItemMovePlan {
     }
 
     // Where an item moved without dragging it lands in its new list: beside the
-    // boundary it crosses, so it travels as little as possible. Lists run from
-    // Always Hidden to Visible.
-    static func row(movingFrom from: MenuBarSection, to: MenuBarSection, count: Int) -> Int {
-        to > from ? count : 0
+    // boundary it crosses, so it travels as little as possible. Rows run left to
+    // right, so right to left the boundary is at the other end.
+    static func row(movingFrom from: MenuBarSection, to: MenuBarSection, count: Int, isLTR: Bool) -> Int {
+        (to > from) == isLTR ? count : 0
     }
 
     // The list's order after dropping `id` above `row`. `row` is NSTableView's

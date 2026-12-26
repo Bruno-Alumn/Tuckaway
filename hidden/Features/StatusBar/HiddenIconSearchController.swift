@@ -100,6 +100,7 @@ final class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindo
         place(below: arrowFrame, on: screen)
         panel.makeKeyAndOrderFront(nil)
         panel.makeFirstResponder(searchField)
+        announceSelection()
     }
 
     func hide() {

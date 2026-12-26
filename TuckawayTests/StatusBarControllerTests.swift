@@ -53,7 +53,7 @@ final class StatusBarControllerTests: XCTestCase {
     private var autoCollapse: (() -> Void)?
     private var isMouseInMenuBar = false
     private var isMouseButtonDown = false
-    private var hasExternalDisplay = false
+    private var externalDisplays: Set<CGDirectDisplayID> = []
 
     override func setUp() {
         super.setUp()
@@ -95,7 +95,7 @@ final class StatusBarControllerTests: XCTestCase {
         }
         environment.isMouseInMenuBar = { [unowned self] in isMouseInMenuBar }
         environment.isMouseButtonDown = { [unowned self] in isMouseButtonDown }
-        environment.hasExternalDisplay = { [unowned self] in hasExternalDisplay }
+        environment.externalDisplays = { [unowned self] in externalDisplays }
         environment.isAccessibilityMissing = { false }
         return environment
     }
@@ -157,13 +157,13 @@ final class StatusBarControllerTests: XCTestCase {
     func testAnExternalDisplayHoldsTheBarOpenUntilItGoes() {
         Preferences.expandWhenExternalDisplayConnected = true
         launch()
-        hasExternalDisplay = true
+        externalDisplays = [2]
         displaysChange()
         XCTAssertEqual(engine.state, .expanded)
         fireLastDelay()
         XCTAssertEqual(engine.state, .expanded, "the retry must not close it")
 
-        hasExternalDisplay = false
+        externalDisplays = []
         displaysChange()
         XCTAssertEqual(engine.state, .collapsed)
     }
@@ -173,7 +173,7 @@ final class StatusBarControllerTests: XCTestCase {
         Preferences.expandWhenExternalDisplayConnected = true
         launch()
         postToWorkspace(NSWorkspace.didWakeNotification)
-        hasExternalDisplay = true
+        externalDisplays = [2]
         displaysChange()
         delays.forEach { $0.work.perform() }
         XCTAssertEqual(engine.state, .expanded)
@@ -183,7 +183,7 @@ final class StatusBarControllerTests: XCTestCase {
     // The same notification comes for a new resolution or arrangement.
     func testAResolutionChangeDoesNotReopenABarTheUserClosed() {
         Preferences.expandWhenExternalDisplayConnected = true
-        hasExternalDisplay = true
+        externalDisplays = [2]
         launch()
         XCTAssertEqual(engine.state, .expanded, "held open by the display that was there at launch")
         controller.expandCollapseIfNeeded()
@@ -191,6 +191,10 @@ final class StatusBarControllerTests: XCTestCase {
         displaysChange()
         fireLastDelay()
         XCTAssertEqual(engine.state, .collapsed)
+
+        externalDisplays = [2, 3]
+        displaysChange()
+        XCTAssertEqual(engine.state, .expanded, "a second one connecting does")
     }
 
     func testLeavingAFullScreenSpaceRetriesACollapseThatFailedThere() {

@@ -24,7 +24,7 @@ struct StatusBarEnvironment {
     var isMouseInMenuBar = Self.isMouseInMenuBar
     // Any mouse button held, anywhere: a click or drag is still in progress.
     var isMouseButtonDown = { NSEvent.pressedMouseButtons != 0 }
-    var hasExternalDisplay = Self.hasExternalDisplay
+    var externalDisplays = Self.externalDisplays
     var isAccessibilityMissing = { Util.isAccessibilityPermissionMissing }
 
     // True while the pointer sits in any screen's menubar band: the strip above
@@ -42,12 +42,11 @@ struct StatusBarEnvironment {
         }
     }
 
-    // Any display that isn't the built-in one. Counting screens missed a
+    // Every display that isn't the built-in one. Counting screens missed a
     // MacBook closed at a desk (one screen, the external one).
-    private static func hasExternalDisplay() -> Bool {
-        NSScreen.screens.contains { screen in
-            guard let number = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { return false }
-            return CGDisplayIsBuiltin(number.uint32Value) == 0
-        }
+    private static func externalDisplays() -> Set<CGDirectDisplayID> {
+        Set(NSScreen.screens.compactMap { screen in
+            (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+        }.filter { CGDisplayIsBuiltin($0) == 0 })
     }
 }

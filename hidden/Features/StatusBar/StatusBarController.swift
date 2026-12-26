@@ -120,7 +120,7 @@ class StatusBarController: MenuBarItemProvider {
     private var activeExpandCollapseFrame: CGRect?
     private var activeStatusItemScreen: NSScreen?
     private var didExpandForExternalDisplay = false
-    private var hadExternalDisplay: Bool
+    private var externalDisplays: Set<CGDirectDisplayID>
     private var alwaysHiddenWorkItem: DispatchWorkItem?
     private var hasCollapsedSinceLaunch = false
     private var appliedExpandWhenExternalDisplay = Preferences.expandWhenExternalDisplayConnected
@@ -202,7 +202,7 @@ class StatusBarController: MenuBarItemProvider {
     init(environment: StatusBarEnvironment = StatusBarEnvironment()) {
         self.environment = environment
         accessibilityPermission = AccessibilityPermissionTransition(isTrusted: !environment.isAccessibilityMissing())
-        hadExternalDisplay = environment.hasExternalDisplay()
+        externalDisplays = environment.externalDisplays()
         StatusItemPositions.repairIfNeeded()
         btnExpandCollapse = environment.statusBar.statusItem(withLength: NSStatusItem.variableLength)
         btnSeparate = environment.statusBar.statusItem(withLength: 1)
@@ -448,9 +448,9 @@ class StatusBarController: MenuBarItemProvider {
         let wasCollapsed = invalidateNativeLayoutAfterEnvironmentChange()
         // macOS posts this for any change, such as a new resolution. Only a
         // display coming or going may open a bar the user closed.
-        let hasExternalDisplay = environment.hasExternalDisplay()
-        if hasExternalDisplay != hadExternalDisplay {
-            hadExternalDisplay = hasExternalDisplay
+        let before = externalDisplays
+        externalDisplays = environment.externalDisplays()
+        if !externalDisplays.isSubset(of: before) || (externalDisplays.isEmpty && !before.isEmpty) {
             applyExternalDisplayPreference(force: wasCollapsed)
         }
         applyDisplayProfile()
@@ -535,6 +535,10 @@ class StatusBarController: MenuBarItemProvider {
     // put back before it's read would hide the icon until the next full read.
     private func hideAlwaysHiddenSectionSoon() {
         alwaysHiddenWorkItem?.cancel()
+        // The separator engine keeps its section through a layout change, and on
+        // macOS 27 it has given up hiding; widening the separator then only
+        // pushes it out of the bar.
+        guard menuBarEngine is PresentationModeProviding else { return }
         guard Preferences.areSeparatorsHidden, Preferences.alwaysHiddenSectionEnabled else { return }
         let workItem = DispatchWorkItem { [weak self] in
             guard let self, self.menuBarEngine.state == .expanded, !self.isManagingItems, !self.isPresenting,
@@ -546,7 +550,7 @@ class StatusBarController: MenuBarItemProvider {
     }
 
     private func applyExternalDisplayPreference(force: Bool = false) {
-        if Preferences.expandWhenExternalDisplayConnected && environment.hasExternalDisplay() {
+        if Preferences.expandWhenExternalDisplayConnected && !environment.externalDisplays().isEmpty {
             guard isCollapsed || force else { return }
             didExpandForExternalDisplay = true
             expandMenubar(force: true)
@@ -1993,7 +1997,7 @@ extension StatusBarController {
         guard menuBarEngine is ProfileApplying else { return }
         var profiles = profilesStore.profiles
         let before = profiles
-        profiles.displaysChanged(external: environment.hasExternalDisplay())
+        profiles.displaysChanged(external: !environment.externalDisplays().isEmpty)
         if profiles != before {
             applyProfiles(profiles)
         }
@@ -2036,7 +2040,7 @@ extension StatusBarController {
     private func applyScheduledProfile() {
         guard menuBarEngine is ProfileApplying else { return }
         var profiles = profilesStore.profiles
-        guard !profiles.schedules.isEmpty || profiles.scheduled != nil else { return }
+        guard !profiles.schedules.isEmpty || profiles.switched[.schedule] != nil else { return }
         let before = profiles
         let time = Calendar.current.dateComponents([.hour, .minute], from: Date())
         profiles.timeChanged(minute: (time.hour ?? 0) * 60 + (time.minute ?? 0))
@@ -2050,7 +2054,7 @@ extension StatusBarController {
     @objc private func applyAppTriggeredProfile() {
         guard menuBarEngine is ProfileApplying else { return }
         var profiles = profilesStore.profiles
-        guard !profiles.appTriggers.isEmpty || profiles.appSwitched != nil else { return }
+        guard !profiles.appTriggers.isEmpty || profiles.switched[.app] != nil else { return }
         let before = profiles
         let running = Set(NSWorkspace.shared.runningApplications.filter { !$0.isTerminated }.compactMap(\.bundleIdentifier))
         profiles.appsChanged(running: running)
@@ -2073,7 +2077,7 @@ extension StatusBarController {
         profileLocation.onLocation = { [weak self] location in
             self?.applyPlaceProfile(location)
         }
-        profileLocation.setMonitoring(!profiles.places.isEmpty || profiles.placeSwitched != nil)
+        profileLocation.setMonitoring(!profiles.places.isEmpty || profiles.switched[.place] != nil)
     }
 
     private func applyPlaceProfile(_ location: CLLocation) {

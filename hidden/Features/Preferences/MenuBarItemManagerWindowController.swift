@@ -709,7 +709,8 @@ final class MenuBarItemManagerViewController: NSViewController {
     // By identifier: the lists may have been read again since the menu opened.
     private func moveItem(id: String, to section: MenuBarSection) {
         guard let item = allItems.first(where: { $0.id == id }), item.section != section, let table = tables[section] else { return }
-        move(item, to: table, row: MenuBarItemMovePlan.row(movingFrom: item.section, to: section, count: items(for: table).count))
+        move(item, to: table, row: MenuBarItemMovePlan.row(movingFrom: item.section, to: section, count: items(for: table).count,
+                                                              isLTR: Constant.isUsingLTRLanguage))
     }
 
     @objc private func movePicked(_ sender: NSMenuItem) {
@@ -720,8 +721,10 @@ final class MenuBarItemManagerViewController: NSViewController {
     private func moveActions(for item: ManagedMenuBarItem) -> [NSAccessibilityCustomAction] {
         shownSections.filter { $0 != item.section }.map { section in
             NSAccessibilityCustomAction(name: Self.title(of: section)) { [weak self] in
-                self?.moveItem(id: item.id, to: section)
-                return self != nil
+                guard let self else { return false }
+                // Not from inside the Accessibility request: it changes the row.
+                DispatchQueue.main.async { self.moveItem(id: item.id, to: section) }
+                return true
             }
         }
     }
@@ -733,8 +736,10 @@ extension MenuBarItemManagerViewController: NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         guard let table = tables.values.first(where: { $0.menu === menu }) else { return }
-        // Opened from the keyboard, no row was clicked.
-        let row = table.clickedRow >= 0 ? table.clickedRow : table.selectedRow
+        // Opened from the keyboard, no row may count as clicked. A click on the
+        // empty space below the rows is none of them.
+        let isClick = [.leftMouseDown, .rightMouseDown].contains(NSApp.currentEvent?.type)
+        let row = table.clickedRow >= 0 || isClick ? table.clickedRow : table.selectedRow
         let items = items(for: table)
         guard items.indices.contains(row) else { return }
         for section in shownSections {

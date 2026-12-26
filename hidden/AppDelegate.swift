@@ -50,9 +50,12 @@ class AppDelegate: NSObject, NSApplicationDelegate{
 
     private var profileHotKeys: [HotKey] = []
 
+    private var areHotKeysPaused = false
+
     // While a shortcut is recorded, so pressing one of these reaches the
     // recorder (which refuses it) instead of doing its job.
     func pauseHotKeys(_ paused: Bool) {
+        areHotKeysPaused = paused
         for hotKey in [hotKey, presentationHotKey, findHotKey].compactMap({ $0 }) + profileHotKeys
         where hotKey.isPaused != paused {
             hotKey.isPaused = paused
@@ -71,6 +74,7 @@ class AppDelegate: NSObject, NSApplicationDelegate{
             hotKey.keyDownHandler = { [weak self] in
                 self?.statusBarController.toggleProfile(named: name)
             }
+            if areHotKeysPaused { hotKey.isPaused = true }
             return hotKey
         }
     }

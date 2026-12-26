@@ -1559,10 +1559,13 @@ final class MenuBarProfilesTests: XCTestCase {
 
     func testRenamingMovesEveryReferenceToTheProfile() {
         var profiles = MenuBarProfiles(profiles: ["Work": ["com.a"], "Home": ["com.b"]], active: "Work",
-                                       displayProfile: "Work", beforeDisplay: .from("Work"))
+                                       displayProfile: "Work")
+        profiles.displaysChanged(external: true)
         XCTAssertTrue(profiles.rename("Work", to: "Office"))
-        XCTAssertEqual(profiles, MenuBarProfiles(profiles: ["Office": ["com.a"], "Home": ["com.b"]], active: "Office",
-                                                 displayProfile: "Office", beforeDisplay: .from("Office")))
+        var expected = MenuBarProfiles(profiles: ["Office": ["com.a"], "Home": ["com.b"]], active: "Office",
+                                       displayProfile: "Office")
+        expected.displaysChanged(external: true)
+        XCTAssertEqual(profiles, expected)
     }
 
     func testRenamingRefusesATakenOrEmptyName() {
@@ -1602,13 +1605,13 @@ final class MenuBarProfilesTests: XCTestCase {
         XCTAssertEqual(profiles.active, "Home")
         profiles.timeChanged(minute: 540)
         XCTAssertEqual(profiles.active, "Work")
-        XCTAssertEqual(profiles.scheduled, "Work")
+        XCTAssertEqual(profiles.switched[.schedule], "Work")
         profiles.timeChanged(minute: 600)
         XCTAssertEqual(profiles.active, "Work")
         profiles.timeChanged(minute: 1020)
         XCTAssertEqual(profiles.active, "Home")
-        XCTAssertNil(profiles.scheduled)
-        XCTAssertNil(profiles.beforeSchedule)
+        XCTAssertNil(profiles.switched[.schedule])
+        XCTAssertTrue(profiles.switches.isEmpty)
     }
 
     func testAChoiceMadeInsideTheWindowStays() {
@@ -1630,17 +1633,17 @@ final class MenuBarProfilesTests: XCTestCase {
         profiles.timeChanged(minute: 600)
         XCTAssertTrue(profiles.rename("Work", to: "Office"))
         XCTAssertEqual(profiles.schedules, ["Office": ProfileSchedule(start: 540, end: 1020)])
-        XCTAssertEqual(profiles.scheduled, "Office")
+        XCTAssertEqual(profiles.switched[.schedule], "Office")
         XCTAssertTrue(profiles.rename("Home", to: "House"))
-        XCTAssertEqual(profiles.beforeSchedule, .from("House"))
+        XCTAssertEqual(profiles.chosen, "House")
         profiles.timeChanged(minute: 1020)
         XCTAssertEqual(profiles.active, "House")
 
         profiles.timeChanged(minute: 600)
         profiles.delete("Office")
-        XCTAssertNil(profiles.active)
+        XCTAssertEqual(profiles.active, "House", "back to what the schedule switched from")
         XCTAssertTrue(profiles.schedules.isEmpty)
-        XCTAssertNil(profiles.scheduled)
+        XCTAssertNil(profiles.switched[.schedule])
     }
 
     func testStoreRoundTripsSchedules() {
@@ -1648,9 +1651,9 @@ final class MenuBarProfilesTests: XCTestCase {
         defer { suite.remove() }
         let defaults = suite.defaults
         let store = UserDefaultsMenuBarProfilesStore(defaults: defaults)
-        let profiles = MenuBarProfiles(profiles: ["Work": ["com.a"]], active: "Work",
-                                       schedules: ["Work": ProfileSchedule(start: 1320, end: 420)],
-                                       scheduled: "Work", beforeSchedule: .from(nil))
+        var profiles = MenuBarProfiles(profiles: ["Work": ["com.a"]],
+                                       schedules: ["Work": ProfileSchedule(start: 1320, end: 420)])
+        profiles.timeChanged(minute: 1320)
         store.profiles = profiles
         XCTAssertEqual(UserDefaultsMenuBarProfilesStore(defaults: defaults).profiles, profiles)
     }
@@ -1662,10 +1665,10 @@ final class MenuBarProfilesTests: XCTestCase {
         XCTAssertEqual(profiles.active, "Home")
         profiles.appsChanged(running: ["com.apple.finder", "us.zoom.xos"])
         XCTAssertEqual(profiles.active, "Meetings")
-        XCTAssertEqual(profiles.appSwitched, "Meetings")
+        XCTAssertEqual(profiles.switched[.app], "Meetings")
         profiles.appsChanged(running: ["com.apple.finder"])
         XCTAssertEqual(profiles.active, "Home")
-        XCTAssertNil(profiles.appSwitched)
+        XCTAssertNil(profiles.switched[.app])
     }
 
     func testAChoiceMadeWhileTheAppIsOpenStays() {
@@ -1684,10 +1687,10 @@ final class MenuBarProfilesTests: XCTestCase {
         profiles.appsChanged(running: ["us.zoom.xos"])
         XCTAssertTrue(profiles.rename("Meetings", to: "Calls"))
         XCTAssertEqual(profiles.appTriggers, ["Calls": "us.zoom.xos"])
-        XCTAssertEqual(profiles.appSwitched, "Calls")
+        XCTAssertEqual(profiles.switched[.app], "Calls")
         profiles.delete("Calls")
         XCTAssertTrue(profiles.appTriggers.isEmpty)
-        XCTAssertNil(profiles.appSwitched)
+        XCTAssertNil(profiles.switched[.app])
         XCTAssertNil(profiles.active)
     }
 
@@ -1696,9 +1699,8 @@ final class MenuBarProfilesTests: XCTestCase {
         defer { suite.remove() }
         let defaults = suite.defaults
         let store = UserDefaultsMenuBarProfilesStore(defaults: defaults)
-        let profiles = MenuBarProfiles(profiles: ["Meetings": ["us.zoom"]], active: "Meetings",
-                                       appTriggers: ["Meetings": "us.zoom.xos"], appSwitched: "Meetings",
-                                       beforeApp: .from(nil))
+        var profiles = MenuBarProfiles(profiles: ["Meetings": ["us.zoom"]], appTriggers: ["Meetings": "us.zoom.xos"])
+        profiles.appsChanged(running: ["us.zoom.xos"])
         store.profiles = profiles
         XCTAssertEqual(UserDefaultsMenuBarProfilesStore(defaults: defaults).profiles, profiles)
     }
@@ -1719,13 +1721,13 @@ final class MenuBarProfilesTests: XCTestCase {
         XCTAssertEqual(profiles.active, "Home")
         profiles.locationChanged(latitude: 40.4169, longitude: -3.7039)
         XCTAssertEqual(profiles.active, "Work")
-        XCTAssertEqual(profiles.placeSwitched, "Work")
+        XCTAssertEqual(profiles.switched[.place], "Work")
         // Moving around inside the place changes nothing.
         profiles.locationChanged(latitude: 40.4170, longitude: -3.7037)
         XCTAssertEqual(profiles.active, "Work")
         profiles.locationChanged(latitude: 41.0, longitude: 2.0)
         XCTAssertEqual(profiles.active, "Home")
-        XCTAssertNil(profiles.placeSwitched)
+        XCTAssertNil(profiles.switched[.place])
     }
 
     // Just outside the radius, within the fix's uncertainty: still there.
@@ -1758,10 +1760,10 @@ final class MenuBarProfilesTests: XCTestCase {
         profiles.locationChanged(latitude: 40.4168, longitude: -3.7038)
         XCTAssertTrue(profiles.rename("Work", to: "Office"))
         XCTAssertEqual(profiles.places, ["Office": office])
-        XCTAssertEqual(profiles.placeSwitched, "Office")
+        XCTAssertEqual(profiles.switched[.place], "Office")
         profiles.delete("Office")
         XCTAssertTrue(profiles.places.isEmpty)
-        XCTAssertNil(profiles.placeSwitched)
+        XCTAssertNil(profiles.switched[.place])
         XCTAssertNil(profiles.active)
     }
 
@@ -1775,7 +1777,6 @@ final class MenuBarProfilesTests: XCTestCase {
         // Picked by hand: no reason, even though the place still holds.
         profiles.active = "Home"
         profiles.active = "Work"
-        profiles.beforePlace = nil
         XCTAssertNil(profiles.switchReason(for: "Work"))
     }
 
@@ -1795,8 +1796,8 @@ final class MenuBarProfilesTests: XCTestCase {
         defer { suite.remove() }
         let defaults = suite.defaults
         let store = UserDefaultsMenuBarProfilesStore(defaults: defaults)
-        let profiles = MenuBarProfiles(profiles: ["Work": ["com.a"]], active: "Work",
-                                       places: ["Work": office], placeSwitched: "Work", beforePlace: .from(nil))
+        var profiles = MenuBarProfiles(profiles: ["Work": ["com.a"]], places: ["Work": office])
+        profiles.locationChanged(latitude: 40.4168, longitude: -3.7038)
         store.profiles = profiles
         XCTAssertEqual(UserDefaultsMenuBarProfilesStore(defaults: defaults).profiles, profiles)
     }
@@ -1949,7 +1950,7 @@ final class DisplayProfileTests: XCTestCase {
         XCTAssertEqual(p.active, "Desk", "repeated display changes don't stack")
         p.displaysChanged(external: false)
         XCTAssertEqual(p.active, "Laptop")
-        XCTAssertNil(p.beforeDisplay)
+        XCTAssertTrue(p.switches.isEmpty)
     }
 
     func testRestoresTheArrowToo() {
@@ -1982,7 +1983,7 @@ final class DisplayProfileTests: XCTestCase {
         p.displaysChanged(external: true)
         p.delete("Work")
         XCTAssertEqual(p.active, "Laptop", "deleting the display profile while switched goes back")
-        XCTAssertNil(p.beforeDisplay)
+        XCTAssertTrue(p.switches.isEmpty)
     }
 
     func testNoDisplayProfileChangesNothing() {
@@ -2000,7 +2001,7 @@ final class DisplayProfileTests: XCTestCase {
         p.displaysChanged(external: true)
         store.profiles = p
         var reloaded = UserDefaultsMenuBarProfilesStore(defaults: defaults).profiles
-        XCTAssertEqual(reloaded.beforeDisplay, .from(nil))
+        XCTAssertEqual(reloaded, p)
         reloaded.displaysChanged(external: false)
         XCTAssertNil(reloaded.active)
     }
@@ -2215,6 +2216,96 @@ final class OverlappingProfileTriggerTests: XCTestCase {
         XCTAssertEqual(p.active, "Home")
         p.displaysChanged(external: false)
         XCTAssertEqual(p.active, "Home")
+    }
+
+    // The user's pick survives triggers that share a profile.
+    func testAPickSurvivesTwoTriggersForTheSameProfile() {
+        var p = profiles(active: "Home")
+        p.profiles["Play"] = ["p"]
+        p.setSchedule(ProfileSchedule(start: 1200, end: 1400), for: "Desk")
+        p.displaysChanged(external: true)
+        p.active = "Play"
+        p.timeChanged(minute: 1200)
+        XCTAssertEqual(p.active, "Desk")
+        XCTAssertEqual(p.chosen, "Play")
+        p.timeChanged(minute: 1400)
+        XCTAssertEqual(p.active, "Play")
+        p.displaysChanged(external: false)
+        XCTAssertEqual(p.active, "Play")
+    }
+
+    // Whatever order triggers start and end in, the newest one still on
+    // decides, and the user's choice returns after the last.
+    func testEveryOrderOfStartingAndEnding() {
+        func permutations(_ items: [Int]) -> [[Int]] {
+            items.isEmpty ? [[]] : items.flatMap { first in permutations(items.filter { $0 != first }).map { [first] + $0 } }
+        }
+        let wants = ["Desk", "Night", "Night"]
+        func set(_ trigger: Int, on: Bool, _ p: inout MenuBarProfiles) {
+            switch trigger {
+            case 0: p.displaysChanged(external: on)
+            case 1: p.timeChanged(minute: on ? 1200 : 1400)
+            default: p.appsChanged(running: on ? ["com.game"] : [])
+            }
+        }
+        for starts in permutations([0, 1, 2]) {
+            for ends in permutations([0, 1, 2]) {
+                var p = profiles(active: "Home")
+                p.setAppTrigger("com.game", for: "Night")
+                starts.forEach { set($0, on: true, &p) }
+                var on = starts
+                for ending in ends {
+                    set(ending, on: false, &p)
+                    on.removeAll { $0 == ending }
+                    XCTAssertEqual(p.active, on.last.map { wants[$0] } ?? "Home", "\(starts) \(ends)")
+                }
+            }
+        }
+    }
+
+    func testDeletingTheSharedProfileGoesBackToTheChoice() {
+        var p = profiles(active: "Home")
+        p.setSchedule(ProfileSchedule(start: 1200, end: 1400), for: "Desk")
+        p.displaysChanged(external: true)
+        p.timeChanged(minute: 1200)
+        p.delete("Desk")
+        XCTAssertEqual(p.active, "Home")
+    }
+
+    func testEditingAScheduleInItsWindowKeepsTheSwitchAndRemovingItEndsIt() {
+        var p = profiles(active: "Home")
+        p.timeChanged(minute: 1200)
+        p.setSchedule(ProfileSchedule(start: 1200, end: 1300), for: "Night")
+        XCTAssertEqual(p.active, "Night")
+        p.timeChanged(minute: 1201)
+        XCTAssertEqual(p.active, "Night")
+        p.setSchedule(nil, for: "Night")
+        XCTAssertEqual(p.active, "Home")
+    }
+
+    // Settings saved by 2.0 in the middle of two switches.
+    func testReadsSwitchesSavedByEarlierVersions() {
+        let suite = TestDefaults("EarlierProfileSwitches")
+        defer { suite.remove() }
+        let defaults = suite.defaults
+        let store = UserDefaultsMenuBarProfilesStore(defaults: defaults)
+        store.profiles = profiles(active: "Home")
+        UserDefaultsMenuBarProfilesStore.switchKeys.forEach(defaults.removeObject)
+        defaults.set("Night", forKey: "activeMenuBarProfile")
+        defaults.set("Home", forKey: "menuBarProfileBeforeDisplay")
+        defaults.set("Night", forKey: "scheduledMenuBarProfile")
+        defaults.set("Desk", forKey: "menuBarProfileBeforeSchedule")
+
+        var p = store.profiles
+        XCTAssertEqual(p.chosen, "Home")
+        XCTAssertEqual(p.active, "Night")
+        p.timeChanged(minute: 1400)
+        XCTAssertEqual(p.active, "Desk")
+        p.displaysChanged(external: false)
+        XCTAssertEqual(p.active, "Home")
+        store.profiles = p
+        XCTAssertNil(defaults.string(forKey: "menuBarProfileBeforeDisplay"))
+        XCTAssertEqual(store.profiles, p)
     }
 
     func testTheChoiceUnderSeveralSwitches() {

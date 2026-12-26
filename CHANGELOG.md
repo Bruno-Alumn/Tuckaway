@@ -24,7 +24,7 @@
 
 ### Added
 - **Move icons without dragging**: right-click an icon in Menu Bar Items and pick a list. It works from the keyboard and as VoiceOver actions too.
-- **VoiceOver**: the arrow offers Settings, Menu Bar Items, Find Hidden Icon and Quit as actions; Find Hidden Icon says which icon is selected; the question about a new app and the notice about a lost arrow are read out.
+- **VoiceOver**: the arrow offers Settings, Menu Bar Items, Quit and, on macOS 27, Find Hidden Icon as actions; Find Hidden Icon says which icon is selected; the question about a new app and the notice about a lost arrow are read out.
 
 ### Changed
 - **Less work while idle** (macOS 27): Tuckaway watches the pointer for ⌘-dragging only while ⌘ is held, not on every move, and lets macOS combine the update check with other work.

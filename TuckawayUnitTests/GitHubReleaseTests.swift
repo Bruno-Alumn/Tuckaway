@@ -241,8 +241,8 @@ final class SettingsBackupTests: XCTestCase {
         store.profiles.active = "Play"
         XCTAssertEqual(SettingsBackup.export(from: defaults)["activeMenuBarProfile"] as? String, "Play")
 
+        profiles.displaysChanged(external: false)
         profiles.active = nil
-        profiles.beforeDisplay = nil
         profiles.displaysChanged(external: true)
         store.profiles = profiles
         XCTAssertNil(SettingsBackup.export(from: defaults)["activeMenuBarProfile"])

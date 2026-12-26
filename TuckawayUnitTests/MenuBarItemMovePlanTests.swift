@@ -282,10 +282,13 @@ final class ActivityRevealTests: XCTestCase {
     }
 
     func testMovingWithoutDraggingLandsBesideTheBoundary() {
-        XCTAssertEqual(MenuBarItemMovePlan.row(movingFrom: .visible, to: .hidden, count: 3), 3)
-        XCTAssertEqual(MenuBarItemMovePlan.row(movingFrom: .hidden, to: .alwaysHidden, count: 2), 2)
-        XCTAssertEqual(MenuBarItemMovePlan.row(movingFrom: .hidden, to: .visible, count: 3), 0)
-        XCTAssertEqual(MenuBarItemMovePlan.row(movingFrom: .alwaysHidden, to: .hidden, count: 3), 0)
+        XCTAssertEqual(MenuBarItemMovePlan.row(movingFrom: .visible, to: .hidden, count: 3, isLTR: true), 3)
+        XCTAssertEqual(MenuBarItemMovePlan.row(movingFrom: .hidden, to: .alwaysHidden, count: 2, isLTR: true), 2)
+        XCTAssertEqual(MenuBarItemMovePlan.row(movingFrom: .hidden, to: .visible, count: 3, isLTR: true), 0)
+        XCTAssertEqual(MenuBarItemMovePlan.row(movingFrom: .alwaysHidden, to: .hidden, count: 3, isLTR: true), 0)
+        // Right to left, Visible is on the left and its boundary at the end.
+        XCTAssertEqual(MenuBarItemMovePlan.row(movingFrom: .hidden, to: .visible, count: 3, isLTR: false), 3)
+        XCTAssertEqual(MenuBarItemMovePlan.row(movingFrom: .visible, to: .hidden, count: 3, isLTR: false), 0)
     }
 
     func testAnAppWithSeveralProcessesNeedsAnAnswerFromEach() {
