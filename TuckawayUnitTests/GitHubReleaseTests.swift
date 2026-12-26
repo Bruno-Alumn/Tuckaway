@@ -265,6 +265,92 @@ final class SettingsBackupTests: XCTestCase {
         }
     }
 
+    // A wrong kind read as off, so a setting that's on by default went off.
+    func testSettingsOfTheWrongKindAreDropped() throws {
+        let imported = try SettingsBackup.importable([
+            SettingsBackup.formatKey: 1, "isAutoHide": "maybe", "notchOverflowEnabled": 7, "automaticallyChecksForUpdates": Data(),
+            "hoverToExpand": 1, "collapseWhenLocked": false, "numberOfSecondForAutoHide": true, "menuBarSpacerCount": Double.nan,
+            "menuBarSpacerWidth": 12, "expandIconStyle": 3, "globalKey": "x", "menuBarProfiles": 5, "profileShortcuts": true])
+        XCTAssertEqual(Set(imported.keys), ["hoverToExpand", "collapseWhenLocked", "menuBarSpacerWidth"])
+        XCTAssertEqual(imported["hoverToExpand"] as? Bool, true)
+        XCTAssertEqual(imported["collapseWhenLocked"] as? Bool, false)
+    }
+
+    // Every setting must be one of the kinds above, or importing drops it.
+    func testEverySettingSurvivesARoundTrip() throws {
+        let work = ["Work": ["a"]]
+        func shortcut(_ keyCode: UInt32) -> GlobalKeybindPreferences {
+            GlobalKeybindPreferences(function: false, control: false, command: true, shift: false, option: false, capsLock: false,
+                                     carbonFlags: 1 << 8, characters: "h", keyCode: keyCode)
+        }
+        let special: [String: Any] = [
+            "globalKey": try JSONEncoder().encode(shortcut(4)), "presentationModeKey": try JSONEncoder().encode(shortcut(5)),
+            "findHiddenIconKey": try JSONEncoder().encode(shortcut(6)), "profileShortcuts": try JSONEncoder().encode(["Work": shortcut(7)]),
+            "numberOfSecondForAutoHide": 15.0, "menuBarSpacerCount": 2, "menuBarSpacerWidth": 12.0, "expandIconStyle": "standard",
+            "keptVisibleMenuBarApps": ["com.a"], "menuBarProfiles": work, "activeMenuBarProfile": "Work", "displayMenuBarProfile": "Work",
+            "menuBarProfileSchedules": ["Work": [540, 1020]], "menuBarProfileApps": ["Work": "com.b"],
+            "menuBarProfilePlaces": ["Work": [52.0, 4.0, 200.0]], "menuBarProfilePlaceLabels": ["Work": "Office"],
+        ]
+        for settingKey in SettingsBackup.keys {
+            defaults.set(special[settingKey] ?? true, forKey: settingKey)
+        }
+        let exported = SettingsBackup.export(from: defaults)
+        let imported = try SettingsBackup.importable(SettingsBackup.values(from: SettingsBackup.data(from: exported)))
+        XCTAssertEqual(Set(imported.keys), Set(SettingsBackup.keys))
+    }
+
+    // A window can't start or end at 24:00: [1440, 0] never ran, and the editor
+    // couldn't save [0, 1440].
+    func testMidnightIsWrittenOneWay() throws {
+        let cases: [([Int], [Int]?)] = [([1440, 60], [0, 60]), ([540, 1440], [540, 0]), ([0, 1440], [0, 1439]),
+                                        ([1440, 0], nil), ([1440, 1440], nil), ([-1, 5], nil), ([5, 1441], nil), ([5], nil)]
+        for (saved, expected) in cases {
+            let imported = try SettingsBackup.importable([
+                SettingsBackup.formatKey: 1, "menuBarProfiles": ["Work": ["a"]], "menuBarProfileSchedules": ["Work": saved]])
+            XCTAssertEqual((imported["menuBarProfileSchedules"] as? [String: [Int]])?["Work"], expected, "\(saved)")
+        }
+    }
+
+    // Settings refuses the same keys twice; a file could still bring them in.
+    func testOnlyTheFirstOfTwoEqualShortcutsIsImported() throws {
+        func keys(_ keyCode: UInt32, flags: UInt32 = 1 << 8) -> GlobalKeybindPreferences {
+            GlobalKeybindPreferences(function: false, control: false, command: true, shift: false, option: false, capsLock: false,
+                                     carbonFlags: flags, characters: "h", keyCode: keyCode)
+        }
+        let encoder = JSONEncoder()
+        let imported = try SettingsBackup.importable([
+            SettingsBackup.formatKey: 1, "menuBarProfiles": ["A": [], "B": [], "C": [], "D": []] as [String: [String]],
+            "globalKey": encoder.encode(keys(4)), "presentationModeKey": encoder.encode(keys(4)), "findHiddenIconKey": encoder.encode(keys(5)),
+            "profileShortcuts": encoder.encode(["A": keys(6), "B": keys(6), "C": keys(5), "D": keys(7, flags: 0)])])
+        XCTAssertNotNil(imported["globalKey"])
+        XCTAssertNil(imported["presentationModeKey"])
+        XCTAssertNotNil(imported["findHiddenIconKey"])
+        let profiles = try JSONDecoder().decode([String: GlobalKeybindPreferences].self, from: XCTUnwrap(imported["profileShortcuts"] as? Data))
+        XCTAssertEqual(profiles.mapValues(\.keyCode), ["A": 6], "one per combination, and none without a modifier")
+    }
+
+    func testAnImportedKeptAppIsntAskedAbout() throws {
+        defaults.set(["com.a", "com.b"], forKey: "pendingMenuBarApps")
+        SettingsBackup.apply(["keptVisibleMenuBarApps": ["com.a"]], to: defaults)
+        XCTAssertEqual(defaults.stringArray(forKey: "pendingMenuBarApps"), ["com.b"])
+        XCTAssertEqual(defaults.stringArray(forKey: "keptVisibleMenuBarApps"), ["com.a"])
+    }
+
+    func testAFailedExportLeavesTheOldFile() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("TuckawayExport-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("Settings.plist")
+        try SettingsBackup.write([SettingsBackup.formatKey: 1], to: file)
+        let inode = try FileManager.default.attributesOfItem(atPath: file.path)[.systemFileNumber] as? Int
+        try SettingsBackup.write([SettingsBackup.formatKey: 1, "hoverToExpand": true], to: file)
+        XCTAssertEqual(try SettingsBackup.values(from: Data(contentsOf: file))["hoverToExpand"] as? Bool, true)
+        XCTAssertNotEqual(try FileManager.default.attributesOfItem(atPath: file.path)[.systemFileNumber] as? Int, inode,
+                          "replaced whole, not written over")
+        XCTAssertThrowsError(try SettingsBackup.write(["bad": NSNull()], to: file))
+        XCTAssertEqual(try SettingsBackup.values(from: Data(contentsOf: file))["hoverToExpand"] as? Bool, true)
+    }
+
     // Any value under any key: importing, reading and exporting must hold up, and
     // what was read must survive another round. The seed makes failures repeatable.
     func testImportingNonsense() throws {
