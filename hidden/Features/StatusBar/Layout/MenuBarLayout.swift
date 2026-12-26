@@ -256,7 +256,8 @@ enum MenuBarStripGeometry {
     static func counterpart(of item: MenuBarInventoryItem, among items: [MenuBarInventoryItem],
                             in previous: [MenuBarInventoryItem]) -> MenuBarInventoryItem? {
         func siblings(_ list: [MenuBarInventoryItem]) -> [MenuBarInventoryItem] {
-            list.filter { $0.bundleIdentifier == item.bundleIdentifier }.sorted { $0.frame.minX < $1.frame.minX }
+            // Nobody sees or clicks an item without a width, and re-reads leave it out.
+            list.filter { $0.bundleIdentifier == item.bundleIdentifier && $0.frame.width > 0 }.sorted { $0.frame.minX < $1.frame.minX }
         }
         let before = siblings(previous), now = siblings(items)
         // With one icon more or fewer, any of them could be the one.
@@ -670,7 +671,8 @@ struct MenuBarProfiles: Equatable {
 
     // Where the user picked another profile over the deleted one's switch, that
     // choice stays. One who had picked the deleted profile has no choice left, so
-    // the triggers it stood against are in effect again, below any newer one.
+    // the triggers it stood against are in effect again, below any newer one (in
+    // which order they began isn't known).
     mutating func delete(_ name: String, now: Conditions) {
         if chosen == name {
             let again = overriddenTriggers()

@@ -757,6 +757,8 @@ final class StatusBarControllerTests: XCTestCase {
         controller = StatusBarController(environment: environment(engine: engine))
         engine.state = .collapsed
         separateBar.isShown = true
+        // As opening it leaves the arrow.
+        controller.toggleItem.button?.image = Assets.collapseImage
         displaysChange()
         XCTAssertFalse(separateBar.isShown)
         XCTAssertEqual(engine.state, .collapsed)

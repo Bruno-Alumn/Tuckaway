@@ -243,14 +243,15 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
 
     func refreshHiddenItemFrames(completion: @escaping ([MenuBarInventoryItem]) -> Void) {
         // Also the hidden apps that had no icon the last time.
-        let bundles = Set(hiddenItems.compactMap(\.bundleIdentifier)).union(effectiveLayout?.bundles(in: [.hidden]) ?? [])
+        let listed = Set(hiddenItems.compactMap(\.bundleIdentifier))
+        let bundles = listed.union(effectiveLayout?.bundles(in: [.hidden]) ?? [])
         guard isHiddenSectionShowing, !bundles.isEmpty else { return completion(hiddenItems) }
         inventory.snapshot(of: bundles) { [weak self] items in
             guard let self else { return }
             let fresh = items.filter { !$0.isUnreadable && $0.frame.width > 0 }
-            // Keep the old frames if an app didn't answer, or none has an icon (the
+            // Keep the old frames if an app with icons didn't answer, or none has an icon (the
             // menu bar isn't showing). One that quit only moved the others.
-            if !items.contains(where: \.isUnreadable), !fresh.isEmpty, self.isHiddenSectionShowing {
+            if !items.contains(where: { $0.isUnreadable && $0.bundleIdentifier.map(listed.contains) != false }), !fresh.isEmpty, self.isHiddenSectionShowing {
                 self.hiddenItems = fresh
             }
             completion(self.hiddenItems)

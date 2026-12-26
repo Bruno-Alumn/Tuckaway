@@ -1508,6 +1508,8 @@ final class FreshHiddenFramesTests: XCTestCase {
         XCTAssertEqual(MenuBarStripGeometry.counterpart(of: previous[2], among: shifted, in: previous), shifted[2])
         XCTAssertNil(MenuBarStripGeometry.counterpart(of: previous[1], among: [item("com.a", x: 120)], in: previous))
         XCTAssertNil(MenuBarStripGeometry.counterpart(of: previous[0], among: [item("com.a", x: 120)], in: previous), "either may be left")
+        let blank = MenuBarInventoryItem(bundleIdentifier: "com.b", frame: CGRect(x: 200, y: 0, width: 0, height: 24))
+        XCTAssertEqual(MenuBarStripGeometry.counterpart(of: previous[2], among: shifted, in: previous + [blank]), shifted[2])
     }
 }
 
@@ -2365,6 +2367,9 @@ final class EngineInteractionTests: XCTestCase {
         inventory.items = [item("com.hidden", x: 1060)]
         engine.refreshHiddenItemFrames { fresh = $0 }
         XCTAssertEqual(fresh.map(\.frame.minX), [1060], "com.new took its icon away")
+        inventory.items = [MenuBarInventoryItem(bundleIdentifier: "com.new", frame: .zero, isUnreadable: true), item("com.hidden", x: 1070)]
+        engine.refreshHiddenItemFrames { fresh = $0 }
+        XCTAssertEqual(fresh.map(\.frame.minX), [1070], "and no longer holds up the others")
         inventory.items = [item("com.new", x: 1000), item("com.hidden", x: 1060)]
         engine.refreshHiddenItemFrames { fresh = $0 }
         XCTAssertEqual(fresh.map(\.frame.minX), [1000, 1060], "and put it back")
