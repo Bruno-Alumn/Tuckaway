@@ -74,6 +74,7 @@ final class StatusBarControllerTests: XCTestCase {
         var state = MenuBarEngineState.expanded
         var sectionUpdates = 0
         var collapses = 0
+        var expands = 0
         var canCollapse = true
         let isArrangementValid = true
         let isAlwaysHiddenSeparatorPlaced = true
@@ -82,7 +83,7 @@ final class StatusBarControllerTests: XCTestCase {
             state = canCollapse ? .collapsed : .expanded
             completion(canCollapse ? .collapsed : .unavailable)
         }
-        func expand() { state = .expanded }
+        func expand() { expands += 1; state = .expanded }
         func updateAlwaysHiddenSection(enabled: Bool, separatorHidden: Bool) { sectionUpdates += 1 }
         func invalidateLayout() {}
     }
@@ -1262,6 +1263,20 @@ final class StatusBarControllerTests: XCTestCase {
         loseTheArrow()
         controller.repairArrowPosition()
         XCTAssertFalse(arrowNotice.isShown)
+    }
+
+    // Its new separator is a point wide until the engine sizes it.
+    func testRepairingTheArrowLeavesASeparatorToDrag() {
+        let engine = SeparatorEngine()
+        controller = StatusBarController(environment: environment(engine: engine))
+        engine.expands = 0
+        controller.repairArrowPosition()
+        XCTAssertEqual(engine.expands, 1)
+
+        launch()
+        self.engine.expands = 0
+        controller.repairArrowPosition()
+        XCTAssertEqual(self.engine.expands, 0, "macOS 27 has no separator to size")
     }
 
     // Each loss after a repair that worked is a new one.

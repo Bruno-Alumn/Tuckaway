@@ -998,8 +998,11 @@ class StatusBarController: MenuBarItemProvider {
         btnSeparate = environment.statusBar.statusItem(withLength: 1)
         setupUI()
         restoreRemovedStatusItems()
-        if MenuBarEngineFactory.usesNativeVisibility {
+        if menuBarEngine is PresentationModeProviding {
             btnSeparate.isVisible = false
+        } else {
+            // The new separator has no width yet, in a bar that is now open.
+            menuBarEngine.expand()
         }
     }
 
