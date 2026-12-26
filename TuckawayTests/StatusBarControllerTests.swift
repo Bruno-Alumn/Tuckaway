@@ -762,7 +762,8 @@ final class StatusBarControllerTests: XCTestCase {
         displaysChange()
         XCTAssertFalse(separateBar.isShown)
         XCTAssertEqual(engine.state, .collapsed)
-        XCTAssertEqual(controller.toggleItem.button?.image?.name(), Assets.expandImage?.name())
+        XCTAssertEqual(controller.toggleItem.button?.image?.tiffRepresentation, Assets.expandImage?.tiffRepresentation)
+        XCTAssertNotEqual(Assets.expandImage?.tiffRepresentation, Assets.collapseImage?.tiffRepresentation)
     }
 
     func testAutoCollapseWaitsWhileThePointerIsInTheSeparateBar() throws {

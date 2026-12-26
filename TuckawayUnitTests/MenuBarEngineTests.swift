@@ -2207,6 +2207,14 @@ final class DeletedProfileTests: XCTestCase {
         XCTAssertEqual(p.active, "Mine", "other times for the same window")
         p.timeChanged(minute: 600, day: 6)
         XCTAssertEqual(p.active, "Work")
+
+        // One that began yesterday, changed to one that began today.
+        p.setSchedule(ProfileSchedule(start: 1320, end: 1200), for: "Work")
+        p.timeChanged(minute: 601, day: 6)
+        p.active = "Mine"
+        p.setSchedule(ProfileSchedule(start: 540, end: 1020), for: "Work")
+        p.timeChanged(minute: 602, day: 6)
+        XCTAssertEqual(p.active, "Mine")
     }
 
     // A switch in effect isn't made again, which would put it over a newer one.
