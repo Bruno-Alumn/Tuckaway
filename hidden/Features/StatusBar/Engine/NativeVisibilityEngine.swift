@@ -312,7 +312,10 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     // The user chose for a new app, or moved a kept one in Menu Bar Items.
     // While collapsed the restriction is redone right away.
     func resolveNewApp(_ bundle: String, keepVisible: Bool) {
-        changeVisibleApps { newApps.tracker.resolve(bundle, keepVisible: keepVisible) }
+        changeVisibleApps {
+            newApps.tracker.resolve(bundle, keepVisible: keepVisible)
+            unreadNewApps.remove(bundle)
+        }
     }
 
     // The sections as arranged, with kept apps and new ones the user hasn't
@@ -326,8 +329,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
             var effective: MenuBarLayout
             if let profileApps {
                 // New apps nobody has decided on yet still show, as without a profile.
-                // So do its kept ones: macOS, not the user, put their icons in
-                // Always Hidden.
+                // So do its kept ones, wherever their icons are.
                 let alsoVisible = newApps.tracker.pending.union(unreadNewApps).union(newApps.tracker.kept.intersection(profileApps))
                 effective = MenuBarProfiles.applied(profileApps, alsoVisible: alsoVisible, to: layout)
             } else {
@@ -354,7 +356,12 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     private var activationsInFlight = 0
     private var isPressingClock = false
     private var readsInFlight = 0
-    private var afterReads: [() -> Void] = []
+    // The `generation` of the last read, and whether one of those in flight
+    // together was used rather than superseded.
+    private var readGeneration = 0
+    private var hasReadLanded = false
+    // Called with that once none is in flight any more.
+    private var afterReads: [(Bool) -> Void] = []
     // The active profile's apps; nil when the arrow's layout decides.
     private var profileApps: Set<String>?
 
@@ -384,17 +391,28 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     // shown for being in front. Nil while a collapse is being worked out, when
     // something else needed the bar during the read, or when nothing could be read.
     func readVisibleApps(completion: @escaping ([String]?) -> Void) {
-        guard state != .calibrating else { return completion(nil) }
-        let finish = { [weak self] in
-            let apps = self?.effectiveLayout(includingShownForNow: false)?.bundles(in: [.visible])
-            completion(apps?.isEmpty == false ? apps : nil)
-        }
         // One already going is as fresh, and what it's for would be lost.
-        if readsInFlight > 0 { return afterReads.append(finish) }
+        if readsInFlight > 0 {
+            return afterReads.append { [weak self] landed in
+                completion(landed ? self?.visibleAppsToSave : nil)
+            }
+        }
+        guard state != .calibrating else { return completion(nil) }
+        let finish = { [weak self] in completion(self?.visibleAppsToSave) }
         // A fresh read would supersede an activation or clock press in flight, and
         // a hidden bar can't be read.
         guard assertion == nil || state == .expanded, activationsInFlight == 0, !isPressingClock else { return finish() }
-        withLayout(refreshingShownApps: true, superseded: { completion(nil) }) { _ in finish() }
+        withLayout(refreshingShownApps: true, superseded: { [weak self] in
+            // By another read, whose answer is as good.
+            guard let self, self.readsInFlight > 0 else { return completion(nil) }
+            self.readVisibleApps(completion: completion)
+        }) { _ in finish() }
+    }
+
+    // Without new apps that didn't answer: those may have no icon at all.
+    private var visibleAppsToSave: [String]? {
+        let apps = effectiveLayout(includingShownForNow: false)?.bundles(in: [.visible]).filter { !unreadNewApps.contains($0) }
+        return apps?.isEmpty == false ? apps : nil
     }
 
     func setProfile(_ apps: Set<String>?) {
@@ -505,7 +523,8 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     // Superseded by any later expand or activation, like an activation is.
     private func withLayout(refreshingShownApps: Bool = false, superseded: @escaping () -> Void = {}, _ body: @escaping (MenuBarLayout?) -> Void) {
         if assertion != nil {
-            guard refreshingShownApps, layout != nil, generation == assertionGeneration else {
+            // Nothing but a read since: that one gives way to this.
+            guard refreshingShownApps, layout != nil, generation == assertionGeneration || generation == readGeneration else {
                 return body(effectiveLayout)
             }
             return refreshShownApps(superseded: superseded, body)
@@ -514,20 +533,8 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
               let boundary = itemFrame(arrow) else { return body(nil) }
         let alwaysHiddenFrame = alwaysHiddenEnabled ? items?.alwaysHiddenItem.flatMap(itemFrame) : nil
         let isLTR = self.isLTR()
-        generation += 1
-        let generation = self.generation
-        readsInFlight += 1
-        inventory.snapshot { [weak self] inventory in
+        read(with: inventory.snapshot, superseded: superseded) { [weak self] inventory in
             guard let self = self else { return }
-            self.readsInFlight -= 1
-            defer {
-                if self.readsInFlight == 0 {
-                    let waiting = self.afterReads
-                    self.afterReads = []
-                    waiting.forEach { $0() }
-                }
-            }
-            guard generation == self.generation else { return superseded() }
             // Read while the bar wasn't showing, every app looks iconless and
             // would be hidden. The last real read is the better guess; a new
             // app is found on the next one.
@@ -553,7 +560,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
             NSLog("NativeVisibility: arrow at x=\(boundary.midX); visible \(layout.bundles(in: [.visible])), hidden \(layout.bundles(in: [.hidden])), always hidden \(layout.bundles(in: [.alwaysHidden]))")
             self.layout = layout
             self.lastShownLayout = layout
-            let unreadable = Set(inventory.filter(\.isUnreadable).compactMap(\.bundleIdentifier))
+            let unreadable = Self.unreadable(inventory)
             let found = self.newApps.tracker.observe(layout, unreadable: unreadable)
             self.unreadNewApps = unreadable.subtracting(self.newApps.tracker.known ?? [])
             // The same layout every other path uses: kept and new apps, the
@@ -564,13 +571,46 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
             if !found.isEmpty {
                 NSLog("NativeVisibility: keeping new menu-bar apps visible: \(found)")
             }
-            // Every undecided app that is in the bar, so one found before a
-            // relaunch is still asked about.
-            let undecided = self.newApps.tracker.pending.filter { layout.sections[$0] != nil }.sorted()
-            if !undecided.isEmpty {
-                self.onNewApps?(undecided)
-            }
+            self.reportUndecidedApps(in: layout)
             body(effective)
+        }
+    }
+
+    // Every undecided app that is in the bar, so one found before a relaunch is
+    // still asked about.
+    private func reportUndecidedApps(in layout: MenuBarLayout) {
+        let undecided = newApps.tracker.pending.filter { layout.sections[$0] != nil }.sorted()
+        if !undecided.isEmpty {
+            onNewApps?(undecided)
+        }
+    }
+
+    private static func unreadable(_ inventory: [MenuBarInventoryItem]) -> Set<String> {
+        Set(inventory.filter(\.isUnreadable).compactMap(\.bundleIdentifier))
+    }
+
+    // Reads the bar. Anything that changes it meanwhile supersedes the read, and
+    // so does another one.
+    private func read(with snapshot: (@escaping ([MenuBarInventoryItem]) -> Void) -> Void,
+                      superseded: @escaping () -> Void, landed: @escaping ([MenuBarInventoryItem]) -> Void) {
+        generation += 1
+        let generation = self.generation
+        readGeneration = generation
+        if readsInFlight == 0 { hasReadLanded = false }
+        readsInFlight += 1
+        snapshot { [weak self] items in
+            guard let self else { return }
+            self.readsInFlight -= 1
+            if generation == self.generation {
+                self.hasReadLanded = true
+                landed(items)
+            } else {
+                superseded()
+            }
+            guard self.readsInFlight == 0 else { return }
+            let (waiting, hasLanded) = (self.afterReads, self.hasReadLanded)
+            self.afterReads = []
+            waiting.forEach { $0(hasLanded) }
         }
     }
 
@@ -578,21 +618,20 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     // the bar was never read again and icons ⌘-dragged since kept their old
     // section. The apps the held restriction shows report live frames, so
     // those are re-read and re-sectioned; the hidden ones (always hidden) keep
-    // their cached section. Apps launched meanwhile are hidden by that
-    // restriction and still wait for an unrestricted read. If the read can't be
+    // their cached section, and so does one too busy to answer. Apps launched
+    // meanwhile are hidden by that restriction and still wait for an
+    // unrestricted read, but one that didn't answer that is shown, and is found
+    // here once it does. If the read can't be
     // resolved, the cached layout stands, as before.
     private func refreshShownApps(superseded: @escaping () -> Void, _ body: @escaping (MenuBarLayout?) -> Void) {
         guard let arrow = items?.toggleItem, let boundary = itemFrame(arrow) else { return body(effectiveLayout) }
         let shown = Set(assertionBundles)
         let alwaysHiddenFrame = alwaysHiddenEnabled ? items?.alwaysHiddenItem.flatMap(itemFrame) : nil
         let isLTR = self.isLTR()
-        generation += 1
-        let generation = self.generation
-        inventory.snapshot(of: shown) { [weak self] items in
+        read(with: { self.inventory.snapshot(of: shown, completion: $0) }, superseded: superseded) { [weak self] items in
             guard let self = self else { return }
-            guard generation == self.generation else { return superseded() }
             // Reading changed nothing: the held restriction is still the latest.
-            self.assertionGeneration = generation
+            self.assertionGeneration = self.generation
             let live = items.filter { item in item.bundleIdentifier.map(shown.contains) ?? false }
             // In a full-screen Space no app has an icon, which says nothing about
             // where they are.
@@ -604,7 +643,8 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
                                                          isLTR: isLTR,
                                                          excludingBundle: self.ownBundleIdentifier),
                var layout = self.layout {
-                for (bundle, section) in fresh.sections {
+                let unreadable = Self.unreadable(live)
+                for (bundle, section) in fresh.sections where !unreadable.contains(bundle) || layout.sections[bundle] == nil {
                     layout.sections[bundle] = section
                 }
                 self.layout = layout
@@ -612,7 +652,10 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
                 self.inventoryItems = self.inventoryItems.filter { item in
                     !(item.bundleIdentifier.map(shown.contains) ?? false)
                 } + live
+                let found = self.newApps.tracker.observe(fresh, unreadable: unreadable)
+                self.unreadNewApps.subtract(self.newApps.tracker.known ?? [])
                 self.refreshHiddenItems()
+                if !found.isEmpty { self.reportUndecidedApps(in: layout) }
             }
             body(self.effectiveLayout)
         }

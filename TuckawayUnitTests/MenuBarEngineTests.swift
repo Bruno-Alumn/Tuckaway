@@ -1247,7 +1247,6 @@ final class NativeVisibilityEngineNewAppTests: XCTestCase {
         }
     }
 
-    // One Tuckaway knows has a place already.
     // macOS puts a new icon at the far left, which is Always Hidden with that
     // section on. The question says the icon shows until it's answered.
     func testANewAppInAlwaysHiddenShowsWithAProfileToo() {
@@ -1277,6 +1276,30 @@ final class NativeVisibilityEngineNewAppTests: XCTestCase {
                        "a profile without it still hides it")
     }
 
+    // It can't be asked about, but the user can still decide in Menu Bar Items.
+    func testANewAppThatNeverAnswersCanBeHidden() {
+        inventory.items.append(MenuBarInventoryItem(bundleIdentifier: "com.new", frame: .zero, isUnreadable: true))
+        let engine = makeEngine()
+        engine.setProfile(["com.visible"])
+        engine.collapse { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+        engine.resolveNewApp("com.new", keepVisible: false)
+        XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.visible"])
+        visibility.succeed(visibility.requests.count - 1)
+        engine.expand()
+        engine.collapse { _ in }
+        XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.visible"])
+    }
+
+    // It may be any app that was busy just then.
+    func testANewAppThatDoesntAnswerIsntSavedInAProfile() {
+        inventory.items.append(MenuBarInventoryItem(bundleIdentifier: "com.new", frame: .zero, isUnreadable: true))
+        var saved: [String]?
+        makeEngine().readVisibleApps { saved = $0 }
+        XCTAssertEqual(saved, ["com.visible"])
+    }
+
+    // One Tuckaway knows has a place already.
     func testAKnownAppThatDoesntAnswerIsLeftToTheProfile() {
         inventory.items = [item("com.visible", x: 1400),
                            MenuBarInventoryItem(bundleIdentifier: "com.hidden", frame: .zero, isUnreadable: true)]
@@ -2119,6 +2142,20 @@ final class SavingProfilesTests: XCTestCase {
     }
 
     // Reading again then dropped the hide that was waiting for the first read.
+    // Superseded, the read says nothing about where the icons are.
+    func testSavingDuringAReadThatIsDroppedSaysSo() {
+        engine.collapse { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+        capture.set(true)
+        inventory.holdsSnapshots = true
+        capture.set(false)
+        var answers: [[String]?] = []
+        engine.readVisibleApps { answers.append($0) }
+        engine.expand()
+        inventory.answerHeldSnapshots()
+        XCTAssertEqual(answers, [nil])
+    }
+
     func testSavingRightAfterACallStillHidesTheIcons() {
         engine.collapse { _ in }
         visibility.succeed(visibility.requests.count - 1)
@@ -2714,6 +2751,11 @@ final class HiddenSeparatorsRereadTests: XCTestCase {
     private var visibility: FakeVisibility!
     private var engine: NativeVisibilityEngine!
     private var clock: FakeClock!
+    private var store: InMemoryNewMenuBarAppStore!
+
+    private func unreadable(_ bundle: String) -> MenuBarInventoryItem {
+        MenuBarInventoryItem(bundleIdentifier: bundle, frame: .zero, isUnreadable: true)
+    }
 
     override func setUp() {
         super.setUp()
@@ -2722,9 +2764,10 @@ final class HiddenSeparatorsRereadTests: XCTestCase {
         inventory.items = [item("com.always", x: 900), item("com.hidden", x: 1100), item("com.visible", x: 1400)]
         visibility = FakeVisibility()
         clock = FakeClock()
+        store = InMemoryNewMenuBarAppStore()
         let items = self.items!
         engine = NativeVisibilityEngine(items: items, inventory: inventory, visibility: visibility,
-                                        captureActivity: FakeCaptureActivity(), clock: clock,
+                                        captureActivity: FakeCaptureActivity(), clock: clock, newApps: store,
                                         ownBundleIdentifier: "com.brunoalumn.tuckaway",
                                         itemFrame: { $0 === items.toggleItem ? separator : alwaysHiddenSeparator },
                                         displays: { [mainDisplay] },
@@ -2788,6 +2831,60 @@ final class HiddenSeparatorsRereadTests: XCTestCase {
         engine.invalidateLayout()
         inventory.answerHeldSnapshots()
         XCTAssertEqual(answers, [nil])
+    }
+
+    // Only the read of the open bar ever finds it here, and that one hid it
+    // without the question.
+    func testANewAppThatAnswersInTheOpenBarIsAskedAbout() {
+        for profile in [nil, ["com.visible"]] as [Set<String>?] {
+            store.tracker = NewMenuBarAppTracker(known: ["com.always", "com.hidden", "com.visible"])
+            let known = [item("com.always", x: 900), item("com.hidden", x: 1100), item("com.visible", x: 1400)]
+            inventory.items = known + [unreadable("com.new")]
+            engine.setProfile(profile)
+            engine.invalidateLayout()
+            engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+            visibility.succeed(visibility.requests.count - 1)
+            var reported: [[String]] = []
+            engine.onNewApps = { reported.append($0) }
+            // Still busy.
+            engine.collapse { _ in }
+            visibility.succeed(visibility.requests.count - 1)
+            engine.expand()
+            visibility.succeed(visibility.requests.count - 1)
+            XCTAssertEqual(reported, [])
+
+            inventory.items = known + [item("com.new", x: 850)]
+            engine.collapse { _ in }
+            XCTAssertEqual(reported, [["com.new"]])
+            XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.new", "com.visible"])
+            visibility.succeed(visibility.requests.count - 1)
+            engine.resolveNewApp("com.new", keepVisible: false)
+            XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.visible"])
+            visibility.succeed(visibility.requests.count - 1)
+        }
+    }
+
+    // It counted as visible, for good once a profile was saved.
+    func testABusyAppKeepsItsPlaceInTheOpenBar() {
+        inventory.items = [item("com.always", x: 900), unreadable("com.hidden"), item("com.visible", x: 1400)]
+        var saved: [String]?
+        engine.readVisibleApps { saved = $0 }
+        XCTAssertEqual(saved, ["com.visible"])
+        engine.collapse { _ in }
+        XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.visible"])
+    }
+
+    // The hide then took the places from before the icons were moved.
+    func testHidingDuringASaveReadsTheBarToo() {
+        inventory.items = [item("com.always", x: 900), item("com.hidden", x: 1350), item("com.visible", x: 1400)]
+        inventory.holdsSnapshots = true
+        var answers: [[String]?] = []
+        engine.readVisibleApps { answers.append($0) }
+        engine.readVisibleApps { answers.append($0) }
+        engine.collapse { _ in }
+        inventory.answerHeldSnapshots()
+        XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.hidden", "com.visible"])
+        XCTAssertEqual(answers, [["com.hidden", "com.visible"], ["com.hidden", "com.visible"]])
     }
 
     func testAlwaysHiddenAppsKeepTheirSection() {

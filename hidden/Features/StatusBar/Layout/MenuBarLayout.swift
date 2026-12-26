@@ -326,6 +326,8 @@ struct NewMenuBarAppTracker: Equatable {
     }
 
     mutating func resolve(_ bundle: String, keepVisible: Bool) {
+        // Decided on, even if no read has found it.
+        known?.insert(bundle)
         pending.remove(bundle)
         if keepVisible {
             kept.insert(bundle)

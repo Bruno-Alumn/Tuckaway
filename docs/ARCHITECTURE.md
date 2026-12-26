@@ -111,7 +111,7 @@ frontmost app's menus.
   "show the icon of the app you're using" is on (`ActiveAppShowing`), and apps
   whose hidden icons just changed (`ActivityRevealing`). Always Hidden wins
   over all of them except new apps still being asked about and kept ones (with
-  a profile, those it lists): macOS put their icons there, not the user. `ActivityRevealMonitor` polls every 2 s while collapsed,
+  a profile, those it lists). `ActivityRevealMonitor` polls every 2 s while collapsed,
   reading the hidden icons' width and title, description, help and value
   through Accessibility off the main thread. A change reveals the app for 8 s.
   An app's first read after collapsing or after a reveal is only a baseline,
