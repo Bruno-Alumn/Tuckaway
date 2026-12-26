@@ -1947,13 +1947,14 @@ final class MenuBarProfilesTests: XCTestCase {
 final class FreshReadKeepsChoicesTests: XCTestCase {
     private var visibility: FakeVisibility!
     private var engine: NativeVisibilityEngine!
+    private var inventory: FakeInventory!
     // The engine holds its items weakly.
     private var items: FakeItems!
 
     override func setUp() {
         super.setUp()
         items = FakeItems()
-        let inventory = FakeInventory()
+        inventory = FakeInventory()
         inventory.items = [item("com.hidden", x: 1100), item("com.other", x: 1150), item("com.visible", x: 1400)]
         visibility = FakeVisibility()
         engine = NativeVisibilityEngine(items: items, inventory: inventory, visibility: visibility,
@@ -1977,6 +1978,20 @@ final class FreshReadKeepsChoicesTests: XCTestCase {
         engine.setProfile(["com.other"])
         engine.collapse { _ in }
         XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.other"])
+    }
+
+    // The bar is hidden from the last read then, and the list of hidden icons
+    // has to follow a profile that changed since.
+    func testHidingBehindAFullScreenAppListsWhatTheProfileHides() {
+        engine.collapse { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+        engine.invalidateLayout()
+        engine.setProfile(["com.hidden"])
+        inventory.items = []
+        inventory.lastSnapshotMissedMenuBar = true
+        engine.collapse { _ in }
+        XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.hidden"])
+        XCTAssertEqual(engine.hiddenItems.compactMap(\.bundleIdentifier), ["com.other", "com.visible"])
     }
 
     func testASwitchDuringACollapseIsAppliedOnceItLands() {

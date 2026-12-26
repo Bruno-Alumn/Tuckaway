@@ -516,6 +516,8 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
                 NSLog("NativeVisibility: the menu bar isn't showing; keeping the last layout")
                 guard let last = self.lastShownLayout else { return body(nil) }
                 self.layout = last
+                // A profile may have changed while there was no layout.
+                self.refreshHiddenItems()
                 return body(self.effectiveLayout ?? last)
             }
             let displaySnapshot = self.displays()
