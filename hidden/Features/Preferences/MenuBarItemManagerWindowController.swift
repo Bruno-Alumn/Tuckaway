@@ -100,7 +100,9 @@ final class MenuBarItemManagerViewController: NSViewController {
     private var needsRefresh = false
     // Real menu-bar moves run one at a time, in drop order, off the main thread.
     private let moveQueue = DispatchQueue(label: "com.brunoalumn.tuckaway.item-moves")
-    private var movesInFlight = 0
+    var movesInFlight = 0
+    // Replaced by tests, which have no status bar controller.
+    var endItemManagement: () -> Void = { (NSApp.delegate as? AppDelegate)?.statusBarController.endItemManagement() }
 
     init() {
         super.init(nibName: nil, bundle: nil)
@@ -150,7 +152,8 @@ final class MenuBarItemManagerViewController: NSViewController {
         super.viewWillDisappear()
         needsRefresh = false
         NotificationCenter.default.removeObserver(self, name: .profileChanged, object: nil)
-        (NSApp.delegate as? AppDelegate)?.statusBarController.endItemManagement()
+        // Hiding the bar would take an icon being moved out from under the drag.
+        if movesInFlight == 0 { endItemManagement() }
     }
 
     private func buildUI() {
@@ -665,18 +668,25 @@ final class MenuBarItemManagerViewController: NSViewController {
             }
             DispatchQueue.main.async {
                 guard let self else { return }
-                self.movesInFlight -= 1
                 if !settled {
                     self.statusLabel.stringValue = String(format: "Couldn’t place %@ exactly; the lists show where it ended up.".localized, item.primaryName)
                     VoiceOver.announce(self.statusLabel.stringValue)
                 }
-                // A refresh puts the bar back into item management (expanded,
-                // no auto-collapse); once the window is closed nothing would
-                // end that again.
-                if self.movesInFlight == 0, self.view.window?.isVisible == true {
-                    self.refresh(quiet: true)
-                }
+                self.moveDidFinish()
             }
+        }
+    }
+
+    func moveDidFinish() {
+        movesInFlight -= 1
+        guard movesInFlight == 0 else { return }
+        // A refresh puts the bar back into item management (expanded,
+        // no auto-collapse); once the window is closed nothing would
+        // end that again.
+        if view.window?.isVisible == true {
+            refresh(quiet: true)
+        } else {
+            endItemManagement()
         }
     }
 

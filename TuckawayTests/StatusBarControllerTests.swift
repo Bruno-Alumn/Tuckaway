@@ -370,6 +370,36 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(engine.state, .collapsed)
     }
 
+    // Hiding the bar would take the icon being moved out from under the drag.
+    func testClosingMenuBarItemsWaitsForItsMoves() {
+        let manager = MenuBarItemManagerViewController()
+        _ = manager.view
+        var ends = 0
+        manager.endItemManagement = { ends += 1 }
+        manager.viewWillDisappear()
+        XCTAssertEqual(ends, 1)
+        manager.movesInFlight = 2
+        manager.viewWillDisappear()
+        manager.moveDidFinish()
+        XCTAssertEqual(ends, 1)
+        manager.moveDidFinish()
+        XCTAssertEqual(ends, 2)
+    }
+
+    func testAChoiceMadeDuringLaunchInMenuBarItemsStays() {
+        launch(collapsed: false)
+        controller.prepareForItemManagement { _ in }
+        controller.expandCollapseIfNeeded()
+        controller.expandCollapseIfNeeded()
+        XCTAssertEqual(engine.state, .expanded)
+        for (_, work) in delays { work.perform() }
+        for _ in 0...20 { fireLastDelay() }
+        delays = []
+        controller.endItemManagement()
+        fireLastDelay()
+        XCTAssertEqual(engine.state, .expanded)
+    }
+
     func testAHideThatComesUpInMenuBarItemsIsMadeAfterwards() {
         launch()
         controller.prepareForItemManagement { _ in }

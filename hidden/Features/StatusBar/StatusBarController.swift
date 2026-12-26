@@ -269,7 +269,8 @@ class StatusBarController: MenuBarItemProvider {
             if self.isMenuBarGeometryReady || attempt >= 20 {
                 // Menu Bar Items keeps the bar open; it collapses when it closes.
                 guard !self.isManagingItems else {
-                    self.hidesAfterManaging = true
+                    // Unless the user hid and showed it meanwhile.
+                    if !self.hasCollapsedSinceLaunch { self.hidesAfterManaging = true }
                     return
                 }
                 if Preferences.areSeparatorsHidden { self.hideSeparators() }
