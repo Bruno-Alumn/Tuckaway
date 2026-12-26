@@ -57,6 +57,9 @@ Things learned on 2026-11-05 in a macOS 27.2 VM (terminal-mac):
   within five minutes: **Undo: keep <app> visible** is there and its icon comes
   back. Answer a second app with **Keep Visible** and the menu offers **Undo:
   hide <app>**. The item is gone after five minutes.
+- **Screen Recording settings**: with the separate bar on and Screen Recording
+  denied, **Open Settings…** in Check Your Setup opens that pane of Privacy &
+  Security (macOS 27 and 13–26 use different addresses).
 - **Check Your Setup** (checked 2026-11-03: "collapsing hides nothing" with
   no hidden icons, "Everything looks right." with one, the picture and caption
   still above it). Still to check: revoke Accessibility and it lists only that

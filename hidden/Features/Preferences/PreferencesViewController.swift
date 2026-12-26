@@ -325,7 +325,7 @@ final class GeneralSettingsModel: ObservableObject {
         case .missingAccessibility, .separateBarCannotClick, .menuBarClicksNeedAccess:
             Util.requestAccessibilityPermission()
         case .missingScreenRecording:
-            if !CGPreflightScreenCaptureAccess() { CGRequestScreenCaptureAccess() }
+            Self.requestScreenRecording()
         case .nothingToHide:
             PreferencesWindowController.shared.show(tab: .items)
         case .arrowOffScreen:
@@ -783,6 +783,9 @@ final class GeneralSettingsModel: ObservableObject {
     static func inform(_ message: String, _ detail: String = "") {
         presentAlert(message, detail)
     }
+
+    // Replaced by tests, as presentAlert is.
+    static var requestScreenRecording: () -> Void = { Util.requestScreenRecordingPermission() }
 
     // Replaced by tests.
     static var presentAlert: (_ message: String, _ detail: String) -> Void = { message, detail in

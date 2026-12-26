@@ -1399,6 +1399,26 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertTrue(UserDefaultsMenuBarProfilesStore(defaults: Preferences.store).profiles.names.isEmpty)
     }
 
+    // macOS asks only once, so the button did nothing after that.
+    func testAllowingScreenRecordingOpensItsSettings() {
+        var requests = 0
+        var opened: [String] = []
+        Util.requestScreenRecordingPermission(isGranted: false, request: { requests += 1 }, open: { opened.append($0.absoluteString) })
+        XCTAssertEqual(requests, 1, "which also puts Tuckaway in the list there")
+        XCTAssertEqual(opened.count, 1)
+        XCTAssertEqual(opened.first?.hasSuffix("?Privacy_ScreenCapture"), true)
+        Util.requestScreenRecordingPermission(isGranted: true, request: { requests += 1 }, open: { opened.append($0.absoluteString) })
+        XCTAssertEqual(requests, 1)
+        XCTAssertEqual(opened.count, 1)
+
+        let request = GeneralSettingsModel.requestScreenRecording
+        defer { GeneralSettingsModel.requestScreenRecording = request }
+        var fixes = 0
+        GeneralSettingsModel.requestScreenRecording = { fixes += 1 }
+        GeneralSettingsModel().fix(.missingScreenRecording)
+        XCTAssertEqual(fixes, 1)
+    }
+
     func testACustomDelayShowsAsTheNearestChoice() {
         XCTAssertEqual([1, 5, 12, 14, 29, 50, 900].map(SelectedSecond.secondToPossition), [0, 0, 1, 2, 3, 4, 4])
     }

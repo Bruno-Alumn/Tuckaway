@@ -56,15 +56,26 @@ class Util {
     static func requestAccessibilityPermission() {
         let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
         _ = AXIsProcessTrustedWithOptions(options)
-        let settingsURL: String
+        openPrivacySettings("Privacy_Accessibility")
+    }
+
+    // Opens the pane too: macOS shows the prompt only the first time an app asks.
+    static func requestScreenRecordingPermission(isGranted: Bool = CGPreflightScreenCaptureAccess(),
+                                                 request: () -> Void = { CGRequestScreenCaptureAccess() },
+                                                 open: (URL) -> Void = { NSWorkspace.shared.open($0) }) {
+        guard !isGranted else { return }
+        request()
+        openPrivacySettings("Privacy_ScreenCapture", open: open)
+    }
+
+    private static func openPrivacySettings(_ pane: String, open: (URL) -> Void = { NSWorkspace.shared.open($0) }) {
+        let settings: String
         if #available(macOS 27.0, *) {
-            settingsURL = "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension?Privacy_Accessibility"
+            settings = "com.apple.settings.PrivacySecurity.extension"
         } else {
-            settingsURL = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+            settings = "com.apple.preference.security"
         }
-        if let url = URL(string: settingsURL) {
-            NSWorkspace.shared.open(url)
-        }
+        if let url = URL(string: "x-apple.systempreferences:\(settings)?\(pane)") { open(url) }
     }
 
     // macOS posts this when any app's Accessibility grant changes. The trust

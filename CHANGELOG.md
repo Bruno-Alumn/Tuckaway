@@ -84,6 +84,7 @@
 - **A new app that is slow to start** (macOS 27) is asked about once it answers. It was hidden without the question.
 - **A new app with a profile and the Always Hidden section on** (macOS 27) shows while Tuckaway asks about it, and Keep Visible keeps it. It stayed hidden.
 - **The notice about a lost arrow** goes away once the arrow is back.
+- **Check Your Setup**: Open Settings… for Screen Recording opens the settings. It did nothing after the first time.
 
 ### Added
 - **Move icons without dragging**: right-click an icon in Menu Bar Items and pick a list, or Move Up and Move Down to reorder it. It works from the keyboard and as VoiceOver actions too.
