@@ -46,7 +46,16 @@ final class FakeInventory: MenuBarInventoryProviding {
 
     func snapshot(completion: @escaping ([MenuBarInventoryItem]) -> Void) {
         snapshots += 1
+        if holdsSnapshots { return heldSnapshots.append(completion) }
         completion(items)
+    }
+    // The real read takes a while and answers later.
+    var holdsSnapshots = false
+    private var heldSnapshots: [([MenuBarInventoryItem]) -> Void] = []
+    func answerHeldSnapshots() {
+        let held = heldSnapshots
+        heldSnapshots = []
+        held.forEach { $0(items) }
     }
     var partialSnapshots = 0
     func snapshot(of bundles: Set<String>, completion: @escaping ([MenuBarInventoryItem]) -> Void) {
@@ -1390,7 +1399,12 @@ final class ItemOnAnotherDisplayTests: XCTestCase {
     }
 
     func testRightToLeftMeasuresFromTheLeftEdge() {
-        XCTAssertEqual(x(monitorAt: CGPoint(x: 1800, y: -271), inset: 700, isLTR: false), 700)
+        for (inset, section) in [(700.0, MenuBarSection.visible), (1500, .hidden)] {
+            let x = x(monitorAt: CGPoint(x: 1800, y: -271), inset: inset, isLTR: false)
+            XCTAssertEqual(x, inset)
+            XCTAssertEqual(MenuBarSection.of(centerX: x, hiddenBoundaryX: arrow.maxX, alwaysHiddenBoundaryX: nil,
+                                             isLTR: false), section)
+        }
     }
 
     func testAnIconOnTheArrowsDisplayOrOnNoneIsUnchanged() {
@@ -2031,6 +2045,17 @@ final class EngineInteractionTests: XCTestCase {
         engine.expand()
         XCTAssertTrue(engine.isPresenting)
         XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway"])
+    }
+
+    // The collapse's answer expanding the bar (an external display holds it
+    // open) must not be followed by the restriction again.
+    func testExpandingFromTheAnswerIsNotUndoneByAChangedApp() {
+        let engine = makeEngine()
+        engine.collapse { _ in engine.expand() }
+        engine.setRevealedApps(["com.hidden"])
+        visibility.succeed(0)
+        XCTAssertEqual(engine.state, .expanded)
+        XCTAssertEqual(visibility.requests.count, 1)
     }
 
     func testHidingANewAppDuringACollapseLandsAfterIt() {

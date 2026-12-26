@@ -10,7 +10,8 @@
 - **The question about a new app goes away when that app quits** (macOS 27), also for apps that live only in the menu bar.
 - **Locking the Mac closes the separate hidden-items bar**, not just the open menu bar, with "collapse when locked" on.
 - **Automatically hidden menu bars on notched Macs**: Tuckaway took the menu bar for a shorter one, which could cut off icons in the separate bar, and opened its panels over the menu bar instead of below it.
-- **Menu Bar Items with several displays**: an icon on another display than the arrow could be listed in the wrong section.
+- **Menu Bar Items with several displays**: an icon on another display than the arrow could be listed in the wrong section. So could every icon in right-to-left languages.
+- **A display connected right after the Mac wakes** keeps the bar open again with "expand when an external display is connected" on.
 - **Notch overflow when the notched display isn't the main one**: the edge of the notch is now worked out from that display's own position.
 
 ### Changed

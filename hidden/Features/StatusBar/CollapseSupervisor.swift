@@ -85,7 +85,10 @@ final class CollapseSupervisor {
         // A collapse still being worked out counts: the engine drops it without
         // an answer, so an app opening just then (several do at login) left the
         // bar open for good.
-        let wasHiding = engine.state.isCollapsedOrCollapsing
+        // So does a bar an earlier change opened, still waiting to hide again:
+        // a display connecting just after a wake is the same as while hidden.
+        let isWaiting = pending != nil
+        let wasHiding = engine.state.isCollapsedOrCollapsing || isWaiting
         engine.invalidateLayout()
         if wasHiding && engine.state != .collapsed {
             hooks.didFailToCollapse()
@@ -98,7 +101,9 @@ final class CollapseSupervisor {
     func collapseSoon(after delay: TimeInterval = CollapseSupervisor.settleDelay) {
         pending?.cancel()
         let workItem = DispatchWorkItem { [weak self] in
-            guard let self, self.engine.state != .collapsed, !self.hooks.isHeldOpen() else { return }
+            guard let self else { return }
+            self.pending = nil
+            guard self.engine.state != .collapsed, !self.hooks.isHeldOpen() else { return }
             if self.hooks.isUserBusy() { return self.collapseSoon(after: Self.busyDelay) }
             self.hooks.requestCollapse()
         }

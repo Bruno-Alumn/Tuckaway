@@ -417,13 +417,15 @@ final class MenuBarItemManagerViewController: NSViewController {
             let title = stringAttribute(kAXTitleAttribute as CFString, of: element)
                 ?? stringAttribute(kAXDescriptionAttribute as CFString, of: element)
                 ?? ""
+            let isLTR = Constant.isUsingLTRLanguage
             let section = app.bundleIdentifier.map(kept.contains) == true ? .visible
                 : MenuBarSection.of(centerX: MenuBarLayoutResolver.x(of: CGRect(origin: position, size: size),
                                                                        alignedWith: layout.separatorFrame,
                                                                        displays: layout.displays,
-                                                                       isLTR: Constant.isUsingLTRLanguage),
-                                    hiddenBoundaryX: layout.separatorFrame.minX,
-                                    alwaysHiddenBoundaryX: layout.alwaysHiddenFrame?.minX)
+                                                                       isLTR: isLTR),
+                                    hiddenBoundaryX: isLTR ? layout.separatorFrame.minX : layout.separatorFrame.maxX,
+                                    alwaysHiddenBoundaryX: isLTR ? layout.alwaysHiddenFrame?.minX : layout.alwaysHiddenFrame?.maxX,
+                                    isLTR: isLTR)
             found.append(ManagedMenuBarItem(
                 id: "\(app.pid)-\(index)",
                 element: element,
@@ -560,7 +562,10 @@ final class MenuBarItemManagerViewController: NSViewController {
         let arrowFrame = layout?.expandCollapseFrame
         let onHiddenSideOfArrow = Set(destination.filter { other in
             guard let arrowFrame, other.id != item.id, other.section == .visible else { return false }
-            return Constant.isUsingLTRLanguage ? other.center.x < arrowFrame.minX : other.center.x > arrowFrame.maxX
+            let isLTR = Constant.isUsingLTRLanguage
+            let x = MenuBarLayoutResolver.x(of: CGRect(origin: other.center, size: .zero), alignedWith: arrowFrame,
+                                            displays: layout?.displays ?? [], isLTR: isLTR)
+            return isLTR ? x < arrowFrame.minX : x > arrowFrame.maxX
         }.map(\.id))
         let anchor = MenuBarItemMovePlan.anchor(for: item.id, in: destinationIDs, excluding: onHiddenSideOfArrow)
         let anchorElement: AXUIElement? = {

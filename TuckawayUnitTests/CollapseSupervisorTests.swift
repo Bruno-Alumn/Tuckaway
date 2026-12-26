@@ -116,15 +116,46 @@ final class CollapseSupervisorTests: XCTestCase {
     func testEachChangeRestartsTheWait() {
         collapseSuccessfully()
         supervisor.layoutMayHaveChanged()
-        // The bar is already open by the second change; the first one's wait
-        // has to survive it.
+        // The bar is already open by the second change.
         supervisor.layoutMayHaveChanged()
-        XCTAssertEqual(scheduled.filter { !$0.work.isCancelled }.count, 1)
-
-        supervisor.collapseSoon()
-        XCTAssertEqual(scheduled.filter { !$0.work.isCancelled }.count, 1)
+        XCTAssertEqual(scheduled.map(\.work.isCancelled), [true, false])
         scheduled.forEach { $0.work.perform() }
         XCTAssertEqual(requests, 1)
+    }
+
+    // A display connecting right after a wake: the controller asks whether the bar
+    // was hidden to know if the display should hold it open.
+    func testABarWaitingToHideCountsAsHiddenUntilItDoes() {
+        collapseSuccessfully()
+        supervisor.layoutMayHaveChanged()
+        XCTAssertTrue(supervisor.layoutMayHaveChanged())
+
+        isHeldOpen = true
+        fireLastDelay()
+        XCTAssertFalse(supervisor.layoutMayHaveChanged(), "the wait is over")
+    }
+
+    func testABarTheUserOpenedWhileWaitingIsTheirs() {
+        collapseSuccessfully()
+        supervisor.layoutMayHaveChanged()
+        supervisor.cancelCollapseSoon()
+        XCTAssertFalse(supervisor.layoutMayHaveChanged())
+    }
+
+    // The collapse is dropped while macOS is still reading the icons.
+    func testAChangeWhileTheIconsAreReadHidesAgain() {
+        inventory.holdsSnapshots = true
+        supervisor.collapse()
+        XCTAssertTrue(visibility.requests.isEmpty)
+        supervisor.layoutMayHaveChanged()
+        inventory.answerHeldSnapshots()
+        XCTAssertTrue(visibility.requests.isEmpty, "the stale read must not hide anything")
+        XCTAssertEqual(engine.state, .expanded)
+
+        inventory.holdsSnapshots = false
+        fireLastDelay()
+        visibility.succeed(0)
+        XCTAssertEqual(engine.state, .collapsed)
     }
 
     func testAChangeDuringTheRetryStartsOver() {
@@ -183,7 +214,7 @@ final class CollapseSupervisorTests: XCTestCase {
 
     // MARK: Failed collapses
 
-    func testAFailedCollapseIsRetriedThreeTimesThenLeftAlone() {
+    func testAFailedCollapseAsksForAutoCollapseThreeTimesThenStops() {
         for attempt in 0..<6 {
             supervisor.collapse()
             visibility.fail(attempt)

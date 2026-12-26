@@ -124,8 +124,7 @@ class StatusBarController: MenuBarItemProvider {
     private var hasCollapsedSinceLaunch = false
     private var appliedExpandWhenExternalDisplay = Preferences.expandWhenExternalDisplayConnected
     private var configurationDragMonitor: Any?
-    private var commandKeyMonitor: Any?
-    private var commandKeyMonitorLacksAccess = false
+    private var commandKeyMonitors: [Any] = []
     private var commandPointerMonitor: Any?
     private var runningAppsObservation: NSKeyValueObservation?
     // The bar was expanded by holding ⌘ over it, not by the user's choice.
@@ -276,9 +275,7 @@ class StatusBarController: MenuBarItemProvider {
 
     deinit {
         NotificationCenter.default.removeObserver(self)
-        if let commandKeyMonitor {
-            NSEvent.removeMonitor(commandKeyMonitor)
-        }
+        commandKeyMonitors.forEach(NSEvent.removeMonitor)
         if let commandPointerMonitor {
             NSEvent.removeMonitor(commandPointerMonitor)
         }
@@ -1169,17 +1166,25 @@ extension StatusBarController {
     // Pointer moves are only watched while ⌘ is held: a monitor for them runs on
     // every move in every app, all day.
     private func updateCommandKeyMonitor() {
-        // Without Accessibility macOS doesn't report ⌘, so a monitor from before
-        // the grant is replaced.
-        guard MenuBarEngineFactory.usesNativeVisibility,
-              commandKeyMonitor == nil || (commandKeyMonitorLacksAccess && AXIsProcessTrusted()) else { return }
-        if let commandKeyMonitor { NSEvent.removeMonitor(commandKeyMonitor) }
-        commandKeyMonitorLacksAccess = !AXIsProcessTrusted()
-        commandKeyMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.flagsChanged, .leftMouseUp]) { [weak self] event in
+        // Without Accessibility macOS doesn't report ⌘ (and nothing can be
+        // hidden), so the monitors come and go with it.
+        guard MenuBarEngineFactory.usesNativeVisibility, AXIsProcessTrusted() else {
+            commandKeyMonitors.forEach(NSEvent.removeMonitor)
+            commandKeyMonitors = []
+            return watchPointer(false)
+        }
+        guard commandKeyMonitors.isEmpty else { return }
+        let handle: (NSEvent) -> Void = { [weak self] event in
             guard let self else { return }
             if event.type == .flagsChanged { self.watchPointer(event.modifierFlags.contains(.command)) }
             self.handleCommandKeyEvent(event)
         }
+        // A global monitor doesn't see Tuckaway's own events, and ⌘ can go down
+        // while its Settings window is in front.
+        commandKeyMonitors = [
+            NSEvent.addGlobalMonitorForEvents(matching: [.flagsChanged, .leftMouseUp], handler: handle),
+            NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { handle($0); return $0 },
+        ].compactMap { $0 }
     }
 
     private func watchPointer(_ isWatching: Bool) {
