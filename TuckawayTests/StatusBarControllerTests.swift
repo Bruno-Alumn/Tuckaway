@@ -95,6 +95,16 @@ final class StatusBarControllerTests: XCTestCase {
         override func hide() { isShown = false }
     }
 
+    // The lost-arrow notice without its panel, which would show on the
+    // developer's screen.
+    private final class FakeArrowNotice: ArrowLostNoticeController {
+        var isShown = false
+        override var isVisible: Bool { isShown }
+        override func show(below arrowFrame: CGRect, on screen: NSScreen, actions: Actions) { isShown = true }
+        override func move(below arrowFrame: CGRect, on screen: NSScreen) {}
+        override func hide() { isShown = false }
+    }
+
     private final class MenuTarget: NSObject {
         let onPick: () -> Void
         init(onPick: @escaping () -> Void) { self.onPick = onPick }
@@ -127,6 +137,7 @@ final class StatusBarControllerTests: XCTestCase {
     private var isMouseButtonDown = false
     private var externalDisplays: Set<CGDirectDisplayID> = []
     private var separateBar: FakeSeparateBar!
+    private var arrowNotice: FakeArrowNotice!
     private var mouseLocation = CGPoint.zero
     private var arrowFrame: CGRect?
     private var appAge: TimeInterval?
@@ -146,6 +157,7 @@ final class StatusBarControllerTests: XCTestCase {
         Preferences.store = defaults
         engine = FakeEngine()
         separateBar = FakeSeparateBar()
+        arrowNotice = FakeArrowNotice()
         mouseLocation = .zero
         arrowFrame = nil
         appAge = nil
@@ -205,7 +217,7 @@ final class StatusBarControllerTests: XCTestCase {
         environment.makeSeparateBar = { [unowned self] in separateBar }
         environment.arrowFrame = { [unowned self] _ in arrowFrame }
         environment.appAge = { [unowned self] _ in appAge }
-        environment.showsArrowLostNotice = false
+        environment.makeArrowNotice = { [unowned self] in arrowNotice }
         return environment
     }
 
@@ -1221,6 +1233,35 @@ final class StatusBarControllerTests: XCTestCase {
         controller.rescueArrow()
         controller.expandCollapseIfNeeded()
         XCTAssertNotNil(autoCollapse)
+    }
+
+    // It kept saying the arrow can't be reached next to a working arrow.
+    func testTheLostArrowNoticeGoesOnceTheArrowIsBack() throws {
+        try XCTSkipIf(NSScreen.screens.isEmpty)
+        launch()
+        func loseTheArrow() {
+            arrowFrame = CGRect(x: -50_000, y: -50_000, width: 20, height: 20)
+            for _ in 0...MenuBarRescue.maxRepairs {
+                XCTAssertFalse(arrowNotice.isShown)
+                engine.state = .collapsed
+                controller.rescueArrow()
+            }
+            XCTAssertTrue(arrowNotice.isShown)
+        }
+        loseTheArrow()
+        // Not placed yet says nothing.
+        engine.state = .collapsed
+        arrowFrame = .zero
+        controller.rescueArrow()
+        XCTAssertTrue(arrowNotice.isShown)
+        arrowFrame = NSScreen.screens[0].frame.insetBy(dx: 100, dy: 100)
+        controller.rescueArrow()
+        XCTAssertFalse(arrowNotice.isShown)
+
+        // Repaired from Check Your Setup.
+        loseTheArrow()
+        controller.repairArrowPosition()
+        XCTAssertFalse(arrowNotice.isShown)
     }
 
     // Each loss after a repair that worked is a new one.

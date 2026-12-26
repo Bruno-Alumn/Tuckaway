@@ -9,7 +9,7 @@ import AppKit
 // can't be trusted: the app is running but its only control is somewhere the user
 // can't click. A panel rather than an alert, like the other notices under the
 // arrow, so it appears where the arrow should have been.
-final class ArrowLostNoticeController: NSObject {
+class ArrowLostNoticeController: NSObject {
     struct Actions {
         let repair: () -> Void
         let openSettings: () -> Void

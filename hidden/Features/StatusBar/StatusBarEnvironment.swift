@@ -85,8 +85,7 @@ struct StatusBarEnvironment {
     var makeSeparateBar = { HiddenItemsBarPanelController() }
     // How long ago an app opened; nil when macOS doesn't say.
     var appAge: (NSRunningApplication) -> TimeInterval? = { $0.launchDate.map { -$0.timeIntervalSinceNow } }
-    // Off in tests, whose panels would show on the developer's screen.
-    var showsArrowLostNotice = true
+    var makeArrowNotice = { ArrowLostNoticeController() }
     var arrowFrame: (NSStatusItem) -> CGRect? = { $0.button?.window?.frame }
 
     // Quartz and Accessibility share the top-left origin.

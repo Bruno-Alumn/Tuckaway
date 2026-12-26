@@ -109,7 +109,7 @@ class StatusBarController: MenuBarItemProvider {
     private let activityReveal = ActivityRevealMonitor()
     private var hoverRowLeaveTimer: Timer?
     private let newAppPrompt = NewMenuBarAppPromptController()
-    private let arrowNotice = ArrowLostNoticeController()
+    private lazy var arrowNotice = environment.makeArrowNotice()
     // Set by Not Now, so a bar that keeps losing the arrow doesn't re-offer the
     // panel on every collapse until Tuckaway is relaunched.
     private var arrowNoticeDeclined = false
@@ -183,7 +183,9 @@ class StatusBarController: MenuBarItemProvider {
     private var didAskForAccessibility = false
     private var arrowRescueCount = 0
     // Repairs didn't bring the arrow back; it's reachable only in an open bar.
-    private var isArrowLost = false
+    private var isArrowLost = false {
+        didSet { if !isArrowLost { arrowNotice.hide() } }
+    }
 
     private var hoverMonitor: Any?
     private var hoverDwellTimer: Timer?
@@ -956,7 +958,7 @@ class StatusBarController: MenuBarItemProvider {
     // the user with an app they can't reach and no explanation. The panel names
     // the problem and offers the two ways out.
     private func showArrowLostNotice() {
-        guard environment.showsArrowLostNotice, !arrowNotice.isVisible, !arrowNoticeDeclined else { return }
+        guard !arrowNotice.isVisible, !arrowNoticeDeclined else { return }
         // The arrow is off every screen here, so its window has no screen to
         // offer: show the panel on the main one instead.
         guard let screen = NSScreen.main ?? NSScreen.screens.first else { return }
