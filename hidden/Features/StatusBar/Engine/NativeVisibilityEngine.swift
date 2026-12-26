@@ -348,6 +348,8 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     private var visibleAppsChangedDuringCollapse = false
     private var activationsInFlight = 0
     private var isPressingClock = false
+    private var readsInFlight = 0
+    private var afterReads: [() -> Void] = []
     // The active profile's apps; nil when the arrow's layout decides.
     private var profileApps: Set<String>?
 
@@ -382,6 +384,8 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
             let apps = self?.effectiveLayout(includingShownForNow: false)?.bundles(in: [.visible])
             completion(apps?.isEmpty == false ? apps : nil)
         }
+        // One already going is as fresh, and what it's for would be lost.
+        if readsInFlight > 0 { return afterReads.append(finish) }
         // A fresh read would supersede an activation or clock press in flight, and
         // a hidden bar can't be read.
         guard assertion == nil || state == .expanded, activationsInFlight == 0, !isPressingClock else { return finish() }
@@ -507,8 +511,17 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
         let isLTR = self.isLTR()
         generation += 1
         let generation = self.generation
+        readsInFlight += 1
         inventory.snapshot { [weak self] inventory in
             guard let self = self else { return }
+            self.readsInFlight -= 1
+            defer {
+                if self.readsInFlight == 0 {
+                    let waiting = self.afterReads
+                    self.afterReads = []
+                    waiting.forEach { $0() }
+                }
+            }
             guard generation == self.generation else { return superseded() }
             // Read while the bar wasn't showing, every app looks iconless and
             // would be hidden. The last real read is the better guess; a new

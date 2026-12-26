@@ -2013,6 +2013,7 @@ final class SavingProfilesTests: XCTestCase {
     private var inventory: FakeInventory!
     private var visibility: FakeVisibility!
     private var engine: NativeVisibilityEngine!
+    private var capture: FakeCaptureActivity!
 
     override func setUp() {
         super.setUp()
@@ -2020,8 +2021,9 @@ final class SavingProfilesTests: XCTestCase {
         inventory = FakeInventory()
         inventory.items = [item("com.hidden", x: 1100), item("com.visible", x: 1400)]
         visibility = FakeVisibility()
+        capture = FakeCaptureActivity()
         engine = NativeVisibilityEngine(items: items, inventory: inventory, visibility: visibility,
-                                        captureActivity: FakeCaptureActivity(), clock: FakeClock(),
+                                        captureActivity: capture, clock: FakeClock(),
                                         ownBundleIdentifier: "com.brunoalumn.tuckaway",
                                         itemFrame: { _ in separator },
                                         displays: { [mainDisplay] },
@@ -2049,6 +2051,24 @@ final class SavingProfilesTests: XCTestCase {
         XCTAssertTrue(answers.isEmpty)
         inventory.answerHeldSnapshots()
         XCTAssertEqual(answers, [nil])
+    }
+
+    // Reading again then dropped the hide that was waiting for the first read.
+    func testSavingRightAfterACallStillHidesTheIcons() {
+        engine.collapse { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+        capture.set(true)
+        inventory.holdsSnapshots = true
+        capture.set(false)
+        let requests = visibility.requests.count
+        var answers: [[String]?] = []
+        engine.readVisibleApps { answers.append($0) }
+        engine.readVisibleApps { answers.append($0) }
+        XCTAssertEqual(answers, [])
+        inventory.answerHeldSnapshots()
+        XCTAssertEqual(answers, [["com.visible"], ["com.visible"]])
+        XCTAssertEqual(visibility.requests.count, requests + 1)
+        XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.visible"])
     }
 
     func testTheAppInFrontIsntSaved() {
