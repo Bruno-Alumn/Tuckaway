@@ -217,7 +217,13 @@ flowchart TD
 - **`CollapseSupervisor`** (`Features/StatusBar`): what happens after a collapse
   is interrupted (an app opening, a wake, a display change) or fails: hide again
   once things settle, wait while the user is in the menu bar, stop after three
-  failed retries, keep the arrow on the engine's state. The controller passes in
+  failed retries, keep the arrow on the engine's state.
+  A bar that opens without `willExpand()` first counts as opened by the engine
+  (it couldn't read the icons after a call, say) and is hidden again too, so
+  every deliberate way to open it calls that. While Menu Bar Items is open
+  nothing hides; the controller's `hidesAfterManaging` remembers to do it
+  afterwards, and the window waits for its last icon move before it ends item
+  management. The controller passes in
   its side as closures and the delay is injected, so the unit tests play these
   races against the real `NativeVisibilityEngine` without waiting.
 - **`StatusBarEnvironment`** (`Features/StatusBar`): what the controller takes

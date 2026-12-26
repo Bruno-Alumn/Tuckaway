@@ -263,6 +263,16 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(engine.collapses, 0)
     }
 
+    // The supervisor hides a bar that opened without being told first.
+    func testABarTheUserOpensStaysOpen() {
+        launch()
+        controller.expandCollapseIfNeeded()
+        XCTAssertEqual(engine.state, .expanded)
+        for (_, work) in delays where !work.isCancelled { work.perform() }
+        XCTAssertEqual(engine.state, .expanded)
+        XCTAssertEqual(engine.collapses, 0)
+    }
+
     func testAnExternalDisplayHoldsTheBarOpenUntilItGoes() {
         Preferences.expandWhenExternalDisplayConnected = true
         launch()
