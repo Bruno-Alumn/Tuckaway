@@ -75,8 +75,10 @@ before merging.
   can't be synthesized from the agents' shell, so only the menu path was tested.
 
 - **Open review findings (2026-12-26), not fixed.** An app that adds its icon more
-  than 2 s after opening, with Always Hidden and hidden separators on, stays
-  hidden without the new-app question until the next full read. The Arabic
+  than 2 s after opening while icons are hidden stays hidden without the new-app
+  question until the next full read: the next time the bar opens and hides, or
+  with Always Hidden and hidden separators on, the next app that opens, wake or
+  display change. The Arabic
   texts about Repair say the right edge; right-to-left that may be the left
   (see the repair note above). Profile summaries join app names with a Latin
   comma in every language. French, Italian, Croatian and Simplified Chinese

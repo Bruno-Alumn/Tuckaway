@@ -120,7 +120,8 @@ frontmost app's menus.
   peek-and-click (`clickNativeHiddenItem`). Filtering is `HiddenIconSearch`.
 - **Presentation mode.** `PresentationModeProviding.setPresenting(true)` holds a
   restriction that allows no app but Tuckaway; collapse and expand only update
-  `state` meanwhile, and ending it re-applies that state. It survives
+  `state` meanwhile, and ending it re-applies that state (after about 2 s of
+  showing everything if the layout changed meanwhile). It survives
   `invalidateLayout`, waits for a collapse in flight, and, unlike the other
   states, keeps hiding while a camera or microphone is in use. It wins over
   profiles and the frontmost app.

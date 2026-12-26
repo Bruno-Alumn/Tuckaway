@@ -582,7 +582,17 @@ struct MenuBarProfiles: Equatable {
         profiles[name] = apps.sorted()
     }
 
-    mutating func delete(_ name: String) {
+    // `running` and `minute` are what the app triggers and schedules go by now.
+    // Where the user picked another profile over the deleted one's switch, that
+    // choice also stands against the next profile the same trigger wants.
+    mutating func delete(_ name: String, running: Set<String> = [], minute: Int? = nil) {
+        let overridden = Set(switched.filter { trigger, profile in
+            profile == name && !switches.contains { $0.trigger == trigger }
+        }.keys)
+        defer {
+            if overridden.contains(.app) { switched[.app] = appTriggeredProfile(running: running) }
+            if overridden.contains(.schedule), let minute { switched[.schedule] = scheduledProfile(at: minute) }
+        }
         if displayProfile == name { displayProfile = nil }
         schedules[name] = nil
         appTriggers[name] = nil

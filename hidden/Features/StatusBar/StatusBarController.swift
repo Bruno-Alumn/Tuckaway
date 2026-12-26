@@ -382,7 +382,8 @@ class StatusBarController: MenuBarItemProvider {
               !didExpandForExternalDisplay else { return }
         // Give the clicked window a moment to come forward first.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
-            guard let self, !self.isCollapsed, !self.isMouseInMenuBar, !self.isManagingItems else { return }
+            guard let self, !self.isCollapsed, !self.isMouseInMenuBar, !self.isManagingItems,
+                  !self.collapseSupervisor.isCollapsePending else { return }
             let frontmost = NSWorkspace.shared.frontmostApplication
             let frontmostApp = frontmost?.processIdentifier
             let frontmostIsRegular = frontmost?.activationPolicy == .regular
@@ -492,6 +493,11 @@ class StatusBarController: MenuBarItemProvider {
               !didExpandForExternalDisplay,
               let app = activated,
               app.bundleIdentifier != Bundle.main.bundleIdentifier else { return }
+        // An app that just opened has no icon to read yet.
+        guard !collapseSupervisor.isCollapsePending else { return }
+        if let launched = app.launchDate, Date().timeIntervalSince(launched) < CollapseSupervisor.settleDelay {
+            return collapseSupervisor.collapseSoon()
+        }
         collapseMenuBar()
     }
 
@@ -930,7 +936,8 @@ class StatusBarController: MenuBarItemProvider {
     private func startTimerToAutoHide() {
         timer?.invalidate()
         self.timer = environment.autoCollapseTimer(Preferences.numberOfSecondForAutoHide) { [weak self] in
-            guard let self = self, Preferences.isAutoHide else { return }
+            // The timer may have started just before a display came to hold the bar open.
+            guard let self = self, Preferences.isAutoHide, !self.didExpandForExternalDisplay else { return }
             // Collapsing mid-move would hide the icons being moved.
             if self.isManagingItems { return self.startTimerToAutoHide() }
             // Don't yank the bar shut mid-interaction. Preferences only needs the
@@ -2080,8 +2087,7 @@ extension StatusBarController {
         var profiles = profilesStore.profiles
         guard !profiles.schedules.isEmpty || profiles.switched[.schedule] != nil else { return }
         let before = profiles
-        let time = Calendar.current.dateComponents([.hour, .minute], from: Date())
-        profiles.timeChanged(minute: (time.hour ?? 0) * 60 + (time.minute ?? 0))
+        profiles.timeChanged(minute: minuteOfDay())
         if profiles != before {
             applyProfiles(profiles)
         }
@@ -2094,11 +2100,19 @@ extension StatusBarController {
         var profiles = profilesStore.profiles
         guard !profiles.appTriggers.isEmpty || profiles.switched[.app] != nil else { return }
         let before = profiles
-        let running = Set(NSWorkspace.shared.runningApplications.filter { !$0.isTerminated }.compactMap(\.bundleIdentifier))
-        profiles.appsChanged(running: running)
+        profiles.appsChanged(running: runningAppBundles())
         if profiles != before {
             applyProfiles(profiles)
         }
+    }
+
+    private func runningAppBundles() -> Set<String> {
+        Set(NSWorkspace.shared.runningApplications.filter { !$0.isTerminated }.compactMap(\.bundleIdentifier))
+    }
+
+    private func minuteOfDay() -> Int {
+        let time = Calendar.current.dateComponents([.hour, .minute], from: Date())
+        return (time.hour ?? 0) * 60 + (time.minute ?? 0)
     }
 
     func setAppTrigger(_ bundle: String?, forProfile name: String) {
@@ -2213,7 +2227,7 @@ extension StatusBarController {
     func deleteProfile(named name: String) {
         var profiles = profilesStore.profiles
         let wasActive = profiles.active == name
-        profiles.delete(name)
+        profiles.delete(name, running: runningAppBundles(), minute: minuteOfDay())
         applyProfiles(profiles)
         updateProfileSchedule()
         updateProfilePlaces()

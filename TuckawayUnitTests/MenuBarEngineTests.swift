@@ -2054,6 +2054,35 @@ final class DisplayProfileTests: XCTestCase {
     }
 }
 
+final class DeletedProfileTests: XCTestCase {
+    // A pick made over a schedule stays when the scheduled profile is deleted
+    // and another schedule covers the same time.
+    func testAPickOutlivesADeletedProfilesSchedule() {
+        let day = ProfileSchedule(start: 0, end: 1439)
+        var p = MenuBarProfiles(profiles: ["One": [], "Two": [], "Mine": []], schedules: ["One": day, "Two": day])
+        p.timeChanged(minute: 60)
+        XCTAssertEqual(p.active, "One")
+        p.active = "Mine"
+        p.delete("One", minute: 60)
+        p.timeChanged(minute: 61)
+        XCTAssertEqual(p.active, "Mine")
+
+        p.active = nil
+        p.timeChanged(minute: 1439)
+        p.timeChanged(minute: 60)
+        XCTAssertEqual(p.active, "Two", "the next time it starts")
+    }
+
+    func testDeletingTheProfileInUseMovesOnToTheNextTrigger() {
+        let day = ProfileSchedule(start: 0, end: 1439)
+        var p = MenuBarProfiles(profiles: ["One": [], "Two": []], schedules: ["One": day, "Two": day])
+        p.timeChanged(minute: 60)
+        p.delete("One", minute: 60)
+        p.timeChanged(minute: 60)
+        XCTAssertEqual(p.active, "Two")
+    }
+}
+
 final class EngineInteractionTests: XCTestCase {
     private var items: FakeItems!
     private var inventory: FakeInventory!

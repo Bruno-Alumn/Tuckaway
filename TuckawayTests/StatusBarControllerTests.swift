@@ -206,6 +206,37 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(engine.state, .collapsed)
     }
 
+    // The timer from the moment the bar opened used to close it.
+    func testAutoCollapseLeavesABarADisplayHoldsOpen() {
+        Preferences.expandWhenExternalDisplayConnected = true
+        launch()
+        externalDisplays = [2]
+        displaysChange()
+        XCTAssertNotNil(autoCollapse)
+        autoCollapse?()
+        XCTAssertEqual(engine.state, .expanded)
+        XCTAssertEqual(engine.collapses, 0)
+    }
+
+    // The app that just opened often comes forward too, before its icon is there.
+    func testAnAppComingForwardDoesNotHideTheBarBeforeThingsSettle() throws {
+        Preferences.autoCollapseOnFocusChange = true
+        let finder = try XCTUnwrap(NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first)
+        launch()
+        postToWorkspace(NSWorkspace.didWakeNotification)
+        func activate() {
+            NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didActivateApplicationNotification, object: NSWorkspace.shared,
+                                                       userInfo: [NSWorkspace.applicationUserInfoKey: finder])
+        }
+        activate()
+        XCTAssertEqual(engine.collapses, 0)
+        fireLastDelay()
+        XCTAssertEqual(engine.state, .collapsed)
+        controller.expandCollapseIfNeeded()
+        activate()
+        XCTAssertEqual(engine.state, .collapsed, "at once otherwise")
+    }
+
     // Right after a wake the bar is open only because it waits to hide again.
     func testADisplayConnectingRightAfterAWakeHoldsTheBarOpen() {
         Preferences.expandWhenExternalDisplayConnected = true
@@ -687,6 +718,8 @@ final class StatusBarControllerTests: XCTestCase {
         store.profiles.active = "Mine"
         controller.deleteProfile(named: triggered)
         XCTAssertEqual(store.profiles.active, "Mine")
+        controller.runningApplicationsChanged(launched: [])
+        XCTAssertEqual(store.profiles.active, "Mine", "nor when the next app opens")
     }
 
     func testProfileTimesSurviveTheClocksChanging() {

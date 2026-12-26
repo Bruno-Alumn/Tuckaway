@@ -34,11 +34,13 @@
 - **Recording a shortcut Tuckaway already uses** is refused with a beep instead of doing what the shortcut does.
 - **Ending presentation mode keeps Always Hidden icons hidden** (macOS 27): with separators hidden, an app opening or a wake during presentation mode made them come out for good when it ended. They now hide again once things settle.
 - **Always Hidden icons don't vanish under the pointer** (macOS 27): after an app opens or the Mac wakes, Tuckaway waits until the pointer has left the menu bar before hiding them again.
+- **Auto-collapse no longer closes a bar held open for an external display** when the display was connected while icons were hidden.
+- **An app that opens and comes to the front** no longer makes the bar hide before its icon is there, with "Collapse when another app becomes active" on.
 - **An updated app still shows for a moment after presentation mode**, and opening Menu Bar Items just as presentation mode starts no longer leaves the icons hidden.
 - **⌘V, ⌘C, ⌘X, ⌘A and ⌘Z work in Tuckaway's text fields** (profile and place names, the search). ⌘, opens Settings and ⌘W closes What's New.
 - **Find Hidden Icon** reaches every match with the arrow keys, not just the first eight, and Esc also closes it after pressing Tab.
 - **Shortcuts with arrow, Home, End, Page Up, Page Down, Tab or Forward Delete keys** show the key's symbol instead of a blank or "Fn".
-- **Profiles**: saving under a name already in use no longer replaces that profile; a schedule that starts and ends at the same time is refused instead of never running; deleting a profile switches to another one that an open app triggers right away; recording a shortcut for a profile that was deleted meanwhile no longer saves it; and the schedule's times are right on the day the clocks go forward.
+- **Profiles**: saving under a name already in use no longer replaces that profile; a schedule that starts and ends at the same time is refused instead of never running; deleting the profile in use switches right away to another one that an open app triggers, and deleting any other keeps the one you picked; recording a shortcut for a profile that was deleted meanwhile no longer saves it; and the schedule's times are right on the day the clocks go forward.
 - **Menu Bar Items names Control Center's icons** in every language, not just English and Chinese.
 - **Translations**: Tuckaway uses the name macOS 27 gives its privacy setting, each language uses one word for "icon" and "menu bar" where several were mixed (Ukrainian, Arabic, Traditional Chinese), and a few wrong or cut-off texts are corrected.
 - **Updating with two people logged in**: another user's running copy could be taken for the relaunched one.

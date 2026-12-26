@@ -42,6 +42,8 @@ final class CollapseSupervisor {
     // This collapse puts back a bar that was hidden, so nobody is watching it.
     private var isHidingAgain = false
     private var pending: DispatchWorkItem?
+    // The bar is open only until things settle.
+    var isCollapsePending: Bool { pending != nil }
 
     init(engine: MenuBarEngine,
          after: @escaping (TimeInterval, DispatchWorkItem) -> Void = {
