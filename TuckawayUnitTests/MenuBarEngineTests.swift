@@ -1282,7 +1282,7 @@ final class NativeVisibilityEngineNewAppTests: XCTestCase {
                        "a profile without it still hides it")
     }
 
-    // It can't be asked about, but the user can still decide in Menu Bar Items.
+    // A decision counts even if no read has found the app.
     func testANewAppThatNeverAnswersCanBeHidden() {
         inventory.items.append(MenuBarInventoryItem(bundleIdentifier: "com.new", frame: .zero, isUnreadable: true))
         let engine = makeEngine()
@@ -1310,6 +1310,10 @@ final class NativeVisibilityEngineNewAppTests: XCTestCase {
         engine.readVisibleApps { saved = $0 }
         XCTAssertEqual(saved, ["com.new"])
         store.tracker.kept = ["com.new"]
+        let other = makeEngine()
+        other.setProfile(["com.visible"])
+        other.readVisibleApps { saved = $0 }
+        XCTAssertEqual(saved, ["com.visible"], "the profile leaves it out")
         makeEngine().readVisibleApps { saved = $0 }
         XCTAssertEqual(saved, ["com.new", "com.visible"])
     }
@@ -1652,6 +1656,28 @@ final class FreshHiddenFramesTests: XCTestCase {
         XCTAssertEqual(inventory.partialSnapshots, 1)
         XCTAssertEqual(refreshed, [item("com.hidden", x: 1130)])
         XCTAssertEqual(engine.hiddenItems, [item("com.hidden", x: 1130)])
+    }
+
+    // One busy app kept every icon's old place, so a click went to a neighbour.
+    func testABusyHiddenAppDoesntHoldBackTheOthers() {
+        let items = FakeItems()
+        let inventory = FakeInventory()
+        inventory.items = [item("com.busy", x: 1060), item("com.hidden", x: 1100), item("com.visible", x: 1400)]
+        let engine = NativeVisibilityEngine(items: items, inventory: inventory, visibility: FakeVisibility(),
+                                            captureActivity: FakeCaptureActivity(), clock: FakeClock(),
+                                            ownBundleIdentifier: "com.brunoalumn.tuckaway",
+                                            itemFrame: { _ in separator },
+                                            displays: { [mainDisplay] },
+                                            isLTR: { true })
+        engine.readVisibleApps { _ in }
+        inventory.items = [MenuBarInventoryItem(bundleIdentifier: "com.busy", frame: .zero, isUnreadable: true),
+                           item("com.hidden", x: 1130), item("com.visible", x: 1400)]
+        engine.refreshHiddenItemFrames { _ in }
+        XCTAssertEqual(engine.hiddenItems, [item("com.busy", x: 1060), item("com.hidden", x: 1130)])
+        // Behind a full-screen app nothing has an icon.
+        inventory.items = []
+        engine.refreshHiddenItemFrames { _ in }
+        XCTAssertEqual(engine.hiddenItems, [item("com.busy", x: 1060), item("com.hidden", x: 1130)])
     }
 
     func testCounterpartFollowsAnAppsIconsInOrder() {
@@ -2921,7 +2947,6 @@ final class HiddenSeparatorsRereadTests: XCTestCase {
         engine.invalidateLayout()
         engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
         visibility.succeed(visibility.requests.count - 1)
-        XCTAssertTrue(engine.keptVisibleApps.contains("com.new"), "so Menu Bar Items can hide it")
         inventory.items = [item("com.visible", x: 1400), item("com.new", x: 1450)]
         engine.collapse { _ in }
         XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.visible"])

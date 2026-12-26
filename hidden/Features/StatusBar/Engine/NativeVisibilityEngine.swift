@@ -245,10 +245,13 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
         inventory.snapshot(of: bundles) { [weak self] items in
             guard let self else { return }
             let fresh = items.filter(\.hasIcon)
-            // Keep the old frames if an app with icons didn't answer, or none has an icon (the
-            // menu bar isn't showing). One that quit only moved the others.
-            if !items.contains(where: { $0.isUnreadable && $0.bundleIdentifier.map(listed.contains) != false }), !fresh.isEmpty, self.isHiddenSectionShowing {
-                self.hiddenItems = fresh
+            // An app that didn't answer keeps its old frames, and all do if none has
+            // an icon (the menu bar isn't showing). One that quit only moved the others.
+            if !fresh.isEmpty, self.isHiddenSectionShowing {
+                let unreadable = Self.unreadable(items)
+                func isUnreadable(_ item: MenuBarInventoryItem) -> Bool { item.bundleIdentifier.map(unreadable.contains) ?? false }
+                self.hiddenItems = (self.hiddenItems.filter(isUnreadable) + fresh.filter { !isUnreadable($0) })
+                    .sorted { $0.frame.minX < $1.frame.minX }
             }
             completion(self.hiddenItems)
         }
@@ -299,7 +302,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
 
     // Kept apps, and new ones not decided on yet: both show whatever their icon's place.
     var keptVisibleApps: Set<String> {
-        newApps.tracker.kept.union(newApps.tracker.pending).union(unreadNewApps)
+        newApps.tracker.kept.union(newApps.tracker.pending)
     }
 
     private func refreshHiddenItems() {
@@ -414,7 +417,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     // Without new apps that didn't answer, which may have no icon at all, unless
     // the user already chose to show them.
     private var visibleAppsToSave: [String]? {
-        let unknown = unreadNewApps.subtracting(newApps.tracker.kept).subtracting(profileApps ?? [])
+        let unknown = unreadNewApps.subtracting(profileApps ?? newApps.tracker.kept)
         let apps = effectiveLayout(includingShownForNow: false)?.bundles(in: [.visible]).filter { !unknown.contains($0) }
         return apps?.isEmpty == false ? apps : nil
     }
