@@ -2600,7 +2600,7 @@ extension StatusBarController {
 
     private func toggleStatusBarIfNeeded() {
         if let existing = btnAlwaysHidden {
-            removeKeepingPosition(existing)
+            environment.statusBar.removeStatusItem(existing)
             btnAlwaysHidden = nil
         }
         let isEnabled = Preferences.alwaysHiddenSectionEnabled
@@ -2641,7 +2641,7 @@ final class ProfileLocationMonitor: NSObject, CLLocationManagerDelegate {
         manager.distanceFilter = 50
     }
 
-    var lastKnown: CLLocation? { manager.location }
+    var lastKnown: CLLocation? { manager.location.flatMap { Self.isUsable($0, maxAge: 10 * 60) ? $0 : nil } }
 
     var authorizationStatus: CLAuthorizationStatus { manager.authorizationStatus }
 
@@ -2677,8 +2677,9 @@ final class ProfileLocationMonitor: NSObject, CLLocationManagerDelegate {
     // Never leave the caller waiting: no fix in 30 seconds counts as none. A
     // permission prompt still open then starts it over once it's answered.
     private func giveUpLater(on ids: [UUID]) {
+        guard manager.authorizationStatus != .notDetermined else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 30) { [weak self] in
-            guard let self, self.manager.authorizationStatus != .notDetermined else { return }
+            guard let self else { return }
             ids.compactMap { self.waiting.removeValue(forKey: $0) }.forEach { $0(nil) }
         }
     }

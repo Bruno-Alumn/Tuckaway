@@ -1507,6 +1507,7 @@ final class FreshHiddenFramesTests: XCTestCase {
         XCTAssertEqual(MenuBarStripGeometry.counterpart(of: previous[1], among: shifted, in: previous), shifted[1])
         XCTAssertEqual(MenuBarStripGeometry.counterpart(of: previous[2], among: shifted, in: previous), shifted[2])
         XCTAssertNil(MenuBarStripGeometry.counterpart(of: previous[1], among: [item("com.a", x: 120)], in: previous))
+        XCTAssertNil(MenuBarStripGeometry.counterpart(of: previous[0], among: [item("com.a", x: 120)], in: previous), "either may be left")
     }
 }
 
@@ -2123,8 +2124,33 @@ final class DeletedProfileTests: XCTestCase {
         p.timeChanged(minute: 600)
         p.active = "Mine"
         p.delete("Mine", minute: 601)
+        XCTAssertEqual(p.active, "Work")
         p.timeChanged(minute: 602)
         XCTAssertEqual(p.active, "Work")
+        p.timeChanged(minute: 1020)
+        XCTAssertNil(p.active)
+    }
+
+    func testDeletingAChoiceUnderASwitchKeepsTheSwitch() {
+        var p = MenuBarProfiles(profiles: ["Work": [], "Mine": [], "Game": []], schedules: ["Work": ProfileSchedule(start: 540, end: 1020)],
+                                appTriggers: ["Game": "com.game"])
+        p.timeChanged(minute: 600)
+        p.active = "Mine"
+        p.appsChanged(running: ["com.game"])
+        p.delete("Mine", running: ["com.game"], minute: 601)
+        p.timeChanged(minute: 602)
+        XCTAssertEqual(p.active, "Game")
+        p.appsChanged(running: [])
+        XCTAssertEqual(p.active, "Work")
+    }
+
+    func testRenamingWithoutALocationKeepsAChoice() {
+        var p = MenuBarProfiles(profiles: ["Home": [], "Mine": []], places: ["Home": ProfilePlace(latitude: 52, longitude: 4, radius: 200)])
+        p.locationChanged(latitude: 52, longitude: 4)
+        p.active = "Mine"
+        XCTAssertTrue(p.rename("Home", to: "House", now: MenuBarProfiles.Conditions(minute: 600)))
+        p.locationChanged(latitude: 52, longitude: 4)
+        XCTAssertEqual(p.active, "Mine")
     }
 
     // The first name wins where two windows overlap.
@@ -2336,7 +2362,14 @@ final class EngineInteractionTests: XCTestCase {
         XCTAssertNil(MenuBarStripGeometry.currentFrame(ofItemAt: hidden.frame, in: old, among: []), "gone")
         XCTAssertEqual(MenuBarStripGeometry.currentFrame(ofItemAt: hidden.frame, in: [], among: fresh), hidden.frame)
 
-        inventory.items = [MenuBarInventoryItem(bundleIdentifier: "com.hidden", frame: .zero, isUnreadable: true)]
+        inventory.items = [item("com.hidden", x: 1060)]
+        engine.refreshHiddenItemFrames { fresh = $0 }
+        XCTAssertEqual(fresh.map(\.frame.minX), [1060], "com.new took its icon away")
+        inventory.items = [item("com.new", x: 1000), item("com.hidden", x: 1060)]
+        engine.refreshHiddenItemFrames { fresh = $0 }
+        XCTAssertEqual(fresh.map(\.frame.minX), [1000, 1060], "and put it back")
+
+        inventory.items = [item("com.new", x: 1000), MenuBarInventoryItem(bundleIdentifier: "com.hidden", frame: .zero, isUnreadable: true)]
         engine.refreshHiddenItemFrames { fresh = $0 }
         XCTAssertEqual(fresh.map(\.frame.minX), [1000, 1060], "an app that doesn't answer keeps its place")
         inventory.items = []

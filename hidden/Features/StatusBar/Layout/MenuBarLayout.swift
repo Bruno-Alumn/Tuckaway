@@ -258,9 +258,10 @@ enum MenuBarStripGeometry {
         func siblings(_ list: [MenuBarInventoryItem]) -> [MenuBarInventoryItem] {
             list.filter { $0.bundleIdentifier == item.bundleIdentifier }.sorted { $0.frame.minX < $1.frame.minX }
         }
-        guard let rank = siblings(previous).firstIndex(of: item) else { return nil }
-        let now = siblings(items)
-        return now.indices.contains(rank) ? now[rank] : nil
+        let before = siblings(previous), now = siblings(items)
+        // With one icon more or fewer, any of them could be the one.
+        guard before.count == now.count, let rank = before.firstIndex(of: item) else { return nil }
+        return now[rank]
     }
 
     // Where the icon that was at `frame` is now: nil if it's gone, `frame` if it
@@ -593,12 +594,12 @@ struct MenuBarProfiles: Equatable {
         case .app:
             switched[.app] = appTriggeredProfile(running: now.running)
         case .schedule:
-            switched[.schedule] = now.minute.flatMap(scheduledProfile)
-            scheduleStartDay = now.minute.flatMap { scheduleStart(at: $0, on: now.day) }
+            guard let minute = now.minute else { return }
+            switched[.schedule] = scheduledProfile(at: minute)
+            scheduleStartDay = scheduleStart(at: minute, on: now.day)
         case .place:
-            switched[.place] = now.location.flatMap {
-                placeProfile(latitude: $0.latitude, longitude: $0.longitude, accuracy: $0.accuracy)
-            }
+            guard let place = now.location else { return }
+            switched[.place] = placeProfile(latitude: place.latitude, longitude: place.longitude, accuracy: place.accuracy)
         case .display:
             // Only one profile can be the display's.
             break
@@ -669,9 +670,14 @@ struct MenuBarProfiles: Equatable {
 
     // Where the user picked another profile over the deleted one's switch, that
     // choice stays. One who had picked the deleted profile has no choice left, so
-    // the triggers it stood against count again.
+    // the triggers it stood against are in effect again, below any newer one.
     mutating func delete(_ name: String, now: Conditions) {
-        if chosen == name { overriddenTriggers().forEach { switched[$0] = nil } }
+        if chosen == name {
+            let again = overriddenTriggers()
+            switches.insert(contentsOf: Trigger.allCases.filter(again.contains).compactMap { trigger in
+                switched[trigger].map { Switch(trigger: trigger, profile: $0) }
+            }, at: 0)
+        }
         let overridden = overriddenTriggers(of: name)
         defer { overridden.forEach { keepChoice(over: $0, now: now) } }
         if displayProfile == name { displayProfile = nil }

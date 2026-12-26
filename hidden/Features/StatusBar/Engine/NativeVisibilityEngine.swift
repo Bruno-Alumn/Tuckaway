@@ -242,7 +242,8 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     }
 
     func refreshHiddenItemFrames(completion: @escaping ([MenuBarInventoryItem]) -> Void) {
-        let bundles = Set(hiddenItems.compactMap(\.bundleIdentifier))
+        // Also the hidden apps that had no icon the last time.
+        let bundles = Set(hiddenItems.compactMap(\.bundleIdentifier)).union(effectiveLayout?.bundles(in: [.hidden]) ?? [])
         guard isHiddenSectionShowing, !bundles.isEmpty else { return completion(hiddenItems) }
         inventory.snapshot(of: bundles) { [weak self] items in
             guard let self else { return }
