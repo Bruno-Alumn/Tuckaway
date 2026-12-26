@@ -1,7 +1,70 @@
+import Carbon
 import XCTest
 @testable import Tuckaway
 
 final class GlobalShortcutTests: XCTestCase {
+    private let currentCharacter = GlobalKeybindPreferences.currentCharacter
+
+    override func setUp() {
+        super.setUp()
+        GlobalKeybindPreferences.currentCharacter = { _ in nil }
+    }
+
+    override func tearDown() {
+        GlobalKeybindPreferences.currentCharacter = currentCharacter
+        super.tearDown()
+    }
+
+    // Recorded on a QWERTY keyboard, then switched to AZERTY.
+    func testALabelFollowsTheKeyboardLayout() {
+        let recorded = shortcut(flags: 1 << 8)
+        XCTAssertEqual(recorded.description, "A")
+        GlobalKeybindPreferences.currentCharacter = { $0 == 0 ? "q" : "?" }
+        XCTAssertEqual(recorded.description, "Q")
+        XCTAssertEqual(shortcut(keyCode: 79).description, "F18", "keys with a name of their own keep it")
+        GlobalKeybindPreferences.currentCharacter = { _ in "ß" }
+        XCTAssertEqual(recorded.description, "ß")
+    }
+
+    private func layoutData(_ id: String) throws -> Data {
+        let filter = [kTISPropertyInputSourceID as String: id] as CFDictionary
+        let sources = TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource]
+        let property = try XCTUnwrap(sources?.first.flatMap { TISGetInputSourceProperty($0, kTISPropertyUnicodeKeyLayoutData) })
+        return Unmanaged<CFData>.fromOpaque(property).takeUnretainedValue() as Data
+    }
+
+    func testCharactersComeFromTheLayout() throws {
+        let us = try layoutData("com.apple.keylayout.US"), french = try layoutData("com.apple.keylayout.French")
+        XCTAssertEqual(KeyboardLayout.character(for: 0, layout: us), "a")
+        XCTAssertEqual(KeyboardLayout.character(for: 0, layout: french), "q")
+        XCTAssertEqual(KeyboardLayout.character(for: 33, layout: french), "^", "a dead key shows its accent")
+        XCTAssertNil(KeyboardLayout.character(for: 53, layout: us), "Esc types nothing to show")
+    }
+
+    func testTheShortcutTitlesAreReadAgain() {
+        let previous = Preferences.globalKey
+        defer { Preferences.globalKey = previous }
+        Preferences.globalKey = shortcut(flags: 1 << 8)
+        let model = GeneralSettingsModel()
+        model.refreshShortcutTitles()
+        XCTAssertEqual(model.shortcutTitle, "A")
+        GlobalKeybindPreferences.currentCharacter = { _ in "q" }
+        model.refreshShortcutTitles()
+        XCTAssertEqual(model.shortcutTitle, "Q")
+    }
+
+    func testARefusedShortcutSaysWhy() {
+        let post = VoiceOver.post
+        defer { VoiceOver.post = post }
+        var said: [String] = []
+        VoiceOver.post = { said.append($0) }
+        let model = GeneralSettingsModel()
+        model.recordingKind = .find
+        model.refuseRecording()
+        XCTAssertEqual(model.refusedShortcut, .find)
+        XCTAssertEqual(said, [GeneralSettingsModel.refusedShortcutMessage])
+    }
+
     private func shortcut(keyCode: UInt32 = 0, flags: UInt32 = 0,
                           function: Bool = false, capsLock: Bool = false) -> GlobalKeybindPreferences {
         GlobalKeybindPreferences(function: function, control: false, command: false,

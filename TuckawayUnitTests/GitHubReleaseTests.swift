@@ -173,6 +173,15 @@ final class GitHubReleaseTests: XCTestCase {
         XCTAssertEqual(GitHubRelease.updateNotes(fromMarkdown: "A very long single paragraph", limit: 6), "A very…")
     }
 
+    // A list is one paragraph; a long one used to leave only its heading.
+    func testUpdateNotesKeepTheListItemsThatFit() {
+        let body = "## Fixed\n\n" + (1...50).map { "- Item \($0)" }.joined(separator: "\n")
+        XCTAssertEqual(GitHubRelease.updateNotes(fromMarkdown: body, limit: 26), "Fixed\n\n• Item 1\n• Item 2…")
+        XCTAssertEqual(GitHubRelease.updateNotes(fromMarkdown: body, limit: 25), "Fixed\n\n• Item 1\n• Item 2…")
+        XCTAssertEqual(GitHubRelease.updateNotes(fromMarkdown: body, limit: 24), "Fixed\n\n• Item 1\n• Item 2…")
+        XCTAssertEqual(GitHubRelease.updateNotes(fromMarkdown: body, limit: 23), "Fixed\n\n• Item 1…")
+    }
+
     func testUpdateNotesAreNilWhenNothingIsLeft() {
         XCTAssertNil(GitHubRelease.updateNotes(fromMarkdown: ""))
         XCTAssertNil(GitHubRelease.updateNotes(fromMarkdown: "## Download\n\nGet the DMG."))

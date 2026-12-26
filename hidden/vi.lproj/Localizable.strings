@@ -299,3 +299,9 @@
 "At %@ (within %@)" = "Tại %@ (trong phạm vi %@)";
 "Switched at %@" = "Đã chuyển tại %@";
 "In use" = "Đang dùng";
+"Move Up" = "Di chuyển lên";
+"Move Down" = "Di chuyển xuống";
+"Tuckaway already uses this shortcut. Choose another one." = "Tuckaway đã dùng phím tắt này. Hãy chọn phím tắt khác.";
+"The start and end can’t be the same." = "Thời điểm bắt đầu và kết thúc không được trùng nhau.";
+"Couldn’t read your menu bar" = "Không thể đọc thanh menu";
+"Tuckaway couldn’t tell which icons are visible, so nothing was saved. Try again in a moment." = "Tuckaway không xác định được biểu tượng nào đang hiển thị nên chưa lưu gì. Hãy thử lại sau giây lát.";

@@ -95,7 +95,8 @@ class HiddenItemsBarPanelController: NSObject {
         let panelX = min(max(centeredX, minX), maxX)
         let panelY = max(capture.screen.menuBarBottom - panelHeight - 4, visibleFrame.minY + 8)
 
-        contentView.frame = NSRect(origin: .zero, size: contentSize)
+        // As wide as the panel, which has a minimum: the view centres the icons.
+        contentView.frame = NSRect(origin: .zero, size: CGSize(width: max(contentSize.width, panelWidth), height: contentSize.height))
         scrollView.hasHorizontalScroller = needsHorizontalScroll
         scrollView.frame = NSRect(origin: .zero, size: CGSize(width: panelWidth, height: panelHeight))
         panel.setFrame(NSRect(x: panelX, y: panelY, width: panelWidth, height: panelHeight), display: true)

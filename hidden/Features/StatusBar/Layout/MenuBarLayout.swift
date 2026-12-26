@@ -382,6 +382,13 @@ struct ProfileSchedule: Equatable {
 
     var isEmpty: Bool { start == end }
 
+    // From the editor, whose times end at 23:59: midnight to midnight is the
+    // whole day. Nil for any other two equal times, which would never start.
+    static func edited(start: Int, end: Int) -> ProfileSchedule? {
+        if start == 0 && end == 0 { return ProfileSchedule(start: 0, end: 24 * 60) }
+        return start == end ? nil : ProfileSchedule(start: start, end: end)
+    }
+
     func contains(_ minute: Int) -> Bool {
         if isEmpty { return false }
         return start < end ? (start..<end).contains(minute) : minute >= start || minute < end
@@ -544,9 +551,9 @@ struct MenuBarProfiles: Equatable {
         follow(placeProfile(latitude: latitude, longitude: longitude, accuracy: accuracy), .place)
     }
 
-    // A new schedule, app or place takes effect at its next check. Changing or
-    // removing the one that is switched to its profile ends that switch if it no
-    // longer applies, or hands it to the next profile the trigger wants.
+    // A new or moved place takes effect at the next check. Removing the one that
+    // is switched to its profile hands the switch to the next profile a place
+    // wants, or ends it.
     mutating func setPlace(_ place: ProfilePlace?, for name: String, now: Conditions) {
         guard profiles[name] != nil else { return }
         places[name] = place

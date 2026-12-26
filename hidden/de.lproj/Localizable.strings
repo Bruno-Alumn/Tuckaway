@@ -301,3 +301,9 @@
 "At %@ (within %@)" = "%@ (im Umkreis von %@)";
 "Switched at %@" = "Gewechselt bei %@";
 "In use" = "Aktiv";
+"Move Up" = "Nach oben";
+"Move Down" = "Nach unten";
+"Tuckaway already uses this shortcut. Choose another one." = "Tuckaway verwendet diesen Kurzbefehl bereits. Wähle einen anderen.";
+"The start and end can’t be the same." = "Beginn und Ende dürfen nicht gleich sein.";
+"Couldn’t read your menu bar" = "Die Menüleiste konnte nicht gelesen werden";
+"Tuckaway couldn’t tell which icons are visible, so nothing was saved. Try again in a moment." = "Tuckaway konnte nicht feststellen, welche Symbole sichtbar sind. Es wurde nichts gesichert. Versuche es gleich noch einmal.";

@@ -301,3 +301,9 @@
 "At %@ (within %@)" = "%@ konumunda (%@ içinde)";
 "Switched at %@" = "%@ konumunda geçildi";
 "In use" = "Kullanımda";
+"Move Up" = "Yukarı Taşı";
+"Move Down" = "Aşağı Taşı";
+"Tuckaway already uses this shortcut. Choose another one." = "Tuckaway bu kısayolu zaten kullanıyor. Başka bir tane seçin.";
+"The start and end can’t be the same." = "Başlangıç ve bitiş aynı olamaz.";
+"Couldn’t read your menu bar" = "Menü çubuğu okunamadı";
+"Tuckaway couldn’t tell which icons are visible, so nothing was saved. Try again in a moment." = "Tuckaway hangi simgelerin görünür olduğunu belirleyemedi, bu yüzden hiçbir şey kaydedilmedi. Birazdan yeniden deneyin.";

@@ -52,7 +52,7 @@ import AppKit
 //   Notification Center cannot open from it (#410). A click on the clock lifts
 //   the restriction for a moment and presses it (MenuBarClock); hidden icons
 //   can flash while it is lifted.
-final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenuBarAppReporting, PresentationModeProviding, ActiveAppShowing, ProfileApplying, ActivityRevealing {
+final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenuBarAppReporting, PresentationModeProviding, ActiveAppShowing, ProfileApplying, ActivityRevealing, HiddenAppReporting {
     // System item identifiers to keep visible. Unknown identifiers are ignored,
     // so the range covers items a given Mac does not have. On 27.0, 0-63 resolves
     // to battery, bluetooth, clock, displays, keyboard, volume, wifi,
@@ -350,6 +350,12 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     private var isPressingClock = false
     // The active profile's apps; nil when the arrow's layout decides.
     private var profileApps: Set<String>?
+
+    // Also an app that opened since: whatever isn't allowed is out of the bar.
+    func isHiding(_ bundle: String) -> Bool {
+        assertion != nil && bundle != ownBundleIdentifier && !assertionBundles.contains(bundle)
+            && !MenuBarLayoutResolver.systemItemOwners.contains(bundle)
+    }
 
     var appsWatchedForActivity: Set<String> {
         // Also those without an icon to list: one may show up or widen.

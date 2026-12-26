@@ -889,6 +889,21 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(store.profiles.profiles, ["One": ["a"]])
     }
 
+    func testSavingALayoutThatCantBeReadSaysSo() {
+        let present = GeneralSettingsModel.presentAlert
+        defer { GeneralSettingsModel.presentAlert = present }
+        var messages: [String] = []
+        GeneralSettingsModel.presentAlert = { message, detail in
+            messages.append(message)
+            XCTAssertFalse(detail.isEmpty)
+        }
+        launch()
+        engine.visibleApps = nil
+        controller.saveProfile()
+        XCTAssertEqual(messages, ["Couldn’t read your menu bar".localized])
+        XCTAssertTrue(UserDefaultsMenuBarProfilesStore(defaults: Preferences.store).profiles.names.isEmpty)
+    }
+
     func testACustomDelayShowsAsTheNearestChoice() {
         XCTAssertEqual([1, 5, 12, 14, 29, 50, 900].map(SelectedSecond.secondToPossition), [0, 0, 1, 2, 3, 4, 4])
     }
@@ -977,6 +992,43 @@ final class StatusBarControllerTests: XCTestCase {
         manager.currentEventType = { .keyDown }
         manager.menuNeedsUpdate(menu)
         XCTAssertEqual(menu.items.count, 2, "Hidden and Visible")
+    }
+
+    func testMenuBarItemsOffersMovingWithinAList() throws {
+        let manager = MenuBarItemManagerViewController()
+        _ = manager.view
+        // Not a real element: moving it in the bar does nothing.
+        let items = ["a", "b", "c"].enumerated().map { index, id in
+            ManagedMenuBarItem(id: id, element: AXUIElementCreateSystemWide(), bundleIdentifier: "com.\(id)", appName: id, title: "",
+                               icon: nil, position: CGPoint(x: 100 * index, y: 0), size: CGSize(width: 20, height: 20), section: .hidden)
+        }
+        manager.apply(found: items, accessibilityTrusted: true)
+        let table = try XCTUnwrap(manager.tables[.hidden])
+        let menu = try XCTUnwrap(table.menu)
+        manager.currentEventType = { .keyDown }
+        func offered(row: Int) -> [String] {
+            table.selectRowIndexes([row], byExtendingSelection: false)
+            manager.menuNeedsUpdate(menu)
+            return menu.items.map(\.title).filter { [ "Move Up".localized, "Move Down".localized ].contains($0) }
+        }
+        XCTAssertEqual(offered(row: 0), ["Move Down".localized])
+        XCTAssertEqual(offered(row: 1), ["Move Up".localized, "Move Down".localized])
+        XCTAssertEqual(offered(row: 2), ["Move Up".localized])
+        XCTAssertEqual(manager.moveActions(for: items[2]).map(\.name).first, "Move Up".localized)
+        XCTAssertFalse(manager.moveActions(for: items[2]).map(\.name).contains("Move Down".localized))
+
+        // A move keeps the cells, but not what their rows can do.
+        let cell = try XCTUnwrap(manager.tableView(table, viewFor: nil, row: 2))
+        func cellSteps() -> [String] {
+            (cell.accessibilityCustomActions() ?? []).map(\.name).filter { ["Move Up".localized, "Move Down".localized].contains($0) }
+        }
+        XCTAssertEqual(cellSteps(), ["Move Up".localized])
+        let first = ManagedMenuBarItem(id: "c", element: AXUIElementCreateSystemWide(), bundleIdentifier: "com.c", appName: "c", title: "",
+                                       icon: nil, position: CGPoint(x: -100, y: 0), size: CGSize(width: 20, height: 20), section: .hidden)
+        manager.apply(found: [first] + items.dropLast(), accessibilityTrusted: true)
+        XCTAssertEqual(cellSteps(), ["Move Down".localized])
+        manager.apply(found: [first.moved(to: .visible)] + items.dropLast(), accessibilityTrusted: true)
+        XCTAssertEqual(cell.accessibilityCustomActions()?.map(\.name), ["Hidden".localized])
     }
 
     // MARK: Shortcuts

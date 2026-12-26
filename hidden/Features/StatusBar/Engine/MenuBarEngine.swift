@@ -63,6 +63,12 @@ protocol HiddenSectionPeeking: AnyObject {
     func refreshHiddenItemFrames(completion: @escaping ([MenuBarInventoryItem]) -> Void)
 }
 
+// macOS 27: which apps' icons are out of the bar right now. Accessibility goes
+// on listing them, where they were.
+protocol HiddenAppReporting: AnyObject {
+    func isHiding(_ bundle: String) -> Bool
+}
+
 // New apps whose icons macOS 27 put on the hidden side are kept visible until
 // the user decides (see NewMenuBarAppTracker). onNewApps gets every undecided
 // app in the bar after each fresh read, so it repeats until they're resolved.

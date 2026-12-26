@@ -301,3 +301,9 @@
 "At %@ (within %@)" = "У місці %@ (у межах %@)";
 "Switched at %@" = "Увімкнено в місці %@";
 "In use" = "Використовується";
+"Move Up" = "Перемістити вгору";
+"Move Down" = "Перемістити вниз";
+"Tuckaway already uses this shortcut. Choose another one." = "Tuckaway уже використовує це скорочення. Виберіть інше.";
+"The start and end can’t be the same." = "Початок і кінець не можуть збігатися.";
+"Couldn’t read your menu bar" = "Не вдалося прочитати смугу меню";
+"Tuckaway couldn’t tell which icons are visible, so nothing was saved. Try again in a moment." = "Tuckaway не вдалося визначити, які значки видимі, тому нічого не збережено. Спробуйте ще раз за мить.";

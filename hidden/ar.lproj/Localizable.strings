@@ -301,3 +301,9 @@
 "At %@ (within %@)" = "في %@ (ضمن %@)";
 "Switched at %@" = "تم التبديل في %@";
 "In use" = "قيد الاستخدام";
+"Move Up" = "نقل لأعلى";
+"Move Down" = "نقل لأسفل";
+"Tuckaway already uses this shortcut. Choose another one." = "يستخدم Tuckaway هذا الاختصار بالفعل. اختر اختصارًا آخر.";
+"The start and end can’t be the same." = "لا يمكن أن يكون وقتا البدء والانتهاء متطابقين.";
+"Couldn’t read your menu bar" = "تعذرت قراءة شريط القوائم";
+"Tuckaway couldn’t tell which icons are visible, so nothing was saved. Try again in a moment." = "تعذر على Tuckaway تحديد الأيقونات الظاهرة، لذلك لم يُحفظ شيء. حاول مرة أخرى بعد لحظات.";

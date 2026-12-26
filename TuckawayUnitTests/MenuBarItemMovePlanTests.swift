@@ -7,6 +7,27 @@ import CoreGraphics
 import XCTest
 
 final class MenuBarItemMovePlanTests: XCTestCase {
+    func testMoveUpAndDown() {
+        let ids = ["a", "b", "c"]
+        func moved(_ step: MenuBarItemMovePlan.Step, _ index: Int, skipping: Set<String> = []) -> [String]? {
+            MenuBarItemMovePlan.row(moving: step, ids[index], in: ids, skipping: skipping).map {
+                MenuBarItemMovePlan.inserting(ids[index], into: ids, aboveRow: $0)
+            }
+        }
+        XCTAssertNil(moved(.up, 0))
+        XCTAssertEqual(moved(.down, 0), ["b", "a", "c"])
+        XCTAssertEqual(moved(.up, 1), ["b", "a", "c"])
+        XCTAssertEqual(moved(.down, 1), ["a", "c", "b"])
+        XCTAssertEqual(moved(.up, 2), ["a", "c", "b"])
+        XCTAssertNil(moved(.down, 2))
+        // An app kept visible by name: its icon is elsewhere in the bar.
+        XCTAssertNil(moved(.up, 1, skipping: ["a"]))
+        XCTAssertNil(moved(.down, 1, skipping: ["c"]))
+        XCTAssertEqual(moved(.up, 2, skipping: ["b"]), ["c", "a", "b"])
+        XCTAssertEqual(moved(.down, 0, skipping: ["b"]), ["b", "c", "a"])
+        XCTAssertNil(MenuBarItemMovePlan.row(moving: .up, "gone", in: ids))
+    }
+
     func testInsertsIntoAnotherListAtTheDropRow() {
         XCTAssertEqual(MenuBarItemMovePlan.inserting("x", into: ["a", "b", "c"], aboveRow: 0), ["x", "a", "b", "c"])
         XCTAssertEqual(MenuBarItemMovePlan.inserting("x", into: ["a", "b", "c"], aboveRow: 2), ["a", "b", "x", "c"])

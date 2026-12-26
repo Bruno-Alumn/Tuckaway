@@ -84,7 +84,7 @@ Choosing a profile yourself while docked sticks until the displays change.
 Each profile can have a shortcut, set under **Profiles** in Settings › General
 (the section appears once you've saved a profile). Pressing it switches to that
 profile, and pressing it again goes back to the arrow. Keys already used by
-another Tuckaway shortcut are refused with a beep, deleting a profile drops its
+another Tuckaway shortcut are refused with a message, deleting a profile drops its
 shortcut, and the shortcuts are included in Export Settings.
 
 The **⋯** button next to each profile in Settings edits it. **Rename…** changes
@@ -111,7 +111,8 @@ Place** removes it.
 A scheduled profile switches on when its time starts (or when the Mac wakes
 inside it) and back to the profile you were using when it ends. Picking another
 profile in between stays until the next time starts, on another day too. A window that ends before
-it starts, such as 22:00 to 7:00, runs overnight. If two windows overlap, the
+it starts, such as 22:00 to 7:00, runs overnight, and midnight to midnight is
+the whole day. If two windows overlap, the
 first profile in the menu wins.
 
 #### Presentation Mode
@@ -207,7 +208,10 @@ so every icon can be moved; both go back to normal when you close it.
 - **Drag between lists** to change whether an icon is hidden. Tuckaway performs
   the ⌘-drag in the real menu bar for you. On macOS 27, dragging into **Visible** keeps that app
   visible by name instead, since the icon can't be dragged past the arrow there.
-- **Right-click an icon** and pick a list to move it without dragging. This also
+- **Right-click an icon** and pick a list to move it without dragging, or **Move
+  Up** / **Move Down** to reorder it. On macOS 27 an app kept visible by name can
+  only be reordered once you've used **Allow Moving Icons…**, and the others move
+  past it. This also
   works from the keyboard and with VoiceOver.
 - Use the refresh button after you change the menu bar yourself.
 - Needs Accessibility permission (**Device Control and Data Access** on macOS 27).

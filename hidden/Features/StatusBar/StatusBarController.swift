@@ -1271,7 +1271,9 @@ class StatusBarController: MenuBarItemProvider {
     }
 
     @objc func showNotchOverflow() {
-        notchOverflowController.showOverflowMenuFromSeparator(near: btnExpandCollapse)
+        notchOverflowController.showOverflowMenuFromSeparator(near: btnExpandCollapse) { [weak self] app in
+            (self?.menuBarEngine as? HiddenAppReporting)?.isHiding(app) == true
+        }
     }
     
     @objc func toggleAutoHide() {
@@ -2276,34 +2278,38 @@ extension StatusBarController {
     }
 
     // Saves what the collapsed bar shows now under a name, and switches to it.
-    @objc private func saveProfile() {
+    @objc func saveProfile() {
         guard let engine = menuBarEngine as? ProfileApplying else { return }
         engine.readVisibleApps { [weak self] apps in
             // Nothing read yet, or nothing visible: a profile that hides every
             // icon isn't what saving the current layout means.
-            guard let self, let apps else { return NSSound.beep() }
-            let alert = NSAlert()
-            alert.messageText = "Name this profile".localized
-            alert.informativeText = "It keeps the apps that are visible right now.".localized
-            let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
-            field.setAccessibilityLabel(alert.messageText)
-            alert.accessoryView = field
-            alert.addButton(withTitle: "Save".localized)
-            alert.addButton(withTitle: "Cancel".localized)
-            alert.window.initialFirstResponder = field
-            NSApp.activate(ignoringOtherApps: true)
-            guard alert.runModal() == .alertFirstButtonReturn else { return }
-            let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !name.isEmpty else { return }
-            var profiles = self.profilesStore.profiles
-            // Replacing one is what Use Current Layout is for.
-            guard profiles.profiles[name] == nil else {
-                return GeneralSettingsModel.inform(String(format: "A profile named “%@” already exists.".localized, name))
-            }
-            profiles.save(name, apps: apps)
-            profiles.active = name
-            self.applyProfiles(profiles)
+            guard let apps else { return GeneralSettingsModel.explainUnreadableLayout() }
+            RunLoop.afterMainQueue { self?.nameProfile(keeping: apps) }
         }
+    }
+
+    private func nameProfile(keeping apps: [String]) {
+        let alert = NSAlert()
+        alert.messageText = "Name this profile".localized
+        alert.informativeText = "It keeps the apps that are visible right now.".localized
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
+        field.setAccessibilityLabel(alert.messageText)
+        alert.accessoryView = field
+        alert.addButton(withTitle: "Save".localized)
+        alert.addButton(withTitle: "Cancel".localized)
+        alert.window.initialFirstResponder = field
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        var profiles = profilesStore.profiles
+        // Replacing one is what Use Current Layout is for.
+        guard profiles.profiles[name] == nil else {
+            return GeneralSettingsModel.inform(String(format: "A profile named “%@” already exists.".localized, name))
+        }
+        profiles.save(name, apps: apps)
+        profiles.active = name
+        applyProfiles(profiles)
     }
 
     @objc private func deleteProfile(_ sender: NSMenuItem) {

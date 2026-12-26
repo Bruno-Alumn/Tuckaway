@@ -121,9 +121,11 @@ class NotchOverflowController: NSObject {
   }
 
   /// Show overflow menu anchored to a status item (called from StatusBarController)
-  func showOverflowMenuFromSeparator(near item: NSStatusItem) {
+  /// `isHidden` tells the apps whose icons Tuckaway is hiding, by bundle
+  /// identifier: they aren't in the bar, so neither visible nor behind the notch.
+  func showOverflowMenuFromSeparator(near item: NSStatusItem, isHidden: @escaping (String) -> Bool = { _ in false }) {
     guard ensureAccessibility() else { return }
-    let menu = buildOverflowMenu()
+    let menu = buildOverflowMenu(isHidden: isHidden)
     item.menu = menu
     item.button?.performClick(nil)
     DispatchQueue.main.async {
@@ -135,9 +137,10 @@ class NotchOverflowController: NSObject {
 
   func buildOverflowMenu(
     extras: [MenuBarExtraInfo]? = nil,
-    boundary: CGFloat? = nil
+    boundary: CGFloat? = nil,
+    isHidden: (String) -> Bool = { _ in false }
   ) -> NSMenu {
-    let allExtras = extras ?? getAllMenuBarExtras()
+    let allExtras = extras ?? getAllMenuBarExtras(isHidden: isHidden)
     let resolvedBoundary = boundary ?? Self.currentBoundary().overflowThresholdX
     let (hiddenExtras, visibleExtras) = MenuBarExtraClassifier.classify(allExtras, boundary: resolvedBoundary,
                                                                         screen: extras == nil ? Self.notchedScreenAccessibilityFrame() : nil)
@@ -173,7 +176,9 @@ class NotchOverflowController: NSObject {
     // Empty state
     if hiddenExtras.isEmpty && visibleExtras.isEmpty {
       let emptyItem = NSMenuItem(
-        title: Util.hasRenamedAccessibilityPane
+        title: extras == nil && AXIsProcessTrusted()
+          ? "No manageable menu bar items were found.".localized
+          : Util.hasRenamedAccessibilityPane
           ? "No items found (grant Device Control and Data Access)".localized
           : "No items found (grant Accessibility permission)".localized,
         action: nil, keyEquivalent: "")
@@ -228,7 +233,13 @@ class NotchOverflowController: NSObject {
 
   @objc private func activateItem(_ sender: NSMenuItem) {
     guard let info = sender.representedObject as? MenuBarExtraInfo else { return }
-    AXUIElementPerformAction(info.element, kAXPressAction as CFString)
+    // Off the main thread: an app answers a press only once its menu closes, or
+    // never if it hangs, and Tuckaway would freeze with it.
+    let element = info.element
+    DispatchQueue.global(qos: .userInitiated).async {
+      AXUIElementSetMessagingTimeout(element, 1)
+      AXUIElementPerformAction(element, kAXPressAction as CFString)
+    }
   }
 
   // MARK: - Accessibility
@@ -246,10 +257,10 @@ class NotchOverflowController: NSObject {
   // items (skipping helpers and XPC services), each app gets a short timeout so
   // a hung one can't stall the menu, and apps are queried concurrently, as in
   // AccessibilityMenuBarInventory. Results keep the running-app order.
-  private func getAllMenuBarExtras() -> [MenuBarExtraInfo] {
+  private func getAllMenuBarExtras(isHidden: (String) -> Bool) -> [MenuBarExtraInfo] {
     let myPID = ProcessInfo.processInfo.processIdentifier
     let apps = NSWorkspace.shared.runningApplications
-      .filter { $0.processIdentifier != myPID && $0.bundleURL?.pathExtension == "app" }
+      .filter { $0.processIdentifier != myPID && $0.bundleURL?.pathExtension == "app" && $0.bundleIdentifier.map(isHidden) != true }
     var perApp = [[MenuBarExtraInfo]](repeating: [], count: apps.count)
     let lock = NSLock()
     DispatchQueue.concurrentPerform(iterations: apps.count) { index in

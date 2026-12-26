@@ -76,6 +76,19 @@ enum MenuBarItemMovePlan {
         (to > from) == isLTR ? count : 0
     }
 
+    enum Step: Int { case up = -1, down = 1 }
+
+    // Where Move Up and Move Down put an item, as the row it's dropped above:
+    // past the next one that isn't `skipped`. Passing only those would change
+    // nothing in the bar, where their icons are elsewhere. Nil if no other is left.
+    static func row(moving step: Step, _ id: String, in ids: [String], skipping skipped: Set<String> = []) -> Int? {
+        guard let index = ids.firstIndex(of: id) else { return nil }
+        switch step {
+        case .up: return ids[..<index].lastIndex { !skipped.contains($0) }
+        case .down: return ids[(index + 1)...].firstIndex { !skipped.contains($0) }.map { $0 + 1 }
+        }
+    }
+
     // Which row its menu is about. Opened from the keyboard, no row may count as
     // clicked. A click on the empty space below the rows is none of them.
     static func menuRow(clicked: Int, selected: Int, isClick: Bool) -> Int {

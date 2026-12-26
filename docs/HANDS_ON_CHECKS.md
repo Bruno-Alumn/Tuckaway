@@ -47,7 +47,7 @@ Things learned on 2026-11-05 in a macOS 27.2 VM (terminal-mac):
   and their icons are closer together. Back to Default afterwards.
 - **Profile shortcuts** (checked 2026-11-05 in the VM: ⌃⌥⌘N, posted as HID
   key events, switched to the profile and back). Still to check: a shortcut
-  already used elsewhere is refused with a beep.
+  already used elsewhere is refused with a message under its row.
 
 ## Unreleased
 

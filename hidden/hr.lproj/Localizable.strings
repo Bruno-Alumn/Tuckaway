@@ -301,3 +301,9 @@
 "At %@ (within %@)" = "Na mjestu %@ (unutar %@)";
 "Switched at %@" = "Uključeno na mjestu %@";
 "In use" = "U upotrebi";
+"Move Up" = "Pomakni gore";
+"Move Down" = "Pomakni dolje";
+"Tuckaway already uses this shortcut. Choose another one." = "Tuckaway već koristi ovaj prečac. Odaberite drugi.";
+"The start and end can’t be the same." = "Početak i kraj ne mogu biti isti.";
+"Couldn’t read your menu bar" = "Nije moguće pročitati traku izbornika";
+"Tuckaway couldn’t tell which icons are visible, so nothing was saved. Try again in a moment." = "Tuckaway nije mogao utvrditi koje su ikone vidljive pa ništa nije spremljeno. Pokušajte ponovno za trenutak.";

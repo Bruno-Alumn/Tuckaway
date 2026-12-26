@@ -125,6 +125,9 @@ before merging.
   with `NSWorkspace` and quits. Whether the sandbox allows that, and the
   Accessibility prompt on macOS 13–26, needs a signed sandboxed copy to measure.
   If it fails, a message asks to quit and reopen Tuckaway.
+- **The App Store binary still names MenuBarAgent's settings folder**
+  (`Group Containers/com.apple.MenuBar`, in `MenuBarLayoutStore`). It isn't private
+  API and nothing opens it there, so `check-app-store-binary.sh` doesn't look for it.
 - **The separate bar on macOS 13–26 can't be cancelled while it opens** (about
   0.3 s, `expandHiddenItemsBar`): a display change in that moment isn't noticed.
 - **Which windows keep a hidden icon showing** (macOS 27, `MenuBarIconWindow`) is

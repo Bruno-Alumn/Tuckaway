@@ -590,14 +590,7 @@ final class MenuBarItemManagerViewController: NSViewController {
         let movedItem = item.moved(to: toSection)
         let lookup = Dictionary(allItems.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let destination = destinationIDs.compactMap { $0 == item.id ? movedItem : lookup[$0] }
-        let arrowFrame = layout?.expandCollapseFrame
-        let onHiddenSideOfArrow = Set(destination.filter { other in
-            guard let arrowFrame, other.id != item.id, other.section == .visible else { return false }
-            let isLTR = Constant.isUsingLTRLanguage
-            let x = MenuBarLayoutResolver.x(of: CGRect(origin: other.center, size: .zero), alignedWith: arrowFrame,
-                                            displays: layout?.displays ?? [], isLTR: isLTR)
-            return isLTR ? x < arrowFrame.minX : x > arrowFrame.maxX
-        }.map(\.id))
+        let onHiddenSideOfArrow = visibleByName(in: destination.filter { $0.id != item.id })
         let anchor = MenuBarItemMovePlan.anchor(for: item.id, in: destinationIDs, excluding: onHiddenSideOfArrow)
         let anchorElement: AXUIElement? = {
             switch anchor {
@@ -741,8 +734,57 @@ final class MenuBarItemManagerViewController: NSViewController {
         moveItem(id: id, to: section)
     }
 
-    private func moveActions(for item: ManagedMenuBarItem) -> [NSAccessibilityCustomAction] {
-        shownSections.filter { $0 != item.section }.map { section in
+    // Listed as Visible while their icons sit on the hidden side of the arrow.
+    private func visibleByName(in items: [ManagedMenuBarItem]) -> Set<String> {
+        guard let arrowFrame = layout?.expandCollapseFrame else { return [] }
+        let isLTR = Constant.isUsingLTRLanguage
+        return Set(items.filter { item in
+            guard item.section == .visible else { return false }
+            let x = MenuBarLayoutResolver.x(of: CGRect(origin: item.center, size: .zero), alignedWith: arrowFrame,
+                                            displays: layout?.displays ?? [], isLTR: isLTR)
+            return isLTR ? x < arrowFrame.minX : x > arrowFrame.maxX
+        }.map(\.id))
+    }
+
+    private func row(moving step: MenuBarItemMovePlan.Step, _ item: ManagedMenuBarItem) -> Int? {
+        let items = itemsBySection[item.section, default: []]
+        return MenuBarItemMovePlan.row(moving: step, item.id, in: items.map(\.id),
+                                       skipping: visibleByName(in: items.filter { $0.id != item.id }))
+    }
+
+    // Within its list. An app kept visible by name has its icon on the hidden
+    // side of the arrow, so its place among the visible ones can't be changed
+    // unless Tuckaway may arrange the bar.
+    private func steps(for item: ManagedMenuBarItem) -> [MenuBarItemMovePlan.Step] {
+        if MenuBarEngineFactory.usesNativeVisibility, item.section == .visible, let bundle = item.bundleIdentifier,
+           (NSApp.delegate as? AppDelegate)?.statusBarController?.keptVisibleApps.contains(bundle) == true,
+           !MenuBarLayoutStore.shared.hasAccess { return [] }
+        return [.up, .down].filter { row(moving: $0, item) != nil }
+    }
+
+    private static func title(of step: MenuBarItemMovePlan.Step) -> String {
+        step == .up ? "Move Up".localized : "Move Down".localized
+    }
+
+    private func moveItem(id: String, _ step: MenuBarItemMovePlan.Step) {
+        guard let item = allItems.first(where: { $0.id == id }), steps(for: item).contains(step), let table = tables[item.section],
+              let row = row(moving: step, item) else { return }
+        move(item, to: table, row: row)
+    }
+
+    @objc private func stepPicked(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String, let step = MenuBarItemMovePlan.Step(rawValue: sender.tag) else { return }
+        moveItem(id: id, step)
+    }
+
+    func moveActions(for item: ManagedMenuBarItem) -> [NSAccessibilityCustomAction] {
+        let stepActions = steps(for: item).map { step in
+            NSAccessibilityCustomAction(name: Self.title(of: step)) { [weak self] in
+                DispatchQueue.main.async { self?.moveItem(id: item.id, step) }
+                return true
+            }
+        }
+        return stepActions + shownSections.filter { $0 != item.section }.map { section in
             NSAccessibilityCustomAction(name: Self.title(of: section)) { [weak self] in
                 guard let self else { return false }
                 // Not from inside the Accessibility request: it changes the row.
@@ -750,6 +792,14 @@ final class MenuBarItemManagerViewController: NSViewController {
                 return true
             }
         }
+    }
+}
+
+private final class MenuBarItemCell: NSTableCellView {
+    var moveActions: () -> [NSAccessibilityCustomAction] = { [] }
+
+    override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
+        moveActions()
     }
 }
 
@@ -771,6 +821,15 @@ extension MenuBarItemManagerViewController: NSMenuDelegate {
             entry.state = section == items[row].section ? .on : .off
             menu.addItem(entry)
         }
+        let steps = steps(for: items[row])
+        if !steps.isEmpty { menu.addItem(.separator()) }
+        for step in steps {
+            let entry = NSMenuItem(title: Self.title(of: step), action: #selector(stepPicked(_:)), keyEquivalent: "")
+            entry.target = self
+            entry.tag = step.rawValue
+            entry.representedObject = items[row].id
+            menu.addItem(entry)
+        }
     }
 }
 
@@ -781,7 +840,12 @@ extension MenuBarItemManagerViewController: NSTableViewDataSource, NSTableViewDe
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         let item = items(for: tableView)[row]
-        let cell = NSTableCellView()
+        let cell = MenuBarItemCell()
+        cell.moveActions = { [weak self] in
+            // Its row, and what it can do, change without a new cell.
+            guard let self, let current = self.allItems.first(where: { $0.id == item.id }) else { return [] }
+            return self.moveActions(for: current)
+        }
         let imageView = NSImageView()
         imageView.image = item.icon
         imageView.imageScaling = .scaleProportionallyDown
@@ -807,7 +871,6 @@ extension MenuBarItemManagerViewController: NSTableViewDataSource, NSTableViewDe
             stack.trailingAnchor.constraint(lessThanOrEqualTo: cell.trailingAnchor, constant: -2),
             stack.centerYAnchor.constraint(equalTo: cell.centerYAnchor)
         ])
-        cell.setAccessibilityCustomActions(moveActions(for: item))
         return cell
     }
 

@@ -299,3 +299,9 @@
 "At %@ (within %@)" = "在 %@（%@ 以内）";
 "Switched at %@" = "已在 %@ 切换";
 "In use" = "使用中";
+"Move Up" = "上移";
+"Move Down" = "下移";
+"Tuckaway already uses this shortcut. Choose another one." = "Tuckaway 已在使用此快捷键。请选择其他快捷键。";
+"The start and end can’t be the same." = "开始时间和结束时间不能相同。";
+"Couldn’t read your menu bar" = "无法读取菜单栏";
+"Tuckaway couldn’t tell which icons are visible, so nothing was saved. Try again in a moment." = "Tuckaway 无法确定哪些图标可见，因此未保存任何内容。请稍后重试。";

@@ -298,6 +298,20 @@ final class NativeVisibilityEngineTests: XCTestCase {
         XCTAssertFalse(items.separatorItem.isVisible)
     }
 
+    func testOnlyWhatIsntAllowedCountsAsHidden() {
+        let engine = makeEngine()
+        XCTAssertFalse(engine.isHiding("com.hidden"), "nothing is held yet")
+        engine.collapse { _ in }
+        visibility.succeed(0)
+        XCTAssertTrue(engine.isHiding("com.hidden"))
+        XCTAssertTrue(engine.isHiding("com.openedSince"))
+        XCTAssertFalse(engine.isHiding("com.visible"))
+        XCTAssertFalse(engine.isHiding("com.brunoalumn.tuckaway"))
+        XCTAssertFalse(engine.isHiding("com.apple.controlcenter"))
+        engine.expand()
+        XCTAssertFalse(engine.isHiding("com.hidden"))
+    }
+
     // In a full-screen Space every app reports no status items; hiding all of
     // them would empty the bar once the Space is left.
     func testAReadWhileTheMenuBarIsntShowingKeepsTheLastLayout() {
@@ -1654,6 +1668,14 @@ final class MenuBarProfilesTests: XCTestCase {
         XCTAssertTrue(night.contains(0))
         XCTAssertFalse(night.contains(12 * 60))
         XCTAssertFalse(ProfileSchedule(start: 600, end: 600).contains(600))
+    }
+
+    // The editor shows a whole day from a settings file as midnight to midnight.
+    func testTheEditorKeepsAWholeDay() {
+        XCTAssertEqual(ProfileSchedule.edited(start: 0, end: 0), ProfileSchedule(start: 0, end: 1440))
+        XCTAssertEqual(ProfileSchedule.edited(start: 0, end: 0)?.contains(23 * 60 + 59), true)
+        XCTAssertNil(ProfileSchedule.edited(start: 540, end: 540))
+        XCTAssertEqual(ProfileSchedule.edited(start: 1320, end: 0), ProfileSchedule(start: 1320, end: 0))
     }
 
     func testTheScheduleSwitchesInAndBackOut() {

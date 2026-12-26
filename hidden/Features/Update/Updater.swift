@@ -102,7 +102,7 @@ final class Updater {
             } else {
                 release = nil
             }
-            DispatchQueue.main.async {
+            RunLoop.afterMainQueue {
                 guard let self else { return }
                 self.isBusy = false
                 self.isChecking = false
@@ -188,7 +188,9 @@ final class Updater {
             } else {
                 result = .failure(.downloadFailed)
             }
-            DispatchQueue.main.async {
+            // Waits for an open alert: one with a Cancel button keeps the app from
+            // quitting, and the update would be in place without a relaunch.
+            RunLoop.afterMainQueue {
                 guard let self else { return }
                 self.isBusy = false
                 switch result {

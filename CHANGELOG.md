@@ -25,13 +25,13 @@
 - **"Show an app's hidden icon for a moment after it updates"** works again: the app opening ended it before it could be seen.
 - **The separate bar opened by hovering closes when the pointer leaves**: if it took longer than a moment to open, it stayed.
 - **Leaving Menu Bar Items and coming right back** no longer lets the bar hide while you arrange icons.
-- **Save Current Layout and Use Current Layout** could do nothing if an app opened at that moment (macOS 27). Now you hear a beep or see a message.
+- **Save Current Layout and Use Current Layout** could do nothing if an app opened at that moment (macOS 27). Now a message says when nothing was saved.
 - **Right-to-left languages**: dropping an icon into an empty list in Menu Bar Items put it on the wrong side, the transparent arrow disappeared from the open bar instead of the hidden one, and the Arabic instructions named the wrong side of the arrow.
 - **Missing translations**: "Collapse when you click into a window", "Scroll on empty menu bar to show or hide icons" and the Location prompt are translated in every language.
 - **Long names under the separate bar** stay on the screen.
 - **A damaged settings file** loses only its bad entries on import, not every profile or schedule.
 - **Importing settings** no longer keeps a scheduled, app or place profile from switching, and exporting saves the profile you picked. A nonsense auto-collapse delay in a file is ignored.
-- **Recording a shortcut Tuckaway already uses** is refused with a beep instead of doing what the shortcut does.
+- **Recording a shortcut Tuckaway already uses** is refused with a message instead of doing what the shortcut does.
 - **Ending presentation mode keeps Always Hidden icons hidden** (macOS 27): with separators hidden, an app opening or a wake during presentation mode made them come out for good when it ended. They now hide again once things settle.
 - **Always Hidden icons don't vanish under the pointer** (macOS 27): after an app opens or the Mac wakes, Tuckaway waits until the pointer has left the menu bar before hiding them again.
 - **Auto-collapse no longer closes a bar held open for an external display** when the display was connected while icons were hidden.
@@ -62,13 +62,20 @@
 - **Shortcuts for features this macOS doesn't have** no longer keep their keys from being recorded.
 - **Tuckaway asks for Device Control and Data Access by that name everywhere on macOS 27.** Settings, Menu Bar Items and the notch menu still said Accessibility.
 - **Smaller fixes**: apps kept visible in imported settings aren't asked about again; Start at Login can be turned off when macOS doesn't know Tuckaway; a custom auto-collapse delay shows as the nearest choice; and VoiceOver names the shortcut each button is for.
+- **A shortcut's label follows the keyboard layout** when you switch to another one. It kept the letter from the layout it was recorded with.
+- **A schedule for the whole day**: midnight to midnight now means all day, so one from a settings file can be saved again in the editor. Other equal times are refused with a message.
+- **An open update message no longer holds up the rest of Tuckaway**: until it was closed, the bar didn't hide or show by itself. The same goes for the other messages that appear by themselves.
+- **Release notes in the update message** keep the part of a long list that fits, instead of only its heading.
+- **The separate bar with only a few icons** centers them.
+- **Show Notch Items** no longer lists icons Tuckaway is hiding as visible (macOS 27), and picking an icon of an app that doesn't answer no longer freezes Tuckaway.
 - **Updating with two people logged in**: another user's running copy could be taken for the relaunched one.
 
 ### Added
-- **Move icons without dragging**: right-click an icon in Menu Bar Items and pick a list. It works from the keyboard and as VoiceOver actions too.
+- **Move icons without dragging**: right-click an icon in Menu Bar Items and pick a list, or Move Up and Move Down to reorder it. It works from the keyboard and as VoiceOver actions too.
 - **VoiceOver**: the arrow offers Settings, Menu Bar Items, Quit and, on macOS 27, Find Hidden Icon as actions; Find Hidden Icon says which icon is selected; the question about a new app and the notice about a lost arrow are read out. Text fields in profile dialogs have names, and icons in the separate bar offer their right-click menu as actions. The separators have names, and opening the separate bar, Check Your Setup's results and Menu Bar Items' messages are read out.
 
 ### Changed
+- **The App Store version** no longer contains the updater or any private macOS interface, not even unused.
 - **Less work while idle** (macOS 27): Tuckaway watches the pointer for ⌘-dragging only while ⌘ is held, not on every move, and lets macOS combine the update check with other work.
 
 ## v2.0.2 (2026-11-17)

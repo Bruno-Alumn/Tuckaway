@@ -6,6 +6,7 @@
 //  Copyright © 2019 Dwarves Foundation. All rights reserved.
 //
 
+import Carbon
 import Foundation
 
 struct GlobalKeybindPreferences: Codable, CustomStringConvertible {
@@ -18,6 +19,9 @@ struct GlobalKeybindPreferences: Codable, CustomStringConvertible {
     let carbonFlags : UInt32
     let characters : String?
     let keyCode : UInt32
+
+    // Replaced by tests, which must not depend on the Mac's keyboard.
+    static var currentCharacter: (UInt32) -> String? = KeyboardLayout.character(for:)
 
     // F-keys arrive with the .function modifier flag set; rendering them as
     // "Fn18" is wrong (#191). Map the keyCode to its proper name instead.
@@ -103,10 +107,40 @@ struct GlobalKeybindPreferences: Codable, CustomStringConvertible {
             return stringBuilder
         }
 
-        if let characters = self.characters {
-            stringBuilder += characters.uppercased()
+        // What the key types now; the recorded letter is from the layout in use then.
+        if let characters = Self.currentCharacter(keyCode) ?? self.characters {
+            let uppercased = characters.uppercased()
+            // ß has no single capital: it would show as SS.
+            stringBuilder += uppercased.count == characters.count ? uppercased : characters
         }
         
         return "\(stringBuilder)"
+    }
+}
+
+enum KeyboardLayout {
+    // What a key types without modifiers on the keyboard layout in use, or nil
+    // if it types nothing readable. Main thread only, as Text Input Sources is.
+    static func character(for keyCode: UInt32) -> String? {
+        guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
+              let property = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData)
+        else { return nil }
+        let data = Unmanaged<CFData>.fromOpaque(property).takeUnretainedValue() as Data
+        return character(for: keyCode, layout: data)
+    }
+
+    static func character(for keyCode: UInt32, layout: Data) -> String? {
+        var deadKeys: UInt32 = 0
+        var length = 0
+        var characters = [UniChar](repeating: 0, count: 8)
+        let status = layout.withUnsafeBytes { bytes -> OSStatus in
+            guard let layout = bytes.bindMemory(to: UCKeyboardLayout.self).baseAddress else { return OSStatus(paramErr) }
+            return UCKeyTranslate(layout, UInt16(truncatingIfNeeded: keyCode), UInt16(kUCKeyActionDisplay), 0, UInt32(LMGetKbdType()),
+                                  OptionBits(kUCKeyTranslateNoDeadKeysMask), &deadKeys, characters.count, &length, &characters)
+        }
+        guard status == noErr, length > 0 else { return nil }
+        let text = String(utf16CodeUnits: characters, count: length)
+        let unreadable = CharacterSet.controlCharacters.union(.whitespacesAndNewlines)
+        return text.unicodeScalars.contains(where: unreadable.contains) ? nil : text
     }
 }

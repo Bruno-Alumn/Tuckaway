@@ -140,7 +140,7 @@ final class LegacyLengthEngine: MenuBarEngine {
         NotificationCenter.default.post(name: Notification.Name("legacyHideUnavailable"), object: nil)
         guard !defaults.bool(forKey: "didShowMacOS27HideUnavailableNotice") else { return }
         defaults.set(true, forKey: "didShowMacOS27HideUnavailableNotice")
-        presentHideUnavailableAlert()
+        RunLoop.afterMainQueue { [weak self] in self?.presentHideUnavailableAlert() }
     }
 
     private func presentHideUnavailableAlert() {

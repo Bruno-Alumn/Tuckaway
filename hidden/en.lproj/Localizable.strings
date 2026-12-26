@@ -301,3 +301,9 @@
 "At %@ (within %@)" = "At %@ (within %@)";
 "Switched at %@" = "Switched at %@";
 "In use" = "In use";
+"Move Up" = "Move Up";
+"Move Down" = "Move Down";
+"Tuckaway already uses this shortcut. Choose another one." = "Tuckaway already uses this shortcut. Choose another one.";
+"The start and end can’t be the same." = "The start and end can’t be the same.";
+"Couldn’t read your menu bar" = "Couldn’t read your menu bar";
+"Tuckaway couldn’t tell which icons are visible, so nothing was saved. Try again in a moment." = "Tuckaway couldn’t tell which icons are visible, so nothing was saved. Try again in a moment.";

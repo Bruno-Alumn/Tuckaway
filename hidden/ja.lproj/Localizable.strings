@@ -299,3 +299,9 @@
 "At %@ (within %@)" = "%@（%@以内）";
 "Switched at %@" = "%@で切り替え済み";
 "In use" = "使用中";
+"Move Up" = "上に移動";
+"Move Down" = "下に移動";
+"Tuckaway already uses this shortcut. Choose another one." = "このショートカットはTuckawayですでに使用されています。別のものを選んでください。";
+"The start and end can’t be the same." = "開始時刻と終了時刻を同じにすることはできません。";
+"Couldn’t read your menu bar" = "メニューバーを読み取れませんでした";
+"Tuckaway couldn’t tell which icons are visible, so nothing was saved. Try again in a moment." = "表示されているアイコンを確認できなかったため、何も保存されませんでした。しばらくしてからもう一度お試しください。";
