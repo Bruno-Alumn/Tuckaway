@@ -24,7 +24,8 @@ struct ManagedMenuBarItem {
     }
 
     var isSystemMenuExtra: Bool {
-        appName == "Control Center" || appName == "SystemUIServer" || appName == "控制中心"
+        // Not by name: that is in the user's language.
+        bundleIdentifier == MenuBarItemNaming.systemExtraOwner || bundleIdentifier == "com.apple.controlcenter"
     }
 
     var primaryName: String {
@@ -385,9 +386,9 @@ final class MenuBarItemManagerViewController: NSViewController {
                 }
 
             let kept = appDelegate.statusBarController.keptVisibleApps
-            DispatchQueue.global(qos: .userInitiated).async {
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
                 let found = Self.scanItems(layout: layout, apps: apps, kept: kept)
-                DispatchQueue.main.async { [weak self] in
+                DispatchQueue.main.async {
                     guard let self else { return }
                     // A drop that landed while scanning makes this result stale.
                     if quiet && self.movesInFlight > 0 { return self.endScan() }

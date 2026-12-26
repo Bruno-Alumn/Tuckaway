@@ -18,12 +18,25 @@ protocol LoginItemServing {
 
 extension SMAppService: LoginItemServing {}
 
+// The deprecated call is the only one that removes the old helper's login item.
+// Reached through a protocol because that is what keeps the compiler quiet.
+private protocol LegacyLoginItemSetting {
+    static func set(_ identifier: CFString, enabled: Bool) -> Bool
+}
+
+private enum LegacyLoginItem: LegacyLoginItemSetting {
+    @available(macOS, deprecated: 13.0)
+    static func set(_ identifier: CFString, enabled: Bool) -> Bool {
+        SMLoginItemSetEnabled(identifier, enabled)
+    }
+}
+
 enum LegacyLoginItemMigration {
     private static let migratedKey = "smAppServiceMigrated"
 
     @discardableResult
     static func migrate(defaults: UserDefaults = .standard,
-                        setEnabled: (CFString, Bool) -> Bool = SMLoginItemSetEnabled) -> Bool {
+                        setEnabled: (CFString, Bool) -> Bool = { (LegacyLoginItem.self as LegacyLoginItemSetting.Type).set($0, enabled: $1) }) -> Bool {
         guard !defaults.bool(forKey: migratedKey) else { return true }
         let succeeded = setEnabled("com.dwarvesv.LauncherApplication" as CFString, false)
         if succeeded {

@@ -28,9 +28,13 @@ static NSString *const HBFrameworkPath = @"/System/Library/PrivateFrameworks/Men
 static NSString *const HBConfigurationClassName = @"MBAssessmentModeConfiguration";
 static NSString *const HBAssertionClassName = @"MBAssessmentModeAssertion";
 
+// The framework has no headers to declare these.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wundeclared-selector"
 static SEL HBConfigurationInit(void) { return @selector(initWithAllowedSystemItems:allowedBundleIdentifiers:); }
 static SEL HBActivate(void) { return @selector(activateWithConfiguration:completionHandler:); }
 static SEL HBInvalidate(void) { return @selector(invalidate); }
+#pragma clang diagnostic pop
 
 BOOL HBNativeVisibilityIsAvailable(void) {
     static dispatch_once_t onceToken;
