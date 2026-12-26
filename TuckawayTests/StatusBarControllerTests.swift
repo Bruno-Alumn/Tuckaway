@@ -82,7 +82,9 @@ final class StatusBarControllerTests: XCTestCase {
         @objc func pick() { onPick() }
     }
 
-    private static let suiteName = "TuckawayUnitTests.StatusBarController"
+    // Per process: two checkouts tested at once would change each other's settings.
+    // TestDefaults sweeps files with this prefix once they are old.
+    private static let suiteName = "TuckawayUnitTests.StatusBarController.\(ProcessInfo.processInfo.processIdentifier)"
     private static let autosavePrefix = "tuckaway_tests_"
 
     private var engine: FakeEngine!
