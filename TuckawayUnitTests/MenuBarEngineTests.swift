@@ -166,6 +166,21 @@ final class MenuBarLayoutResolverTests: XCTestCase {
         XCTAssertEqual(layout?.sections, ["com.always": .alwaysHidden, "com.hidden": .hidden, "com.visible": .visible])
     }
 
+    // Accessibility may report the icons on another display than the arrow's window.
+    func testTuckawaysOwnItemIsFoundOnAnotherDisplay() {
+        let other = MenuBarDisplay(identifier: "other", appKitFrame: CGRect(x: 2000, y: 0, width: 1000, height: 800),
+                                   accessibilityFrame: CGRect(x: 2000, y: 200, width: 1000, height: 800))
+        func matches(_ x: CGFloat, y: CGFloat = 0, isLTR: Bool = true) -> Bool {
+            MenuBarLayoutResolver.isOwnItem(at: CGRect(x: x, y: y, width: 20, height: 24), window: CGRect(x: 1300, y: 970, width: 20, height: 24),
+                                            displays: [mainDisplay, other], isLTR: isLTR)
+        }
+        XCTAssertTrue(matches(1301))
+        XCTAssertFalse(matches(1304))
+        XCTAssertTrue(matches(2300, y: 200), "as far from the right edge")
+        XCTAssertFalse(matches(2320, y: 200))
+        XCTAssertFalse(matches(2300, y: 200, isLTR: false))
+    }
+
     func testRTLSectionsAreMirrored() {
         // RTL: arrow on the left, separator just right of it, hidden further right.
         let rtlSeparator = CGRect(x: 300, y: 0, width: 20, height: 24)
@@ -1908,9 +1923,10 @@ final class MenuBarProfilesTests: XCTestCase {
         profiles.save("Work", apps: ["com.slack", "com.calendar"])
         profiles.active = "Work"
         XCTAssertEqual(profiles.activeApps, ["com.slack", "com.calendar"])
-        profiles.addToActive("com.zoom")
+        profiles.add("com.zoom", to: "Work")
+        profiles.add("com.zoom", to: "Deleted")
         XCTAssertEqual(profiles.profiles["Work"], ["com.calendar", "com.slack", "com.zoom"])
-        profiles.removeFromActive("com.slack")
+        profiles.remove("com.slack", from: "Work")
         XCTAssertEqual(profiles.profiles["Work"], ["com.calendar", "com.zoom"])
         profiles.delete("Work")
         XCTAssertNil(profiles.active)

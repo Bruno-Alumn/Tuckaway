@@ -18,21 +18,22 @@ enum StatusItemPositions {
     private static let separatorKey = "NSStatusItem Preferred Position hiddenbar_separate"
     private static let alwaysHiddenKey = "NSStatusItem Preferred Position hiddenbar_terminate"
     private static let slotGap: Double = 50
+    static var isLayoutLTR: Bool { NSApplication.shared.userInterfaceLayoutDirection == .leftToRight }
 
-    static func repairIfNeeded() {
+    static func repairIfNeeded(isLTR: Bool = isLayoutLTR) {
         let defaults = Preferences.store
         let arrow = defaults.object(forKey: arrowKey) as? Double
         let separator = defaults.object(forKey: separatorKey) as? Double
         let alwaysHidden = defaults.object(forKey: alwaysHiddenKey) as? Double
         if arrow == nil && separator == nil && alwaysHidden == nil { return }
-        if isOrderValid(arrow: arrow, separator: separator, alwaysHidden: alwaysHidden) { return }
+        if isOrderValid(arrow: arrow, separator: separator, alwaysHidden: alwaysHidden, isLTR: isLTR) { return }
 
         guard let separator = separator else {
             defaults.removeObject(forKey: alwaysHiddenKey)
             return
         }
-        let repairedArrow = isOuter(separator, than: arrow) ? arrow : inward(of: separator)
-        let repairedAlwaysHidden = alwaysHidden.map { isOuter($0, than: separator) ? $0 : outward(of: separator) }
+        let repairedArrow = isOuter(separator, than: arrow, isLTR: isLTR) ? arrow : inward(of: separator, isLTR: isLTR)
+        let repairedAlwaysHidden = alwaysHidden.map { isOuter($0, than: separator, isLTR: isLTR) ? $0 : outward(of: separator, isLTR: isLTR) }
         if let repairedArrow = repairedArrow {
             defaults.set(repairedArrow, forKey: arrowKey)
         }
@@ -41,13 +42,13 @@ enum StatusItemPositions {
         }
     }
 
-    static func pullArrowInside() {
+    static func pullArrowInside(isLTR: Bool = isLayoutLTR) {
         let defaults = Preferences.store
         guard let separator = defaults.object(forKey: separatorKey) as? Double else {
             reset()
             return
         }
-        defaults.set(inward(of: separator), forKey: arrowKey)
+        defaults.set(inward(of: separator, isLTR: isLTR), forKey: arrowKey)
     }
 
     private static func reset() {
@@ -57,22 +58,22 @@ enum StatusItemPositions {
         defaults.removeObject(forKey: alwaysHiddenKey)
     }
 
-    private static func inward(of position: Double) -> Double {
-        NSApplication.shared.userInterfaceLayoutDirection == .leftToRight ? position - slotGap : position + slotGap
+    private static func inward(of position: Double, isLTR: Bool) -> Double {
+        isLTR ? position - slotGap : position + slotGap
     }
 
-    private static func outward(of position: Double) -> Double {
-        NSApplication.shared.userInterfaceLayoutDirection == .leftToRight ? position + slotGap : position - slotGap
+    private static func outward(of position: Double, isLTR: Bool) -> Double {
+        isLTR ? position + slotGap : position - slotGap
     }
 
-    private static func isOrderValid(arrow: Double?, separator: Double?, alwaysHidden: Double?) -> Bool {
-        isOuter(alwaysHidden, than: separator) && isOuter(separator, than: arrow)
+    private static func isOrderValid(arrow: Double?, separator: Double?, alwaysHidden: Double?, isLTR: Bool) -> Bool {
+        isOuter(alwaysHidden, than: separator, isLTR: isLTR) && isOuter(separator, than: arrow, isLTR: isLTR)
     }
 
-    private static func isOuter(_ outer: Double?, than inner: Double?) -> Bool {
+    private static func isOuter(_ outer: Double?, than inner: Double?, isLTR: Bool) -> Bool {
         guard let outer = outer else { return true }
         guard let inner = inner else { return false }
-        return NSApplication.shared.userInterfaceLayoutDirection == .leftToRight ? outer > inner : outer < inner
+        return isLTR ? outer > inner : outer < inner
     }
 }
 
@@ -118,12 +119,12 @@ class StatusBarController: MenuBarItemProvider {
     private var newAppQueue = NewAppQuestionQueue()
     // The last answer to the new-app question, so it can be undone for a few
     // minutes (NewAppAnswerUndo).
-    private var newAppAnswer: NewAppAnswerUndo?
+    var newAppAnswer: NewAppAnswerUndo?
     private var activeExpandCollapseFrame: CGRect?
     private var activeStatusItemScreen: NSScreen?
     private var didExpandForExternalDisplay = false
     private var externalDisplays: Set<CGDirectDisplayID>
-    private var screenFrames = NSScreen.screens.map(\.frame)
+    private var screenLayout: [StatusBarEnvironment.ScreenLayout] = []
     private var alwaysHiddenWorkItem: DispatchWorkItem?
     private var hasCollapsedSinceLaunch = false
     private var appliedExpandWhenExternalDisplay = Preferences.expandWhenExternalDisplayConnected
@@ -219,6 +220,7 @@ class StatusBarController: MenuBarItemProvider {
     init(environment: StatusBarEnvironment = StatusBarEnvironment()) {
         self.environment = environment
         accessibilityPermission = AccessibilityPermissionTransition(isTrusted: !environment.isAccessibilityMissing())
+        screenLayout = environment.screenLayout()
         externalDisplays = environment.externalDisplays()
         StatusItemPositions.repairIfNeeded()
         btnExpandCollapse = environment.statusBar.statusItem(withLength: NSStatusItem.variableLength)
@@ -466,31 +468,36 @@ class StatusBarController: MenuBarItemProvider {
     @objc private func handleScreenParametersChanged() {
         activeExpandCollapseFrame = nil
         activeStatusItemScreen = nil
-        let wasCollapsed = invalidateNativeLayoutAfterEnvironmentChange()
-        // macOS posts this for any change, such as a new resolution. Only a
-        // display coming or going may open a bar the user closed.
-        let before = externalDisplays
+        // Also posted for changes of brightness range or the Dock, say, which would
+        // open a hidden bar until its icons are read again.
+        let before = externalDisplays, layoutBefore = screenLayout
         externalDisplays = environment.externalDisplays()
+        screenLayout = environment.screenLayout()
+        guard externalDisplays != before || screenLayout != layoutBefore else { return }
+        let wasCollapsed = invalidateNativeLayoutAfterEnvironmentChange()
+        // Only a display coming or going, not a new resolution, may open a bar
+        // the user closed.
         if !externalDisplays.isSubset(of: before) || (externalDisplays.isEmpty && !before.isEmpty) {
             applyExternalDisplayPreference(force: wasCollapsed, displaysChanged: true)
         }
         applyDisplayProfile()
-        // It's also posted for changes of brightness range, say.
-        let frames = NSScreen.screens.map(\.frame)
-        if frames != screenFrames { hiddenIconSearch.hide() }
-        screenFrames = frames
-        guard newAppPrompt.isVisible || arrowNotice.isVisible else { return }
+        hiddenIconSearch.hide()
+        // The arrow may fit now. If not, the next hide says so again.
+        isArrowLost = false
+        // From the start, or the arrow is judged by where it was on a display
+        // that's gone.
+        autoCollapseIfNeeded()
+        guard newAppPrompt.isVisible else { return }
         // The arrow's own window follows a little later.
-        environment.after(0.5, DispatchWorkItem { [weak self] in self?.movePanelsToArrow() })
+        environment.after(0.5, DispatchWorkItem { [weak self] in self?.moveNewAppPromptToArrow() })
     }
 
-    // The new-app question and the lost-arrow notice stay until answered, so
-    // they'd be left on a display that's gone, or away from the menu bar.
-    private func movePanelsToArrow() {
+    // The new-app question stays until answered, so it'd be left on a display
+    // that's gone, or away from the menu bar.
+    private func moveNewAppPromptToArrow() {
         guard let screen = btnExpandCollapse.button?.window?.screen ?? NSScreen.main ?? NSScreen.screens.first else { return }
         let arrowFrame = btnExpandCollapse.button?.window?.frame ?? .zero
         if newAppPrompt.isVisible { newAppPrompt.move(below: arrowFrame, on: screen) }
-        if arrowNotice.isVisible { arrowNotice.move(below: arrowFrame, on: screen) }
     }
 
     // A new status item or a wake can change the Accessibility inventory just
@@ -1993,7 +2000,7 @@ extension StatusBarController {
                     guard let self, request == self.nativeHiddenItemsRequest else { return }
                     guard let target = MenuBarStripGeometry.currentFrame(ofItemAt: frame, in: listed, among: fresh) else {
                         // Its app quit, took the icon away, or is too busy to say where it is.
-                        NSSound.beep()
+                        self.environment.beep()
                         return peeker.endPeek()
                     }
                     let windowsBefore = owner.map { Set(self.onScreenWindows(ownedBy: $0).keys) } ?? []
@@ -2090,7 +2097,7 @@ extension StatusBarController {
             peeker.refreshHiddenItemFrames(listed: listed) { [weak self] fresh in
                 guard let self, !self.isCollapsed else { return }
                 guard let target = MenuBarStripGeometry.currentFrame(ofItemAt: frame, in: listed, among: fresh) else {
-                    return NSSound.beep()
+                    return self.environment.beep()
                 }
                 self.environment.click(CGPoint(x: target.midX, y: target.midY))
             }
@@ -2291,8 +2298,11 @@ extension StatusBarController {
         [.denied, .restricted].contains(profileLocation.authorizationStatus)
     }
 
-    func setPlace(_ place: ProfilePlace?, forProfile name: String) {
+    // Returns whether that profile is still there.
+    @discardableResult
+    func setPlace(_ place: ProfilePlace?, forProfile name: String) -> Bool {
         var profiles = profilesStore.profiles
+        guard profiles.profiles[name] != nil else { return false }
         profiles.setPlace(place, for: name, now: triggerConditions())
         applyProfiles(profiles)
         updateProfilePlaces()
@@ -2305,6 +2315,7 @@ extension StatusBarController {
                 if let location { self?.applyPlaceProfile(location) }
             }
         }
+        return true
     }
 
     func setSchedule(_ schedule: ProfileSchedule?, forProfile name: String) {
@@ -2397,6 +2408,7 @@ extension StatusBarController {
         var profiles = profilesStore.profiles
         guard profiles.rename(name, to: newName, now: triggerConditions()) else { return false }
         applyProfiles(profiles)
+        if newAppAnswer?.profile == name { newAppAnswer?.profile = newName }
         var shortcuts = Preferences.profileShortcuts
         if name != newName, let shortcut = shortcuts.removeValue(forKey: name) {
             shortcuts[newName] = shortcut
@@ -2599,10 +2611,11 @@ extension StatusBarController {
                 self.keepVisible(bundle)
             } else {
                 self.newAppReporter?.resolveNewApp(bundle, keepVisible: false)
-                self.removeFromActiveProfile(bundle)
+                self.remove(bundle, fromProfile: self.profilesStore.profiles.active)
             }
             // After answering, since keepVisible drops an undo for the same app.
-            self.newAppAnswer = NewAppAnswerUndo(bundle: bundle, wasKeptVisible: keep, answeredAt: Date())
+            self.newAppAnswer = NewAppAnswerUndo(bundle: bundle, wasKeptVisible: keep, answeredAt: Date(),
+                                                  profile: self.profilesStore.profiles.active)
             self.showNextNewAppPrompt()
         }
     }
@@ -2616,11 +2629,15 @@ extension StatusBarController {
     }
 
     @objc private func undoNewAppAnswer() {
-        guard let undo = activeNewAppUndo else { return }
+        if let undo = activeNewAppUndo { self.undo(undo) }
+    }
+
+    // Only in the profile the answer changed; another may be in use by now.
+    func undo(_ undo: NewAppAnswerUndo) {
         if undo.undoesToKeepVisible {
-            keepVisible(undo.bundle)
+            keepVisible(undo.bundle, inProfile: undo.profile)
         } else {
-            stopKeepingVisible(undo.bundle)
+            stopKeepingVisible(undo.bundle, inProfile: undo.profile)
         }
     }
 
@@ -2652,29 +2669,36 @@ extension StatusBarController {
     }
 
     func stopKeepingVisible(_ bundle: String) {
+        stopKeepingVisible(bundle, inProfile: profilesStore.profiles.active)
+    }
+
+    private func stopKeepingVisible(_ bundle: String, inProfile profile: String?) {
         dropNewAppQuestion(bundle)
         dropNewAppUndo(bundle)
         newAppReporter?.resolveNewApp(bundle, keepVisible: false)
-        removeFromActiveProfile(bundle)
+        remove(bundle, fromProfile: profile)
     }
 
-    private func removeFromActiveProfile(_ bundle: String) {
+    private func remove(_ bundle: String, fromProfile profile: String?) {
+        guard let profile else { return }
         var profiles = profilesStore.profiles
-        guard profiles.active != nil else { return }
-        profiles.removeFromActive(bundle)
+        profiles.remove(bundle, from: profile)
         applyProfiles(profiles)
     }
 
     func keepVisible(_ bundle: String) {
+        keepVisible(bundle, inProfile: profilesStore.profiles.active)
+    }
+
+    private func keepVisible(_ bundle: String, inProfile profile: String?) {
         dropNewAppQuestion(bundle)
         dropNewAppUndo(bundle)
         newAppReporter?.resolveNewApp(bundle, keepVisible: true)
         // With a profile active, keeping an app visible has to reach the profile.
+        guard let profile else { return }
         var profiles = profilesStore.profiles
-        if profiles.active != nil {
-            profiles.addToActive(bundle)
-            applyProfiles(profiles)
-        }
+        profiles.add(bundle, to: profile)
+        applyProfiles(profiles)
     }
 
     // Decided again (by the undo or in Menu Bar Items), so the old answer has
@@ -2714,11 +2738,13 @@ extension StatusBarController {
 
     private func toggleStatusBarIfNeeded() {
         if let existing = btnAlwaysHidden {
-            environment.statusBar.removeStatusItem(existing)
+            removeKeepingPosition(existing)
             btnAlwaysHidden = nil
         }
         let isEnabled = Preferences.alwaysHiddenSectionEnabled
         if isEnabled {
+            // The others may have been dragged past its place while it was gone.
+            StatusItemPositions.repairIfNeeded()
             let item = environment.statusBar.statusItem(withLength: 0)
             item.button?.image = imgIconLine
             item.button?.setAccessibilityLabel("Always-hidden separator".localized)

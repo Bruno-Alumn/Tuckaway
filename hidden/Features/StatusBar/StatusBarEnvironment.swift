@@ -50,6 +50,14 @@ struct AccessibilityHit {
 // without adding an arrow to the menu bar or waiting for timers. Its settings
 // come from Preferences.store.
 struct StatusBarEnvironment {
+    // What places the menu bar's icons on a display. macOS also announces changes
+    // that don't, such as the brightness range or the Dock.
+    struct ScreenLayout: Equatable {
+        var id: CGDirectDisplayID?
+        var frame: CGRect
+        var notchHeight: CGFloat = 0
+    }
+
     var statusBar = NSStatusBar.system
     // macOS saves item positions under these names in the app's own settings,
     // which the tests share with the copy the developer uses.
@@ -66,6 +74,7 @@ struct StatusBarEnvironment {
     // Any mouse button held, anywhere: a click or drag is still in progress.
     var isMouseButtonDown = { NSEvent.pressedMouseButtons != 0 }
     var externalDisplays = Self.externalDisplays
+    var screenLayout = { NSScreen.screens.map(ScreenLayout.init) }
     var isAccessibilityMissing = { Util.isAccessibilityPermissionMissing }
     // Clicking an icon for the user needs Accessibility with either engine.
     var canClickIcons = { AXIsProcessTrusted() }
@@ -86,6 +95,7 @@ struct StatusBarEnvironment {
     // How long ago an app opened; nil when macOS doesn't say.
     var appAge: (NSRunningApplication) -> TimeInterval? = { $0.launchDate.map { -$0.timeIntervalSinceNow } }
     var makeArrowNotice = { ArrowLostNoticeController() }
+    var beep = { NSSound.beep() }
     var arrowFrame: (NSStatusItem) -> CGRect? = { $0.button?.window?.frame }
 
     // Quartz and Accessibility share the top-left origin.
@@ -115,8 +125,12 @@ struct StatusBarEnvironment {
     // Every display that isn't the built-in one. Counting screens missed a
     // MacBook closed at a desk (one screen, the external one).
     private static func externalDisplays() -> Set<CGDirectDisplayID> {
-        Set(NSScreen.screens.compactMap { screen in
-            (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
-        }.filter { CGDisplayIsBuiltin($0) == 0 })
+        Set(NSScreen.screens.compactMap(\.displayID).filter { CGDisplayIsBuiltin($0) == 0 })
+    }
+}
+
+extension StatusBarEnvironment.ScreenLayout {
+    init(_ screen: NSScreen) {
+        self.init(id: screen.displayID, frame: screen.frame, notchHeight: screen.safeAreaInsets.top)
     }
 }

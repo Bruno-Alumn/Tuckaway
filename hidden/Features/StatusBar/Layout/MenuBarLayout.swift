@@ -178,6 +178,14 @@ enum MenuBarLayoutResolver {
             : boundaryDisplay.appKitFrame.minX + (item.midX - itemDisplay.accessibilityFrame.minX)
     }
 
+    // Whether Tuckaway's own item reported at `item` is the one whose window is at
+    // `window`. Centres are compared: the always-hidden separator's window is
+    // wider than its Accessibility frame, so their left edges differ by several
+    // points. Accessibility may report another display than the window's.
+    static func isOwnItem(at item: CGRect, window: CGRect, displays: [MenuBarDisplay], isLTR: Bool) -> Bool {
+        abs(x(of: item, alignedWith: window, displays: displays, isLTR: isLTR) - window.midX) < 3
+    }
+
     private static func display(containingAppKitPoint point: CGPoint, in displays: [MenuBarDisplay]) -> MenuBarDisplay? {
         return displays.first { $0.appKitFrame.insetBy(dx: -1, dy: -1).contains(point) }
     }
@@ -725,16 +733,16 @@ struct MenuBarProfiles: Equatable {
     }
 
     // Hiding or un-keeping an app takes it out of the active profile too.
-    mutating func removeFromActive(_ bundle: String) {
-        guard let active, let apps = profiles[active] else { return }
-        profiles[active] = apps.filter { $0 != bundle }
+    mutating func remove(_ bundle: String, from name: String) {
+        guard let apps = profiles[name] else { return }
+        profiles[name] = apps.filter { $0 != bundle }
     }
 
-    // A kept app joins the active profile too, or keeping it would do nothing.
-    mutating func addToActive(_ bundle: String) {
-        guard let active, var apps = profiles[active], !apps.contains(bundle) else { return }
+    // A kept app joins the active profile too, or keeping it would do nothing there.
+    mutating func add(_ bundle: String, to name: String) {
+        guard var apps = profiles[name], !apps.contains(bundle) else { return }
         apps.append(bundle)
-        profiles[active] = apps.sorted()
+        profiles[name] = apps.sorted()
     }
 
     // The layout as a profile shows it: its apps are visible, every other app is

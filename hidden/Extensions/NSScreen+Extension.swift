@@ -10,6 +10,10 @@ extension NSScreen {
         MenuBarCoordinateSpace.screensWithMenuBar(screens, haveSeparateSpaces: screensHaveSeparateSpaces)
     }
 
+    var displayID: CGDirectDisplayID? {
+        (deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+    }
+
     var menuBarHeight: CGFloat {
         MenuBarCoordinateSpace.menuBarHeight(screenMaxY: frame.maxY, visibleMaxY: visibleFrame.maxY,
                                              notchHeight: safeAreaInsets.top,

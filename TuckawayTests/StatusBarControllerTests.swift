@@ -107,7 +107,6 @@ final class StatusBarControllerTests: XCTestCase {
         var isShown = false
         override var isVisible: Bool { isShown }
         override func show(below arrowFrame: CGRect, on screen: NSScreen, actions: Actions) { isShown = true }
-        override func move(below arrowFrame: CGRect, on screen: NSScreen) {}
         override func hide() { isShown = false }
     }
 
@@ -144,6 +143,8 @@ final class StatusBarControllerTests: XCTestCase {
     private var externalDisplays: Set<CGDirectDisplayID> = []
     private var separateBar: FakeSeparateBar!
     private var arrowNotice: FakeArrowNotice!
+    private var beeps = 0
+    private var screens = [StatusBarEnvironment.ScreenLayout(id: 1, frame: CGRect(x: 0, y: 0, width: 1440, height: 900))]
     private var mouseLocation = CGPoint.zero
     private var arrowFrame: CGRect?
     private var appAge: TimeInterval?
@@ -223,6 +224,8 @@ final class StatusBarControllerTests: XCTestCase {
         environment.makeSeparateBar = { [unowned self] in separateBar }
         environment.arrowFrame = { [unowned self] _ in arrowFrame }
         environment.appAge = { [unowned self] _ in appAge }
+        environment.beep = { [unowned self] in beeps += 1 }
+        environment.screenLayout = { [unowned self] in screens }
         environment.makeArrowNotice = { [unowned self] in arrowNotice }
         return environment
     }
@@ -248,6 +251,12 @@ final class StatusBarControllerTests: XCTestCase {
     }
 
     private func displaysChange() {
+        screens[0].frame.size.width += 1
+        screenParametersChange()
+    }
+
+    // macOS also posts it when the displays are as they were.
+    private func screenParametersChange() {
         NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
     }
 
@@ -1115,6 +1124,7 @@ final class StatusBarControllerTests: XCTestCase {
         engine.hiddenItems = [item("a", x: 130)]
         controller.openHiddenIcon(at: listed[1].frame, listed: listed)
         XCTAssertEqual(clicks.count, 1, "gone, so nothing else is clicked")
+        XCTAssertEqual(beeps, 1)
     }
 
     func testAPickInAHiddenBarAsksAboutTheWholeList() {
@@ -1127,6 +1137,126 @@ final class StatusBarControllerTests: XCTestCase {
         controller.openHiddenIcon(at: listed[0].frame, listed: listed)
         delays.last?.work.perform()
         XCTAssertEqual(engine.asked, [listed])
+        XCTAssertEqual(beeps, 1, "it isn't there any more")
+        XCTAssertTrue(clicks.isEmpty)
+        engine.hiddenItems = listed
+        controller.openHiddenIcon(at: listed[0].frame, listed: listed)
+        delays.last?.work.perform()
+        XCTAssertEqual(clicks.map(\.x), [110])
+        XCTAssertEqual(beeps, 1)
+    }
+
+    // MARK: Display changes
+
+    // A change of brightness range opened a hidden bar for two seconds or more.
+    func testAScreenNoticeWithTheDisplaysAsTheyWereChangesNothing() {
+        launch()
+        engine.invalidations = 0
+        separateBar.isShown = true
+        screenParametersChange()
+        XCTAssertEqual(engine.invalidations, 0)
+        XCTAssertEqual(engine.state, .collapsed)
+        XCTAssertTrue(separateBar.isShown)
+        for change in [{ self.screens[0].frame.size.height = 1000 }, { self.screens[0].notchHeight = 32 }, { self.screens[0].id = 5 },
+                       { self.screens.append(.init(id: 2, frame: .zero)) }, { self.externalDisplays = [9] }] {
+            engine.invalidations = 0
+            change()
+            screenParametersChange()
+            XCTAssertEqual(engine.invalidations, 1)
+            screenParametersChange()
+            XCTAssertEqual(engine.invalidations, 1)
+        }
+    }
+
+    // The arrow may fit on the new one, and auto-collapse stayed off.
+    func testAnotherDisplayGivesALostArrowAnotherTry() throws {
+        try XCTSkipIf(NSScreen.screens.isEmpty)
+        Preferences.isAutoHide = true
+        launch()
+        arrowFrame = CGRect(x: -50_000, y: -50_000, width: 20, height: 20)
+        for _ in 0...MenuBarRescue.maxRepairs {
+            engine.state = .collapsed
+            controller.rescueArrow()
+        }
+        XCTAssertTrue(arrowNotice.isShown)
+        autoCollapse = nil
+        screenParametersChange()
+        XCTAssertNil(autoCollapse)
+        displaysChange()
+        XCTAssertNotNil(autoCollapse)
+        XCTAssertFalse(arrowNotice.isShown)
+        // Still lost: no more repairs, the notice right away.
+        engine.state = .collapsed
+        controller.rescueArrow()
+        XCTAssertTrue(arrowNotice.isShown)
+    }
+
+    // One about to fire judged the arrow by its place on the old display.
+    func testADisplayChangeStartsTheAutoCollapseWaitOver() {
+        Preferences.isAutoHide = true
+        launch()
+        controller.expandCollapseIfNeeded()
+        autoCollapse = nil
+        displaysChange()
+        XCTAssertNotNil(autoCollapse)
+    }
+
+    // MARK: Saved positions
+
+    func testMisplacedItemsAreMovedAroundTheSeparator() {
+        // Larger is further left, so the order is always hidden, separator, arrow.
+        let cases: [(isLTR: Bool, saved: [Double?], repaired: [Double?])] = [
+            (true, [300, 200, 100], [300, 200, 100]),
+            (true, [300, 200, 250], [300, 200, 150]),
+            (true, [100, 200, 150], [250, 200, 150]),
+            (true, [nil, 200, 300], [nil, 200, 150]),
+            (true, [nil, 200, nil], [nil, 200, 150]),
+            (true, [300, nil, 100], [nil, nil, 100]),
+            (true, [nil, nil, 100], [nil, nil, 100]),
+            (true, [nil, nil, nil], [nil, nil, nil]),
+            (true, [200, 200, 200], [250, 200, 150]),
+            (false, [100, 200, 300], [100, 200, 300]),
+            (false, [300, 200, 100], [150, 200, 250]),
+        ]
+        let keys = ["terminate", "separate", "expandcollapse"].map { "NSStatusItem Preferred Position hiddenbar_\($0)" }
+        func save(_ values: [Double?]) {
+            for (key, value) in zip(keys, values) { Preferences.store.set(value, forKey: key) }
+        }
+        func saved() -> [Double?] { keys.map { Preferences.store.object(forKey: $0) as? Double } }
+        for (isLTR, before, after) in cases {
+            save(before)
+            StatusItemPositions.repairIfNeeded(isLTR: isLTR)
+            XCTAssertEqual(saved(), after, "\(before)")
+        }
+        save([300, 200, 900])
+        StatusItemPositions.pullArrowInside(isLTR: true)
+        XCTAssertEqual(saved(), [300, 200, 150])
+        StatusItemPositions.pullArrowInside(isLTR: false)
+        XCTAssertEqual(saved(), [300, 200, 250])
+        // Nothing to go by, so macOS places them all again.
+        save([300, nil, 900])
+        StatusItemPositions.pullArrowInside(isLTR: true)
+        XCTAssertEqual(saved(), [nil, nil, nil])
+    }
+
+    func testTheAlwaysHiddenSeparatorComesBackWhereItWas() {
+        Preferences.alwaysHiddenSectionEnabled = true
+        launch()
+        let key = "NSStatusItem Preferred Position \(Self.autosavePrefix)hiddenbar_terminate"
+        defer { UserDefaults.standard.removeObject(forKey: key) }
+        UserDefaults.standard.set(432.0, forKey: key)
+        Preferences.alwaysHiddenSectionEnabled = false
+        NotificationCenter.default.post(name: .alwayHideToggle, object: nil)
+        XCTAssertNil(controller.alwaysHiddenItem)
+        XCTAssertEqual(UserDefaults.standard.double(forKey: key), 432)
+        // The other items were dragged past that place meanwhile.
+        let position = "NSStatusItem Preferred Position hiddenbar_"
+        for (item, place) in [("expandcollapse", 500.0), ("separate", 600), ("terminate", 432)] {
+            Preferences.store.set(place, forKey: position + item)
+        }
+        Preferences.alwaysHiddenSectionEnabled = true
+        NotificationCenter.default.post(name: .alwayHideToggle, object: nil)
+        XCTAssertEqual(Preferences.store.double(forKey: position + "terminate"), StatusItemPositions.isLayoutLTR ? 650 : 432)
     }
 
     // MARK: What is under the pointer
@@ -1391,6 +1521,40 @@ final class StatusBarControllerTests: XCTestCase {
     }
 
     // MARK: Menus and profiles
+
+    // It took the app out of the profile in use now, which the answer never changed.
+    func testUndoingAnAnswerChangesTheProfileItWasGivenIn() {
+        launch()
+        let store = UserDefaultsMenuBarProfilesStore(defaults: Preferences.store)
+        func undo(keep: Bool = true, answeredIn profile: String?) -> [String: [String]] {
+            var profiles = MenuBarProfiles()
+            profiles.profiles = keep ? ["Work": ["com.new", "com.old"], "Home": ["com.new"]] : ["Work": ["com.old"], "Home": []]
+            profiles.active = "Home"
+            store.profiles = profiles
+            controller.undo(NewAppAnswerUndo(bundle: "com.new", wasKeptVisible: keep, answeredAt: Date(), profile: profile))
+            return store.profiles.profiles
+        }
+        XCTAssertEqual(undo(answeredIn: "Work"), ["Work": ["com.old"], "Home": ["com.new"]])
+        XCTAssertEqual(undo(answeredIn: "Home"), ["Work": ["com.new", "com.old"], "Home": []])
+        XCTAssertEqual(undo(answeredIn: nil), ["Work": ["com.new", "com.old"], "Home": ["com.new"]])
+        XCTAssertEqual(undo(answeredIn: "Deleted"), ["Work": ["com.new", "com.old"], "Home": ["com.new"]])
+        XCTAssertEqual(undo(keep: false, answeredIn: "Work"), ["Work": ["com.new", "com.old"], "Home": []])
+        controller.newAppAnswer = NewAppAnswerUndo(bundle: "com.new", wasKeptVisible: true, answeredAt: Date(), profile: "Work")
+        XCTAssertTrue(controller.renameProfile("Work", to: "Office"))
+        XCTAssertEqual(controller.newAppAnswer?.profile, "Office")
+    }
+
+    // Renamed or deleted while the Mac's location was looked up.
+    func testAPlaceForAProfileThatIsGoneIsRefused() {
+        launch()
+        var profiles = MenuBarProfiles()
+        profiles.profiles = ["Work": []]
+        UserDefaultsMenuBarProfilesStore(defaults: Preferences.store).profiles = profiles
+        let place = ProfilePlace(latitude: 52, longitude: 4, radius: 250)
+        XCTAssertFalse(controller.setPlace(place, forProfile: "Office"))
+        XCTAssertTrue(UserDefaultsMenuBarProfilesStore(defaults: Preferences.store).profiles.places.isEmpty)
+        XCTAssertTrue(controller.setPlace(nil, forProfile: "Work"))
+    }
 
     func testAnInaccurateOrOldLocationIsntUsed() {
         func isUsable(accuracy: Double, age: TimeInterval) -> Bool {

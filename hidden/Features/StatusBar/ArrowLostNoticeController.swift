@@ -114,11 +114,6 @@ class ArrowLostNoticeController: NSObject {
         VoiceOver.announce(titleLabel.stringValue + " " + messageLabel.stringValue)
     }
 
-    // After the displays changed.
-    func move(below arrowFrame: CGRect, on screen: NSScreen) {
-        panel.place(below: arrowFrame, on: screen)
-    }
-
     func hide() {
         panel.orderOut(nil)
         actions = nil
