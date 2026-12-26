@@ -2205,16 +2205,22 @@ final class HiddenSeparatorsRereadTests: XCTestCase {
         XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.visible"])
     }
 
-    // Nothing to go by was left then, so everything was shown.
-    func testEndingPresentationModeAfterALayoutChangeKeepsTheSectionHidden() {
+    func testEndingPresentationModeAfterALayoutChangeReadsTheBarAgain() {
         engine.setPresenting(true)
         let presenting = visibility.succeed(visibility.requests.count - 1)
         engine.invalidateLayout()
         XCTAssertFalse(presenting.isInvalidated)
-        let reads = inventory.snapshots
+        XCTAssertEqual(items.alwaysHiddenItem?.isVisible, false)
+        let requests = visibility.requests.count
 
         engine.setPresenting(false)
-        XCTAssertTrue(presenting.isInvalidated, "the read needs every icon in the bar")
+        XCTAssertTrue(presenting.isInvalidated)
+        XCTAssertEqual(visibility.requests.count, requests, "a new app's icon may not be there yet")
+        XCTAssertEqual(items.alwaysHiddenItem?.isVisible, true, "the read needs its position")
+
+        // What the controller asks for once things settle.
+        let reads = inventory.snapshots
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
         XCTAssertEqual(inventory.snapshots, reads + 1)
         XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.hidden", "com.visible"])
         XCTAssertFalse(visibility.succeed(visibility.requests.count - 1).isInvalidated)

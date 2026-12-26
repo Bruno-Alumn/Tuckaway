@@ -1119,7 +1119,7 @@ class StatusBarController: MenuBarItemProvider {
         let launched = launched.filter { $0.activationPolicy != .prohibited }
         guard !launched.isEmpty else { return }
         let updated = recordVersions(of: launched)
-        if invalidateNativeLayoutAfterEnvironmentChange(), !isPresenting { activityReveal.updated(updated) }
+        if invalidateNativeLayoutAfterEnvironmentChange() { activityReveal.updated(updated) }
         applyScheduledProfile()
     }
 
@@ -2212,6 +2212,7 @@ extension StatusBarController {
 
     func deleteProfile(named name: String) {
         var profiles = profilesStore.profiles
+        let wasActive = profiles.active == name
         profiles.delete(name)
         applyProfiles(profiles)
         updateProfileSchedule()
@@ -2222,8 +2223,9 @@ extension StatusBarController {
             Preferences.profileShortcuts = shortcuts
             (NSApp.delegate as? AppDelegate)?.registerProfileHotKeys()
         }
-        // An open app may also trigger another profile.
-        applyAppTriggeredProfile()
+        // An open app may also trigger another profile. Not over one the user
+        // picked.
+        if wasActive { applyAppTriggeredProfile() }
     }
 
     // From Settings. The shortcut moves with the name.
@@ -2299,11 +2301,12 @@ extension StatusBarController {
         presenter.setPresenting(presenting)
         updateActivityReveal()
         // The engine opens the bar if an app launch or a wake made it forget the
-        // layout meanwhile. The user had it hidden, so hide it again.
-        if !presenting && wasCollapsed && !isCollapsed { collapseSupervisor.collapseSoon(after: 0) }
+        // layout meanwhile. The user had it hidden, so hide it again, but not
+        // before that app's icon can be read.
+        if !presenting && wasCollapsed && !isCollapsed { collapseSupervisor.collapseSoon() }
         NSLog("PresentationMode: \(presenting ? "on" : "off")")
         if !presenting {
-            if isCollapsed { revealUpdatedApps() }
+            if isCollapsed { revealUpdatedApps() } else { hideAlwaysHiddenSectionSoon() }
             showNextNewAppPrompt()
             autoCollapseIfNeeded()
         }

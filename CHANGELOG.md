@@ -32,7 +32,7 @@
 - **A damaged settings file** loses only its bad entries on import, not every profile or schedule.
 - **Importing settings** no longer keeps a scheduled, app or place profile from switching, and exporting saves the profile you picked. A nonsense auto-collapse delay in a file is ignored.
 - **Recording a shortcut Tuckaway already uses** is refused with a beep instead of doing what the shortcut does.
-- **Ending presentation mode keeps Always Hidden icons hidden** (macOS 27): with separators hidden, an app opening or a wake during presentation mode made them come out when it ended.
+- **Ending presentation mode keeps Always Hidden icons hidden** (macOS 27): with separators hidden, an app opening or a wake during presentation mode made them come out for good when it ended. They now hide again once things settle.
 - **Always Hidden icons don't vanish under the pointer** (macOS 27): after an app opens or the Mac wakes, Tuckaway waits until the pointer has left the menu bar before hiding them again.
 - **An updated app still shows for a moment after presentation mode**, and opening Menu Bar Items just as presentation mode starts no longer leaves the icons hidden.
 - **⌘V, ⌘C, ⌘X, ⌘A and ⌘Z work in Tuckaway's text fields** (profile and place names, the search). ⌘, opens Settings and ⌘W closes What's New.

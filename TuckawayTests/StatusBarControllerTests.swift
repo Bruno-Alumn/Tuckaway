@@ -440,6 +440,21 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertTrue(controller.isWatchingActivity)
     }
 
+    func testAnAppUpdatedDuringPresentationModeShowsAfterIt() throws {
+        let finder = try XCTUnwrap(NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first)
+        Preferences.store.set(true, forKey: UserDefaults.Key.revealUpdatedApps)
+        let engine = RevealingEngine()
+        self.engine = engine
+        launch()
+        controller.togglePresentationMode()
+        Preferences.store.set(["com.apple.finder": "an older one"], forKey: "knownAppVersions")
+        controller.runningApplicationsChanged(launched: [finder])
+        fireLastDelay()
+        XCTAssertEqual(engine.revealed, [])
+        controller.togglePresentationMode()
+        XCTAssertEqual(engine.revealed, ["com.apple.finder"])
+    }
+
     // MARK: Sleep and lock
 
     func testTheDisplaySleepingClosesAnOpenBar() {
@@ -515,6 +530,24 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(engine.state, .expanded)
         controller.togglePresentationMode()
         XCTAssertFalse(engine.isPresenting)
+    }
+
+    // The bar may have changed meanwhile, and only then is it read again.
+    func testEndingPresentationModeInAnOpenBarHidesTheAlwaysHiddenSection() {
+        Preferences.alwaysHiddenSectionEnabled = true
+        Preferences.areSeparatorsHidden = true
+        launch()
+        controller.expandCollapseIfNeeded()
+        controller.togglePresentationMode()
+        postToWorkspace(NSWorkspace.didWakeNotification)
+        delays.forEach { $0.work.perform() }
+        engine.alwaysHidden = nil
+        controller.togglePresentationMode()
+        XCTAssertNil(engine.alwaysHidden)
+        XCTAssertEqual(delays.last?.delay, CollapseSupervisor.settleDelay)
+        fireLastDelay()
+        XCTAssertEqual(engine.state, .expanded)
+        XCTAssertEqual(engine.alwaysHidden?.separatorHidden, true)
     }
 
     func testMenuBarItemsEndsPresentationModeStillWaitingToStart() {
@@ -642,11 +675,25 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(store.profiles.active, active == "One" ? "Two" : "One")
     }
 
+    func testDeletingAnotherProfileKeepsTheOneTheUserPicked() {
+        launch()
+        let store = UserDefaultsMenuBarProfilesStore(defaults: Preferences.store)
+        store.profiles = MenuBarProfiles(profiles: ["One": ["a"], "Two": ["b"], "Mine": ["c"]])
+        controller.setAppTrigger("com.apple.finder", forProfile: "Two")
+        controller.setAppTrigger("com.apple.finder", forProfile: "One")
+        let triggered = store.profiles.active!
+        store.profiles.active = "Mine"
+        controller.deleteProfile(named: triggered)
+        XCTAssertEqual(store.profiles.active, "Mine")
+    }
+
     func testProfileTimesSurviveTheClocksChanging() {
         for minute in stride(from: 0, to: 24 * 60, by: 5) {
             let time = Calendar.current.dateComponents([.hour, .minute], from: GeneralSettingsModel.date(atMinute: minute))
             XCTAssertEqual(time.hour! * 60 + time.minute!, minute)
         }
+        XCTAssertEqual(Calendar.current.component(.year, from: GeneralSettingsModel.date(atMinute: 0)), 2001,
+                       "a day without a clock change, not today")
     }
 
     // MARK: Menu Bar Items

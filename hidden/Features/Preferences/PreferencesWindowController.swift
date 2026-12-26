@@ -96,8 +96,7 @@ class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         super.keyDown(with: event)
     }
 
-    // Cmd+W closes the prefs window. The main menu has no File > Close item, so
-    // the key equivalent falls through to the responder chain. While the
+    // Cmd+W closes the prefs window, before the main menu sees it. While the
     // shortcut recorder is listening it keeps the event, so the user can still
     // bind Cmd+W as the global hotkey.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
