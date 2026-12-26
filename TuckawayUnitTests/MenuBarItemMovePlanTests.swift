@@ -390,7 +390,9 @@ final class AppUpdateRevealTests: XCTestCase {
         var clock = Date(timeIntervalSinceReferenceDate: 0)
         var reads = 0
         let monitor = ActivityRevealMonitor(read: { _, completion in reads += 1; completion([:]) }, now: { clock })
-        XCTAssertEqual(monitor.revealUpdated("com.a"), ["com.a"])
+        XCTAssertNil(monitor.barDidHide())
+        monitor.updated(["com.a"])
+        XCTAssertEqual(monitor.barDidHide(), ["com.a"])
         var revealed: [Set<String>] = []
         clock += ActivityRevealMonitor.updateRevealDuration - 1
         monitor.tick(watching: []) { revealed.append($0) }
@@ -399,6 +401,28 @@ final class AppUpdateRevealTests: XCTestCase {
         monitor.tick(watching: []) { revealed.append($0) }
         XCTAssertEqual(revealed, [[]])
         XCTAssertEqual(reads, 0)
+        XCTAssertNil(monitor.barDidHide())
+    }
+
+    // Another app opening opens the bar for a moment too.
+    func testAnInterruptedRevealOfAnUpdatedAppGoesOnForTheRestOfItsTime() {
+        var clock = Date(timeIntervalSinceReferenceDate: 0)
+        let monitor = ActivityRevealMonitor(read: { _, completion in completion([:]) }, now: { clock })
+        monitor.updated(["com.a"])
+        clock += 100
+        XCTAssertEqual(monitor.barDidHide(), ["com.a"], "its time starts when it shows")
+        clock += 5
+        monitor.tick(watching: nil) { _ in }
+        XCTAssertFalse(monitor.isRevealing)
+        XCTAssertEqual(monitor.barDidHide(), ["com.a"])
+        clock += ActivityRevealMonitor.updateRevealDuration - 5
+        var revealed: [Set<String>] = []
+        monitor.tick(watching: []) { revealed.append($0) }
+        XCTAssertEqual(revealed, [[]])
+
+        monitor.updated(["com.a"])
+        monitor.forgetUpdated()
+        XCTAssertNil(monitor.barDidHide())
     }
 }
 

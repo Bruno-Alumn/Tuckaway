@@ -682,8 +682,11 @@ final class UserDefaultsMenuBarProfilesStore {
             // in use without a link.
             for (index, item) in (switches ?? []).enumerated() where defaults.object(forKey: Self.beforeKeys[item.trigger]!) == nil {
                 let isGone = profiles.profiles[item.profile] == nil
-                let now = item.trigger == .display ? (isGone ? profiles.displayProfile : nil) : profiles.switched[item.trigger]
-                guard let now, now != item.profile, isGone || now == saved else { continue }
+                let isDisplay = item.trigger == .display
+                let now = isDisplay ? profiles.displayProfile : profiles.switched[item.trigger]
+                // Another display profile that isn't in use was picked, not renamed.
+                guard let now, now != item.profile, isGone ? !isDisplay || now == profiles.active : !isDisplay && now == saved
+                else { continue }
                 switches?[index].profile = now
                 profiles.switched[item.trigger] = now
             }

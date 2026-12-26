@@ -2516,6 +2516,15 @@ final class OverlappingProfileTriggerTests: XCTestCase {
         p.displaysChanged(external: false)
         XCTAssertEqual(p.active, "Home")
 
+        // It deleted the display's profile and picked another one for displays.
+        store.profiles = renamed
+        suite.defaults.set(["Home": [], "Office": []] as [String: [String]], forKey: "menuBarProfiles")
+        suite.defaults.removeObject(forKey: "activeMenuBarProfile")
+        suite.defaults.set("Office", forKey: "displayMenuBarProfile")
+        p = store.profiles
+        p.displaysChanged(external: true)
+        XCTAssertEqual(p.active, "Office")
+
         // It deleted the profile to go back to.
         docked.profiles["Home"] = nil
         p = reading(active: "Desk", [:], saved: docked)

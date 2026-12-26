@@ -105,8 +105,6 @@ class StatusBarController: MenuBarItemProvider {
     private var activityRevealTimer: Timer?
     private var spacerItems: [NSStatusItem] = []
     private let activityReveal = ActivityRevealMonitor()
-    // Shown when the bar next hides, unless the user opens it first.
-    private var updatedApps: Set<String> = []
     private var hoverRowLeaveTimer: Timer?
     private let newAppPrompt = NewMenuBarAppPromptController()
     private let arrowNotice = ArrowLostNoticeController()
@@ -893,7 +891,7 @@ class StatusBarController: MenuBarItemProvider {
     }
 
     private func expandMenubar(force: Bool = false) {
-        updatedApps = []
+        activityReveal.forgetUpdated()
         collapseSupervisor.cancelCollapseSoon()
         guard self.isCollapsed || force else {return}
         hiddenItemsCaptureShieldController.hide()
@@ -1113,9 +1111,7 @@ class StatusBarController: MenuBarItemProvider {
         let launched = launched.filter { $0.activationPolicy != .prohibited }
         guard !launched.isEmpty else { return }
         let updated = recordVersions(of: launched)
-        // Opening opens a hidden bar for a moment, so the icon is revealed once
-        // the bar is hidden again.
-        if invalidateNativeLayoutAfterEnvironmentChange(), !isPresenting { updatedApps.formUnion(updated) }
+        if invalidateNativeLayoutAfterEnvironmentChange(), !isPresenting { activityReveal.updated(updated) }
         applyScheduledProfile()
     }
 
@@ -1138,10 +1134,9 @@ class StatusBarController: MenuBarItemProvider {
     }
 
     private func revealUpdatedApps() {
-        guard Preferences.revealUpdatedApps, !updatedApps.isEmpty,
-              let revealer = menuBarEngine as? ActivityRevealing else { return }
-        updatedApps.forEach { revealer.setRevealedApps(activityReveal.revealUpdated($0)) }
-        updatedApps = []
+        guard Preferences.revealUpdatedApps else { return activityReveal.forgetUpdated() }
+        guard let revealer = menuBarEngine as? ActivityRevealing, let apps = activityReveal.barDidHide() else { return }
+        revealer.setRevealedApps(apps)
         updateActivityReveal()
     }
 

@@ -67,6 +67,8 @@ final class ActivityRevealMonitor {
     private let now: () -> Date
     private var tracker = ActivityTracker()
     private var revealedUntil: [String: Date] = [:]
+    // Kept while another app opening interrupts the reveal.
+    private var updatedUntil: [String: Date] = [:]
     private var isReading = false
     // Goes up when watching stops, so a read still running then is dropped.
     private var session = 0
@@ -114,12 +116,26 @@ final class ActivityRevealMonitor {
         }
     }
 
-    // An app that just updated shows like a changed icon, for longer. Returns
-    // every app to show now. The next tick ends it on time, or right away if
-    // the bar is expanded.
-    func revealUpdated(_ bundle: String) -> Set<String> {
-        revealedUntil[bundle] = now().addingTimeInterval(Self.updateRevealDuration)
+    // Apps that just updated show like changed icons, for longer, from when the
+    // bar next hides: opening an app opens a hidden bar for a moment.
+    func updated(_ bundles: [String]) {
+        bundles.forEach { updatedUntil[$0] = .distantFuture }
+    }
+
+    // The bar is hidden (again). Returns every app to show now, or nil when no
+    // updated one has time left. The next tick ends it on time.
+    func barDidHide() -> Set<String>? {
+        for (bundle, until) in updatedUntil {
+            updatedUntil[bundle] = until == .distantFuture ? now().addingTimeInterval(Self.updateRevealDuration) : until > now() ? until : nil
+        }
+        guard !updatedUntil.isEmpty else { return nil }
+        revealedUntil.merge(updatedUntil) { max($0, $1) }
         return Set(revealedUntil.keys)
+    }
+
+    // The user opened the bar and can see them, or turned the option off.
+    func forgetUpdated() {
+        updatedUntil = [:]
     }
 
     // Accessibility can block on a busy app, so the read happens off the main
