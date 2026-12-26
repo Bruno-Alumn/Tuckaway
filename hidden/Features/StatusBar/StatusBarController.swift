@@ -1992,7 +1992,8 @@ extension StatusBarController {
                 peeker.refreshHiddenItemFrames { [weak self] fresh in
                     guard let self, request == self.nativeHiddenItemsRequest else { return }
                     guard let target = MenuBarStripGeometry.currentFrame(ofItemAt: frame, in: listed, among: fresh) else {
-                        // Its app quit or took the icon away.
+                        // Its app quit, took the icon away, or is too busy to say where it is.
+                        NSSound.beep()
                         return peeker.endPeek()
                     }
                     let windowsBefore = owner.map { Set(self.onScreenWindows(ownedBy: $0).keys) } ?? []

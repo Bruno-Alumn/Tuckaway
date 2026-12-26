@@ -238,27 +238,24 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     }
 
     func refreshHiddenItemFrames(completion: @escaping ([MenuBarInventoryItem]) -> Void) {
+        let before = hiddenItems
         // Also the hidden apps that had no icon the last time.
-        let listed = Set(hiddenItems.compactMap(\.bundleIdentifier))
+        let listed = Set(before.compactMap(\.bundleIdentifier))
         let bundles = listed.union(effectiveLayout?.bundles(in: [.hidden]) ?? [])
         guard isHiddenSectionShowing, !bundles.isEmpty else { return completion(hiddenItems) }
         inventory.snapshot(of: bundles) { [weak self] items in
             guard let self else { return }
-            let fresh = items.filter(\.hasIcon)
-            // Keep the old frames if none has an icon (the menu bar isn't showing), and
-            // the whole list if a profile switch made a new one meanwhile.
-            if !fresh.isEmpty, self.isHiddenSectionShowing, Set(self.hiddenItems.compactMap(\.bundleIdentifier)) == listed {
-                let unreadable = Self.unreadable(items)
-                func isUnreadable(_ item: MenuBarInventoryItem) -> Bool { item.bundleIdentifier.map(unreadable.contains) ?? false }
-                let answered = fresh.filter { !isUnreadable($0) }
-                // An app that didn't answer keeps its old frames, unless another icon
-                // is there now: a click would go to that one.
-                let old = self.hiddenItems.filter(isUnreadable)
-                let moved = Set(old.filter { item in answered.contains { $0.covers(item) || item.covers($0) } }.map(\.bundleIdentifier))
-                self.hiddenItems = (old.filter { !moved.contains($0.bundleIdentifier) } + answered)
-                    .sorted { $0.frame.minX < $1.frame.minX }
-            }
-            completion(self.hiddenItems)
+            let answered = items.filter(\.hasIcon)
+            // Without any icon the menu bar isn't showing, and the old frames stay.
+            guard !answered.isEmpty, self.isHiddenSectionShowing else { return completion(self.hiddenItems) }
+            let unreadable = Self.unreadable(items)
+            let fresh = (Self.places(of: unreadable, in: before, besides: answered)
+                         + answered.filter { item in !(item.bundleIdentifier.map(unreadable.contains) ?? false) })
+                .sorted { $0.frame.minX < $1.frame.minX }
+            // A list made meanwhile (another profile, an app shown for now) stays, but a
+            // click asked for these icons and needs where they are.
+            if Set(self.hiddenItems.compactMap(\.bundleIdentifier)) == listed { self.hiddenItems = fresh }
+            completion(fresh)
         }
     }
 
@@ -607,6 +604,17 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
         Set(inventory.filter(\.isUnreadable).compactMap(\.bundleIdentifier))
     }
 
+    // A busy app's icons are where they were, unless another icon is there now: a
+    // click would go to that one.
+    private static func places(of busy: Set<String>, in old: [MenuBarInventoryItem],
+                               besides answered: [MenuBarInventoryItem]) -> [MenuBarInventoryItem] {
+        let kept = old.filter { item in item.bundleIdentifier.map(busy.contains) ?? false }
+        let moved = Set(kept.filter { item in
+            answered.contains { $0.hasIcon && ($0.covers(item) || item.covers($0)) }
+        }.map(\.bundleIdentifier))
+        return kept.filter { !moved.contains($0.bundleIdentifier) }
+    }
+
     // Reads the bar. Anything that changes it meanwhile supersedes the read, and
     // so does another one. `landed` returns whether it found where the icons are.
     private func read(with snapshot: (@escaping ([MenuBarInventoryItem]) -> Void) -> Void,
@@ -666,11 +674,10 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
                 }
                 self.layout = layout
                 self.lastShownLayout = layout
-                // A busy app's icon is where it was.
-                let answered = shown.subtracting(unreadable)
+                let answered = live.filter { item in !(item.bundleIdentifier.map(unreadable.contains) ?? false) }
                 self.inventoryItems = self.inventoryItems.filter { item in
-                    !(item.bundleIdentifier.map(answered.contains) ?? false)
-                } + live.filter { item in item.bundleIdentifier.map(answered.contains) ?? false }
+                    !(item.bundleIdentifier.map(shown.contains) ?? false)
+                } + Self.places(of: unreadable, in: self.inventoryItems, besides: answered) + answered
                 let found = self.newApps.tracker.observe(fresh, unreadable: unreadable)
                 self.unreadNewApps.subtract(self.newApps.tracker.known ?? [])
                 self.refreshHiddenItems()

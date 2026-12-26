@@ -1698,18 +1698,22 @@ final class FreshHiddenFramesTests: XCTestCase {
         }
     }
 
-    // A slow read asked before a profile switch put the old profile's list back.
-    func testALateRefreshDoesntReplaceANewProfilesList() {
+    // The list changed while a slow read was out: a profile switched, or an app was
+    // shown for now. The new list stays, and a click still gets the places just read.
+    func testAListChangedMeanwhileStaysButTheClickGetsFreshPlaces() {
         let (engine, inventory) = makePeekableEngine()
+        let listed = engine.hiddenItems
         inventory.holdsSnapshots = true
         var fresh: [MenuBarInventoryItem] = []
         engine.refreshHiddenItemFrames { fresh = $0 }
         engine.setProfile(["com.visible", "com.busy"])
-        XCTAssertEqual(engine.hiddenItems, [item("com.hidden", x: 1100)])
+        inventory.items = [item("com.busy", x: 1100), item("com.hidden", x: 1140), item("com.visible", x: 1400)]
         inventory.holdsSnapshots = false
         inventory.answerHeldSnapshotsNewestFirst()
-        XCTAssertEqual(engine.hiddenItems, [item("com.hidden", x: 1100)])
-        XCTAssertEqual(fresh, [item("com.hidden", x: 1100)])
+        XCTAssertEqual(engine.hiddenItems.map(\.bundleIdentifier), ["com.hidden"])
+        for (old, x) in zip(listed, [1100, 1140] as [CGFloat]) {
+            XCTAssertEqual(MenuBarStripGeometry.currentFrame(ofItemAt: old.frame, in: listed, among: fresh)?.minX, x)
+        }
     }
 
     // The engine doesn't keep it.
@@ -2984,6 +2988,17 @@ final class HiddenSeparatorsRereadTests: XCTestCase {
         engine.collapse { _ in }
         XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.visible"])
         XCTAssertEqual(engine.hiddenItems, [item("com.hidden", x: 1100)])
+    }
+
+    // Two icons in one place: the pick went to the busy one.
+    func testABusyAppGivesUpItsPlaceToTheIconNowThere() {
+        inventory.items = [item("com.always", x: 900), unreadable("com.hidden"), item("com.visible", x: 1102)]
+        engine.collapse { _ in }
+        XCTAssertEqual(engine.hiddenItems, [item("com.visible", x: 1102)])
+        engine.expand()
+        inventory.items = [item("com.always", x: 900), item("com.hidden", x: 1062), item("com.visible", x: 1102)]
+        engine.refreshHiddenItemFrames { _ in }
+        XCTAssertEqual(engine.hiddenItems, [item("com.hidden", x: 1062), item("com.visible", x: 1102)], "back once it answers")
     }
 
     // Right of the arrow it needs no question, and the profile decides.
