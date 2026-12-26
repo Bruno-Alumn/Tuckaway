@@ -326,7 +326,10 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
             var effective: MenuBarLayout
             if let profileApps {
                 // New apps nobody has decided on yet still show, as without a profile.
-                effective = MenuBarProfiles.applied(profileApps, alsoVisible: newApps.tracker.pending.union(unreadNewApps), to: layout)
+                // So do its kept ones: macOS, not the user, put their icons in
+                // Always Hidden.
+                let alsoVisible = newApps.tracker.pending.union(unreadNewApps).union(newApps.tracker.kept.intersection(profileApps))
+                effective = MenuBarProfiles.applied(profileApps, alsoVisible: alsoVisible, to: layout)
             } else {
                 effective = newApps.tracker.applied(to: layout)
             }

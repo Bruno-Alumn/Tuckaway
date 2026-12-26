@@ -730,12 +730,16 @@ struct MenuBarProfiles: Equatable {
         profiles[active] = apps.sorted()
     }
 
-    // The layout as a profile shows it: its apps (and any `alsoVisible`) are
-    // visible, every other app is hidden, and always-hidden apps stay so.
+    // The layout as a profile shows it: its apps are visible, every other app is
+    // hidden, and always-hidden apps stay so. `alsoVisible` shows wherever it is.
     static func applied(_ apps: Set<String>, alsoVisible: Set<String>, to layout: MenuBarLayout) -> MenuBarLayout {
         var layout = layout
-        for (bundle, section) in layout.sections where section != .alwaysHidden {
-            layout.sections[bundle] = apps.contains(bundle) || alsoVisible.contains(bundle) ? .visible : .hidden
+        for (bundle, section) in layout.sections {
+            if alsoVisible.contains(bundle) {
+                layout.sections[bundle] = .visible
+            } else if section != .alwaysHidden {
+                layout.sections[bundle] = apps.contains(bundle) ? .visible : .hidden
+            }
         }
         return layout
     }

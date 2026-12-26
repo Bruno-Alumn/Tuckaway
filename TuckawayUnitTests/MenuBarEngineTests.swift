@@ -1248,6 +1248,35 @@ final class NativeVisibilityEngineNewAppTests: XCTestCase {
     }
 
     // One Tuckaway knows has a place already.
+    // macOS puts a new icon at the far left, which is Always Hidden with that
+    // section on. The question says the icon shows until it's answered.
+    func testANewAppInAlwaysHiddenShowsWithAProfileToo() {
+        let separators = self.items!
+        let engine = NativeVisibilityEngine(items: separators, inventory: inventory, visibility: visibility,
+                                            captureActivity: FakeCaptureActivity(), clock: FakeClock(),
+                                            newApps: store, ownBundleIdentifier: "com.brunoalumn.tuckaway",
+                                            itemFrame: { $0 === separators.toggleItem ? separator : alwaysHiddenSeparator },
+                                            displays: { [mainDisplay] }, isLTR: { true })
+        store.tracker = NewMenuBarAppTracker(known: ["com.always", "com.visible"])
+        inventory.items = [item("com.new", x: 850), item("com.always", x: 900), item("com.visible", x: 1400)]
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: false)
+        // com.always is in the profile, but moving it to Always Hidden wins.
+        engine.setProfile(["com.always", "com.visible"])
+        engine.collapse { _ in }
+        XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.new", "com.visible"])
+        visibility.succeed(visibility.requests.count - 1)
+
+        // As Keep Visible does.
+        engine.resolveNewApp("com.new", keepVisible: true)
+        engine.setProfile(["com.always", "com.new", "com.visible"])
+        XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.new", "com.visible"])
+        visibility.succeed(visibility.requests.count - 1)
+
+        engine.setProfile(["com.visible"])
+        XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.visible"],
+                       "a profile without it still hides it")
+    }
+
     func testAKnownAppThatDoesntAnswerIsLeftToTheProfile() {
         inventory.items = [item("com.visible", x: 1400),
                            MenuBarInventoryItem(bundleIdentifier: "com.hidden", frame: .zero, isUnreadable: true)]
