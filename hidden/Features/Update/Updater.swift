@@ -38,6 +38,7 @@ final class Updater {
     private let fetch: (URLRequest, @escaping (Data?, URLResponse?, Error?) -> Void) -> Void
     private let deliver: (@escaping () -> Void) -> Void
     private let present: (NSAlert) -> NSApplication.ModalResponse
+    private let bringForward: () -> Void
 
     init(fetch: @escaping (URLRequest, @escaping (Data?, URLResponse?, Error?) -> Void) -> Void = {
              URLSession.shared.dataTask(with: $0, completionHandler: $1).resume()
@@ -46,10 +47,12 @@ final class Updater {
          present: @escaping (NSAlert) -> NSApplication.ModalResponse = {
              NSApp.activate(ignoringOtherApps: true)
              return $0.runModal()
-         }) {
+         },
+         bringForward: @escaping () -> Void = { NSApp.activate(ignoringOtherApps: true) }) {
         self.fetch = fetch
         self.deliver = deliver
         self.present = present
+        self.bringForward = bringForward
     }
 
     // MARK: - Scheduling
@@ -107,7 +110,10 @@ final class Updater {
             }
             return
         }
-        guard !isOffering else { return }
+        guard !isOffering else {
+            if userInitiated { bringForward() }
+            return
+        }
         isBusy = true
         isChecking = true
         userAskedDuringCheck = false

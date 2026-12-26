@@ -99,8 +99,7 @@ before merging.
   of a click elsewhere in Tuckaway still counts as an Option-click. With
   Auto-collapse off, the bar stays open after Menu Bar Items if ⌘ was held over
   it there after hiding it, or if its lists were read again just as the user
-  hid a bar an external display held open. Check for Updates does nothing while
-  the message about an update is open.
+  hid a bar an external display held open.
 - **Always-hidden icons after a call with hidden separators (macOS 27).** The
   separator is out of the bar when the call ends, so icons next to it may be read
   as Hidden instead of Always Hidden. Needs a real call to see.

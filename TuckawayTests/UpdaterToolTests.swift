@@ -22,6 +22,7 @@ final class UpdaterCheckTests: XCTestCase {
     private var delivered: [() -> Void] = []
     private var alerts: [String] = []
     private var whileAlertIsOpen: () -> Void = {}
+    private var timesBroughtForward = 0
     private var updater: Updater!
     private var defaults: TestDefaults!
 
@@ -34,7 +35,7 @@ final class UpdaterCheckTests: XCTestCase {
                               alerts.append($0.messageText)
                               whileAlertIsOpen()
                               return .alertSecondButtonReturn
-                          })
+                          }, bringForward: { [unowned self] in timesBroughtForward += 1 })
     }
 
     override func tearDown() {
@@ -67,9 +68,15 @@ final class UpdaterCheckTests: XCTestCase {
         delivered.removeFirst()()
         XCTAssertEqual(answers.count, 1)
         XCTAssertEqual(alerts.count, 1)
+        XCTAssertEqual(timesBroughtForward, 1, "it may be behind other windows")
+        whileAlertIsOpen = { [unowned self] in updater.check(userInitiated: false) }
+        updater.checkForUpdates()
+        answer(1, version: "999.0")
+        delivered.removeFirst()()
+        XCTAssertEqual(timesBroughtForward, 1, "nobody asked")
         whileAlertIsOpen = {}
         updater.checkForUpdates()
-        XCTAssertEqual(answers.count, 2, "once it's answered")
+        XCTAssertEqual(answers.count, 3, "once it's answered")
     }
 
     func testAskingDuringTheDailyCheckGetsAnAnswer() {
