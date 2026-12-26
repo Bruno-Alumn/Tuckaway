@@ -124,6 +124,15 @@ frontmost app's menus.
   `invalidateLayout`, waits for a collapse in flight, and, unlike the other
   states, keeps hiding while a camera or microphone is in use. It wins over
   profiles and the frontmost app.
+- **Always Hidden after a layout change.** With separators hidden, a restriction
+  is normally held even in the open bar. An app opening, a wake or a display
+  change lifts it, so Always Hidden icons show until things settle (2 s, longer
+  while the pointer is in the menu bar). This is on purpose. A new app has no
+  icon yet when it opens, and any restriction made before its icon was read
+  hides it without the new-app question. Holding one that allows every running
+  app but the Always Hidden ones would avoid the flicker, but then a new icon
+  can't be placed: the always-hidden separator it has to be compared with is out
+  of the bar while its section is hidden. See BACKLOG.
 - **Undo.** `NewAppAnswerUndo` keeps the last answer for five minutes, so the
   arrow's menu can offer the opposite answer to it; the item hides itself once
   it ages out or the app quits, since a decision about a missing app can't be

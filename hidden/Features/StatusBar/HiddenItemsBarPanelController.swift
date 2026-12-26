@@ -346,7 +346,7 @@ final class HiddenItemsBarView: NSView {
     private var hoveredIndex: Int?
     private var hoverTimer: Timer?
     // Kept for as long as the items: VoiceOver reads them after this returns.
-    private var accessibilityItems: [HiddenItemsBarAccessibilityItem]?
+    private var accessibilityItems: [NSAccessibilityElement]?
 
     var preferredContentSize: CGSize {
         let itemWidth = items.reduce(CGFloat(0)) { $0 + max($1.image.size.width, 1) }
@@ -416,6 +416,15 @@ final class HiddenItemsBarView: NSView {
 
     override func accessibilityChildren() -> [Any]? {
         if let accessibilityItems { return accessibilityItems }
+        guard !items.isEmpty else {
+            let message = NSAccessibilityElement()
+            message.setAccessibilityParent(self)
+            message.setAccessibilityRole(.staticText)
+            message.setAccessibilityValue("Hidden items unavailable".localized)
+            message.setAccessibilityFrameInParentSpace(bounds)
+            accessibilityItems = [message]
+            return [message]
+        }
         let rects = itemRects.isEmpty ? layoutItemRects() : itemRects
         let built = items.indices.compactMap { index -> HiddenItemsBarAccessibilityItem? in
             guard rects.indices.contains(index) else { return nil }
@@ -429,6 +438,13 @@ final class HiddenItemsBarView: NSView {
                 self?.clickHandler?(sourceX)
                 return true
             }
+            // What a right-click offers.
+            element.setAccessibilityCustomActions(menuProvider?(items[index])?.items.compactMap { menuItem in
+                guard let action = menuItem.action else { return nil }
+                return NSAccessibilityCustomAction(name: menuItem.title) {
+                    NSApp.sendAction(action, to: menuItem.target, from: menuItem)
+                }
+            })
             return element
         }
         accessibilityItems = built

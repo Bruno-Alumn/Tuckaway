@@ -47,6 +47,28 @@ struct GlobalKeybindPreferences: Codable, CustomStringConvertible {
         }
     }
 
+    // Keys that type a control character, or one only a font could show. The
+    // arrows and the keys around them carry the .function flag like F-keys do.
+    private var specialKeyName: String? {
+        switch keyCode {
+        case 36:  return "⏎"
+        case 48:  return "⇥"
+        case 49:  return "⎵"
+        case 51:  return "⌫"
+        case 76:  return "⌤"
+        case 115: return "↖"
+        case 116: return "⇞"
+        case 117: return "⌦"
+        case 119: return "↘"
+        case 121: return "⇟"
+        case 123: return "←"
+        case 124: return "→"
+        case 125: return "↓"
+        case 126: return "↑"
+        default:  return nil
+        }
+    }
+
     // The same keys, whatever the modifiers' left/right side or the characters.
     func isSameCombo(as other: GlobalKeybindPreferences) -> Bool {
         keyCode == other.keyCode && carbonFlags == other.carbonFlags
@@ -61,7 +83,7 @@ struct GlobalKeybindPreferences: Codable, CustomStringConvertible {
 
     var description: String {
         var stringBuilder = ""
-        if self.function && functionKeyName == nil {
+        if self.function && functionKeyName == nil && specialKeyName == nil {
             stringBuilder += "Fn"
         }
         if self.control {
@@ -79,23 +101,8 @@ struct GlobalKeybindPreferences: Codable, CustomStringConvertible {
         if self.capsLock {
             stringBuilder += "⇪"
         }
-        if keyCode == 36 { // return
-            stringBuilder += "⏎"
-            return stringBuilder
-        }
-        
-        if keyCode == 51 { // delete
-            stringBuilder += "⌫"
-            return stringBuilder
-        }
-        
-        if keyCode == 49 { // spacer
-            stringBuilder += "⎵"
-            return stringBuilder
-        }
-
-        if let fKey = functionKeyName {
-            stringBuilder += fKey
+        if let name = specialKeyName ?? functionKeyName {
+            stringBuilder += name
             return stringBuilder
         }
 

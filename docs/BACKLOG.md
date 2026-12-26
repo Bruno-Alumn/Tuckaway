@@ -74,6 +74,15 @@ before merging.
 - **Presentation-mode shortcut and the shortcut recorder's second row**: key presses
   can't be synthesized from the agents' shell, so only the menu path was tested.
 
+- **Open review findings (2026-12-26), not fixed.** An app that adds its icon more
+  than 2 s after opening, with Always Hidden and hidden separators on, stays
+  hidden without the new-app question until the next full read. The Arabic
+  texts about Repair say the right edge; right-to-left that may be the left
+  (see the repair note above). Profile summaries join app names with a Latin
+  comma in every language. French, Italian, Croatian and Simplified Chinese
+  still mix a few terms. `Main.strings` is partly English, but its menus never
+  show.
+
 - **#351 external-monitor visible bar (26.4).** The widest-attached-screen fix is
   code-only; confirm no full-width bar leak on a real second monitor.
 - **24h memory dogfood (#361, #326, #386).** Stress cycling found no leak; a long-uptime
@@ -91,6 +100,15 @@ before merging.
   "hide separators" is on (see the note in [MANUAL.md](MANUAL.md)). Decouple the two
   and add a way to recover a stuck off-screen item. Reproduce #242 (permanent icon
   loss) with a throwaway defaults profile first.
+
+- **Always Hidden without the 2 s reveal.** With separators hidden, an app opening
+  shows the Always Hidden icons for a moment (why: ARCHITECTURE, "Always Hidden
+  after a layout change"). Candidate: hold a restriction that allows every
+  running app except the known Always Hidden ones, and read the bar under it.
+  It would also find late icons. Measure on a real macOS 27 bar first: whether
+  swapping it flashes, whether a long allow-list is accepted, and where a new
+  icon sits relative to the separator that isn't there. A smaller step is not
+  to reveal at all when the app that opened already has a section.
 
 ## Done since the Hidden Bar fork
 

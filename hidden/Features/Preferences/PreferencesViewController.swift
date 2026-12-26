@@ -176,6 +176,8 @@ class PreferencesViewController: NSViewController {
             model.findShortcutTitle = newGlobalKeybind.description
             appDelegate.findHotKey = HotKey(keyCombo: combo)
         case .profile(let name):
+            // Deleted or renamed from the arrow's menu while recording.
+            guard UserDefaultsMenuBarProfilesStore().profiles.profiles[name] != nil else { return NSSound.beep() }
             Preferences.profileShortcuts[name] = newGlobalKeybind
             appDelegate.registerProfileHotKeys()
             model.refreshProfiles()
@@ -326,6 +328,7 @@ final class GeneralSettingsModel: ObservableObject {
         alert.messageText = "Rename this profile".localized
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
         field.stringValue = name
+        field.setAccessibilityLabel(alert.messageText)
         alert.accessoryView = field
         alert.addButton(withTitle: "Rename".localized)
         alert.addButton(withTitle: "Cancel".localized)
@@ -355,6 +358,8 @@ final class GeneralSettingsModel: ObservableObject {
         enabled.state = current == nil ? .off : .on
         let from = Self.timePicker(minute: current?.start ?? 9 * 60)
         let to = Self.timePicker(minute: current?.end ?? 17 * 60)
+        from.setAccessibilityLabel("From".localized)
+        to.setAccessibilityLabel("To".localized)
         let times = NSStackView(views: [NSTextField(labelWithString: "From".localized), from,
                                         NSTextField(labelWithString: "To".localized), to])
         times.spacing = 6
@@ -365,9 +370,16 @@ final class GeneralSettingsModel: ObservableObject {
         alert.accessoryView = stack
         alert.addButton(withTitle: "Save".localized)
         alert.addButton(withTitle: "Cancel".localized)
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        let schedule = enabled.state == .on ? ProfileSchedule(start: Self.minute(of: from), end: Self.minute(of: to)) : nil
-        statusBarController?.setSchedule(schedule, forProfile: name)
+        while alert.runModal() == .alertFirstButtonReturn {
+            let schedule = enabled.state == .on ? ProfileSchedule(start: Self.minute(of: from), end: Self.minute(of: to)) : nil
+            // It would never start, so ask again.
+            if let schedule, schedule.isEmpty {
+                NSSound.beep()
+                continue
+            }
+            statusBarController?.setSchedule(schedule, forProfile: name)
+            return
+        }
     }
 
     // Picks the app whose being open switches to this profile.
@@ -406,6 +418,8 @@ final class GeneralSettingsModel: ObservableObject {
             radius.selectItem(at: Self.placeRadii.firstIndex(of: current) ?? 1)
             let label = NSTextField(string: self.profilePlaces[name]?.label ?? "")
             label.placeholderString = "Home, Work…".localized
+            label.setAccessibilityLabel("Name".localized)
+            radius.setAccessibilityLabel("Within".localized)
             label.widthAnchor.constraint(equalToConstant: 180).isActive = true
             let nameRow = NSStackView(views: [NSTextField(labelWithString: "Name".localized), label])
             nameRow.spacing = 6
@@ -467,11 +481,18 @@ final class GeneralSettingsModel: ObservableObject {
         return formatter.string(from: Measurement(value: meters, unit: UnitLength.meters))
     }
 
+    // A time of day on a fixed date: on the day the clocks go forward, one
+    // hour doesn't exist and its times would read an hour later.
+    static func date(atMinute minute: Int) -> Date {
+        let calendar = Calendar.current
+        return calendar.date(from: DateComponents(year: 2001, month: 1, day: 1, hour: minute / 60, minute: minute % 60)) ?? Date()
+    }
+
     private static func timePicker(minute: Int) -> NSDatePicker {
         let picker = NSDatePicker()
         picker.datePickerElements = .hourMinute
         picker.datePickerStyle = .textFieldAndStepper
-        picker.dateValue = Calendar.current.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: Date()) ?? Date()
+        picker.dateValue = date(atMinute: minute)
         return picker
     }
 
@@ -485,9 +506,7 @@ final class GeneralSettingsModel: ObservableObject {
         let formatter = DateFormatter()
         formatter.dateStyle = .none
         formatter.timeStyle = .short
-        let time = { (minute: Int) in
-            Calendar.current.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: Date()).map(formatter.string(from:)) ?? ""
-        }
+        let time = { (minute: Int) in formatter.string(from: date(atMinute: minute)) }
         return "\(time(schedule.start)) – \(time(schedule.end))"
     }
 
@@ -686,7 +705,7 @@ final class GeneralSettingsModel: ObservableObject {
         ListFormatter.localizedString(byJoining: apps.map(\.name))
     }
 
-    private static func inform(_ message: String) {
+    static func inform(_ message: String) {
         let alert = NSAlert()
         alert.messageText = message
         alert.runModal()
@@ -1162,6 +1181,7 @@ private struct MenuBarPreview: View {
                 onIconRow(icon("seprated"))
             }
             onIconRow(icon("ico_collapse")
+                .flipsForRightToLeftLayoutDirection(true)
                 .frame(width: 20, height: 20)
                 .background(Color.accentColor.opacity(0.2), in: RoundedRectangle(cornerRadius: 5)))
             section(["wifi", "magnifyingglass", "switch.2"], title: "Shown".localized, style: .primary)

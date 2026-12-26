@@ -26,6 +26,17 @@ final class GlobalShortcutTests: XCTestCase {
         XCTAssertTrue(shortcut(keyCode: 79).isValidGlobalShortcut)
     }
 
+    // They were blank or a box, and said Fn for keys pressed without it.
+    func testKeysWithoutACharacterHaveAName() {
+        for (keyCode, name): (UInt32, String) in [(123, "←"), (124, "→"), (125, "↓"), (126, "↑"), (115, "↖"), (119, "↘"),
+                                                  (116, "⇞"), (121, "⇟"), (48, "⇥"), (117, "⌦"), (76, "⌤")] {
+            XCTAssertEqual(shortcut(keyCode: keyCode, function: true).description, name)
+            XCTAssertFalse(shortcut(keyCode: keyCode, function: true).isValidGlobalShortcut, "\(name) still needs a modifier")
+        }
+        XCTAssertEqual(shortcut(function: true).description, "FnA")
+        XCTAssertEqual(shortcut(keyCode: 79, function: true).description, "F18")
+    }
+
     func testInvalidSavedShortcutIsIgnored() {
         let previous = Preferences.globalKey
         defer { Preferences.globalKey = previous }

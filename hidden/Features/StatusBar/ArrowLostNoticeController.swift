@@ -88,6 +88,9 @@ final class ArrowLostNoticeController: NSObject {
             content.trailingAnchor.constraint(equalTo: background.trailingAnchor),
             content.topAnchor.constraint(equalTo: background.topAnchor),
             content.bottomAnchor.constraint(equalTo: background.bottomAnchor),
+            // The buttons can be wider than the text; the stack alone lets them
+            // run to the edge.
+            buttons.trailingAnchor.constraint(lessThanOrEqualTo: content.trailingAnchor, constant: -12),
             icon.widthAnchor.constraint(equalToConstant: 20),
             icon.heightAnchor.constraint(equalToConstant: 20),
         ])

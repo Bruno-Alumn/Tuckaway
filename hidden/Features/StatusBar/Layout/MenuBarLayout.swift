@@ -363,8 +363,10 @@ struct ProfileSchedule: Equatable {
     var start: Int
     var end: Int
 
+    var isEmpty: Bool { start == end }
+
     func contains(_ minute: Int) -> Bool {
-        if start == end { return false }
+        if isEmpty { return false }
         return start < end ? (start..<end).contains(minute) : minute >= start || minute < end
     }
 }

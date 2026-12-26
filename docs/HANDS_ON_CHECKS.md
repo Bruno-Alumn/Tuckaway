@@ -101,7 +101,7 @@ Needs a Mac on 26 or earlier.
   back. To reach the notice itself, repeat it within the same run until the
   repair limit is hit: the panel appears under the menu bar (on the main
   display, since the arrow has none) and **Repair Menu Bar** clears it. Do it
-  again and press **Later** (or Esc): the panel closes and doesn't come back
+  again and press **Later**: the panel closes and doesn't come back
   on the next collapse.
 - **Clock date note (#207):** with the clock's Show Date on "When Space
   Allows", Settings › General shows the note; **Clock Options…** opens System

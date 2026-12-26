@@ -474,7 +474,8 @@ class StatusBarController: MenuBarItemProvider {
     // While a full-screen app covers the menu bar no icon can be read, so a
     // collapse then (at login, say) fails and is given up on.
     @objc private func handleSpaceChange() {
-        guard !environment.isAccessibilityMissing() else { return }
+        // The separator engine only fails once it has given up for good.
+        guard menuBarEngine is PresentationModeProviding, !environment.isAccessibilityMissing() else { return }
         collapseSupervisor.retryAfterFailure()
     }
 
@@ -539,16 +540,21 @@ class StatusBarController: MenuBarItemProvider {
     // put back before it's read would hide the icon until the next full read,
     // without the new-app question. In a bar that's about to hide again, the
     // collapse comes first and leaves nothing to do here.
-    private func hideAlwaysHiddenSectionSoon() {
+    // Nor under the user's pointer: an icon being ⌘-dragged or clicked would
+    // vanish.
+    private func hideAlwaysHiddenSectionSoon(after delay: TimeInterval = CollapseSupervisor.settleDelay) {
         alwaysHiddenWorkItem?.cancel()
         guard Preferences.areSeparatorsHidden, Preferences.alwaysHiddenSectionEnabled else { return }
         let workItem = DispatchWorkItem { [weak self] in
             guard let self, self.menuBarEngine.state == .expanded, !self.isManagingItems, !self.isPresenting,
                   Preferences.areSeparatorsHidden, Preferences.alwaysHiddenSectionEnabled else { return }
+            if self.isMouseInMenuBar || self.isMouseButtonDown {
+                return self.hideAlwaysHiddenSectionSoon(after: CollapseSupervisor.busyDelay)
+            }
             self.menuBarEngine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
         }
         alwaysHiddenWorkItem = workItem
-        environment.after(CollapseSupervisor.settleDelay, workItem)
+        environment.after(delay, workItem)
     }
 
     private func applyExternalDisplayPreference(force: Bool = false) {
@@ -743,6 +749,8 @@ class StatusBarController: MenuBarItemProvider {
         // Icons can't be moved while its restriction is held.
         if isPresenting { togglePresentationMode() }
         expandMenubar(force: true)
+        // Asked for during a collapse, it starts once the expand cancels that.
+        if isPresenting { togglePresentationMode() }
         if Preferences.alwaysHiddenSectionEnabled {
             menuBarEngine.updateAlwaysHiddenSection(enabled: true, separatorHidden: false)
         }
@@ -1135,6 +1143,8 @@ class StatusBarController: MenuBarItemProvider {
 
     private func revealUpdatedApps() {
         guard Preferences.revealUpdatedApps else { return activityReveal.forgetUpdated() }
+        // Nothing shows while presenting; its few seconds start afterwards.
+        guard !isPresenting else { return }
         guard let revealer = menuBarEngine as? ActivityRevealing, let apps = activityReveal.barDidHide() else { return }
         revealer.setRevealedApps(apps)
         updateActivityReveal()
@@ -1377,7 +1387,8 @@ extension StatusBarController {
                     return
                 }
 
-                self.menuBarEngine.collapse { result in
+                self.menuBarEngine.collapse { [weak self] result in
+                    guard let self else { return }
                     guard case .collapsed = result else {
                         self.restoreInlineMenuBarAfterInvalidSeparatePosition()
                         return
@@ -2174,6 +2185,7 @@ extension StatusBarController {
             alert.messageText = "Name this profile".localized
             alert.informativeText = "It keeps the apps that are visible right now.".localized
             let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
+            field.setAccessibilityLabel(alert.messageText)
             alert.accessoryView = field
             alert.addButton(withTitle: "Save".localized)
             alert.addButton(withTitle: "Cancel".localized)
@@ -2183,6 +2195,10 @@ extension StatusBarController {
             let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !name.isEmpty else { return }
             var profiles = self.profilesStore.profiles
+            // Replacing one is what Use Current Layout is for.
+            guard profiles.profiles[name] == nil else {
+                return GeneralSettingsModel.inform(String(format: "A profile named “%@” already exists.".localized, name))
+            }
             profiles.save(name, apps: apps)
             profiles.active = name
             self.applyProfiles(profiles)
@@ -2206,6 +2222,8 @@ extension StatusBarController {
             Preferences.profileShortcuts = shortcuts
             (NSApp.delegate as? AppDelegate)?.registerProfileHotKeys()
         }
+        // An open app may also trigger another profile.
+        applyAppTriggeredProfile()
     }
 
     // From Settings. The shortcut moves with the name.
@@ -2285,6 +2303,7 @@ extension StatusBarController {
         if !presenting && wasCollapsed && !isCollapsed { collapseSupervisor.collapseSoon(after: 0) }
         NSLog("PresentationMode: \(presenting ? "on" : "off")")
         if !presenting {
+            if isCollapsed { revealUpdatedApps() }
             showNextNewAppPrompt()
             autoCollapseIfNeeded()
         }

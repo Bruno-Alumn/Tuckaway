@@ -141,6 +141,11 @@ class AppDelegate: NSObject, NSApplicationDelegate{
         }
     }
 
+    // ⌘, in the main menu, which never shows but handles its shortcuts.
+    @IBAction func openSettings(_ sender: Any?) {
+        Util.showPrefWindow()
+    }
+
     static func opensPreferencesOnLaunch(isFirstLaunch: Bool, showPreferencesOnLaunch: Bool) -> Bool {
         return isFirstLaunch || showPreferencesOnLaunch
     }

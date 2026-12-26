@@ -21,6 +21,8 @@ final class StatusBarControllerTests: XCTestCase {
         var alwaysHidden: (enabled: Bool, separatorHidden: Bool)?
         var profile: Set<String>?
         private(set) var isPresenting = false
+        // As the native engine does when asked during a collapse.
+        var startsPresentingOnExpand = false
         // As the native engine does when it has no layout to return to.
         var opensAfterPresenting = false
 
@@ -33,7 +35,11 @@ final class StatusBarControllerTests: XCTestCase {
             state = canCollapse ? .collapsed : .expanded
             completion(canCollapse ? .collapsed : .unavailable)
         }
-        func expand() { expands += 1; state = .expanded }
+        func expand() {
+            expands += 1
+            state = .expanded
+            if startsPresentingOnExpand { startsPresentingOnExpand = false; isPresenting = true }
+        }
         func updateAlwaysHiddenSection(enabled: Bool, separatorHidden: Bool) { alwaysHidden = (enabled, separatorHidden) }
         func invalidateLayout() { invalidations += 1; state = .expanded }
         func setPresenting(_ presenting: Bool) {
@@ -55,12 +61,24 @@ final class StatusBarControllerTests: XCTestCase {
     private final class SeparatorEngine: MenuBarEngine {
         var state = MenuBarEngineState.expanded
         var sectionUpdates = 0
+        var collapses = 0
+        var canCollapse = true
         let isArrangementValid = true
         let isAlwaysHiddenSeparatorPlaced = true
-        func collapse(completion: @escaping (CollapseResult) -> Void) { state = .collapsed; completion(.collapsed) }
+        func collapse(completion: @escaping (CollapseResult) -> Void) {
+            collapses += 1
+            state = canCollapse ? .collapsed : .expanded
+            completion(canCollapse ? .collapsed : .unavailable)
+        }
         func expand() { state = .expanded }
         func updateAlwaysHiddenSection(enabled: Bool, separatorHidden: Bool) { sectionUpdates += 1 }
         func invalidateLayout() {}
+    }
+
+    private final class MenuTarget: NSObject {
+        let onPick: () -> Void
+        init(onPick: @escaping () -> Void) { self.onPick = onPick }
+        @objc func pick() { onPick() }
     }
 
     private static let suiteName = "TuckawayUnitTests.StatusBarController"
@@ -270,6 +288,27 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(engine.alwaysHidden?.separatorHidden, true)
     }
 
+    // It would vanish while being ⌘-dragged or about to be clicked.
+    func testTheAlwaysHiddenSectionWaitsForThePointerToLeave() {
+        Preferences.alwaysHiddenSectionEnabled = true
+        Preferences.areSeparatorsHidden = true
+        launch()
+        controller.expandCollapseIfNeeded()
+        postToWorkspace(NSWorkspace.didWakeNotification)
+        engine.alwaysHidden = nil
+        isMouseInMenuBar = true
+        fireLastDelay()
+        XCTAssertNil(engine.alwaysHidden)
+        isMouseInMenuBar = false
+        isMouseButtonDown = true
+        fireLastDelay()
+        XCTAssertNil(engine.alwaysHidden)
+        isMouseButtonDown = false
+        XCTAssertEqual(delays.last?.delay, CollapseSupervisor.busyDelay)
+        fireLastDelay()
+        XCTAssertEqual(engine.alwaysHidden?.separatorHidden, true)
+    }
+
     // Hiding the section again right away cost a read of every icon each time,
     // and one read before the new app's icon was there kept it hidden.
     func testABurstOfChangesWhileHiddenReadsTheIconsOnce() {
@@ -304,6 +343,17 @@ final class StatusBarControllerTests: XCTestCase {
         displaysChange()
         delays.forEach { $0.work.perform() }
         XCTAssertEqual(engine.sectionUpdates, 0)
+    }
+
+    // It fails only once hiding was given up on, which no Space change mends.
+    func testSwitchingSpacesDoesNotRetryTheSeparatorEngine() {
+        let engine = SeparatorEngine()
+        engine.canCollapse = false
+        controller = StatusBarController(environment: environment(engine: engine))
+        for _ in 0...20 where engine.collapses == 0 { fireLastDelay() }
+        delays = []
+        postToWorkspace(NSWorkspace.activeSpaceDidChangeNotification)
+        XCTAssertTrue(delays.isEmpty)
     }
 
     func testMenuBarItemsKeepsTheAlwaysHiddenSectionShown() {
@@ -370,6 +420,24 @@ final class StatusBarControllerTests: XCTestCase {
         controller.expandCollapseIfNeeded()
         XCTAssertEqual(engine.revealed, [])
         XCTAssertFalse(controller.isWatchingActivity)
+    }
+
+    // Its few seconds passed unseen.
+    func testAnUpdatedAppShowsAfterPresentationMode() throws {
+        let finder = try XCTUnwrap(NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first)
+        Preferences.store.set(true, forKey: UserDefaults.Key.revealUpdatedApps)
+        let engine = RevealingEngine()
+        self.engine = engine
+        launch()
+        Preferences.store.set(["com.apple.finder": "an older one"], forKey: "knownAppVersions")
+        controller.runningApplicationsChanged(launched: [finder])
+        controller.togglePresentationMode()
+        fireLastDelay()
+        XCTAssertEqual(engine.state, .collapsed)
+        XCTAssertEqual(engine.revealed, [])
+        controller.togglePresentationMode()
+        XCTAssertEqual(engine.revealed, ["com.apple.finder"])
+        XCTAssertTrue(controller.isWatchingActivity)
     }
 
     // MARK: Sleep and lock
@@ -449,6 +517,13 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertFalse(engine.isPresenting)
     }
 
+    func testMenuBarItemsEndsPresentationModeStillWaitingToStart() {
+        launch()
+        engine.startsPresentingOnExpand = true
+        controller.prepareForItemManagement { _ in }
+        XCTAssertFalse(engine.isPresenting)
+    }
+
     // MARK: VoiceOver
 
     func testTheArrowOffersTheMenusEntriesToVoiceOver() {
@@ -475,7 +550,117 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(said.last, "No hidden icons".localized)
     }
 
+    // Only the first eight could be reached.
+    func testFindHiddenIconReachesEveryMatch() throws {
+        let post = VoiceOver.post
+        defer { VoiceOver.post = post }
+        var said: [String] = []
+        VoiceOver.post = { said.append($0) }
+        let search = HiddenIconSearchController()
+        search.present = { _ in }
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let entries = (1...10).map { HiddenIconSearchController.Entry(name: "Icon \($0)", icon: nil, frame: .zero) }
+        var opened: String?
+        search.show(entries: entries, below: .zero, on: screen) { opened = $0.name }
+        for _ in 0..<12 {
+            _ = search.control(NSControl(), textView: NSTextView(), doCommandBy: #selector(NSResponder.moveDown(_:)))
+        }
+        XCTAssertEqual(said.last, "Icon 10")
+        XCTAssertEqual(search.rowTitles, (3...10).map { "Icon \($0)" })
+        for _ in 0..<8 {
+            _ = search.control(NSControl(), textView: NSTextView(), doCommandBy: #selector(NSResponder.moveUp(_:)))
+        }
+        XCTAssertEqual(search.rowTitles, (2...9).map { "Icon \($0)" })
+        _ = search.control(NSControl(), textView: NSTextView(), doCommandBy: #selector(NSResponder.insertNewline(_:)))
+        XCTAssertEqual(opened, "Icon 2")
+    }
+
+    // Tab moves the keyboard to a row, where the search field no longer sees Esc.
+    func testEscClosesFindHiddenIconFromARow() throws {
+        let search = HiddenIconSearchController()
+        var panel: NSPanel?
+        search.present = { panel = $0 }
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        var opened = false
+        search.show(entries: [.init(name: "A", icon: nil, frame: .zero)], below: .zero, on: screen) { _ in opened = true }
+        try XCTUnwrap(panel).cancelOperation(nil)
+        _ = search.control(NSControl(), textView: NSTextView(), doCommandBy: #selector(NSResponder.insertNewline(_:)))
+        XCTAssertFalse(opened, "closed, so there is nothing to open")
+    }
+
+    func testTheSeparateBarOffersItsRightClickMenuToVoiceOver() throws {
+        let view = HiddenItemsBarView(frame: NSRect(x: 0, y: 0, width: 200, height: 40))
+        XCTAssertEqual((view.accessibilityChildren()?.first as? NSAccessibilityElement)?.accessibilityRole(), .staticText, "says it's empty")
+
+        let icon = HiddenItemsBarItem(image: NSImage(size: NSSize(width: 20, height: 20)), sourceRect: .zero, windowNumber: 0, name: "A")
+        view.configure(items: [icon]) { _ in }
+        var kept = false
+        let target = MenuTarget { kept = true }
+        view.menuProvider = { _ in
+            let menu = NSMenu()
+            menu.addItem(withTitle: "Keep Visible", action: #selector(MenuTarget.pick), keyEquivalent: "").target = target
+            menu.addItem(.separator())
+            return menu
+        }
+        let element = try XCTUnwrap(view.accessibilityChildren()?.first as? NSAccessibilityElement)
+        XCTAssertEqual(element.accessibilityRole(), .button)
+        let actions = try XCTUnwrap(element.accessibilityCustomActions())
+        XCTAssertEqual(actions.map(\.name), ["Keep Visible"])
+        XCTAssertEqual(actions.first?.handler?(), true)
+        XCTAssertTrue(kept)
+    }
+
+    // MARK: Menus and profiles
+
+    // The main menu never shows, but text fields get ⌘V and the rest from it.
+    func testTheMainMenuHandlesTheEditingShortcuts() throws {
+        let items = try XCTUnwrap(NSApp.mainMenu).items.flatMap { $0.submenu?.items ?? [] }
+        func action(_ key: String) -> Selector? {
+            items.first { $0.keyEquivalent == key && $0.keyEquivalentModifierMask == .command }?.action
+        }
+        XCTAssertEqual(action("v"), #selector(NSText.paste(_:)))
+        XCTAssertEqual(action("c"), #selector(NSText.copy(_:)))
+        XCTAssertEqual(action("x"), #selector(NSText.cut(_:)))
+        XCTAssertEqual(action("a"), #selector(NSText.selectAll(_:)))
+        XCTAssertEqual(action("z"), Selector(("undo:")))
+        XCTAssertEqual(action("Z"), Selector(("redo:")))
+        XCTAssertEqual(action("w"), #selector(NSWindow.performClose(_:)))
+        XCTAssertEqual(action(","), #selector(AppDelegate.openSettings(_:)))
+        XCTAssertTrue(items.first { $0.keyEquivalent == "," }?.target is AppDelegate)
+    }
+
+    // The next app that opened or quit used to notice instead.
+    func testDeletingAProfileSwitchesToAnotherOneAnOpenAppTriggers() {
+        launch()
+        let store = UserDefaultsMenuBarProfilesStore(defaults: Preferences.store)
+        store.profiles = MenuBarProfiles(profiles: ["One": ["a"], "Two": ["b"]])
+        controller.setAppTrigger("com.apple.finder", forProfile: "Two")
+        controller.setAppTrigger("com.apple.finder", forProfile: "One")
+        let active = store.profiles.active
+        XCTAssertNotNil(active)
+        controller.deleteProfile(named: active!)
+        XCTAssertEqual(store.profiles.active, active == "One" ? "Two" : "One")
+    }
+
+    func testProfileTimesSurviveTheClocksChanging() {
+        for minute in stride(from: 0, to: 24 * 60, by: 5) {
+            let time = Calendar.current.dateComponents([.hour, .minute], from: GeneralSettingsModel.date(atMinute: minute))
+            XCTAssertEqual(time.hour! * 60 + time.minute!, minute)
+        }
+    }
+
     // MARK: Menu Bar Items
+
+    // They were recognised by their English and Chinese names.
+    func testMacOSsOwnItemsAreRecognisedInEveryLanguage() {
+        func item(_ bundle: String) -> ManagedMenuBarItem {
+            ManagedMenuBarItem(id: "a", element: AXUIElementCreateSystemWide(), bundleIdentifier: bundle, appName: "Centre de contrôle",
+                               title: "Wi-Fi", icon: nil, position: .zero, size: .zero, section: .visible)
+        }
+        XCTAssertEqual(item("com.apple.controlcenter").primaryName, "Wi-Fi")
+        XCTAssertEqual(item("com.apple.systemuiserver").primaryName, "Wi-Fi")
+        XCTAssertEqual(item("com.other").primaryName, "Centre de contrôle")
+    }
 
     // NSTableView reports no clicked row for the space below the last one.
     func testRightClickingEmptySpaceOffersNothingForTheSelectedIcon() throws {

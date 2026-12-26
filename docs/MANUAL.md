@@ -69,7 +69,8 @@ It shows app names and icons, so it needs no Screen Recording.
 
 **Profiles** in the arrow's menu saves sets of visible apps to switch between
 (macOS 27). **Save Current Layout as Profile…** names what the collapsed bar
-shows right now and switches to it. Pick a profile to show only its apps while
+shows right now and switches to it; a name already in use is refused (use
+**Use Current Layout** in Settings to change that profile). Pick a profile to show only its apps while
 collapsed, or **Use the Arrow** to go back to your ⌘-dragged layout. Expanding
 still shows everything. New apps are still asked about, and Keep Visible adds
 them to the active profile. The active profile is remembered across restarts;
