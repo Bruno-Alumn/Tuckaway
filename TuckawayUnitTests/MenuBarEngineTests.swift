@@ -2205,6 +2205,21 @@ final class HiddenSeparatorsRereadTests: XCTestCase {
         XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.visible"])
     }
 
+    // Nothing to go by was left then, so everything was shown.
+    func testEndingPresentationModeAfterALayoutChangeKeepsTheSectionHidden() {
+        engine.setPresenting(true)
+        let presenting = visibility.succeed(visibility.requests.count - 1)
+        engine.invalidateLayout()
+        XCTAssertFalse(presenting.isInvalidated)
+        let reads = inventory.snapshots
+
+        engine.setPresenting(false)
+        XCTAssertTrue(presenting.isInvalidated, "the read needs every icon in the bar")
+        XCTAssertEqual(inventory.snapshots, reads + 1)
+        XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.hidden", "com.visible"])
+        XCTAssertFalse(visibility.succeed(visibility.requests.count - 1).isInvalidated)
+    }
+
     func testAnUnresolvableReadKeepsTheCachedLayout() {
         inventory.items = [item("com.hidden", x: 5000), item("com.visible", x: 1400)]
         engine.collapse { _ in }
