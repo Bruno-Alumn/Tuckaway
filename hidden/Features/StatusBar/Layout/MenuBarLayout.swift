@@ -544,19 +544,19 @@ struct MenuBarProfiles: Equatable {
         follow(placeProfile(latitude: latitude, longitude: longitude, accuracy: accuracy), .place)
     }
 
-    // Changing a schedule, app or place takes effect at its next check. Removing
-    // the one that is switched to its profile ends that switch, or hands it to
-    // the next profile the trigger wants.
+    // A new schedule, app or place takes effect at its next check. Changing or
+    // removing the one that is switched to its profile ends that switch if it no
+    // longer applies, or hands it to the next profile the trigger wants.
     mutating func setPlace(_ place: ProfilePlace?, for name: String, now: Conditions) {
         guard profiles[name] != nil else { return }
         places[name] = place
-        if place == nil, switched[.place] == name { settle(.place, now: now) }
+        if switched[.place] == name { settle(.place, now: now) }
     }
 
     mutating func setAppTrigger(_ bundle: String?, for name: String, now: Conditions) {
         guard profiles[name] != nil else { return }
         appTriggers[name] = bundle
-        if bundle == nil, switched[.app] == name { settle(.app, now: now) }
+        if switched[.app] == name { settle(.app, now: now) }
     }
 
     mutating func setSchedule(_ schedule: ProfileSchedule?, for name: String, now: Conditions) {
@@ -565,7 +565,7 @@ struct MenuBarProfiles: Equatable {
         guard switched[.schedule] == name else { return }
         // Another start time doesn't make it a new window.
         scheduleStartDay = nil
-        if schedule == nil { settle(.schedule, now: now) }
+        settle(.schedule, now: now)
     }
 
     // Switches when what a trigger wants changes, and ends its switch when it

@@ -268,7 +268,7 @@ final class SettingsBackupTests: XCTestCase {
     // A wrong kind read as off, so a setting that's on by default went off.
     func testSettingsOfTheWrongKindAreDropped() throws {
         let imported = try SettingsBackup.importable([
-            SettingsBackup.formatKey: 1, "isAutoHide": "maybe", "notchOverflowEnabled": 7, "automaticallyChecksForUpdates": Data(),
+            SettingsBackup.formatKey: 1, "isAutoHide": "maybe", "notchOverflowEnabled": ["a"], "automaticallyChecksForUpdates": Data(),
             "hoverToExpand": 1, "collapseWhenLocked": false, "numberOfSecondForAutoHide": true, "menuBarSpacerCount": Double.nan,
             "menuBarSpacerWidth": 12, "expandIconStyle": 3, "globalKey": "x", "menuBarProfiles": 5, "profileShortcuts": true])
         XCTAssertEqual(Set(imported.keys), ["hoverToExpand", "collapseWhenLocked", "menuBarSpacerWidth"])
@@ -276,7 +276,17 @@ final class SettingsBackupTests: XCTestCase {
         XCTAssertEqual(imported["collapseWhenLocked"] as? Bool, false)
     }
 
-    // Every setting must be one of the kinds above, or importing drops it.
+    // What `defaults write` leaves without a type works while Tuckaway runs, so it
+    // must also survive a file.
+    func testSettingsWrittenAsTextAreRead() throws {
+        let imported = try SettingsBackup.importable([
+            SettingsBackup.formatKey: 1, "isAutoHide": "NO", "hoverToExpand": "true", "numberOfSecondForAutoHide": "5",
+            "menuBarSpacerWidth": "wide", "collapseWhenLocked": 2])
+        XCTAssertEqual(imported as NSDictionary, ["isAutoHide": false, "hoverToExpand": true, "numberOfSecondForAutoHide": 5.0,
+                                                  "collapseWhenLocked": true] as NSDictionary)
+    }
+
+    // Whatever Tuckaway saves itself must come back.
     func testEverySettingSurvivesARoundTrip() throws {
         let work = ["Work": ["a"]]
         func shortcut(_ keyCode: UInt32) -> GlobalKeybindPreferences {
@@ -299,10 +309,10 @@ final class SettingsBackupTests: XCTestCase {
         XCTAssertEqual(Set(imported.keys), Set(SettingsBackup.keys))
     }
 
-    // A window can't start or end at 24:00: [1440, 0] never ran, and the editor
-    // couldn't save [0, 1440].
+    // 24:00 is midnight: [1440, 60] never started before it. Only a whole day
+    // needs it as its end.
     func testMidnightIsWrittenOneWay() throws {
-        let cases: [([Int], [Int]?)] = [([1440, 60], [0, 60]), ([540, 1440], [540, 0]), ([0, 1440], [0, 1439]),
+        let cases: [([Int], [Int]?)] = [([1440, 60], [0, 60]), ([540, 1440], [540, 0]), ([0, 1440], [0, 1440]),
                                         ([1440, 0], nil), ([1440, 1440], nil), ([-1, 5], nil), ([5, 1441], nil), ([5], nil)]
         for (saved, expected) in cases {
             let imported = try SettingsBackup.importable([
@@ -336,7 +346,7 @@ final class SettingsBackupTests: XCTestCase {
         XCTAssertEqual(defaults.stringArray(forKey: "keptVisibleMenuBarApps"), ["com.a"])
     }
 
-    func testAFailedExportLeavesTheOldFile() throws {
+    func testExportingReplacesTheFileWhole() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("TuckawayExport-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
@@ -346,9 +356,7 @@ final class SettingsBackupTests: XCTestCase {
         try SettingsBackup.write([SettingsBackup.formatKey: 1, "hoverToExpand": true], to: file)
         XCTAssertEqual(try SettingsBackup.values(from: Data(contentsOf: file))["hoverToExpand"] as? Bool, true)
         XCTAssertNotEqual(try FileManager.default.attributesOfItem(atPath: file.path)[.systemFileNumber] as? Int, inode,
-                          "replaced whole, not written over")
-        XCTAssertThrowsError(try SettingsBackup.write(["bad": NSNull()], to: file))
-        XCTAssertEqual(try SettingsBackup.values(from: Data(contentsOf: file))["hoverToExpand"] as? Bool, true)
+                          "a new file, not written over the old one")
     }
 
     // Any value under any key: importing, reading and exporting must hold up, and

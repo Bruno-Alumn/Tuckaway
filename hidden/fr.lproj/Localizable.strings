@@ -24,7 +24,7 @@
 "Hidden Behind Notch (%d)" = "Masqués sous l’encoche (%d)";
 "Visible (%d)" = "Visibles (%d)";
 "No items found (grant Accessibility permission)" = "Aucun élément trouvé (autorisez l’accès à Accessibilité)";
-"No items found (grant Device Control and Data Access)" = "Aucun élément trouvé (autorisez « Contrôle de l'appareil et accès aux données »)";
+"No items found (grant Device Control and Data Access)" = "Aucun élément trouvé (autorisez « Contrôle de l’appareil et accès aux données »)";
 "Hidden items unavailable" = "Éléments masqués indisponibles";
 "Show hidden items in separate bar" = "Afficher les éléments masqués dans une barre distincte";
 
@@ -79,7 +79,7 @@
 "Shown" = "Affichés";
 "Hold ⌘ and drag icons to the left of the arrow to hide them." = "Maintenez ⌘ et faites glisser des icônes à gauche de la flèche pour les masquer.";
 "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "Dans la barre des menus de votre Mac, maintenez ⌘ et faites glisser\nles icônes entre les sections pour configurer Tuckaway.";
-"Tuckaway needs Device Control and Data Access to hide icons." = "Tuckaway a besoin de « Contrôle de l'appareil et accès aux données » pour masquer les icônes.";
+"Tuckaway needs Device Control and Data Access to hide icons." = "Tuckaway a besoin de « Contrôle de l’appareil et accès aux données » pour masquer les icônes.";
 "Open Settings…" = "Ouvrir les réglages…";
 
 /* Menu Bar Items tab */
@@ -90,7 +90,7 @@
 "Enable Tuckaway in System Settings, then return and refresh." = "Activez Tuckaway dans Réglages Système, puis revenez et actualisez.";
 "Scanning menu bar items…" = "Recherche des éléments de la barre des menus…";
 "Accessibility permission is required to list and move menu bar items." = "L’accès à Accessibilité est nécessaire pour lister et déplacer les éléments de la barre des menus.";
-"Device Control and Data Access is required to list and move menu bar items." = "« Contrôle de l'appareil et accès aux données » est nécessaire pour lister et déplacer les éléments de la barre des menus.";
+"Device Control and Data Access is required to list and move menu bar items." = "« Contrôle de l’appareil et accès aux données » est nécessaire pour lister et déplacer les éléments de la barre des menus.";
 "No manageable menu bar items were found." = "Aucun élément gérable n’a été trouvé dans la barre des menus.";
 "Drop an item to apply the real menu bar position." = "Les changements s’appliquent à la barre des menus dès que vous relâchez.";
 "Drop items here" = "Déposez des éléments ici";
@@ -255,7 +255,7 @@
 "Nothing hides? Check what's missing." = "Rien ne se cache ? Vérifiez ce qui manque.";
 "Check Your Setup" = "Vérifier la configuration";
 "Everything looks right." = "Tout semble correct.";
-"Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway ne peut pas voir vos icônes de la barre des menus sans « Contrôle de l'appareil et accès aux données ».";
+"Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway ne peut pas voir vos icônes de la barre des menus sans « Contrôle de l’appareil et accès aux données ».";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "La barre séparée des icônes masquées a besoin de « Enregistrement de l'écran ».";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "La barre séparée des icônes masquées a besoin de l’accès à Accessibilité pour cliquer sur ses icônes.";
 "Showing and hiding icons by clicking or scrolling the menu bar, or by clicking into a window, needs Accessibility access." = "Afficher et masquer les icônes en cliquant ou en faisant défiler sur la barre des menus, ou en cliquant dans une fenêtre, nécessite l’accès à Accessibilité.";

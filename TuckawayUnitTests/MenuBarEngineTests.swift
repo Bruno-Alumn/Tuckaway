@@ -2174,6 +2174,7 @@ final class DeletedProfileTests: XCTestCase {
             ("deleted, picked", "Mine", { $0.delete("Mine", now: $1) }),
             ("deleted", nil, { $0.delete("Mine", now: $1) }),
             ("schedule removed", nil, { $0.setSchedule(nil, for: "Mine", now: $1) }),
+            ("schedule moved", nil, { $0.setSchedule(ProfileSchedule(start: 780, end: 1020), for: "Mine", now: $1) }),
             ("renamed", nil, { _ = $0.rename("Mine", to: "Zed", now: $1) }),
         ]
         for (name, choice, edit) in edits {
@@ -2194,6 +2195,25 @@ final class DeletedProfileTests: XCTestCase {
         }
     }
 
+    // The next profile the trigger wants isn't a reason to leave the user's pick.
+    func testAChoiceStandsWhenItsTriggerIsChanged() {
+        let day = ProfileSchedule(start: 540, end: 1020)
+        let now = MenuBarProfiles.Conditions(running: ["x"], minute: 600, day: 1)
+        var p = MenuBarProfiles(profiles: ["Home": [], "Mine": [], "Work": []], schedules: ["Mine": day, "Work": day])
+        p.timeChanged(minute: 600, day: 1)
+        p.active = "Home"
+        p.setSchedule(ProfileSchedule(start: 780, end: 1020), for: "Mine", now: now)
+        p.timeChanged(minute: 601, day: 1)
+        XCTAssertEqual(p.active, "Home")
+
+        p = MenuBarProfiles(profiles: ["Home": [], "Mine": [], "Work": []], appTriggers: ["Mine": "x", "Work": "x"])
+        p.appsChanged(running: ["x"])
+        p.active = nil
+        p.setAppTrigger("y", for: "Mine", now: now)
+        p.appsChanged(running: ["x"])
+        XCTAssertNil(p.active, "the arrow is a choice too")
+    }
+
     func testDeletingAPlaceWithoutALocationEndsItsSwitch() {
         var p = MenuBarProfiles(profiles: ["Home": [], "Mine": []], active: "Mine",
                                 places: ["Home": ProfilePlace(latitude: 52, longitude: 4, radius: 200)])
@@ -2205,7 +2225,7 @@ final class DeletedProfileTests: XCTestCase {
     }
 
     // Any order of edits, choices and triggers leaves switches that make sense,
-    // and an edit alone never overrides the user's choice.
+    // and deleting or renaming a profile never overrides another one's choice.
     func testRandomEditsKeepSwitchesConsistent() {
         struct Generator: RandomNumberGenerator {
             var state: UInt64
@@ -2224,34 +2244,39 @@ final class DeletedProfileTests: XCTestCase {
             var now = MenuBarProfiles.Conditions(running: [], minute: 0, day: 1)
             for step in 0..<40 {
                 let name = names.randomElement(using: &random)!
-                let choice = p.switches.isEmpty ? p.active : nil
-                var isEdit = true
+                func check(_ p: inout MenuBarProfiles) {
+                    p.timeChanged(minute: now.minute!, day: now.day)
+                    p.appsChanged(running: now.running)
+                    if let place = now.location { p.locationChanged(latitude: place.latitude, longitude: place.longitude) }
+                }
+                let before = p
+                // What must be active afterwards, if that's certain.
+                var expected: String??
                 switch Int.random(in: 0..<12, using: &random) {
                 case 0, 1: p.save(name, apps: [name])
                 case 2: p.setSchedule(Bool.random(using: &random) ? ProfileSchedule(start: 300, end: 1200) : nil, for: name, now: now)
                 case 3: p.setAppTrigger(["x", "y", nil].randomElement(using: &random)!, for: name, now: now)
                 case 4: p.setPlace(Bool.random(using: &random) ? ProfilePlace(latitude: 52, longitude: 4, radius: 200) : nil, for: name, now: now)
-                case 5: p.delete(name, now: now)
-                case 6: _ = p.rename(name, to: names.randomElement(using: &random)!, now: now)
+                case 5:
+                    p.delete(name, now: now)
+                    if before.active != name, before.chosen != name { expected = .some(before.active) }
+                case 6:
+                    let newName = names.randomElement(using: &random)!
+                    let renamed = p.rename(name, to: newName, now: now)
+                    if before.switches.isEmpty { expected = .some(renamed && before.active == name ? newName : before.active) }
                 case 7:
-                    isEdit = false
                     p.active = p.names.randomElement(using: &random)
                 case 8:
-                    isEdit = false
                     now.minute = Int.random(in: 0..<1440, using: &random)
                     now.day! += 1
                     p.timeChanged(minute: now.minute!, day: now.day)
                 case 9:
-                    isEdit = false
                     now.running = Set(["x", "y"].filter { _ in Bool.random(using: &random) })
                     p.appsChanged(running: now.running)
                 case 10:
-                    isEdit = false
                     now.location = MenuBarProfiles.Location(latitude: Bool.random(using: &random) ? 52 : 40, longitude: 4)
                     p.locationChanged(latitude: now.location!.latitude, longitude: 4)
-                default:
-                    isEdit = false
-                    p.displaysChanged(external: Bool.random(using: &random))
+                default: p.displaysChanged(external: Bool.random(using: &random))
                 }
                 let message = "round \(round), step \(step)"
                 XCTAssertEqual(Set(p.switches.map(\.trigger)).count, p.switches.count, message)
@@ -2259,7 +2284,8 @@ final class DeletedProfileTests: XCTestCase {
                     XCTAssertEqual(p.switched[item.trigger], item.profile, message)
                 }
                 XCTAssertTrue(p.switched.values.allSatisfy { p.profiles[$0] != nil }, message)
-                if isEdit, let choice, p.chosen == choice { XCTAssertEqual(p.active, choice, message) }
+                check(&p)
+                if let expected { XCTAssertEqual(p.active, expected, message) }
                 store.profiles = p
                 XCTAssertEqual(store.profiles, p, message)
             }

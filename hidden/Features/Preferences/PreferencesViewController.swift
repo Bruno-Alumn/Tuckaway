@@ -631,9 +631,10 @@ final class GeneralSettingsModel: ObservableObject {
     }
 
     // These ask Accessibility what is under the pointer. On macOS 27 a notice
-    // already asks for it; before, hiding works without, so nothing else would.
+    // already asks for it, or nothing hides anyway (App Store build); before,
+    // hiding works without, so nothing else would.
     private static func askForClickAccess(ifOn isOn: Bool) {
-        guard isOn, !MenuBarEngineFactory.usesNativeVisibility, !AXIsProcessTrusted() else { return }
+        guard isOn, !Util.hasRenamedAccessibilityPane, !AXIsProcessTrusted() else { return }
         Util.requestAccessibilityPermission()
     }
 

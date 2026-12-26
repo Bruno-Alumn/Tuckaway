@@ -372,6 +372,7 @@ final class MenuBarItemManagerViewController: NSViewController {
             guard let self = self else { return }
             guard let layout else {
                 self.statusLabel.stringValue = "No manageable menu bar items were found.".localized
+                if !quiet { VoiceOver.announce(self.statusLabel.stringValue) }
                 return self.endScan()
             }
             self.layout = layout

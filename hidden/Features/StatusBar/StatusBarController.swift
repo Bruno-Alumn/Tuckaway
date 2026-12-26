@@ -123,6 +123,7 @@ class StatusBarController: MenuBarItemProvider {
     private var activeStatusItemScreen: NSScreen?
     private var didExpandForExternalDisplay = false
     private var externalDisplays: Set<CGDirectDisplayID>
+    private var screenFrames = NSScreen.screens.map(\.frame)
     private var alwaysHiddenWorkItem: DispatchWorkItem?
     private var hasCollapsedSinceLaunch = false
     private var appliedExpandWhenExternalDisplay = Preferences.expandWhenExternalDisplayConnected
@@ -466,7 +467,10 @@ class StatusBarController: MenuBarItemProvider {
             applyExternalDisplayPreference(force: wasCollapsed)
         }
         applyDisplayProfile()
-        hiddenIconSearch.hide()
+        // It's also posted for changes of brightness range, say.
+        let frames = NSScreen.screens.map(\.frame)
+        if frames != screenFrames { hiddenIconSearch.hide() }
+        screenFrames = frames
         guard newAppPrompt.isVisible || arrowNotice.isVisible else { return }
         // The arrow's own window follows a little later.
         environment.after(0.5, DispatchWorkItem { [weak self] in self?.movePanelsToArrow() })
@@ -1465,6 +1469,7 @@ extension StatusBarController {
                         }) { [weak self] sourceX in
                             self?.activateHiddenItem(atSourceX: sourceX, from: coveredCapture)
                         }
+                        self.announceSeparateBar()
                         self.hiddenItemsSeparatorOverlayController.show(
                             frame: coveredCapture.menuBarOverlayFrame,
                             separatorFrame: coveredCapture.separatorFrame,
@@ -1870,6 +1875,7 @@ extension StatusBarController {
                                     guard let item = capture.items.first(where: { $0.sourceRect.minX <= sourceX && sourceX <= $0.sourceRect.maxX }) else { return }
                                     self?.clickNativeHiddenItem(at: display.accessibilityRect(fromAppKit: item.sourceRect), listed: fresh)
                                 }
+                                self.announceSeparateBar()
                                 self.btnExpandCollapse.button?.image = Assets.collapseImage
                                 self.autoCollapseIfNeeded()
                             }
@@ -2420,6 +2426,12 @@ extension StatusBarController {
         } else {
             expandHiddenItemsBar()
         }
+    }
+
+    // Not when the pointer only passed over the menu bar.
+    private func announceSeparateBar() {
+        guard hoverRowLeaveTimer?.isValid != true else { return }
+        VoiceOver.announce("Hidden icons".localized)
     }
 
     // With "Hover to expand" on, hovering opens the row instead of the bar,

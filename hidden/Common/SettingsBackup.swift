@@ -25,8 +25,8 @@ enum SettingsBackup {
         "displayMenuBarProfile", "profileShortcuts", "menuBarProfileSchedules", "menuBarProfileApps", "menuBarProfilePlaces", "menuBarProfilePlaceLabels",
     ]
 
-    // What each plain setting holds. A wrong kind reads as off or zero, not as
-    // the default, so it's dropped instead.
+    // What each plain setting holds; any other is on or off. A value that can't be
+    // read as that turns the setting off, not to its default, so it's dropped.
     private static let shortcutKeys = ["globalKey", "presentationModeKey", "findHiddenIconKey"]
     private static let numberKeys: Set = ["numberOfSecondForAutoHide", "menuBarSpacerCount", "menuBarSpacerWidth"]
     private static let stringKeys: Set = ["expandIconStyle", "activeMenuBarProfile", "displayMenuBarProfile"]
@@ -124,19 +124,26 @@ enum SettingsBackup {
     private static func plain(_ value: Any, for key: String) -> Any? {
         if shortcutKeys.contains(key) { return value as? Data }
         if stringKeys.contains(key) { return value as? String }
+        // `defaults write` without a type stores text, which UserDefaults converts.
+        if let text = value as? String {
+            if numberKeys.contains(key) { return Double(text).flatMap { $0.isFinite ? $0 : nil } }
+            switch text.lowercased() {
+            case "yes", "true", "1": return true
+            case "no", "false", "0": return false
+            default: return nil
+            }
+        }
         guard let number = value as? NSNumber, number.doubleValue.isFinite else { return nil }
-        let isBool = CFGetTypeID(number) == CFBooleanGetTypeID()
-        if numberKeys.contains(key) { return isBool ? nil : number }
-        // On or off; an editor may have written it as a number.
-        return isBool || number == 0 || number == 1 ? number.boolValue : nil
+        guard numberKeys.contains(key) else { return number.boolValue }
+        return CFGetTypeID(number) == CFBooleanGetTypeID() ? nil : number
     }
 
     // Midnight as 1440 is in neither the editor nor the clock: a window starting
-    // then never ran.
+    // then never ran. All day has no other way to end, so that one stays.
     private static func schedule(_ minutes: [Int]) -> [Int]? {
         guard minutes.count == 2, minutes[0] != minutes[1], minutes.allSatisfy((0...1440).contains) else { return nil }
         let start = minutes[0] == 1440 ? 0 : minutes[0]
-        let end = minutes[1] == 1440 ? (start == 0 ? 1439 : 0) : minutes[1]
+        let end = minutes[1] == 1440 && start != 0 ? 0 : minutes[1]
         return start == end ? nil : [start, end]
     }
 
