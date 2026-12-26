@@ -125,9 +125,6 @@ before merging.
   27) for as long as it's open, on purpose (`endPeekWhenMenuCloses`). For an
   ordinary window that is long; telling it from a popover needs its window level
   measured in several apps.
-- **Deleting a picked profile that a schedule also wanted**, while another trigger
-  is in effect: if a second schedule covers the same time, its profile goes on top
-  of that newer trigger instead of below it. Rare, and picking a profile fixes it.
 - **Export contains the coordinates of profiles' places** (MANUAL says so). Leaving
   them out, or asking, is a product choice.
 

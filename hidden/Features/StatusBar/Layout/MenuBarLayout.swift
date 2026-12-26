@@ -31,6 +31,10 @@ struct MenuBarInventoryItem: Equatable {
     var isUnreadable = false
     // Read only for SystemUIServer, whose icons are told apart by title.
     var title: String? = nil
+
+    // There's something to show and click: an app that didn't answer has no
+    // frame, and some keep an item without any width.
+    var hasIcon: Bool { !isUnreadable && frame.width > 0 }
 }
 
 // What to call a status item. macOS's own extras all belong to one process
@@ -541,28 +545,27 @@ struct MenuBarProfiles: Equatable {
     }
 
     // Changing a schedule, app or place takes effect at its next check. Removing
-    // the one that is switched to its profile ends that switch.
+    // the one that is switched to its profile ends that switch, or hands it to
+    // the next profile the trigger wants.
     mutating func setPlace(_ place: ProfilePlace?, for name: String, now: Conditions) {
         guard profiles[name] != nil else { return }
-        let overridden = overriddenTriggers(of: name)
         places[name] = place
-        if place == nil { end(.place, ifSwitchedTo: name, overridden: overridden, now: now) }
+        if place == nil, switched[.place] == name { settle(.place, now: now) }
     }
 
     mutating func setAppTrigger(_ bundle: String?, for name: String, now: Conditions) {
         guard profiles[name] != nil else { return }
-        let overridden = overriddenTriggers(of: name)
         appTriggers[name] = bundle
-        if bundle == nil { end(.app, ifSwitchedTo: name, overridden: overridden, now: now) }
+        if bundle == nil, switched[.app] == name { settle(.app, now: now) }
     }
 
     mutating func setSchedule(_ schedule: ProfileSchedule?, for name: String, now: Conditions) {
         guard profiles[name] != nil else { return }
-        let overridden = overriddenTriggers(of: name)
         schedules[name] = schedule
+        guard switched[.schedule] == name else { return }
         // Another start time doesn't make it a new window.
-        if switched[.schedule] == name { scheduleStartDay = nil }
-        if schedule == nil { end(.schedule, ifSwitchedTo: name, overridden: overridden, now: now) }
+        scheduleStartDay = nil
+        if schedule == nil { settle(.schedule, now: now) }
     }
 
     // Switches when what a trigger wants changes, and ends its switch when it
@@ -574,36 +577,44 @@ struct MenuBarProfiles: Equatable {
         if let wanted { switches.append(Switch(trigger: trigger, profile: wanted)) }
     }
 
-    private mutating func end(_ trigger: Trigger, ifSwitchedTo name: String, overridden: Set<Trigger>, now: Conditions) {
-        guard switched[trigger] == name else { return }
-        follow(nil, trigger)
-        if overridden.contains(trigger) { keepChoice(over: trigger, now: now) }
+    // The triggers with a record of a switch but none in effect: the user picked
+    // another profile over it.
+    private var overriddenTriggers: Set<Trigger> {
+        Set(switched.keys).subtracting(switches.map(\.trigger))
     }
 
-    // The triggers that want this profile (or any) while the user's own choice is
-    // in use.
-    private func overriddenTriggers(of name: String? = nil) -> Set<Trigger> {
-        Set(switched.filter { trigger, profile in
-            (name == nil || profile == name) && !switches.contains { $0.trigger == trigger }
-        }.keys)
-    }
-
-    // That choice also stands against the next profile the trigger wants now:
-    // it's recorded as already switched to.
-    private mutating func keepChoice(over trigger: Trigger, now: Conditions) {
+    // Brings a trigger's record and switch in line with what it wants now, after
+    // an edit to the profiles rather than a new start. So a switch in effect keeps
+    // its place among the others, below any newer one, and where the user picked
+    // another profile over it, that choice stands against the new one too.
+    private mutating func settle(_ trigger: Trigger, now: Conditions) {
+        guard let current = switched[trigger] else { return }
+        let wanted: String?
         switch trigger {
         case .app:
-            switched[.app] = appTriggeredProfile(running: now.running)
+            wanted = appTriggeredProfile(running: now.running)
         case .schedule:
-            guard let minute = now.minute else { return }
-            switched[.schedule] = scheduledProfile(at: minute)
-            scheduleStartDay = scheduleStart(at: minute, on: now.day)
+            if let minute = now.minute {
+                wanted = scheduledProfile(at: minute)
+                scheduleStartDay = scheduleStart(at: minute, on: now.day)
+            } else {
+                wanted = schedules[current] == nil ? nil : current
+            }
         case .place:
-            guard let place = now.location else { return }
-            switched[.place] = placeProfile(latitude: place.latitude, longitude: place.longitude, accuracy: place.accuracy)
+            if let place = now.location {
+                wanted = placeProfile(latitude: place.latitude, longitude: place.longitude, accuracy: place.accuracy)
+            } else {
+                wanted = places[current] == nil ? nil : current
+            }
         case .display:
-            // Only one profile can be the display's.
-            break
+            wanted = displayProfile
+        }
+        switched[trigger] = wanted
+        guard let index = switches.firstIndex(where: { $0.trigger == trigger }) else { return }
+        if let wanted {
+            switches[index] = Switch(trigger: trigger, profile: wanted)
+        } else {
+            switches.remove(at: index)
         }
     }
 
@@ -647,11 +658,9 @@ struct MenuBarProfiles: Equatable {
     // Everything that refers to the profile by name follows it. Refused when
     // the new name is empty or another profile has it.
     // The first name wins where triggers overlap, so a new name can change what a
-    // trigger wants; the user's choice stands against that too.
+    // trigger wants, which isn't a new start either (see settle).
     mutating func rename(_ name: String, to newName: String, now: Conditions) -> Bool {
         guard let apps = profiles[name], !newName.isEmpty, newName == name || profiles[newName] == nil else { return false }
-        let overridden = overriddenTriggers()
-        defer { overridden.forEach { keepChoice(over: $0, now: now) } }
         profiles[name] = nil
         profiles[newName] = apps
         if chosen == name { chosen = newName }
@@ -661,6 +670,7 @@ struct MenuBarProfiles: Equatable {
         places[newName] = places.removeValue(forKey: name)
         switched = switched.mapValues { $0 == name ? newName : $0 }
         switches = switches.map { Switch(trigger: $0.trigger, profile: $0.profile == name ? newName : $0.profile) }
+        Trigger.allCases.forEach { settle($0, now: now) }
         return true
     }
 
@@ -675,21 +685,18 @@ struct MenuBarProfiles: Equatable {
     // which order they began isn't known).
     mutating func delete(_ name: String, now: Conditions) {
         if chosen == name {
-            let again = overriddenTriggers()
+            let again = overriddenTriggers
             switches.insert(contentsOf: Trigger.allCases.filter(again.contains).compactMap { trigger in
                 switched[trigger].map { Switch(trigger: trigger, profile: $0) }
             }, at: 0)
+            chosen = nil
         }
-        let overridden = overriddenTriggers(of: name)
-        defer { overridden.forEach { keepChoice(over: $0, now: now) } }
         if displayProfile == name { displayProfile = nil }
         schedules[name] = nil
         appTriggers[name] = nil
         places[name] = nil
-        switched = switched.filter { $0.value != name }
-        switches.removeAll { $0.profile == name }
-        if chosen == name { chosen = nil }
         profiles[name] = nil
+        Trigger.allCases.filter { switched[$0] == name }.forEach { settle($0, now: now) }
     }
 
     // A switch already made for the old choice is undone first, so the new one

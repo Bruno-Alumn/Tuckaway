@@ -248,7 +248,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
         guard isHiddenSectionShowing, !bundles.isEmpty else { return completion(hiddenItems) }
         inventory.snapshot(of: bundles) { [weak self] items in
             guard let self else { return }
-            let fresh = items.filter { !$0.isUnreadable && $0.frame.width > 0 }
+            let fresh = items.filter(\.hasIcon)
             // Keep the old frames if an app with icons didn't answer, or none has an icon (the
             // menu bar isn't showing). One that quit only moved the others.
             if !items.contains(where: { $0.isUnreadable && $0.bundleIdentifier.map(listed.contains) != false }), !fresh.isEmpty, self.isHiddenSectionShowing {
@@ -309,7 +309,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     private func refreshHiddenItems() {
         guard let effective = effectiveLayout else { return }
         hiddenItems = inventoryItems.filter { item in
-            item.bundleIdentifier.map { effective.sections[$0] == .hidden } ?? false
+            item.hasIcon && item.bundleIdentifier.map { effective.sections[$0] == .hidden } ?? false
         }
     }
 
@@ -356,7 +356,8 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     private var profileApps: Set<String>?
 
     var appsWatchedForActivity: Set<String> {
-        Set(hiddenItems.compactMap(\.bundleIdentifier))
+        // Also those without an icon to list: one may show up or widen.
+        Set(hiddenItems.compactMap(\.bundleIdentifier)).union(effectiveLayout?.bundles(in: [.hidden]) ?? [])
     }
 
     func setRevealedApps(_ bundles: Set<String>) {

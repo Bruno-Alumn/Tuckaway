@@ -117,8 +117,9 @@ frontmost app's menus.
   decides, and each ends on its own. Picking a profile clears them. `switched`
   keeps what each trigger last wanted, so a pick isn't overridden until the trigger
   starts anew; for a schedule `scheduleStartDay` tells today's window from
-  yesterday's. When a trigger goes away under a pick, what it wants next counts as
-  switched to already (`keepChoice`).
+  yesterday's. An edit (a delete, a rename, a removed schedule) isn't a new start:
+  `settle` hands the trigger's switch, in its place, to what it wants next, and
+  under a pick only the record changes.
 - **Find Hidden Icon.** `HiddenIconSearchController` lists `hiddenItems` by name in
   a key-capable non-activating panel; opening one reuses the separate bar's
   peek-and-click (`clickNativeHiddenItem`). Filtering is `HiddenIconSearch`.

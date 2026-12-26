@@ -981,6 +981,25 @@ final class HiddenSectionPeekTests: XCTestCase {
         XCTAssertEqual(engine.hiddenItems, [item("com.hidden", x: 1100)])
     }
 
+    // Listed, they'd be counted, clicked at the corner of the screen, and keep
+    // the other icons' frames from being refreshed.
+    func testItemsWithoutAnIconArentListed() {
+        inventory.items += [MenuBarInventoryItem(bundleIdentifier: "com.hung", frame: .zero, isUnreadable: true),
+                            MenuBarInventoryItem(bundleIdentifier: "com.blank", frame: CGRect(x: 1080, y: 0, width: 0, height: 24))]
+        let engine = makeCollapsedEngine()
+        // A profile hides what it doesn't name, the ones that didn't answer too.
+        engine.setProfile(["com.visible"])
+        XCTAssertEqual(engine.hiddenItems, [item("com.hidden", x: 1100)])
+        XCTAssertTrue(engine.appsWatchedForActivity.isSuperset(of: ["com.hidden", "com.hung"]), "it may show an icon later")
+
+        engine.expand()
+        inventory.items = [item("com.hidden", x: 1130), item("com.visible", x: 1400),
+                           MenuBarInventoryItem(bundleIdentifier: "com.hung", frame: .zero, isUnreadable: true)]
+        var fresh: [MenuBarInventoryItem] = []
+        engine.refreshHiddenItemFrames { fresh = $0 }
+        XCTAssertEqual(fresh, [item("com.hidden", x: 1130)])
+    }
+
     func testPeekShowsTheHiddenSectionAndStaysCollapsed() {
         let engine = makeCollapsedEngine()
         let snapshots = inventory.snapshots
@@ -1724,7 +1743,7 @@ final class MenuBarProfilesTests: XCTestCase {
     func testRenamingAndDeletingCarryTheAppTrigger() {
         var profiles = MenuBarProfiles(profiles: ["Meetings": ["us.zoom"]], appTriggers: ["Meetings": "us.zoom.xos"])
         profiles.appsChanged(running: ["us.zoom.xos"])
-        XCTAssertTrue(profiles.rename("Meetings", to: "Calls"))
+        XCTAssertTrue(profiles.rename("Meetings", to: "Calls", running: ["us.zoom.xos"]))
         XCTAssertEqual(profiles.appTriggers, ["Calls": "us.zoom.xos"])
         XCTAssertEqual(profiles.switched[.app], "Calls")
         profiles.delete("Calls")
@@ -2144,6 +2163,107 @@ final class DeletedProfileTests: XCTestCase {
         XCTAssertEqual(p.active, "Game")
         p.appsChanged(running: [])
         XCTAssertEqual(p.active, "Work")
+    }
+
+    // The next profile the trigger wants takes the old one's place, below a newer
+    // trigger, whichever way the old one stopped applying.
+    func testAnEditDoesntPutAnOlderTriggerOnTop() {
+        typealias Edit = (inout MenuBarProfiles, MenuBarProfiles.Conditions) -> Void
+        let day = ProfileSchedule(start: 540, end: 1020)
+        let edits: [(String, choice: String?, Edit)] = [
+            ("deleted, picked", "Mine", { $0.delete("Mine", now: $1) }),
+            ("deleted", nil, { $0.delete("Mine", now: $1) }),
+            ("schedule removed", nil, { $0.setSchedule(nil, for: "Mine", now: $1) }),
+            ("renamed", nil, { _ = $0.rename("Mine", to: "Zed", now: $1) }),
+        ]
+        for (name, choice, edit) in edits {
+            var p = MenuBarProfiles(profiles: ["Mine": [], "Work": [], "Game": []], schedules: ["Mine": day, "Work": day],
+                                    appTriggers: ["Game": "com.game"])
+            p.timeChanged(minute: 600, day: 1)
+            XCTAssertEqual(p.active, "Mine", name)
+            if let choice { p.active = choice }
+            p.appsChanged(running: ["com.game"])
+            edit(&p, MenuBarProfiles.Conditions(running: ["com.game"], minute: 601, day: 1))
+            XCTAssertEqual(p.active, "Game", name)
+            p.timeChanged(minute: 602, day: 1)
+            XCTAssertEqual(p.active, "Game", name)
+            p.appsChanged(running: [])
+            XCTAssertEqual(p.active, "Work", name)
+            p.timeChanged(minute: 1020, day: 1)
+            XCTAssertNil(p.active, name)
+        }
+    }
+
+    func testDeletingAPlaceWithoutALocationEndsItsSwitch() {
+        var p = MenuBarProfiles(profiles: ["Home": [], "Mine": []], active: "Mine",
+                                places: ["Home": ProfilePlace(latitude: 52, longitude: 4, radius: 200)])
+        p.locationChanged(latitude: 52, longitude: 4)
+        XCTAssertEqual(p.active, "Home")
+        p.delete("Home", now: MenuBarProfiles.Conditions(minute: 600))
+        XCTAssertEqual(p.active, "Mine")
+        XCTAssertNil(p.switched[.place])
+    }
+
+    // Any order of edits, choices and triggers leaves switches that make sense,
+    // and an edit alone never overrides the user's choice.
+    func testRandomEditsKeepSwitchesConsistent() {
+        struct Generator: RandomNumberGenerator {
+            var state: UInt64
+            mutating func next() -> UInt64 {
+                state = state &* 6364136223846793005 &+ 1442695040888963407
+                return state ^ (state >> 31)
+            }
+        }
+        var random = Generator(state: 7)
+        let names = ["A", "B", "C", "D"]
+        for round in 0..<150 {
+            let suite = TestDefaults("RandomEdits")
+            defer { suite.remove() }
+            let store = UserDefaultsMenuBarProfilesStore(defaults: suite.defaults)
+            var p = MenuBarProfiles()
+            var now = MenuBarProfiles.Conditions(running: [], minute: 0, day: 1)
+            for step in 0..<40 {
+                let name = names.randomElement(using: &random)!
+                let choice = p.switches.isEmpty ? p.active : nil
+                var isEdit = true
+                switch Int.random(in: 0..<12, using: &random) {
+                case 0, 1: p.save(name, apps: [name])
+                case 2: p.setSchedule(Bool.random(using: &random) ? ProfileSchedule(start: 300, end: 1200) : nil, for: name, now: now)
+                case 3: p.setAppTrigger(["x", "y", nil].randomElement(using: &random)!, for: name, now: now)
+                case 4: p.setPlace(Bool.random(using: &random) ? ProfilePlace(latitude: 52, longitude: 4, radius: 200) : nil, for: name, now: now)
+                case 5: p.delete(name, now: now)
+                case 6: _ = p.rename(name, to: names.randomElement(using: &random)!, now: now)
+                case 7:
+                    isEdit = false
+                    p.active = p.names.randomElement(using: &random)
+                case 8:
+                    isEdit = false
+                    now.minute = Int.random(in: 0..<1440, using: &random)
+                    now.day! += 1
+                    p.timeChanged(minute: now.minute!, day: now.day)
+                case 9:
+                    isEdit = false
+                    now.running = Set(["x", "y"].filter { _ in Bool.random(using: &random) })
+                    p.appsChanged(running: now.running)
+                case 10:
+                    isEdit = false
+                    now.location = MenuBarProfiles.Location(latitude: Bool.random(using: &random) ? 52 : 40, longitude: 4)
+                    p.locationChanged(latitude: now.location!.latitude, longitude: 4)
+                default:
+                    isEdit = false
+                    p.displaysChanged(external: Bool.random(using: &random))
+                }
+                let message = "round \(round), step \(step)"
+                XCTAssertEqual(Set(p.switches.map(\.trigger)).count, p.switches.count, message)
+                for item in p.switches {
+                    XCTAssertEqual(p.switched[item.trigger], item.profile, message)
+                }
+                XCTAssertTrue(p.switched.values.allSatisfy { p.profiles[$0] != nil }, message)
+                if isEdit, let choice, p.chosen == choice { XCTAssertEqual(p.active, choice, message) }
+                store.profiles = p
+                XCTAssertEqual(store.profiles, p, message)
+            }
+        }
     }
 
     func testRenamingWithoutALocationKeepsAChoice() {
@@ -2833,7 +2953,9 @@ extension MenuBarProfiles {
     mutating func delete(_ name: String, running: Set<String> = [], minute: Int? = nil) {
         delete(name, now: Conditions(running: running, minute: minute))
     }
-    mutating func rename(_ name: String, to newName: String) -> Bool { rename(name, to: newName, now: Conditions()) }
+    mutating func rename(_ name: String, to newName: String, running: Set<String> = []) -> Bool {
+        rename(name, to: newName, now: Conditions(running: running))
+    }
     mutating func setSchedule(_ schedule: ProfileSchedule?, for name: String) { setSchedule(schedule, for: name, now: Conditions()) }
     mutating func setAppTrigger(_ bundle: String?, for name: String) { setAppTrigger(bundle, for: name, now: Conditions()) }
     mutating func setPlace(_ place: ProfilePlace?, for name: String) { setPlace(place, for: name, now: Conditions()) }
