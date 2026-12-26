@@ -395,6 +395,7 @@ final class StatusBarControllerTests: XCTestCase {
         window.contentView?.addSubview(manager.view)
         var ends = 0
         manager.endItemManagement = { ends += 1 }
+        manager.viewDidAppear()
         manager.movesInFlight = 1
         manager.viewWillDisappear()
         manager.moveDidFinish()
