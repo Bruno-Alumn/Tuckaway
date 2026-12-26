@@ -37,9 +37,11 @@
 "30 seconds" = "30 秒";
 "1 minute" = "1 分钟";
 "Collapse when another app becomes active" = "切换 App 时折叠";
+"Collapse when you click into a window" = "点按窗口时折叠";
 "Revealing" = "显示";
 "Expand by hovering over the menu bar" = "悬停以展开";
 "Click empty menu bar to show or hide icons" = "点按菜单栏空白处切换";
+"Scroll on empty menu bar to show or hide icons" = "在菜单栏空白处滚动以显示或隐藏图标";
 "Expand when an external display is connected" = "连接外接显示器时展开";
 "Shortcut" = "快捷键";
 "Set Shortcut" = "设置快捷键";

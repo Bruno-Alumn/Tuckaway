@@ -39,9 +39,11 @@
 "30 seconds" = "30 saniye";
 "1 minute" = "1 dakika";
 "Collapse when another app becomes active" = "Uygulama değişince daralt";
+"Collapse when you click into a window" = "Bir pencereye tıklayınca daralt";
 "Revealing" = "Gösterme";
 "Expand by hovering over the menu bar" = "Üzerine gelince genişlet";
 "Click empty menu bar to show or hide icons" = "Boş menü çubuğuna tıklayınca aç/kapat";
+"Scroll on empty menu bar to show or hide icons" = "Boş menü çubuğunda kaydırınca simgeleri göster veya gizle";
 "Expand when an external display is connected" = "Harici ekran bağlanınca genişlet";
 "Shortcut" = "Kısayol";
 "Set Shortcut" = "Kısayol Ayarla";

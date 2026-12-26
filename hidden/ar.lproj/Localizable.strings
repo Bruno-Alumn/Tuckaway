@@ -39,9 +39,11 @@
 "30 seconds" = "٣٠ ثانية";
 "1 minute" = "دقيقة واحدة";
 "Collapse when another app becomes active" = "الطي عند التبديل بين التطبيقات";
+"Collapse when you click into a window" = "الطي عند النقر داخل نافذة";
 "Revealing" = "الإظهار";
 "Expand by hovering over the menu bar" = "التوسيع عند التمرير فوقه";
 "Click empty menu bar to show or hide icons" = "التبديل بالنقر على مساحة فارغة في شريط القائمة";
+"Scroll on empty menu bar to show or hide icons" = "إظهار الأيقونات أو إخفاؤها بالتمرير على مساحة فارغة في شريط القائمة";
 "Expand when an external display is connected" = "التوسيع عند توصيل شاشة خارجية";
 "Shortcut" = "الاختصار";
 "Set Shortcut" = "تعيين اختصار";
@@ -56,8 +58,8 @@
 "Extra Sections" = "أقسام إضافية";
 "Enable always hidden section" = "قسم مخفي دائمًا";
 "Enable Notch Overflow (right-click ‹ to access hidden icons)" = "الأيقونات خلف الشق";
-"Place the always-hidden separator to the left of the arrow, then ⌘-drag icons to its left. Option-click the arrow to hide or reveal that section." = "ضع فاصل القسم المخفي دائمًا على يسار السهم، ثم اسحب الأيقونات مع الضغط على ⌘ إلى يساره. انقر على السهم مع الضغط على Option لإخفاء هذا القسم أو إظهاره.";
-"Place the always-hidden separator to the left of the regular separator, then ⌘-drag icons to its left. Option-click the arrow to hide or reveal that section." = "ضع فاصل القسم المخفي دائمًا على يسار الفاصل العادي، ثم اسحب الأيقونات مع الضغط على ⌘ إلى يساره. انقر على السهم مع الضغط على Option لإخفاء هذا القسم أو إظهاره.";
+"Place the always-hidden separator to the left of the arrow, then ⌘-drag icons to its left. Option-click the arrow to hide or reveal that section." = "ضع فاصل القسم المخفي دائمًا على يمين السهم، ثم اسحب الأيقونات مع الضغط على ⌘ إلى يمينه. انقر على السهم مع الضغط على Option لإخفاء هذا القسم أو إظهاره.";
+"Place the always-hidden separator to the left of the regular separator, then ⌘-drag icons to its left. Option-click the arrow to hide or reveal that section." = "ضع فاصل القسم المخفي دائمًا على يمين الفاصل العادي، ثم اسحب الأيقونات مع الضغط على ⌘ إلى يمينه. انقر على السهم مع الضغط على Option لإخفاء هذا القسم أو إظهاره.";
 "Startup" = "بدء التشغيل";
 "Start Tuckaway when I log in" = "الفتح عند تسجيل الدخول";
 "Show preferences on launch" = "فتح الإعدادات عند بدء التشغيل";
@@ -72,7 +74,7 @@
 "Always Hidden" = "مخفية دائمًا";
 "Hidden" = "مخفية";
 "Shown" = "ظاهرة";
-"Hold ⌘ and drag icons to the left of the arrow to hide them." = "اضغط مطولًا على ⌘ واسحب الأيقونات إلى يسار السهم لإخفائها.";
+"Hold ⌘ and drag icons to the left of the arrow to hide them." = "اضغط مطولًا على ⌘ واسحب الأيقونات إلى يمين السهم لإخفائها.";
 "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "في شريط القائمة على Mac، اضغط مطولًا على ⌘ واسحب الأيقونات\nبين الأقسام لتكوين Tuckaway.";
 "Tuckaway needs Accessibility access to hide icons." = "يحتاج Tuckaway إلى إذن تسهيلات الاستخدام لإخفاء الأيقونات.";
 "Open Settings…" = "فتح الإعدادات…";
@@ -254,7 +256,7 @@
 "The arrow is off screen, so there is no way to open Tuckaway's menu." = "السهم خارج الشاشة، لذا لا توجد طريقة لفتح قائمة Tuckaway.";
 "Turn Tuckaway on in System Settings, then come back here." = "شغّل Tuckaway في إعدادات النظام ثم عُد إلى هنا.";
 "Allow it in System Settings, or turn the separate bar off." = "اسمح به في إعدادات النظام، أو أوقف الشريط المنفصل.";
-"Hold ⌘ and drag an icon to the left of the arrow." = "اضغط ⌘ واسحب أيقونة إلى يسار السهم.";
+"Hold ⌘ and drag an icon to the left of the arrow." = "اضغط ⌘ واسحب أيقونة إلى يمين السهم.";
 "Repair puts the arrow back near the right side of the bar." = "الإصلاح يعيد السهم قريبًا من الطرف الأيمن لشريط القوائم.";
 "Menu Bar Items…" = "عناصر شريط القوائم…";
 "Repair" = "إصلاح";

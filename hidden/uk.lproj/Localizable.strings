@@ -39,9 +39,11 @@
 "30 seconds" = "30 секунд";
 "1 minute" = "1 хвилину";
 "Collapse when another app becomes active" = "Згортати при зміні програми";
+"Collapse when you click into a window" = "Згортати після клацання у вікні";
 "Revealing" = "Показ";
 "Expand by hovering over the menu bar" = "Розгортати при наведенні";
 "Click empty menu bar to show or hide icons" = "Перемикати клацанням по порожній смузі меню";
+"Scroll on empty menu bar to show or hide icons" = "Прокручування порожнього рядка меню показує або ховає значки";
 "Expand when an external display is connected" = "Розгортати із зовнішнім дисплеєм";
 "Shortcut" = "Скорочення";
 "Set Shortcut" = "Задати скорочення";

@@ -212,3 +212,39 @@ final class CollapseOnLockTests: XCTestCase {
         XCTAssertFalse(collapses(isCollapsed: true, bar: true, peeking: true, managing: true))
     }
 }
+
+final class HoverRowWatchTests: XCTestCase {
+    private let start = Date(timeIntervalSinceReferenceDate: 0)
+
+    private func step(_ watch: inout HoverRowWatch, at time: TimeInterval, visible: Bool = true, opening: Bool = false,
+                      inside: Bool = false) -> HoverRowWatch.Action {
+        watch.step(at: start.addingTimeInterval(time), isRowVisible: visible, isOpening: opening, isInside: inside)
+    }
+
+    // It gave up before the row was up, which then never closed.
+    func testWaitsForTheRowToOpenThenClosesIt() {
+        var watch = HoverRowWatch(start: start)
+        XCTAssertEqual(step(&watch, at: 0.25, visible: false), .keepWatching)
+        XCTAssertEqual(step(&watch, at: 0.5, inside: true), .keepWatching)
+        XCTAssertEqual(step(&watch, at: 0.75), .keepWatching)
+        XCTAssertEqual(step(&watch, at: 1), .keepWatching)
+        XCTAssertEqual(step(&watch, at: 1.5), .close)
+    }
+
+    func testComingBackStartsTheWaitOver() {
+        var watch = HoverRowWatch(start: start)
+        XCTAssertEqual(step(&watch, at: 1), .keepWatching)
+        XCTAssertEqual(step(&watch, at: 1.5, inside: true), .keepWatching)
+        XCTAssertEqual(step(&watch, at: 1.75), .keepWatching)
+        XCTAssertEqual(step(&watch, at: 2), .keepWatching)
+    }
+
+    func testStopsWhenTheRowIsGoneOrNeverCame() {
+        var closed = HoverRowWatch(start: start)
+        XCTAssertEqual(step(&closed, at: 0.5), .keepWatching)
+        XCTAssertEqual(step(&closed, at: 0.75, visible: false), .stop)
+        var never = HoverRowWatch(start: start)
+        XCTAssertEqual(step(&never, at: 5, visible: false, opening: true), .keepWatching)
+        XCTAssertEqual(step(&never, at: 5.25, visible: false), .stop)
+    }
+}

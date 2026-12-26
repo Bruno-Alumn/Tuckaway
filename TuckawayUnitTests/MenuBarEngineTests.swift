@@ -832,14 +832,15 @@ final class LegacyLengthEngineTests: XCTestCase {
     }
 
     // Widening the separator there only pushes icons around.
-    func testAlwaysHiddenSectionStaysNarrowAfterHidingIsGivenUp() throws {
-        guard ProcessInfo.processInfo.isMacOS27OrLater else { throw XCTSkip("macOS 27 only") }
+    func testAlwaysHiddenSectionStaysNarrowAfterHidingIsGivenUp() {
         let key = "didShowMacOS27HideUnavailableNotice"
         let saved = UserDefaults.standard.object(forKey: key)
         defer { UserDefaults.standard.set(saved, forKey: key) }
         UserDefaults.standard.set(true, forKey: key)
         let items = FakeItems()
-        let engine = LegacyLengthEngine(items: items, screenWidths: { [900] })
+        let engine = LegacyLengthEngine(items: items, screenWidths: { [900] }, isMacOS27OrLater: true)
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        XCTAssertEqual(items.alwaysHiddenItem?.length, 20, "an earlier launch gave up")
         var result: CollapseResult?
         engine.collapse { result = $0 }
         XCTAssertEqual(result, .unavailable)
@@ -847,6 +848,10 @@ final class LegacyLengthEngineTests: XCTestCase {
         XCTAssertEqual(items.alwaysHiddenItem?.length, 20)
         engine.updateAlwaysHiddenSection(enabled: false, separatorHidden: true)
         XCTAssertEqual(items.alwaysHiddenItem?.length, 0)
+
+        let older = LegacyLengthEngine(items: items, screenWidths: { [900] }, isMacOS27OrLater: false)
+        older.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        XCTAssertEqual(items.alwaysHiddenItem?.length, 1800)
     }
 
     func testCollapseAndExpandFlipSeparatorLength() {
@@ -869,9 +874,23 @@ final class LegacyLengthEngineTests: XCTestCase {
 final class ExpandIconStyleTests: XCTestCase {
     func testStylesCoverStandardTransparentAndEllipsis() {
         XCTAssertEqual(ExpandIconStyle.allCases, [.standard, .transparent, .ellipsis])
-        XCTAssertEqual(ExpandIconStyle.standard.assetName, "ic_expand")
-        XCTAssertEqual(ExpandIconStyle.transparent.assetName, "ic_expand_hidden")
-        XCTAssertNil(ExpandIconStyle.ellipsis.assetName)
+        XCTAssertNil(ExpandIconStyle.ellipsis.imageName(expands: true, isLTR: true))
+    }
+
+    func testTheArrowsTradePlacesRightToLeft() {
+        XCTAssertEqual(ExpandIconStyle.standard.imageName(expands: true, isLTR: true), "ic_expand")
+        XCTAssertEqual(ExpandIconStyle.standard.imageName(expands: false, isLTR: true), "ic_collapse")
+        XCTAssertEqual(ExpandIconStyle.standard.imageName(expands: true, isLTR: false), "ic_collapse")
+        XCTAssertEqual(ExpandIconStyle.standard.imageName(expands: false, isLTR: false), "ic_expand")
+    }
+
+    // It vanished from the open bar instead, right to left.
+    func testTheTransparentArrowIsTheCollapsedBars() {
+        for isLTR in [true, false] {
+            XCTAssertEqual(ExpandIconStyle.transparent.imageName(expands: true, isLTR: isLTR), "ic_expand_hidden")
+        }
+        XCTAssertEqual(ExpandIconStyle.transparent.imageName(expands: false, isLTR: true), "ic_collapse")
+        XCTAssertEqual(ExpandIconStyle.transparent.imageName(expands: false, isLTR: false), "ic_expand")
     }
 }
 
@@ -1940,6 +1959,17 @@ final class SavingProfilesTests: XCTestCase {
         XCTAssertEqual(saved, ["com.hidden", "com.visible"], "moved right of the arrow since the last read")
     }
 
+    // It never answered, so Save Current Layout did nothing at all.
+    func testSavingAnswersWhenTheBarChangesDuringTheRead() {
+        inventory.holdsSnapshots = true
+        var answers: [[String]?] = []
+        engine.readVisibleApps { answers.append($0) }
+        engine.invalidateLayout()
+        XCTAssertTrue(answers.isEmpty)
+        inventory.answerHeldSnapshots()
+        XCTAssertEqual(answers, [nil])
+    }
+
     func testTheAppInFrontIsntSaved() {
         engine.setActiveApp("com.hidden")
         var saved: [String]?
@@ -2383,6 +2413,86 @@ final class OverlappingProfileTriggerTests: XCTestCase {
         suite.defaults.set("Night", forKey: "menuBarProfileBeforeDisplay")
         XCTAssertEqual(store.profiles.active, "Desk")
         XCTAssertEqual(store.profiles.chosen, "Night")
+    }
+
+    // What each set of keys left by 2.0 reads as: [trigger: (profile, before)],
+    // a nil `before` for a trigger that switched nothing.
+    private func reading(active: String?, _ links: [MenuBarProfiles.Trigger: (profile: String, before: String?)],
+                         saved: MenuBarProfiles? = nil) -> MenuBarProfiles {
+        let suite = TestDefaults("ProfileLinks")
+        defer { suite.remove() }
+        let defaults = suite.defaults
+        let store = UserDefaultsMenuBarProfilesStore(defaults: defaults)
+        store.profiles = saved ?? profiles(active: active)
+        if saved == nil { UserDefaultsMenuBarProfilesStore.switchKeys.forEach(defaults.removeObject) }
+        defaults.set(active, forKey: "activeMenuBarProfile")
+        let names: [MenuBarProfiles.Trigger: (String, String)] = [
+            .display: ("", "Display"), .schedule: ("scheduledMenuBarProfile", "Schedule"),
+            .app: ("appMenuBarProfile", "App"), .place: ("placeMenuBarProfile", "Place")]
+        for (trigger, link) in links {
+            if trigger != .display { defaults.set(link.profile, forKey: names[trigger]!.0) }
+            defaults.set(link.before, forKey: "menuBarProfileBefore" + names[trigger]!.1)
+        }
+        return store.profiles
+    }
+
+    // Two ways lead down from Desk; only one of them uses every link.
+    func testReadsEveryTriggerThatWasOnInEarlierVersions() {
+        // Docked, then an app, then a schedule for the display's profile.
+        var p = reading(active: "Desk", [.display: ("Desk", "Home"), .app: ("Night", "Desk"), .schedule: ("Desk", "Night")])
+        XCTAssertEqual(p.switches.map(\.trigger), [.display, .app, .schedule])
+        XCTAssertEqual(p.chosen, "Home")
+        p.setSchedule(ProfileSchedule(start: 0, end: 1), for: "Desk")
+        p.timeChanged(minute: 700)
+        XCTAssertEqual(p.active, "Night", "its app is still open")
+
+        // Docked, an app that wants the same profile, then the schedule's.
+        p = reading(active: "Night", [.display: ("Desk", "Home"), .app: ("Desk", nil), .schedule: ("Night", "Desk")])
+        XCTAssertEqual(p.switches.map(\.trigger), [.display, .app, .schedule])
+        p.timeChanged(minute: 1400)
+        p.displaysChanged(external: false)
+        XCTAssertEqual(p.active, "Desk", "its app is still open")
+        p.appsChanged(running: [])
+        XCTAssertEqual(p.active, "Home")
+    }
+
+    // A pick made while one trigger was on survives another one.
+    func testReadsAPickBetweenTwoSwitchesOfEarlierVersions() {
+        var p = reading(active: "Night", [.display: ("Desk", "Home"), .schedule: ("Night", "Play")])
+        XCTAssertNil(p.chosen, "there is no such profile")
+        p = reading(active: "Desk", [.schedule: ("Night", "Desk"), .display: ("Desk", "Home")])
+        XCTAssertEqual(p.chosen, "Home")
+        XCTAssertEqual(p.switches.map(\.trigger), [.display])
+        p.timeChanged(minute: 1400)
+        XCTAssertEqual(p.active, "Desk")
+    }
+
+    // An older copy running in between ends, adds and deletes on its own.
+    func testAnOlderCopyRunningInBetween() {
+        // It saw the schedule's window end.
+        var night = profiles(active: "Home")
+        night.timeChanged(minute: 1200)
+        let suite = TestDefaults("OlderCopyEndedASwitch")
+        defer { suite.remove() }
+        let store = UserDefaultsMenuBarProfilesStore(defaults: suite.defaults)
+        store.profiles = night
+        suite.defaults.removeObject(forKey: "scheduledMenuBarProfile")
+        XCTAssertEqual(store.profiles.active, "Home")
+
+        // It started one over the display's.
+        var docked = profiles(active: "Home")
+        docked.displaysChanged(external: true)
+        var p = reading(active: "Night", [.schedule: ("Night", "Desk")], saved: docked)
+        XCTAssertEqual(p.switches.map(\.trigger), [.display, .schedule])
+        p.timeChanged(minute: 1400)
+        p.displaysChanged(external: false)
+        XCTAssertEqual(p.active, "Home")
+
+        // It deleted the profile to go back to.
+        docked.profiles["Home"] = nil
+        p = reading(active: "Desk", [:], saved: docked)
+        p.displaysChanged(external: false)
+        XCTAssertNil(p.active)
     }
 
     func testTheChoiceUnderSeveralSwitches() {

@@ -20,6 +20,8 @@ final class CollapseSupervisor {
         // The user-facing collapse, which ends in `collapse()` below.
         var requestCollapse: () -> Void = {}
         var startAutoCollapse: () -> Void = {}
+        // Whether that hides an open bar again by itself.
+        var isAutoCollapseOn: () -> Bool = { false }
         // Matches the arrow to the engine's state.
         var updateArrow: () -> Void = {}
         var didCollapse: () -> Void = {}
@@ -37,6 +39,8 @@ final class CollapseSupervisor {
     private let engine: MenuBarEngine
     private let after: (TimeInterval, DispatchWorkItem) -> Void
     private var failures = 0
+    // This collapse puts back a bar that was hidden, so nobody is watching it.
+    private var isHidingAgain = false
     private var pending: DispatchWorkItem?
 
     init(engine: MenuBarEngine,
@@ -55,6 +59,7 @@ final class CollapseSupervisor {
     }
 
     func collapse() {
+        let isHidingAgain = self.isHidingAgain
         engine.collapse { [weak self] result in
             guard let self else { return }
             switch result {
@@ -64,6 +69,10 @@ final class CollapseSupervisor {
             case .unavailable:
                 self.failures += 1
                 self.hooks.didFailToCollapse()
+                // With Auto-collapse on, its timer tries again.
+                if isHidingAgain, self.failures < Self.maxFailures, !self.hooks.isAutoCollapseOn() {
+                    self.collapseSoon()
+                }
             }
         }
     }
@@ -114,7 +123,9 @@ final class CollapseSupervisor {
             self.pending = nil
             guard self.engine.state != .collapsed, !self.hooks.isHeldOpen() else { return }
             if self.hooks.isUserBusy() { return self.collapseSoon(after: Self.busyDelay) }
+            self.isHidingAgain = true
             self.hooks.requestCollapse()
+            self.isHidingAgain = false
         }
         pending = workItem
         after(delay, workItem)

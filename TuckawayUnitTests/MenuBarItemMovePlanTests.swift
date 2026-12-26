@@ -34,9 +34,17 @@ final class MenuBarItemMovePlanTests: XCTestCase {
     }
 
     func testEmptyListsLandBesideTheirBoundary() {
-        XCTAssertEqual(MenuBarSection.alwaysHidden.emptyListSide, .before)
-        XCTAssertEqual(MenuBarSection.hidden.emptyListSide, .before)
-        XCTAssertEqual(MenuBarSection.visible.emptyListSide, .after)
+        for (section, side, mirrored): (MenuBarSection, MenuBarDropSide, MenuBarDropSide) in
+            [(.alwaysHidden, .before, .after), (.hidden, .before, .after), (.visible, .after, .before)] {
+            XCTAssertEqual(section.emptyListSide(isLTR: true), side)
+            XCTAssertEqual(section.emptyListSide(isLTR: false), mirrored)
+        }
+    }
+
+    func testTheMenuIsAboutTheClickedRowOrFromTheKeyboardTheSelectedOne() {
+        XCTAssertEqual(MenuBarItemMovePlan.menuRow(clicked: 2, selected: 0, isClick: true), 2)
+        XCTAssertEqual(MenuBarItemMovePlan.menuRow(clicked: -1, selected: 0, isClick: true), -1, "the empty space")
+        XCTAssertEqual(MenuBarItemMovePlan.menuRow(clicked: -1, selected: 3, isClick: false), 3)
     }
 
     func testClampsOutOfRangeRows() {
@@ -275,10 +283,29 @@ final class ActivityRevealTests: XCTestCase {
     // On a full-screen Space no app reports an icon.
     func testAFullScreenAppIsNotEveryIconChanging() {
         var tracker = ActivityTracker()
-        let shown = ActivityRevealMonitor.merged([("com.a", [quiet]), ("com.b", [busy])])
+        func read(_ reads: [(bundle: String, signatures: [ActivitySignature]?)], showing: Bool) -> [String: [ActivitySignature]] {
+            ActivityRevealMonitor.signatures(read: { reads }, isMenuBarShowing: { showing })
+        }
+        let shown = read([("com.a", [quiet]), ("com.b", [busy])], showing: true)
         _ = tracker.changes(in: shown)
-        XCTAssertEqual(tracker.changes(in: ActivityRevealMonitor.merged([("com.a", []), ("com.b", [])])), [])
+        XCTAssertEqual(tracker.changes(in: read([("com.a", []), ("com.b", [])], showing: false)), [])
         XCTAssertEqual(tracker.changes(in: shown), [])
+    }
+
+    func testTheOnlyWatchedIconGoingAndComingBackIsAChange() {
+        var tracker = ActivityTracker()
+        func read(_ icons: [ActivitySignature]) -> [String: [ActivitySignature]] {
+            ActivityRevealMonitor.signatures(read: { [("com.a", icons)] }, isMenuBarShowing: { true })
+        }
+        _ = tracker.changes(in: read([quiet]))
+        XCTAssertEqual(tracker.changes(in: read([])), ["com.a"])
+        XCTAssertEqual(tracker.changes(in: read([quiet])), ["com.a"])
+    }
+
+    // Read behind the full-screen app, with the menu bar back a moment later.
+    func testLeavingAFullScreenAppMidReadIsNotAChange() {
+        var reads: [[(bundle: String, signatures: [ActivitySignature]?)]] = [[("com.a", [])], [("com.a", [quiet])]]
+        XCTAssertEqual(ActivityRevealMonitor.signatures(read: { reads.removeFirst() }, isMenuBarShowing: { true }), ["com.a": [quiet]])
     }
 
     func testMovingWithoutDraggingLandsBesideTheBoundary() {

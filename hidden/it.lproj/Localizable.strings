@@ -39,9 +39,11 @@
 "30 seconds" = "30 secondi";
 "1 minute" = "1 minuto";
 "Collapse when another app becomes active" = "Riduci al cambio di app";
+"Collapse when you click into a window" = "Comprimi quando fai clic in una finestra";
 "Revealing" = "Mostra";
 "Expand by hovering over the menu bar" = "Espandi al passaggio del puntatore";
 "Click empty menu bar to show or hide icons" = "Alterna facendo clic sulla barra vuota";
+"Scroll on empty menu bar to show or hide icons" = "Scorri sulla barra vuota per mostrare o nascondere le icone";
 "Expand when an external display is connected" = "Espandi con un monitor esterno";
 "Shortcut" = "Abbreviazione";
 "Set Shortcut" = "Imposta abbreviazione";

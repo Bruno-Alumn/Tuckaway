@@ -229,6 +229,7 @@ class StatusBarController: MenuBarItemProvider {
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(handleSpaceChange), name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(handleApplicationActivated), name: NSWorkspace.didActivateApplicationNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(updateAutoHide), name: .prefsChanged, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(updateActivityReveal), name: NativeVisibilityEngine.stateDidChange, object: menuBarEngine)
         NotificationCenter.default.addObserver(self, selector: #selector(fitSpacersToState), name: NativeVisibilityEngine.stateDidChange, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(updateHiddenCount), name: NativeVisibilityEngine.stateDidChange, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(updateHiddenCount), name: NativeVisibilityEngine.hiddenItemsDidChange, object: nil)
@@ -508,6 +509,7 @@ class StatusBarController: MenuBarItemProvider {
             isHeldOpen: { [weak self] in self.map { $0.didExpandForExternalDisplay || $0.isManagingItems } ?? true },
             requestCollapse: { [weak self] in self?.collapseMenuBar() },
             startAutoCollapse: { [weak self] in self?.autoCollapseIfNeeded() },
+            isAutoCollapseOn: { Preferences.isAutoHide },
             updateArrow: { [weak self] in self?.updateExpandIcon() },
             didCollapse: { [weak self] in self?.didCollapseMenuBar() },
             didFailToCollapse: { [weak self] in self?.didFailToCollapseMenuBar() })
@@ -522,23 +524,23 @@ class StatusBarController: MenuBarItemProvider {
         // The engine refreshes both sections independently: the always-hidden
         // section can still need a wider spacer while the ordinary one is open.
         let wasCollapsed = collapseSupervisor.layoutMayHaveChanged()
-        if wasCollapsed && Preferences.areSeparatorsHidden {
-            menuBarEngine.updateAlwaysHiddenSection(enabled: Preferences.alwaysHiddenSectionEnabled, separatorHidden: true)
-        } else {
+        if menuBarEngine is PresentationModeProviding {
             hideAlwaysHiddenSectionSoon()
+        } else if wasCollapsed && Preferences.areSeparatorsHidden {
+            // The separator engine keeps its section through a layout change
+            // otherwise.
+            menuBarEngine.updateAlwaysHiddenSection(enabled: Preferences.alwaysHiddenSectionEnabled, separatorHidden: true)
         }
         return wasCollapsed
     }
 
     // With separators hidden the section stays hidden in an open bar too. Not
     // right away: an app that just opened has no icon yet, and a restriction
-    // put back before it's read would hide the icon until the next full read.
+    // put back before it's read would hide the icon until the next full read,
+    // without the new-app question. In a bar that's about to hide again, the
+    // collapse comes first and leaves nothing to do here.
     private func hideAlwaysHiddenSectionSoon() {
         alwaysHiddenWorkItem?.cancel()
-        // The separator engine keeps its section through a layout change, and on
-        // macOS 27 it has given up hiding; widening the separator then only
-        // pushes it out of the bar.
-        guard menuBarEngine is PresentationModeProviding else { return }
         guard Preferences.areSeparatorsHidden, Preferences.alwaysHiddenSectionEnabled else { return }
         let workItem = DispatchWorkItem { [weak self] in
             guard let self, self.menuBarEngine.state == .expanded, !self.isManagingItems, !self.isPresenting,
@@ -733,7 +735,8 @@ class StatusBarController: MenuBarItemProvider {
     // While Menu Bar Items is open, the always-hidden section is shown too, so
     // its icons can be listed and moved; the saved "hide separators" choice
     // comes back in endItemManagement().
-    func prepareForItemManagement(completion: @escaping (MenuBarManagementLayout) -> Void) {
+    // Calls back with nil when the arrow isn't in the bar to measure.
+    func prepareForItemManagement(completion: @escaping (MenuBarManagementLayout?) -> Void) {
         isManagingItems = true
         // Icons can't be moved while its restriction is held.
         if isPresenting { togglePresentationMode() }
@@ -742,8 +745,7 @@ class StatusBarController: MenuBarItemProvider {
             menuBarEngine.updateAlwaysHiddenSection(enabled: true, separatorHidden: false)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
-            guard let layout = self?.currentManagementLayout() else { return }
-            completion(layout)
+            completion(self?.currentManagementLayout())
         }
     }
 
@@ -1009,9 +1011,11 @@ class StatusBarController: MenuBarItemProvider {
 
     // Polls while either option is on; each tick decides from the bar's
     // state, so collapsing and expanding need no hooks of their own.
-    private func updateActivityReveal() {
+    // Polls only while there is something to notice or to end.
+    @objc private func updateActivityReveal() {
         guard menuBarEngine is ActivityRevealing else { return }
-        guard Preferences.revealIconsOnActivity || Preferences.revealUpdatedApps else {
+        guard isCollapsed, !isPresenting,
+              Preferences.revealIconsOnActivity || (Preferences.revealUpdatedApps && activityReveal.isRevealing) else {
             activityRevealTimer?.invalidate()
             activityRevealTimer = nil
             checkActivity()
@@ -1026,6 +1030,8 @@ class StatusBarController: MenuBarItemProvider {
         activityRevealTimer = timer
     }
 
+    var isWatchingActivity: Bool { activityRevealTimer != nil }
+
     private func checkActivity() {
         guard let revealer = menuBarEngine as? ActivityRevealing else { return }
         let isWatching = (Preferences.revealIconsOnActivity || Preferences.revealUpdatedApps) && isCollapsed && !isPresenting
@@ -1033,6 +1039,8 @@ class StatusBarController: MenuBarItemProvider {
         activityReveal.tick(watching: watching) { [weak revealer] apps in
             revealer?.setRevealedApps(apps)
         }
+        // The last updated app's time is up.
+        if activityRevealTimer != nil, !Preferences.revealIconsOnActivity, !activityReveal.isRevealing { updateActivityReveal() }
     }
 
     // The number sits right of the arrow; the arrow's image stays what VoiceOver
@@ -1120,6 +1128,7 @@ class StatusBarController: MenuBarItemProvider {
         for bundle in updated {
             revealer.setRevealedApps(activityReveal.revealUpdated(bundle))
         }
+        updateActivityReveal()
     }
 
     private static let appVersionsKey = "knownAppVersions"
@@ -1709,6 +1718,7 @@ extension StatusBarController {
         // hidden again, and how often it checks whether that menu is still open.
         static let menuOpenGrace: TimeInterval = 1.5
         static let menuPollInterval: TimeInterval = 0.25
+        static let menuLongOpen: TimeInterval = 10
     }
 
     private func endNativeHiddenItemsRequest() {
@@ -1872,9 +1882,15 @@ extension StatusBarController {
     private func endPeekWhenMenuCloses(owner: pid_t?, ignoring windowsBefore: Set<Int>, request: Int) {
         let start = Date()
         var sawMenu = false
+        var lastCheck = start
         nativeMenuWatchTimer?.invalidate()
-        nativeMenuWatchTimer = Timer.scheduledTimer(withTimeInterval: NativeSeparateBarTiming.menuPollInterval, repeats: true) { [weak self] timer in
+        let timer = Timer.scheduledTimer(withTimeInterval: NativeSeparateBarTiming.menuPollInterval, repeats: true) { [weak self] timer in
             guard let self, request == self.nativeHiddenItemsRequest else { return timer.invalidate() }
+            // A window left open (a player, say) doesn't need as close a watch
+            // as a menu, and listing every window isn't free.
+            let isLongOpen = Date().timeIntervalSince(start) > NativeSeparateBarTiming.menuLongOpen
+            guard !isLongOpen || Date().timeIntervalSince(lastCheck) >= 1 else { return }
+            lastCheck = Date()
             let isMenuOpen = owner.map { !self.onScreenWindowNumbers(ownedBy: $0).subtracting(windowsBefore).isEmpty } ?? false
             sawMenu = sawMenu || isMenuOpen
             let waitedForMenu = Date().timeIntervalSince(start) > NativeSeparateBarTiming.menuOpenGrace
@@ -1883,6 +1899,8 @@ extension StatusBarController {
             self.nativeMenuWatchTimer = nil
             self.hiddenSectionPeeker?.endPeek()
         }
+        timer.tolerance = NativeSeparateBarTiming.menuPollInterval / 5
+        nativeMenuWatchTimer = timer
     }
 }
 
@@ -2252,6 +2270,7 @@ extension StatusBarController {
             newAppPrompt.hide()
         }
         presenter.setPresenting(presenting)
+        updateActivityReveal()
         // The engine opens the bar if an app launch or a wake made it forget the
         // layout meanwhile. The user had it hidden, so hide it again.
         if !presenting && wasCollapsed && !isCollapsed { collapseSupervisor.collapseSoon(after: 0) }
@@ -2280,25 +2299,19 @@ extension StatusBarController {
               hiddenSectionPeeker?.isPeeking != true else { return }
         showHiddenItemsBar()
         hoverRowLeaveTimer?.invalidate()
-        var outsideSince: Date?
+        var watch = HoverRowWatch(start: Date())
         hoverRowLeaveTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] timer in
             guard let self else { return timer.invalidate() }
-            // Still opening: the row isn't up yet.
-            if !self.isSeparateHiddenItemsBarVisible {
-                if self.hiddenItemsFreezeController.isVisible || self.hiddenSectionPeeker?.isPeeking == true { return }
-                return timer.invalidate()
-            }
-            let inside = self.isMouseInMenuBar
+            let isInside = self.isMouseInMenuBar
                 || self.hiddenItemsBarController.frame.insetBy(dx: -8, dy: -8).contains(NSEvent.mouseLocation)
-            if inside {
-                outsideSince = nil
-            } else if let since = outsideSince {
-                if Date().timeIntervalSince(since) > 0.6 {
-                    timer.invalidate()
-                    self.collapseMenuBar()
-                }
-            } else {
-                outsideSince = Date()
+            switch watch.step(at: Date(), isRowVisible: self.isSeparateHiddenItemsBarVisible,
+                              isOpening: self.hiddenItemsFreezeController.isVisible || self.hiddenSectionPeeker?.isPeeking == true,
+                              isInside: isInside) {
+            case .keepWatching: break
+            case .stop: timer.invalidate()
+            case .close:
+                timer.invalidate()
+                self.collapseMenuBar()
             }
         }
     }

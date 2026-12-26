@@ -361,8 +361,8 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
 
     // What a profile saved now would keep: read fresh while the bar is shown
     // (icons may have moved since the last read), without the app that's only
-    // shown for being in front. Nil while a collapse is being worked out, or
-    // when nothing could be read.
+    // shown for being in front. Nil while a collapse is being worked out, when
+    // something else needed the bar during the read, or when nothing could be read.
     func readVisibleApps(completion: @escaping ([String]?) -> Void) {
         guard state != .calibrating else { return completion(nil) }
         let finish = { [weak self] in
@@ -371,7 +371,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
         }
         // A fresh read would supersede an activation or clock press in flight.
         guard assertion == nil, activationsInFlight == 0, !isPressingClock else { return finish() }
-        withLayout { _ in finish() }
+        withLayout(superseded: { completion(nil) }) { _ in finish() }
     }
 
     func setProfile(_ apps: Set<String>?) {
@@ -480,7 +480,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     // The sections as the user arranged them. Read fresh only from an
     // unrestricted bar; while a restriction is active the cached ones stand in.
     // Superseded by any later expand or activation, like an activation is.
-    private func withLayout(refreshingShownApps: Bool = false, _ body: @escaping (MenuBarLayout?) -> Void) {
+    private func withLayout(refreshingShownApps: Bool = false, superseded: @escaping () -> Void = {}, _ body: @escaping (MenuBarLayout?) -> Void) {
         if assertion != nil {
             guard refreshingShownApps, layout != nil, generation == assertionGeneration else {
                 return body(effectiveLayout)
@@ -494,7 +494,8 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
         generation += 1
         let generation = self.generation
         inventory.snapshot { [weak self] inventory in
-            guard let self = self, generation == self.generation else { return }
+            guard let self = self else { return }
+            guard generation == self.generation else { return superseded() }
             // Read while the bar wasn't showing, every app looks iconless and
             // would be hidden. The last real read is the better guess; a new
             // app is found on the next one.

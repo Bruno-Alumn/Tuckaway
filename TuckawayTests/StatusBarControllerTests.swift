@@ -7,7 +7,7 @@ import XCTest
 // settings, a scripted engine and hand-fired delays, so nothing shows in the
 // developer's menu bar and no test waits.
 final class StatusBarControllerTests: XCTestCase {
-    private final class FakeEngine: MenuBarEngine, PresentationModeProviding, ProfileApplying {
+    private class FakeEngine: MenuBarEngine, PresentationModeProviding, ProfileApplying {
         var state = MenuBarEngineState.expanded {
             didSet {
                 if state != oldValue { NotificationCenter.default.post(name: NativeVisibilityEngine.stateDidChange, object: self) }
@@ -42,6 +42,24 @@ final class StatusBarControllerTests: XCTestCase {
         }
         func setProfile(_ apps: Set<String>?) { profile = apps }
         func readVisibleApps(completion: @escaping ([String]?) -> Void) { completion(nil) }
+    }
+
+    // One that can also reveal icons, as the macOS 27 engine does.
+    private final class RevealingEngine: FakeEngine, ActivityRevealing {
+        var appsWatchedForActivity: Set<String> { [] }
+        func setRevealedApps(_ bundles: Set<String>) {}
+    }
+
+    // The App Store version's, which can only widen its separators.
+    private final class SeparatorEngine: MenuBarEngine {
+        var state = MenuBarEngineState.expanded
+        var sectionUpdates = 0
+        let isArrangementValid = true
+        let isAlwaysHiddenSeparatorPlaced = true
+        func collapse(completion: @escaping (CollapseResult) -> Void) { state = .collapsed; completion(.collapsed) }
+        func expand() { state = .expanded }
+        func updateAlwaysHiddenSection(enabled: Bool, separatorHidden: Bool) { sectionUpdates += 1 }
+        func invalidateLayout() {}
     }
 
     private static let suiteName = "TuckawayUnitTests.StatusBarController"
@@ -79,7 +97,7 @@ final class StatusBarControllerTests: XCTestCase {
         super.tearDown()
     }
 
-    private func environment(engine: FakeEngine) -> StatusBarEnvironment {
+    private func environment(engine: MenuBarEngine) -> StatusBarEnvironment {
         var environment = StatusBarEnvironment()
         environment.statusBar = NSStatusBar()
         environment.autosavePrefix = Self.autosavePrefix
@@ -210,6 +228,19 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(engine.state, .collapsed)
     }
 
+    // With Auto-collapse off nothing else would hide it again.
+    func testAHideThatFailsAfterAWakeIsRetried() {
+        Preferences.isAutoHide = false
+        launch()
+        engine.canCollapse = false
+        postToWorkspace(NSWorkspace.didWakeNotification)
+        fireLastDelay()
+        XCTAssertEqual(engine.state, .expanded)
+        engine.canCollapse = true
+        fireLastDelay()
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
     func testSwitchingSpacesLeavesABarTheUserOpened() {
         launch()
         controller.expandCollapseIfNeeded()
@@ -236,6 +267,42 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(engine.alwaysHidden?.separatorHidden, true)
     }
 
+    // Hiding the section again right away cost a read of every icon each time,
+    // and one read before the new app's icon was there kept it hidden.
+    func testABurstOfChangesWhileHiddenReadsTheIconsOnce() {
+        Preferences.alwaysHiddenSectionEnabled = true
+        Preferences.areSeparatorsHidden = true
+        launch()
+        engine.alwaysHidden = nil
+        for _ in 0..<5 {
+            postToWorkspace(NSWorkspace.didWakeNotification)
+            displaysChange()
+        }
+        XCTAssertNil(engine.alwaysHidden)
+        delays.forEach { $0.work.perform() }
+        XCTAssertEqual(engine.collapses, 1)
+        XCTAssertEqual(engine.state, .collapsed)
+        XCTAssertNil(engine.alwaysHidden, "the collapse covers it")
+    }
+
+    // The separator engine keeps its section by itself, so a change in an open
+    // bar must not widen it.
+    func testTheSeparatorEnginesSectionIsLeftAloneInAnOpenBar() {
+        Preferences.alwaysHiddenSectionEnabled = true
+        Preferences.areSeparatorsHidden = true
+        let engine = SeparatorEngine()
+        controller = StatusBarController(environment: environment(engine: engine))
+        for _ in 0...20 where engine.state == .expanded { fireLastDelay() }
+        controller.expandCollapseIfNeeded()
+        XCTAssertEqual(engine.state, .expanded)
+        delays = []
+        engine.sectionUpdates = 0
+        postToWorkspace(NSWorkspace.didWakeNotification)
+        displaysChange()
+        delays.forEach { $0.work.perform() }
+        XCTAssertEqual(engine.sectionUpdates, 0)
+    }
+
     func testMenuBarItemsKeepsTheAlwaysHiddenSectionShown() {
         Preferences.alwaysHiddenSectionEnabled = true
         Preferences.areSeparatorsHidden = true
@@ -256,6 +323,29 @@ final class StatusBarControllerTests: XCTestCase {
         Preferences.alwaysHiddenSectionEnabled = false
         XCTAssertEqual(engine.alwaysHidden?.enabled, false)
         XCTAssertNil(controller.alwaysHiddenItem)
+    }
+
+    // MARK: Changed icons
+
+    // Each poll asks every hidden app, so there are none while nothing is hidden.
+    func testIconsAreWatchedOnlyWhileHidden() {
+        Preferences.store.set(true, forKey: UserDefaults.Key.revealIconsOnActivity)
+        engine = RevealingEngine()
+        launch()
+        XCTAssertTrue(controller.isWatchingActivity)
+        controller.togglePresentationMode()
+        XCTAssertFalse(controller.isWatchingActivity)
+        controller.togglePresentationMode()
+        XCTAssertTrue(controller.isWatchingActivity)
+        controller.expandCollapseIfNeeded()
+        XCTAssertFalse(controller.isWatchingActivity)
+    }
+
+    func testWaitingForAnUpdateDoesNotPoll() {
+        Preferences.store.set(true, forKey: UserDefaults.Key.revealUpdatedApps)
+        engine = RevealingEngine()
+        launch()
+        XCTAssertFalse(controller.isWatchingActivity)
     }
 
     // MARK: Sleep and lock
@@ -342,6 +432,63 @@ final class StatusBarControllerTests: XCTestCase {
         let names = controller.toggleItem.button?.accessibilityCustomActions()?.map(\.name) ?? []
         XCTAssertTrue(names.contains("Settings…".localized))
         XCTAssertTrue(names.contains("Quit Tuckaway".localized))
+    }
+
+    func testFindHiddenIconSaysWhichIconIsSelected() throws {
+        let post = VoiceOver.post
+        defer { VoiceOver.post = post }
+        var said: [String] = []
+        VoiceOver.post = { said.append($0) }
+        let search = HiddenIconSearchController()
+        search.present = { _ in }
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let entries = ["Alpha", "Beta"].map { HiddenIconSearchController.Entry(name: $0, icon: nil, frame: .zero) }
+        search.show(entries: entries, below: .zero, on: screen) { _ in }
+        XCTAssertEqual(said, ["Alpha"])
+        _ = search.control(NSControl(), textView: NSTextView(), doCommandBy: #selector(NSResponder.moveDown(_:)))
+        XCTAssertEqual(said, ["Alpha", "Beta"])
+        search.show(entries: [], below: .zero, on: screen) { _ in }
+        XCTAssertEqual(said.last, "No hidden icons".localized)
+    }
+
+    // MARK: Menu Bar Items
+
+    // NSTableView reports no clicked row for the space below the last one.
+    func testRightClickingEmptySpaceOffersNothingForTheSelectedIcon() throws {
+        let manager = MenuBarItemManagerViewController()
+        _ = manager.view
+        let item = ManagedMenuBarItem(id: "a", element: AXUIElementCreateSystemWide(), bundleIdentifier: "com.a", appName: "A",
+                                      title: "", icon: nil, position: .zero, size: CGSize(width: 20, height: 20), section: .hidden)
+        manager.apply(found: [item], accessibilityTrusted: true)
+        let table = try XCTUnwrap(manager.tables[.hidden])
+        let menu = try XCTUnwrap(table.menu)
+        table.selectRowIndexes([0], byExtendingSelection: false)
+        XCTAssertEqual(table.selectedRow, 0)
+
+        manager.currentEventType = { .rightMouseDown }
+        manager.menuNeedsUpdate(menu)
+        XCTAssertTrue(menu.items.isEmpty)
+        manager.currentEventType = { .keyDown }
+        manager.menuNeedsUpdate(menu)
+        XCTAssertEqual(menu.items.count, 2, "Hidden and Visible")
+    }
+
+    // MARK: Shortcuts
+
+    // Deleting a profile, say, registers them all again.
+    func testShortcutsRegisteredWhileRecordingStayPaused() throws {
+        // F19 with every modifier, for the moment before it's paused.
+        let key = GlobalKeybindPreferences(function: false, control: true, command: true, shift: true, option: true, capsLock: false,
+                                           carbonFlags: 0x1B00, characters: nil, keyCode: 80)
+        UserDefaultsMenuBarProfilesStore(defaults: Preferences.store).profiles = MenuBarProfiles(profiles: ["Work": ["a"]])
+        Preferences.profileShortcuts = ["Work": key]
+        let delegate = AppDelegate()
+        delegate.pauseHotKeys(true)
+        delegate.registerProfileHotKeys()
+        XCTAssertEqual(delegate.profileHotKeys.map(\.isPaused), [true])
+        delegate.pauseHotKeys(false)
+        XCTAssertEqual(delegate.profileHotKeys.map(\.isPaused), [false])
+        delegate.pauseHotKeys(true)
     }
 
     // MARK: Memory

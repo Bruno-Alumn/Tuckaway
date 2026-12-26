@@ -263,6 +263,34 @@ final class CollapseSupervisorTests: XCTestCase {
         XCTAssertEqual(scheduled.count, 1, "the user opened it")
     }
 
+    // Nobody asked for this one, so nobody would click again either.
+    func testHidingAgainIsRetriedWithoutAutoCollapse() {
+        collapseSuccessfully()
+        supervisor.layoutMayHaveChanged()
+        for attempt in 1...CollapseSupervisor.maxFailures {
+            let waiting = scheduled.count
+            fireLastDelay()
+            visibility.fail(attempt)
+            XCTAssertEqual(scheduled.count, waiting + (attempt < CollapseSupervisor.maxFailures ? 1 : 0))
+        }
+        XCTAssertEqual(engine.state, .expanded)
+    }
+
+    func testHidingAgainLeavesTheRetryToAutoCollapse() {
+        supervisor.hooks.isAutoCollapseOn = { true }
+        collapseSuccessfully()
+        supervisor.layoutMayHaveChanged()
+        fireLastDelay()
+        visibility.fail(1)
+        XCTAssertEqual(scheduled.count, 1)
+    }
+
+    func testAFailedCollapseTheUserAskedForIsNotRepeated() {
+        supervisor.collapse()
+        visibility.fail(0)
+        XCTAssertTrue(scheduled.isEmpty)
+    }
+
     func testMissingAccessibilityReportsAFailure() {
         inventory.isAuthorized = false
         supervisor.collapse()

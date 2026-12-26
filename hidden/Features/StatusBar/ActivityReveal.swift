@@ -69,6 +69,8 @@ final class ActivityRevealMonitor {
     private var revealedUntil: [String: Date] = [:]
     private var isReading = false
 
+    var isRevealing: Bool { !revealedUntil.isEmpty }
+
     init(read: @escaping (Set<String>, @escaping ([String: [ActivitySignature]]) -> Void) -> Void = ActivityRevealMonitor.readInBackground,
          now: @escaping () -> Date = Date.init) {
         self.read = read
@@ -122,19 +124,38 @@ final class ActivityRevealMonitor {
             app.bundleIdentifier.map(bundles.contains) ?? false
         }.map { ($0.bundleIdentifier!, $0.processIdentifier) }
         DispatchQueue.global(qos: .utility).async {
-            // One slow app shouldn't hold up the rest; results are merged in the
-            // original order so an app with several processes keeps its order.
-            var perApp = [[ActivitySignature]?](repeating: nil, count: apps.count)
-            let lock = NSLock()
-            DispatchQueue.concurrentPerform(iterations: apps.count) { index in
-                let read = readSignatures(pid: apps[index].1)
-                lock.lock()
-                perApp[index] = read
-                lock.unlock()
-            }
-            let signatures = merged(zip(apps, perApp).map { ($0.0, $1) })
+            let signatures = signatures(read: { readAll(apps) }, isMenuBarShowing: {
+                // Tuckaway's own icon is always there while the menu bar is.
+                readSignatures(pid: ProcessInfo.processInfo.processIdentifier)?.isEmpty == false
+            })
             DispatchQueue.main.async { completion(signatures) }
         }
+    }
+
+    private static func readAll(_ apps: [(String, pid_t)]) -> [(bundle: String, signatures: [ActivitySignature]?)] {
+        // One slow app shouldn't hold up the rest; results keep the original
+        // order so an app with several processes keeps its order.
+        var perApp = [[ActivitySignature]?](repeating: nil, count: apps.count)
+        let lock = NSLock()
+        DispatchQueue.concurrentPerform(iterations: apps.count) { index in
+            let read = readSignatures(pid: apps[index].1)
+            lock.lock()
+            perApp[index] = read
+            lock.unlock()
+        }
+        return zip(apps, perApp).map { ($0.0, $1) }
+    }
+
+    // On a full-screen Space macOS lists no icons for any app. That isn't every
+    // icon going away, and leaving it isn't every icon changing, so then nothing
+    // was read. With the menu bar showing, the icons really are gone (often the
+    // only one watched). Read again to be sure: the Space may have been left
+    // between the two answers.
+    static func signatures(read: () -> [(bundle: String, signatures: [ActivitySignature]?)],
+                           isMenuBarShowing: () -> Bool) -> [String: [ActivitySignature]] {
+        let first = merged(read())
+        guard !first.isEmpty, first.values.allSatisfy(\.isEmpty) else { return first }
+        return isMenuBarShowing() ? merged(read()) : [:]
     }
 
     // An app that didn't answer in time is left out, so it starts over with a
@@ -146,9 +167,7 @@ final class ActivityRevealMonitor {
         for read in reads where !unread.contains(read.bundle) {
             merged[read.bundle, default: []] += read.signatures ?? []
         }
-        // On a full-screen Space macOS lists no icons for any app. That isn't
-        // every icon going away, and leaving it isn't every icon changing.
-        return merged.values.allSatisfy(\.isEmpty) ? [:] : merged
+        return merged
     }
 
     // Nil when the app didn't answer; empty when it says it has no icons.

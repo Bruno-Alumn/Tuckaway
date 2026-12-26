@@ -19,6 +19,16 @@
 - **A resolution change no longer reopens the bar** with "expand when an external display is connected" on; only connecting a display does.
 - **Overlapping profile triggers**: a profile whose display was unplugged, or whose schedule ended, could come back when another trigger ended. A profile you pick while docked now also stays if the display's own profile was already in use.
 - **The Always Hidden separator no longer widens where hiding doesn't work** (App Store version on macOS 27): with separators hidden, it could push other icons around without hiding any.
+- **An app that opens while the bar is hidden is no longer missed** (macOS 27): with Always Hidden and hidden separators on, its icon could be hidden without the new-app question. Always Hidden icons now show for about two seconds after an app opens, like the other hidden icons.
+- **A hide that fails after a wake or display change is tried again with Auto-collapse off** too, up to three times.
+- **"Show hidden icons briefly when they change" notices a single hidden icon that goes away and comes back**, and Tuckaway no longer checks for changes while the bar is open.
+- **The separate bar opened by hovering closes when the pointer leaves**: if it took longer than a moment to open, it stayed.
+- **Leaving Menu Bar Items and coming right back** no longer lets the bar hide while you arrange icons.
+- **Save Current Layout and Use Current Layout** could do nothing if an app opened at that moment (macOS 27). Now you hear a beep or see a message.
+- **Right-to-left languages**: dropping an icon into an empty list in Menu Bar Items put it on the wrong side, the transparent arrow disappeared from the open bar instead of the hidden one, and the Arabic instructions named the wrong side of the arrow.
+- **Missing translations**: "Collapse when you click into a window", "Scroll on empty menu bar to show or hide icons" and the Location prompt are translated in every language.
+- **Long names under the separate bar** stay on the screen.
+- **A damaged settings file** loses only its bad entries on import, not every profile or schedule.
 - **Importing settings** no longer keeps a scheduled, app or place profile from switching, and exporting saves the profile you picked. A nonsense auto-collapse delay in a file is ignored.
 - **Recording a shortcut Tuckaway already uses** is refused with a beep instead of doing what the shortcut does.
 - **Updating with two people logged in**: another user's running copy could be taken for the relaunched one.

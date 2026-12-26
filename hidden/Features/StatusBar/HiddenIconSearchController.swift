@@ -29,6 +29,8 @@ final class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindo
     private var shown: [Entry] = []
     private var selection = 0
     private var onOpen: ((Entry) -> Void)?
+    // Replaced by tests, so no panel shows.
+    var present: (NSPanel) -> Void = { $0.makeKeyAndOrderFront(nil) }
 
     var isVisible: Bool {
         panel.isVisible
@@ -98,7 +100,7 @@ final class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindo
         emptyLabel.stringValue = "No hidden icons".localized
         update()
         place(below: arrowFrame, on: screen)
-        panel.makeKeyAndOrderFront(nil)
+        present(panel)
         panel.makeFirstResponder(searchField)
         announceSelection()
     }

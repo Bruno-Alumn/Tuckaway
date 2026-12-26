@@ -39,9 +39,11 @@
 "30 seconds" = "30 sekundi";
 "1 minute" = "1 minuta";
 "Collapse when another app becomes active" = "Sklopi pri promjeni aplikacije";
+"Collapse when you click into a window" = "Sažmi pri kliku u prozor";
 "Revealing" = "Prikazivanje";
 "Expand by hovering over the menu bar" = "Rasklopi prelaskom pokazivača";
 "Click empty menu bar to show or hide icons" = "Uklj./isklj. klikom na praznu traku";
+"Scroll on empty menu bar to show or hide icons" = "Pomicanje na praznoj traci izbornika prikazuje ili skriva ikone";
 "Expand when an external display is connected" = "Rasklopi uz vanjski zaslon";
 "Shortcut" = "Prečac";
 "Set Shortcut" = "Postavi prečac";

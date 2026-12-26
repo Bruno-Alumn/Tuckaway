@@ -36,8 +36,9 @@ extension MenuBarSection {
 
     // Where a drop into this list, while it is empty, lands: just left of the
     // section's own boundary item, or, for Visible, just right of the arrow.
-    var emptyListSide: MenuBarDropSide {
-        self == .visible ? .after : .before
+    // Right to left the hidden side is the right one.
+    func emptyListSide(isLTR: Bool) -> MenuBarDropSide {
+        (self == .visible) == isLTR ? .after : .before
     }
 }
 
@@ -73,6 +74,12 @@ enum MenuBarItemMovePlan {
     // right, so right to left the boundary is at the other end.
     static func row(movingFrom from: MenuBarSection, to: MenuBarSection, count: Int, isLTR: Bool) -> Int {
         (to > from) == isLTR ? count : 0
+    }
+
+    // Which row its menu is about. Opened from the keyboard, no row may count as
+    // clicked. A click on the empty space below the rows is none of them.
+    static func menuRow(clicked: Int, selected: Int, isClick: Bool) -> Int {
+        clicked >= 0 || isClick ? clicked : selected
     }
 
     // The list's order after dropping `id` above `row`. `row` is NSTableView's

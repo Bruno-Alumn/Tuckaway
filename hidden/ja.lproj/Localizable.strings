@@ -37,9 +37,11 @@
 "30 seconds" = "30秒";
 "1 minute" = "1分";
 "Collapse when another app becomes active" = "アプリ切り替え時に折りたたむ";
+"Collapse when you click into a window" = "ウインドウ内をクリックしたときに折りたたむ";
 "Revealing" = "表示";
 "Expand by hovering over the menu bar" = "ポインタを置いて展開";
 "Click empty menu bar to show or hide icons" = "メニューバーの空き領域をクリックで切り替え";
+"Scroll on empty menu bar to show or hide icons" = "メニューバーの空き領域をスクロールしてアイコンを表示/非表示";
 "Expand when an external display is connected" = "外部ディスプレイ接続時に展開";
 "Shortcut" = "ショートカット";
 "Set Shortcut" = "ショートカットを設定";

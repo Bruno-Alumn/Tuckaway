@@ -39,9 +39,11 @@
 "30 seconds" = "30 seconds";
 "1 minute" = "1 minute";
 "Collapse when another app becomes active" = "Collapse on app switch";
+"Collapse when you click into a window" = "Collapse when you click into a window";
 "Revealing" = "Revealing";
 "Expand by hovering over the menu bar" = "Hover to expand";
 "Click empty menu bar to show or hide icons" = "Toggle by clicking empty menu bar";
+"Scroll on empty menu bar to show or hide icons" = "Scroll on empty menu bar to show or hide icons";
 "Expand when an external display is connected" = "Expand with an external display";
 "Shortcut" = "Shortcut";
 "Set Shortcut" = "Set Shortcut";

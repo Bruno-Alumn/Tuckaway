@@ -39,9 +39,11 @@
 "30 seconds" = "30 Sekunden";
 "1 minute" = "1 Minute";
 "Collapse when another app becomes active" = "Bei App-Wechsel einklappen";
+"Collapse when you click into a window" = "Beim Klicken in ein Fenster einklappen";
 "Revealing" = "Einblenden";
 "Expand by hovering over the menu bar" = "Ausklappen per Mauszeiger";
 "Click empty menu bar to show or hide icons" = "Klick auf leere Menüleiste schaltet um";
+"Scroll on empty menu bar to show or hide icons" = "Scrollen auf leerer Menüleiste blendet Symbole ein oder aus";
 "Expand when an external display is connected" = "Mit externem Display ausklappen";
 "Shortcut" = "Tastenkurzbefehl";
 "Set Shortcut" = "Kurzbefehl festlegen";

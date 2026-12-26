@@ -45,11 +45,27 @@ final class LocalizationTests: XCTestCase {
         }
     }
 
+    // The text of the Location prompt, which macOS reads from its own file.
+    func testEveryLanguageHasTheLocationPrompt() throws {
+        let info = try XCTUnwrap(NSDictionary(contentsOf: resources.appendingPathComponent("Info.plist")) as? [String: Any])
+        let keys = info.keys.filter { $0.hasSuffix("UsageDescription") }
+        XCTAssertFalse(keys.isEmpty)
+        for language in languages {
+            let url = resources.appendingPathComponent("\(language).lproj/InfoPlist.strings")
+            let translated = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String], language)
+            for key in keys {
+                XCTAssertNotNil(translated[key], "\(language): \(key)")
+                XCTAssertNotEqual(translated[key], info[key] as? String, "\(language): \(key)")
+            }
+        }
+    }
+
     // A literal looked up with `.localized` that isn't in the English table
     // shows its key to every user, and the check above can't see it.
     func testEveryLocalizedLiteralIsInTheEnglishStrings() throws {
         let english = try strings("en")
-        let literal = try NSRegularExpression(pattern: #""((?:[^"\\]|\\.)*)"\.localized"#)
+        // `settingsToggle` localizes the text it's given.
+        let literal = try NSRegularExpression(pattern: #""((?:[^"\\]|\\.)*)"\.localized|settingsToggle\("((?:[^"\\]|\\.)*)""#)
         var missing: [String] = []
         let files = FileManager.default.enumerator(at: resources, includingPropertiesForKeys: nil)?
             .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" } ?? []
@@ -57,7 +73,8 @@ final class LocalizationTests: XCTestCase {
         for file in files {
             let source = try String(contentsOf: file, encoding: .utf8)
             for match in literal.matches(in: source, range: NSRange(source.startIndex..., in: source)) {
-                let key = (source as NSString).substring(with: match.range(at: 1))
+                let group = match.range(at: 1).location == NSNotFound ? 2 : 1
+                let key = (source as NSString).substring(with: match.range(at: group))
                     .replacingOccurrences(of: "\\\"", with: "\"")
                 if english[key] == nil {
                     missing.append("\(file.lastPathComponent): \(key)")

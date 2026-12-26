@@ -39,9 +39,11 @@
 "30 seconds" = "30 s";
 "1 minute" = "1 min";
 "Collapse when another app becomes active" = "Zwijaj po zmianie aplikacji";
+"Collapse when you click into a window" = "Zwijaj po kliknięciu w okno";
 "Revealing" = "Pokazywanie";
 "Expand by hovering over the menu bar" = "Rozwijaj po najechaniu";
 "Click empty menu bar to show or hide icons" = "Przełączaj kliknięciem w pusty pasek";
+"Scroll on empty menu bar to show or hide icons" = "Przewijanie na pustym pasku menu pokazuje lub ukrywa ikony";
 "Expand when an external display is connected" = "Rozwijaj z zewnętrznym monitorem";
 "Shortcut" = "Skrót";
 "Set Shortcut" = "Ustaw skrót";

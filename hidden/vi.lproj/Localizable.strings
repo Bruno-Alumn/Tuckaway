@@ -37,9 +37,11 @@
 "30 seconds" = "30 giây";
 "1 minute" = "1 phút";
 "Collapse when another app becomes active" = "Thu gọn khi chuyển ứng dụng";
+"Collapse when you click into a window" = "Thu gọn khi bấm vào một cửa sổ";
 "Revealing" = "Hiện";
 "Expand by hovering over the menu bar" = "Di chuột để mở rộng";
 "Click empty menu bar to show or hide icons" = "Bấm vùng trống trên thanh menu để ẩn/hiện";
+"Scroll on empty menu bar to show or hide icons" = "Cuộn trên vùng trống của thanh menu để hiện hoặc ẩn biểu tượng";
 "Expand when an external display is connected" = "Mở rộng khi có màn hình ngoài";
 "Shortcut" = "Phím tắt";
 "Set Shortcut" = "Đặt phím tắt";

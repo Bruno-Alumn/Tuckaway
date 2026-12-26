@@ -228,6 +228,85 @@ final class SettingsBackupTests: XCTestCase {
         XCTAssertEqual(Set(imported.keys), ["hoverToExpand"], "unknown keys are dropped")
     }
 
+    // One bad entry used to empty the whole list.
+    func testKeepsTheGoodEntriesOfADamagedFile() throws {
+        let shortcuts = try JSONSerialization.data(withJSONObject: ["Work": ["keyCode": 1], "Gone": ["keyCode": 2]])
+        let imported = try SettingsBackup.importable([
+            SettingsBackup.formatKey: 1,
+            "menuBarProfiles": ["Work": ["a"], "Play": [1], "": ["b"]] as [String: Any],
+            "activeMenuBarProfile": "Gone", "displayMenuBarProfile": "Work",
+            "menuBarProfileSchedules": ["Work": [540, 1020], "Play": [1, 2], "Gone": [1, 2]] as [String: Any],
+            "menuBarProfileApps": ["Work": 5, "Gone": "com.a"] as [String: Any],
+            "menuBarProfilePlaces": ["Work": [52.1, 4.3, 200.0], "Gone": [0.0, 0.0, 1.0]],
+            "profileShortcuts": shortcuts,
+        ])
+        XCTAssertEqual(imported["menuBarProfiles"] as? [String: [String]], ["Work": ["a"]])
+        XCTAssertNil(imported["activeMenuBarProfile"])
+        XCTAssertEqual(imported["displayMenuBarProfile"] as? String, "Work")
+        XCTAssertEqual(imported["menuBarProfileSchedules"] as? [String: [Int]], ["Work": [540, 1020]])
+        XCTAssertEqual(imported["menuBarProfileApps"] as? [String: String], [:])
+        XCTAssertEqual(imported["menuBarProfilePlaces"] as? [String: [Double]], ["Work": [52.1, 4.3, 200]])
+        let kept = try JSONSerialization.jsonObject(with: XCTUnwrap(imported["profileShortcuts"] as? Data)) as? [String: Any]
+        XCTAssertEqual(kept.map { Set($0.keys) }, ["Work"])
+
+        for place in [[91, 0, 1], [0, 181, 1], [0, 0, 0], [0, 0, Double.infinity], [Double.nan, 0, 1], [0, 0]] {
+            let imported = try SettingsBackup.importable([
+                SettingsBackup.formatKey: 1, "menuBarProfiles": ["Work": ["a"]], "menuBarProfilePlaces": ["Work": place]])
+            XCTAssertEqual(imported["menuBarProfilePlaces"] as? [String: [Double]], [:], "\(place)")
+        }
+    }
+
+    // Any value under any key: importing, reading and exporting must hold up, and
+    // what was read must survive another round. The seed makes failures repeatable.
+    func testImportingNonsense() throws {
+        var generator = SeededGenerator(state: 20261226)
+        let numbers: [Double] = [0, -1, 1, 540.5, 1e300, -1e300, .infinity, .nan, 4_294_967_296]
+        func value(_ depth: Int) -> Any {
+            switch Int.random(in: 0..<(depth > 2 ? 6 : 8), using: &generator) {
+            case 0: return Bool.random(using: &generator)
+            case 1: return Int.random(in: -2...2000, using: &generator)
+            case 2: return numbers.randomElement(using: &generator)!
+            case 3: return ["", "Work", "Home", "com.a", "💥"].randomElement(using: &generator)!
+            case 4: return Data((0..<8).map { _ in UInt8.random(in: 0...255, using: &generator) })
+            case 5: return Date(timeIntervalSince1970: 0)
+            case 6: return (0..<Int.random(in: 0...3, using: &generator)).map { _ in value(depth + 1) }
+            default:
+                var dictionary: [String: Any] = [:]
+                for key in ["Work", "Home", "", "Gone"] where Bool.random(using: &generator) { dictionary[key] = value(depth + 1) }
+                return dictionary
+            }
+        }
+        for round in 0..<200 {
+            var plist: [String: Any] = [SettingsBackup.formatKey: 1]
+            for key in SettingsBackup.keys where Bool.random(using: &generator) { plist[key] = value(0) }
+            if Bool.random(using: &generator) { plist["menuBarProfiles"] = ["Work": ["a"], "Home": value(1)] as [String: Any] }
+            SettingsBackup.apply(try SettingsBackup.importable(plist), to: defaults)
+            let store = UserDefaultsMenuBarProfilesStore(defaults: defaults)
+            var profiles = store.profiles
+            let names = Set(profiles.names)
+            XCTAssertTrue(names.isSuperset(of: Set(profiles.schedules.keys).union(profiles.places.keys).union(profiles.appTriggers.keys)),
+                          "round \(round)")
+            profiles.timeChanged(minute: 600)
+            profiles.displaysChanged(external: true)
+            profiles.locationChanged(latitude: 52, longitude: 4)
+            store.profiles = profiles
+            XCTAssertEqual(store.profiles, profiles, "round \(round)")
+            let exported = try SettingsBackup.data(from: SettingsBackup.export(from: defaults))
+            _ = try SettingsBackup.importable(SettingsBackup.values(from: exported))
+        }
+    }
+
+    private struct SeededGenerator: RandomNumberGenerator {
+        var state: UInt64
+        mutating func next() -> UInt64 {
+            state &+= 0x9E37_79B9_7F4A_7C15
+            var z = state
+            z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
+            z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
+            return z ^ (z >> 31)
+        }
+    }
+
     func testExportMidDisplaySwitchKeepsTheUsersChoice() {
         let store = UserDefaultsMenuBarProfilesStore(defaults: defaults)
         var profiles = MenuBarProfiles(profiles: ["Desk": ["a"], "Laptop": ["b"], "Play": ["c"]], active: "Laptop",

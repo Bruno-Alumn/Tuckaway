@@ -186,3 +186,40 @@ final class ClickObserver {
         stop()
     }
 }
+
+// When the row that hovering opened closes again: once the pointer has been
+// away from it for a moment. Checked a few times a second.
+struct HoverRowWatch {
+    enum Action {
+        case keepWatching, close, stop
+    }
+
+    // The row waits for the icons to settle and be captured.
+    static let openingTime: TimeInterval = 3
+    static let awayTime: TimeInterval = 0.6
+
+    let start: Date
+    private var wasVisible = false
+    private var outsideSince: Date?
+
+    init(start: Date) {
+        self.start = start
+    }
+
+    mutating func step(at now: Date, isRowVisible: Bool, isOpening: Bool, isInside: Bool) -> Action {
+        guard isRowVisible else {
+            let mayStillOpen = !wasVisible && now.timeIntervalSince(start) < Self.openingTime
+            return isOpening || mayStillOpen ? .keepWatching : .stop
+        }
+        wasVisible = true
+        guard !isInside else {
+            outsideSince = nil
+            return .keepWatching
+        }
+        guard let outsideSince else {
+            self.outsideSince = now
+            return .keepWatching
+        }
+        return now.timeIntervalSince(outsideSince) > Self.awayTime ? .close : .keepWatching
+    }
+}

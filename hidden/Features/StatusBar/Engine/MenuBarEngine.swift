@@ -12,10 +12,12 @@ enum ExpandIconStyle: String, CaseIterable {
     case transparent
     case ellipsis
 
-    var assetName: String? {
+    // `expands` is for the arrow of a collapsed bar. Right to left the two arrows
+    // trade places, but the see-through one stays the collapsed bar's.
+    func imageName(expands: Bool, isLTR: Bool) -> String? {
         switch self {
-        case .standard: return "ic_expand"
-        case .transparent: return "ic_expand_hidden"
+        case .transparent where expands: return "ic_expand_hidden"
+        case .standard, .transparent: return expands == isLTR ? "ic_expand" : "ic_collapse"
         case .ellipsis: return nil
         }
     }

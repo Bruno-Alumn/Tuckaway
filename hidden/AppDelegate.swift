@@ -48,7 +48,7 @@ class AppDelegate: NSObject, NSApplicationDelegate{
         }
     }
 
-    private var profileHotKeys: [HotKey] = []
+    private(set) var profileHotKeys: [HotKey] = []
 
     private var areHotKeysPaused = false
 
@@ -67,7 +67,7 @@ class AppDelegate: NSObject, NSApplicationDelegate{
     func registerProfileHotKeys() {
         profileHotKeys = []
         guard StatusBarController.supportsPresentationMode else { return }
-        let profiles = UserDefaultsMenuBarProfilesStore().profiles.profiles
+        let profiles = UserDefaultsMenuBarProfilesStore(defaults: Preferences.store).profiles.profiles
         profileHotKeys = Preferences.profileShortcuts.compactMap { name, key in
             guard profiles[name] != nil else { return nil }
             let hotKey = HotKey(keyCombo: KeyCombo(carbonKeyCode: key.keyCode, carbonModifiers: key.carbonFlags))

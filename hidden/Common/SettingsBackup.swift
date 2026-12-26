@@ -57,7 +57,37 @@ enum SettingsBackup {
     static func importable(_ plist: [String: Any]) throws -> [String: Any] {
         guard let fileFormat = plist[formatKey] as? Int else { throw ImportError.notTuckawaySettings }
         guard fileFormat <= format else { throw ImportError.newerFormat }
-        return plist.filter { keys.contains($0.key) }
+        return cleaned(plist.filter { keys.contains($0.key) })
+    }
+
+    // The file may have been edited by hand. One wrong entry made a whole list
+    // read as empty, which the next change then saved, and a schedule, place or
+    // shortcut without its profile kept working with no way to remove it.
+    private static func cleaned(_ plist: [String: Any]) -> [String: Any] {
+        var values = plist.filter { $0.value is NSNumber || $0.value is String || $0.value is Data || $0.value is [String] }
+        let saved = plist["menuBarProfiles"] as? [String: Any]
+        let profiles = (saved ?? [:]).compactMapValues { $0 as? [String] }.filter { !$0.key.isEmpty }
+        values["menuBarProfiles"] = saved.map { _ in profiles }
+        func entries<T>(_ key: String, _ value: (Any) -> T?) {
+            guard let entries = plist[key] as? [String: Any] else { return }
+            values[key] = entries.filter { profiles[$0.key] != nil }.compactMapValues(value)
+        }
+        entries("menuBarProfileSchedules") { ($0 as? [Int]).flatMap { $0.count == 2 && $0.allSatisfy((0...1440).contains) ? $0 : nil } }
+        entries("menuBarProfileApps") { $0 as? String }
+        entries("menuBarProfilePlaces") { value -> [Double]? in
+            guard let place = value as? [Double], place.count == 3, (-90...90).contains(place[0]),
+                  (-180...180).contains(place[1]), place[2] > 0, place[2].isFinite else { return nil }
+            return place
+        }
+        entries("menuBarProfilePlaceLabels") { $0 as? String }
+        for key in ["activeMenuBarProfile", "displayMenuBarProfile"] {
+            if let name = values[key] as? String, profiles[name] == nil { values[key] = nil }
+        }
+        if let data = values["profileShortcuts"] as? Data {
+            let shortcuts = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            values["profileShortcuts"] = shortcuts.flatMap { try? JSONSerialization.data(withJSONObject: $0.filter { profiles[$0.key] != nil }) }
+        }
+        return values
     }
 
     static func data(from values: [String: Any]) throws -> Data {

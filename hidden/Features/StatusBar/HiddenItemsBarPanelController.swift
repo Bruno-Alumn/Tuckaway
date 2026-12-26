@@ -549,12 +549,20 @@ private final class HiddenItemsBarNameLabel {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
     }
 
+    // Kept on the anchor's screen: a long name would be cut off at the edge, or
+    // continue on the display beside it.
+    static func x(centeredOn center: CGFloat, width: CGFloat, in screen: CGRect?) -> CGFloat {
+        guard let screen else { return center - width / 2 }
+        return max(screen.minX + 4, min(center - width / 2, screen.maxX - width - 4))
+    }
+
     func show(_ text: String, below anchor: CGRect) {
         label.stringValue = text
         label.sizeToFit()
         let size = CGSize(width: label.frame.width + 12, height: label.frame.height + 6)
         label.setFrameOrigin(NSPoint(x: 6, y: 3))
-        panel.setFrame(NSRect(x: anchor.midX - size.width / 2, y: anchor.minY - size.height - 4,
+        let screen = NSScreen.screens.first { $0.frame.contains(CGPoint(x: anchor.midX, y: anchor.midY)) }
+        panel.setFrame(NSRect(x: Self.x(centeredOn: anchor.midX, width: size.width, in: screen?.frame), y: anchor.minY - size.height - 4,
                               width: size.width, height: size.height), display: true)
         panel.orderFrontRegardless()
     }

@@ -21,9 +21,17 @@ final class LegacyLengthEngine: MenuBarEngine {
     // stop trying the old mechanism (#360).
     private var hideMechanismChecked = false
     private var hideDegraded = false
+    private let isMacOS27OrLater: Bool
+
+    // Also from the first moment of a later launch, before any collapse.
+    private var hasGivenUp: Bool {
+        isMacOS27OrLater && (hideDegraded || UserDefaults.standard.bool(forKey: "didShowMacOS27HideUnavailableNotice"))
+    }
 
     init(items: MenuBarItemProvider,
-         screenWidths: @escaping () -> [CGFloat] = { NSScreen.screens.map { $0.frame.width } }) {
+         screenWidths: @escaping () -> [CGFloat] = { NSScreen.screens.map { $0.frame.width } },
+         isMacOS27OrLater: Bool = ProcessInfo.processInfo.isMacOS27OrLater) {
+        self.isMacOS27OrLater = isMacOS27OrLater
         self.items = items
         self.screenWidths = screenWidths
     }
@@ -48,8 +56,7 @@ final class LegacyLengthEngine: MenuBarEngine {
     }
 
     func collapse(completion: @escaping (CollapseResult) -> Void) {
-        if ProcessInfo.processInfo.isMacOS27OrLater,
-           hideDegraded || UserDefaults.standard.bool(forKey: "didShowMacOS27HideUnavailableNotice") {
+        if hasGivenUp {
             degradeHideUnavailable()
             return completion(.unavailable)
         }
@@ -66,7 +73,7 @@ final class LegacyLengthEngine: MenuBarEngine {
         let length: CGFloat
         if separatorHidden {
             // Widening after hiding was given up only pushes icons around.
-            length = enabled ? (hideDegraded ? expandedLength : collapsedLength) : 0
+            length = enabled ? (hasGivenUp ? expandedLength : collapsedLength) : 0
         } else {
             length = enabled ? expandedLength : 0
         }
@@ -112,7 +119,7 @@ final class LegacyLengthEngine: MenuBarEngine {
             let buttonWidth = separatorButton.frame.width
             let screenWidth = self.screenWidths().max() ?? 0
             NSLog("HideMechanism: requested=\(requested) windowWidth=\(windowWidth) buttonWidth=\(buttonWidth) length=\(separator.length) screenWidth=\(screenWidth) os=\(ProcessInfo.processInfo.operatingSystemVersionString)")
-            guard ProcessInfo.processInfo.isMacOS27OrLater else { return }
+            guard self.isMacOS27OrLater else { return }
             if screenWidth <= 0 || windowWidth > screenWidth * 1.1 {
                 self.degradeHideUnavailable()
             }
