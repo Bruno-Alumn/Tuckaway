@@ -307,14 +307,16 @@ struct NewMenuBarAppTracker: Equatable {
     // Shown wherever their icons are, until moved to a hidden list in Menu Bar Items.
     var kept: Set<String> = []
 
-    // Records the apps in `layout`; returns the new ones it keeps visible.
-    mutating func observe(_ layout: MenuBarLayout) -> [String] {
+    // Records the apps in `layout`; returns the new ones it keeps visible. One
+    // that didn't answer counts as visible there whatever its place, so a new one
+    // waits for a read that finds it.
+    mutating func observe(_ layout: MenuBarLayout, unreadable: Set<String> = []) -> [String] {
         let bundles = Set(layout.sections.keys)
         guard let known = known else {
             self.known = bundles
             return []
         }
-        let found = bundles.subtracting(known)
+        let found = bundles.subtracting(known).subtracting(unreadable)
         self.known = known.union(found)
         // One kept visible in imported settings, or before this list was lost, has
         // been decided on.

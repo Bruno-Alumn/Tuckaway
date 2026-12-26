@@ -81,6 +81,7 @@
 - **Hiding the bar behind a full-screen app** (macOS 27) could empty Find Hidden Icon, the hidden-icon count and the separate bar, or leave another profile's icons in them.
 - **Save Current Layout and Use Current Layout** with separators hidden (macOS 27) could save where icons were before you moved them.
 - **Saving a profile right after a call** (macOS 27) no longer leaves every icon out.
+- **A new app that is slow to start** (macOS 27) is asked about once it answers. It was hidden without the question.
 
 ### Added
 - **Move icons without dragging**: right-click an icon in Menu Bar Items and pick a list, or Move Up and Move Down to reorder it. It works from the keyboard and as VoiceOver actions too.

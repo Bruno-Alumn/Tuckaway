@@ -1144,6 +1144,9 @@ final class NewMenuBarAppTrackerTests: XCTestCase {
         XCTAssertEqual(tracker.observe(MenuBarLayout(sections: ["com.a": .hidden, "com.b": .visible])), [])
         XCTAssertEqual(tracker.known, ["com.a", "com.b"])
         XCTAssertEqual(tracker.pending, [])
+        tracker = NewMenuBarAppTracker()
+        XCTAssertEqual(tracker.observe(MenuBarLayout(sections: ["com.a": .visible]), unreadable: ["com.a"]), [])
+        XCTAssertEqual(tracker.known, ["com.a"], "not new, so not asked about later")
     }
 
     func testNewAppOnTheHiddenSideStaysVisibleUntilDecided() {
@@ -1219,6 +1222,39 @@ final class NativeVisibilityEngineNewAppTests: XCTestCase {
         engine.expand()
         engine.collapse { _ in }
         XCTAssertEqual(reported, [["com.new"], ["com.new"]], "still undecided, so asked about again")
+    }
+
+    // It counted as seen, so the next read hid it without the question.
+    func testANewAppThatDoesntAnswerAtFirstIsAskedAboutOnceItDoes() {
+        for profile in [nil, ["com.visible"]] as [Set<String>?] {
+            store.tracker = NewMenuBarAppTracker(known: ["com.hidden", "com.visible"])
+            inventory.items = [item("com.hidden", x: 1100), item("com.visible", x: 1400),
+                               MenuBarInventoryItem(bundleIdentifier: "com.new", frame: .zero, isUnreadable: true)]
+            let engine = makeEngine()
+            engine.setProfile(profile)
+            var reported: [[String]] = []
+            engine.onNewApps = { reported.append($0) }
+            engine.collapse { _ in }
+            XCTAssertEqual(reported, [], "nothing to say about it yet")
+            XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.new", "com.visible"])
+            visibility.succeed(visibility.requests.count - 1)
+
+            engine.expand()
+            inventory.items = [item("com.hidden", x: 1100), item("com.visible", x: 1400), item("com.new", x: 1050)]
+            engine.collapse { _ in }
+            XCTAssertEqual(reported, [["com.new"]])
+            XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.new", "com.visible"])
+        }
+    }
+
+    // One Tuckaway knows has a place already.
+    func testAKnownAppThatDoesntAnswerIsLeftToTheProfile() {
+        inventory.items = [item("com.visible", x: 1400),
+                           MenuBarInventoryItem(bundleIdentifier: "com.hidden", frame: .zero, isUnreadable: true)]
+        let engine = makeEngine()
+        engine.setProfile(["com.visible"])
+        engine.collapse { _ in }
+        XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.visible"])
     }
 
     func testHidingANewAppWhileCollapsedHidesItRightAway() {

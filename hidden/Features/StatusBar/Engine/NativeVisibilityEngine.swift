@@ -326,7 +326,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
             var effective: MenuBarLayout
             if let profileApps {
                 // New apps nobody has decided on yet still show, as without a profile.
-                effective = MenuBarProfiles.applied(profileApps, alsoVisible: newApps.tracker.pending, to: layout)
+                effective = MenuBarProfiles.applied(profileApps, alsoVisible: newApps.tracker.pending.union(unreadNewApps), to: layout)
             } else {
                 effective = newApps.tracker.applied(to: layout)
             }
@@ -345,6 +345,8 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     // whenever the bar may have changed.
     private var lastShownLayout: MenuBarLayout?
     private var revealedApps: Set<String> = []
+    // New ones that didn't answer the last read: shown until they can be asked about.
+    private var unreadNewApps: Set<String> = []
     private var visibleAppsChangedDuringCollapse = false
     private var activationsInFlight = 0
     private var isPressingClock = false
@@ -548,7 +550,9 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
             NSLog("NativeVisibility: arrow at x=\(boundary.midX); visible \(layout.bundles(in: [.visible])), hidden \(layout.bundles(in: [.hidden])), always hidden \(layout.bundles(in: [.alwaysHidden]))")
             self.layout = layout
             self.lastShownLayout = layout
-            let found = self.newApps.tracker.observe(layout)
+            let unreadable = Set(inventory.filter(\.isUnreadable).compactMap(\.bundleIdentifier))
+            let found = self.newApps.tracker.observe(layout, unreadable: unreadable)
+            self.unreadNewApps = unreadable.subtracting(self.newApps.tracker.known ?? [])
             // The same layout every other path uses: kept and new apps, the
             // active profile and the frontmost app.
             let effective = self.effectiveLayout ?? layout
