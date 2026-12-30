@@ -132,6 +132,17 @@ final class UpdaterCheckTests: XCTestCase {
     }
 }
 
+private extension Process {
+    // waitUntilExit runs the run loop, in which macOS 15 frees status items of
+    // earlier tests and crashes.
+    func runToEnd() throws {
+        let ended = DispatchSemaphore(value: 0)
+        terminationHandler = { _ in ended.signal() }
+        try run()
+        ended.wait()
+    }
+}
+
 final class UpdaterRelaunchScriptTests: XCTestCase {
     private var folder: URL!
 
@@ -170,8 +181,7 @@ final class UpdaterRelaunchScriptTests: XCTestCase {
         // The "old process" is one that has already exited.
         shell.arguments = ["-c", Updater.relaunchScript, "test", "999999", app,
                            work.path, open.path, pgrep.path, "0", "0"]
-        try shell.run()
-        shell.waitUntilExit()
+        try shell.runToEnd()
         let opens = (try? String(contentsOf: count, encoding: .utf8))?.split(separator: "\n").count ?? 0
         return (opens, FileManager.default.fileExists(atPath: work.path))
     }
@@ -236,8 +246,7 @@ final class UpdaterSignatureTests: XCTestCase {
         let sign = Process()
         sign.executableURL = URL(fileURLWithPath: Updater.Tool.codesign)
         sign.arguments = ["--force", "--sign", "-", app.path]
-        try sign.run()
-        sign.waitUntilExit()
+        try sign.runToEnd()
         XCTAssertEqual(sign.terminationStatus, 0)
         return app
     }
