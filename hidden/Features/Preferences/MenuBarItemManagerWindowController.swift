@@ -87,12 +87,12 @@ final class MenuBarItemManagerViewController: NSViewController {
     var currentEventType: () -> NSEvent.EventType? = { NSApp.currentEvent?.type }
     let tables = Dictionary(uniqueKeysWithValues: MenuBarSection.leftToRight.map { ($0, NSTableView()) })
     private let countLabels = Dictionary(uniqueKeysWithValues: MenuBarSection.leftToRight.map { ($0, NSTextField(labelWithString: "")) })
-    private let emptyLabels = Dictionary(uniqueKeysWithValues: MenuBarSection.leftToRight.map { ($0, NSTextField(labelWithString: "")) })
+    let emptyLabels = Dictionary(uniqueKeysWithValues: MenuBarSection.leftToRight.map { ($0, NSTextField(labelWithString: "")) })
     private var columnViews: [MenuBarSection: NSView] = [:]
     let statusLabel = NSTextField(wrappingLabelWithString: "")
-    private let permissionButton = NSButton(title: "Grant Access".localized, target: nil, action: nil)
-    private let refreshButton = NSButton(title: "", target: nil, action: nil)
-    private let layoutAccessButton = NSButton(title: "Allow Moving Icons…".localized, target: nil, action: nil)
+    let permissionButton = NSButton(title: "Grant Access".localized, target: nil, action: nil)
+    let refreshButton = NSButton(title: "", target: nil, action: nil)
+    let layoutAccessButton = NSButton(title: "Allow Moving Icons…".localized, target: nil, action: nil)
     private var itemsBySection: [MenuBarSection: [ManagedMenuBarItem]] = [:]
     private var layout: MenuBarManagementLayout?
     private var isScanning = false
@@ -150,7 +150,7 @@ final class MenuBarItemManagerViewController: NSViewController {
     private var idleStatus: String {
         let profile = (NSApp.delegate as? AppDelegate)?.statusBarController?.activeProfileName
         return profile.map { String(format: "Profile “%@” decides what shows while collapsed. These lists are for Use the Arrow.".localized, $0) }
-            ?? "Drop an item to apply the real menu bar position.".localized
+            ?? ""
     }
 
     override func viewWillDisappear() {
@@ -205,7 +205,10 @@ final class MenuBarItemManagerViewController: NSViewController {
         // With the permission buttons showing, the label is narrow; let it
         // wrap rather than cut a message short.
         statusLabel.maximumNumberOfLines = 0
-        let footer = NSStackView(views: [statusLabel, permissionButton, layoutAccessButton, refreshButton])
+        // Gravity keeps the buttons at the edge when the label is short.
+        let footer = NSStackView()
+        footer.setViews([statusLabel], in: .leading)
+        footer.setViews([permissionButton, layoutAccessButton, refreshButton], in: .trailing)
         footer.orientation = .horizontal
         footer.alignment = .centerY
         footer.spacing = 8
@@ -346,9 +349,10 @@ final class MenuBarItemManagerViewController: NSViewController {
 
     // On macOS 27, moves rewrite MenuBarAgent's order once the user lets
     // Tuckaway into it; until then they fall back to synthesized drags.
+    // It comes after access to the icons, without which there's nothing to move.
     private func updateLayoutAccessButton() {
         let store = MenuBarLayoutStore.shared
-        layoutAccessButton.isHidden = !store.isSupported || store.hasAccess
+        layoutAccessButton.isHidden = !store.isSupported || store.hasAccess || !permissionButton.isHidden
     }
 
     @objc private func layoutAccessPressed() {
@@ -374,6 +378,7 @@ final class MenuBarItemManagerViewController: NSViewController {
         isScanning = true
         if !quiet {
             permissionButton.isHidden = AXIsProcessTrusted()
+            updateLayoutAccessButton()
             refreshButton.isEnabled = false
             statusLabel.stringValue = "Scanning menu bar items…".localized
         }
@@ -511,6 +516,7 @@ final class MenuBarItemManagerViewController: NSViewController {
             }
             permissionButton.isHidden = true
         }
+        updateLayoutAccessButton()
         if found.isEmpty, !onlyIfChanged { VoiceOver.announce(statusLabel.stringValue) }
         endScan()
     }
@@ -583,7 +589,7 @@ final class MenuBarItemManagerViewController: NSViewController {
         for section in MenuBarSection.leftToRight {
             let count = itemsBySection[section, default: []].count
             countLabels[section]?.stringValue = "\(count)"
-            emptyLabels[section]?.isHidden = count > 0
+            emptyLabels[section]?.isHidden = count > 0 || allItems.isEmpty
         }
     }
 
@@ -893,6 +899,8 @@ extension MenuBarItemManagerViewController: NSTableViewDataSource, NSTableViewDe
             guard let self, let current = self.allItems.first(where: { $0.id == item.id }) else { return [] }
             return self.moveActions(for: current)
         }
+        // The row may cut both short.
+        cell.toolTip = [item.primaryName, item.secondaryName].compactMap { $0 }.joined(separator: "\n")
         let imageView = NSImageView()
         imageView.image = item.icon
         imageView.imageScaling = .scaleProportionallyDown

@@ -48,7 +48,6 @@
 "Click empty menu bar to show or hide icons" = "Basculer en cliquant sur la barre vide";
 "Scroll on empty menu bar to show or hide icons" = "Faire défiler sur la barre vide pour afficher ou masquer les icônes";
 "Expand when an external display is connected" = "Développer avec un écran externe";
-"Shortcut" = "Raccourci";
 "Set Shortcut" = "Définir un raccourci";
 "Type Shortcut…" = "Saisissez le raccourci…";
 "Clear" = "Effacer";
@@ -92,7 +91,6 @@
 "Accessibility permission is required to list and move menu bar items." = "L’accès à Accessibilité est nécessaire pour lister et déplacer les éléments de la barre des menus.";
 "Device Control and Data Access is required to list and move menu bar items." = "« Contrôle de l’appareil et accès aux données » est nécessaire pour lister et déplacer les éléments de la barre des menus.";
 "No manageable menu bar items were found." = "Aucun élément gérable n’a été trouvé dans la barre des menus.";
-"Drop an item to apply the real menu bar position." = "Les changements s’appliquent à la barre des menus dès que vous relâchez.";
 "Drop items here" = "Déposez des éléments ici";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "Impossible de placer %@ exactement ; les listes indiquent sa position finale.";
 "Unknown" = "Inconnu";

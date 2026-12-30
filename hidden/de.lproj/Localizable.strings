@@ -48,7 +48,6 @@
 "Click empty menu bar to show or hide icons" = "Klick auf leere Menüleiste schaltet um";
 "Scroll on empty menu bar to show or hide icons" = "Scrollen auf leerer Menüleiste blendet Symbole ein oder aus";
 "Expand when an external display is connected" = "Mit externem Display ausklappen";
-"Shortcut" = "Tastenkurzbefehl";
 "Set Shortcut" = "Kurzbefehl festlegen";
 "Type Shortcut…" = "Kurzbefehl eingeben …";
 "Clear" = "Löschen";
@@ -92,7 +91,6 @@
 "Accessibility permission is required to list and move menu bar items." = "Zum Anzeigen und Bewegen von Menüleistenobjekten ist Zugriff auf Bedienungshilfen erforderlich.";
 "Device Control and Data Access is required to list and move menu bar items." = "Zum Anzeigen und Bewegen von Menüleistenobjekten ist „Gerätesteuerung und Datenzugriff“ erforderlich.";
 "No manageable menu bar items were found." = "Keine verwaltbaren Menüleistenobjekte gefunden.";
-"Drop an item to apply the real menu bar position." = "Änderungen werden beim Loslassen direkt in der Menüleiste übernommen.";
 "Drop items here" = "Objekte hierher ziehen";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "%@ konnte nicht genau platziert werden. Die Listen zeigen die tatsächliche Position.";
 "Unknown" = "Unbekannt";

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+- **Menu Bar Items** asks for one thing at a time: without access to your icons it no longer also offers **Allow Moving Icons…** or says "Drop items here" over empty lists. The buttons stay at the right edge, and pointing at an icon shows its full name.
+- **Settings**: the shortcut for showing hidden icons is now called that instead of just "Shortcut", and the explanation of "Expand across full menu bar" sits with its switch.
+
 ## v2.1.0 (2026-12-30)
 
 ### Fixed

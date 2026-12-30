@@ -906,7 +906,7 @@ struct GeneralSettingsView: View {
                     settingsToggle("Show hidden icons briefly when they change", isOn: model.revealIconsOnActivity)
                     settingsToggle("Show an app's hidden icon for a moment after it updates", isOn: model.revealUpdatedApps)
                 }
-                LabeledContent(Self.label("Shortcut")) { shortcutRecorder(.toggle, name: "Shortcut".localized) }
+                LabeledContent(Self.label("Show hidden icons")) { shortcutRecorder(.toggle, name: "Show hidden icons".localized) }
                 if StatusBarController.supportsPresentationMode {
                     LabeledContent(Self.label("Presentation Mode")) { shortcutRecorder(.presentation, name: "Presentation Mode".localized) }
                 }
@@ -958,11 +958,9 @@ struct GeneralSettingsView: View {
                 if StatusBarController.supportsPresentationMode {
                     settingsToggle("Show how many icons are hidden", isOn: model.showHiddenIconCount)
                 }
-                settingsToggle("Use the full MenuBar on expanding", isOn: model.useFullMenuBar)
-                Text(verbatim: "While expanded, Tuckaway comes to the front, so the current app's menus leave the menu bar and icons get its whole width. They come back when it collapses.".localized)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                settingsToggle("Use the full MenuBar on expanding",
+                               caption: "While expanded, Tuckaway comes to the front, so the current app's menus leave the menu bar and icons get its whole width. They come back when it collapses.",
+                               isOn: model.useFullMenuBar)
                 Picker(Self.label("Spacers"), selection: model.spacerCount) {
                     Text(verbatim: "None".localized).tag(0)
                     ForEach(1...MenuBarSpacers.maxCount, id: \.self) { count in
@@ -1050,9 +1048,15 @@ struct GeneralSettingsView: View {
         }
     }
 
-    private func settingsToggle(_ key: String, isOn: Binding<Bool>) -> some View {
+    private func settingsToggle(_ key: String, caption: String? = nil, isOn: Binding<Bool>) -> some View {
         Toggle(isOn: isOn) {
             Text(verbatim: Self.label(key))
+            if let caption {
+                Text(verbatim: caption.localized)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .toggleStyle(.switch)
         .controlSize(.small)
@@ -1078,9 +1082,6 @@ struct GeneralSettingsView: View {
     private var setupCheck: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                Image(systemName: "stethoscope")
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
                 Text(verbatim: "Nothing hides? Check what's missing.".localized)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)

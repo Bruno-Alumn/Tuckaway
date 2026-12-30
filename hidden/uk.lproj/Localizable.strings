@@ -48,7 +48,6 @@
 "Click empty menu bar to show or hide icons" = "Перемикати клацанням по порожній смузі меню";
 "Scroll on empty menu bar to show or hide icons" = "Прокручування порожньої смуги меню показує або ховає значки";
 "Expand when an external display is connected" = "Розгортати із зовнішнім дисплеєм";
-"Shortcut" = "Скорочення";
 "Set Shortcut" = "Задати скорочення";
 "Type Shortcut…" = "Введіть скорочення…";
 "Clear" = "Очистити";
@@ -92,7 +91,6 @@
 "Accessibility permission is required to list and move menu bar items." = "Щоб показувати й переміщати елементи смуги меню, потрібен дозвіл «Доступність».";
 "Device Control and Data Access is required to list and move menu bar items." = "Щоб показувати й переміщати елементи смуги меню, потрібен дозвіл «Керування пристроями й доступ до даних».";
 "No manageable menu bar items were found." = "Не знайдено елементів смуги меню, якими можна керувати.";
-"Drop an item to apply the real menu bar position." = "Зміни застосовуються до смуги меню, щойно ви відпустите елемент.";
 "Drop items here" = "Перетягніть елементи сюди";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "Не вдалося точно розмістити %@; списки показують, де опинився елемент.";
 "Unknown" = "Невідомо";

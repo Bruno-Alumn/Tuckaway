@@ -48,7 +48,6 @@
 "Click empty menu bar to show or hide icons" = "Przełączaj kliknięciem w pusty pasek";
 "Scroll on empty menu bar to show or hide icons" = "Przewijanie na pustym pasku menu pokazuje lub ukrywa ikony";
 "Expand when an external display is connected" = "Rozwijaj z zewnętrznym monitorem";
-"Shortcut" = "Skrót";
 "Set Shortcut" = "Ustaw skrót";
 "Type Shortcut…" = "Wpisz skrót…";
 "Clear" = "Wymaż";
@@ -92,7 +91,6 @@
 "Accessibility permission is required to list and move menu bar items." = "Do wyświetlania i przenoszenia rzeczy na pasku menu wymagany jest dostęp do Dostępności.";
 "Device Control and Data Access is required to list and move menu bar items." = "Do wyświetlania i przenoszenia rzeczy na pasku menu wymagany jest dostęp „Sterowanie urządzeniami i dostęp do danych”.";
 "No manageable menu bar items were found." = "Nie znaleziono rzeczy na pasku menu, którymi można zarządzać.";
-"Drop an item to apply the real menu bar position." = "Zmiany są stosowane na pasku menu od razu po upuszczeniu.";
 "Drop items here" = "Upuść rzeczy tutaj";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "Nie można dokładnie umieścić %@; listy pokazują, gdzie się znalazł.";
 "Unknown" = "Nieznane";

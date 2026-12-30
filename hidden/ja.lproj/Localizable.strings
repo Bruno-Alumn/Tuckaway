@@ -46,7 +46,6 @@
 "Click empty menu bar to show or hide icons" = "メニューバーの空き領域をクリックで切り替え";
 "Scroll on empty menu bar to show or hide icons" = "メニューバーの空き領域をスクロールしてアイコンを表示/非表示";
 "Expand when an external display is connected" = "外部ディスプレイ接続時に展開";
-"Shortcut" = "ショートカット";
 "Set Shortcut" = "ショートカットを設定";
 "Type Shortcut…" = "ショートカットを入力…";
 "Clear" = "消去";
@@ -90,7 +89,6 @@
 "Accessibility permission is required to list and move menu bar items." = "メニューバー項目の一覧表示と移動には、アクセシビリティの許可が必要です。";
 "Device Control and Data Access is required to list and move menu bar items." = "メニューバー項目の一覧表示と移動には、「デバイスの制御とデータへのアクセス」の許可が必要です。";
 "No manageable menu bar items were found." = "管理できるメニューバー項目が見つかりませんでした。";
-"Drop an item to apply the real menu bar position." = "ドロップするとすぐにメニューバーに反映されます。";
 "Drop items here" = "ここに項目をドロップ";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "%@を正確な位置に配置できませんでした。実際の位置はリストで確認できます。";
 "Unknown" = "不明";

@@ -1758,6 +1758,58 @@ final class StatusBarControllerTests: XCTestCase {
         }
     }
 
+    // Without access to the icons there is nothing to drop, and one thing to do.
+    func testMenuBarItemsWithoutAccessAsksOnlyForThat() {
+        let manager = MenuBarItemManagerViewController()
+        _ = manager.view
+        manager.apply(found: [], accessibilityTrusted: false)
+        XCTAssertTrue(manager.emptyLabels.values.allSatisfy(\.isHidden))
+        XCTAssertFalse(manager.permissionButton.isHidden)
+        XCTAssertTrue(manager.layoutAccessButton.isHidden)
+        manager.apply(found: [managedItem("a", x: 0)], accessibilityTrusted: true)
+        XCTAssertTrue(manager.permissionButton.isHidden)
+        XCTAssertEqual(manager.layoutAccessButton.isHidden,
+                       !MenuBarLayoutStore.shared.isSupported || MenuBarLayoutStore.shared.hasAccess)
+        XCTAssertEqual(manager.emptyLabels[.hidden]?.isHidden, true)
+        XCTAssertEqual(manager.emptyLabels[.visible]?.isHidden, false, "a place to drop it")
+    }
+
+    func testTheButtonsUnderTheListsStayAtTheEdge() {
+        Preferences.alwaysHiddenSectionEnabled = true
+        let manager = MenuBarItemManagerViewController()
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 420), styleMask: [.borderless], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = manager.view
+        for found in [[managedItem("a", x: 0)], [], [managedItem("a", x: 0)]] {
+            manager.apply(found: found, accessibilityTrusted: !found.isEmpty)
+            manager.statusLabel.stringValue = found.isEmpty ? manager.statusLabel.stringValue : "Short"
+            // The label settles its wrapping in the second pass.
+            for _ in 0..<2 {
+                manager.view.needsLayout = true
+                manager.view.layoutSubtreeIfNeeded()
+            }
+            let button = manager.refreshButton
+            let frame = button.convert(button.alignmentRect(forFrame: button.bounds), to: manager.view)
+            XCTAssertEqual(manager.view.userInterfaceLayoutDirection == .leftToRight ? 640 - frame.maxX : frame.minX, 20, accuracy: 1)
+        }
+    }
+
+    // Rows cut long names short.
+    func testARowsFullNameIsInItsToolTip() throws {
+        let manager = MenuBarItemManagerViewController()
+        _ = manager.view
+        let element = AXUIElementCreateSystemWide()
+        func item(_ title: String) -> ManagedMenuBarItem {
+            ManagedMenuBarItem(id: title, element: element, bundleIdentifier: "com.long", appName: "A Very Long Name", title: title,
+                               icon: nil, position: .zero, size: CGSize(width: 20, height: 20), section: .hidden)
+        }
+        let table = try XCTUnwrap(manager.tables[.hidden])
+        for (title, toolTip) in [("CPU usage", "A Very Long Name\nCPU usage"), ("", "A Very Long Name")] {
+            manager.apply(found: [item(title)], accessibilityTrusted: true)
+            XCTAssertEqual(manager.tableView(table, viewFor: nil, row: 0)?.toolTip, toolTip)
+        }
+    }
+
     func testMovingAnIconWithTheKeyboardKeepsItSelectedAndSaysWhere() throws {
         let post = VoiceOver.post
         defer { VoiceOver.post = post }

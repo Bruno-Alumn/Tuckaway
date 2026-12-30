@@ -48,7 +48,6 @@
 "Click empty menu bar to show or hide icons" = "التبديل بالنقر على مساحة فارغة في شريط القوائم";
 "Scroll on empty menu bar to show or hide icons" = "إظهار الأيقونات أو إخفاؤها بالتمرير على مساحة فارغة في شريط القوائم";
 "Expand when an external display is connected" = "التوسيع عند توصيل شاشة خارجية";
-"Shortcut" = "الاختصار";
 "Set Shortcut" = "تعيين اختصار";
 "Type Shortcut…" = "اكتب الاختصار…";
 "Clear" = "مسح";
@@ -92,7 +91,6 @@
 "Accessibility permission is required to list and move menu bar items." = "يلزم إذن تسهيلات الاستخدام لعرض عناصر شريط القوائم ونقلها.";
 "Device Control and Data Access is required to list and move menu bar items." = "يلزم إذن «التحكم في الأجهزة والوصول إلى البيانات» لعرض عناصر شريط القوائم ونقلها.";
 "No manageable menu bar items were found." = "لم يتم العثور على عناصر في شريط القوائم يمكن إدارتها.";
-"Drop an item to apply the real menu bar position." = "تُطبَّق التغييرات على شريط القوائم فور الإفلات.";
 "Drop items here" = "أفلت العناصر هنا";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "تعذر وضع %@ بدقة؛ تعرض القوائم المكان الذي استقر فيه.";
 "Unknown" = "غير معروف";

@@ -48,7 +48,6 @@
 "Click empty menu bar to show or hide icons" = "Toggle by clicking empty menu bar";
 "Scroll on empty menu bar to show or hide icons" = "Scroll on empty menu bar to show or hide icons";
 "Expand when an external display is connected" = "Expand with an external display";
-"Shortcut" = "Shortcut";
 "Set Shortcut" = "Set Shortcut";
 "Type Shortcut…" = "Type Shortcut…";
 "Clear" = "Clear";
@@ -92,7 +91,6 @@
 "Accessibility permission is required to list and move menu bar items." = "Accessibility permission is required to list and move menu bar items.";
 "Device Control and Data Access is required to list and move menu bar items." = "Device Control and Data Access is required to list and move menu bar items.";
 "No manageable menu bar items were found." = "No manageable menu bar items were found.";
-"Drop an item to apply the real menu bar position." = "Changes apply to your menu bar as soon as you drop.";
 "Drop items here" = "Drop items here";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "Couldn’t place %@ exactly; the lists show where it ended up.";
 "Unknown" = "Unknown";

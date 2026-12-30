@@ -46,7 +46,6 @@
 "Click empty menu bar to show or hide icons" = "Bấm vùng trống trên thanh menu để ẩn/hiện";
 "Scroll on empty menu bar to show or hide icons" = "Cuộn trên vùng trống của thanh menu để hiện hoặc ẩn biểu tượng";
 "Expand when an external display is connected" = "Mở rộng khi có màn hình ngoài";
-"Shortcut" = "Phím tắt";
 "Set Shortcut" = "Đặt phím tắt";
 "Type Shortcut…" = "Nhập phím tắt…";
 "Clear" = "Xóa";
@@ -90,7 +89,6 @@
 "Accessibility permission is required to list and move menu bar items." = "Cần quyền Trợ năng để liệt kê và di chuyển các mục thanh menu.";
 "Device Control and Data Access is required to list and move menu bar items." = "Cần quyền “Điều khiển thiết bị và truy cập dữ liệu” để liệt kê và di chuyển các mục thanh menu.";
 "No manageable menu bar items were found." = "Không tìm thấy mục thanh menu nào có thể quản lý.";
-"Drop an item to apply the real menu bar position." = "Thay đổi được áp dụng cho thanh menu ngay khi bạn thả.";
 "Drop items here" = "Thả mục vào đây";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "Không thể đặt %@ đúng vị trí; danh sách cho biết vị trí thực tế của mục đó.";
 "Unknown" = "Không xác định";

@@ -48,7 +48,6 @@
 "Click empty menu bar to show or hide icons" = "Uklj./isklj. klikom na praznu traku";
 "Scroll on empty menu bar to show or hide icons" = "Pomicanje na praznoj traci izbornika prikazuje ili skriva ikone";
 "Expand when an external display is connected" = "Rasklopi uz vanjski zaslon";
-"Shortcut" = "Prečac";
 "Set Shortcut" = "Postavi prečac";
 "Type Shortcut…" = "Unesite prečac…";
 "Clear" = "Očisti";
@@ -92,7 +91,6 @@
 "Accessibility permission is required to list and move menu bar items." = "Za prikaz i premještanje stavki trake s izbornicima potrebno je dopuštenje za Pristupačnost.";
 "Device Control and Data Access is required to list and move menu bar items." = "Za prikaz i premještanje stavki trake s izbornicima potrebno je dopuštenje „Upravljanje uređajem i pristup podacima“.";
 "No manageable menu bar items were found." = "Nisu pronađene stavke trake s izbornicima kojima se može upravljati.";
-"Drop an item to apply the real menu bar position." = "Promjene se primjenjuju na traku s izbornicima čim ispustite stavku.";
 "Drop items here" = "Ispustite stavke ovdje";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "Stavku %@ nije bilo moguće točno postaviti; popisi prikazuju gdje se nalazi.";
 "Unknown" = "Nepoznato";

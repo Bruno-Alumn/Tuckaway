@@ -48,7 +48,6 @@
 "Click empty menu bar to show or hide icons" = "Boş menü çubuğuna tıklayınca aç/kapat";
 "Scroll on empty menu bar to show or hide icons" = "Boş menü çubuğunda kaydırınca simgeleri göster veya gizle";
 "Expand when an external display is connected" = "Harici ekran bağlanınca genişlet";
-"Shortcut" = "Kısayol";
 "Set Shortcut" = "Kısayol Ayarla";
 "Type Shortcut…" = "Kısayolu Yazın…";
 "Clear" = "Temizle";
@@ -92,7 +91,6 @@
 "Accessibility permission is required to list and move menu bar items." = "Menü çubuğu öğelerini listelemek ve taşımak için Erişilebilirlik izni gerekir.";
 "Device Control and Data Access is required to list and move menu bar items." = "Menü çubuğu öğelerini listelemek ve taşımak için “Aygıt Denetimi ve Veri Erişimi” izni gerekir.";
 "No manageable menu bar items were found." = "Yönetilebilir menü çubuğu öğesi bulunamadı.";
-"Drop an item to apply the real menu bar position." = "Değişiklikler bıraktığınız anda menü çubuğunuza uygulanır.";
 "Drop items here" = "Öğeleri buraya bırakın";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "%@ tam olarak yerleştirilemedi; listeler nereye yerleştiğini gösteriyor.";
 "Unknown" = "Bilinmiyor";

@@ -46,7 +46,6 @@
 "Click empty menu bar to show or hide icons" = "点按菜单栏空白处切换";
 "Scroll on empty menu bar to show or hide icons" = "在菜单栏空白处滚动以显示或隐藏图标";
 "Expand when an external display is connected" = "连接外接显示器时展开";
-"Shortcut" = "快捷键";
 "Set Shortcut" = "设置快捷键";
 "Type Shortcut…" = "键入快捷键…";
 "Clear" = "清除";
@@ -90,7 +89,6 @@
 "Accessibility permission is required to list and move menu bar items." = "需要辅助功能权限才能列出和移动菜单栏项目。";
 "Device Control and Data Access is required to list and move menu bar items." = "需要“设备控制和数据访问”权限才能列出和移动菜单栏项目。";
 "No manageable menu bar items were found." = "未找到可管理的菜单栏项目。";
-"Drop an item to apply the real menu bar position." = "松开后更改会立即应用到菜单栏。";
 "Drop items here" = "将项目拖到此处";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "无法将 %@ 放到确切位置；列表中显示了它的实际位置。";
 "Unknown" = "未知";
