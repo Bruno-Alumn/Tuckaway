@@ -1780,20 +1780,28 @@ final class StatusBarControllerTests: XCTestCase {
         let manager = MenuBarItemManagerViewController()
         _ = manager.view
         manager.endItemManagement = {}
-        var trusted = false, scans = 0
+        var trusted = false, active = true, scans = 0, requests = 0
         manager.isTrusted = { trusted }
+        manager.isAppActive = { active }
+        manager.requestAccess = { requests += 1 }
         manager.rescan = { scans += 1 }
         manager.viewDidAppear()
         manager.apply(found: [], accessibilityTrusted: false)
         let names = [.accessibilityPermissionChanged, NSApplication.didBecomeActiveNotification]
         func post() { names.forEach { NotificationCenter.default.post(name: $0, object: nil) } }
         post()
+        manager.permissionPressed()
         XCTAssertEqual(scans, 0, "still not allowed")
-        trusted = true
+        XCTAssertEqual(requests, 1)
+        (trusted, active) = (true, false)
+        post()
+        XCTAssertEqual(scans, 0, "still in System Settings")
+        active = true
         post()
         XCTAssertEqual(scans, 2, "either one is enough")
         manager.permissionPressed()
-        XCTAssertEqual(scans, 3, "no prompt for what's already allowed")
+        XCTAssertEqual(scans, 3)
+        XCTAssertEqual(requests, 1, "no prompt for what's already allowed")
         manager.apply(found: [managedItem("a", x: 0)], accessibilityTrusted: true)
         post()
         XCTAssertEqual(scans, 3, "coming back later leaves the lists alone")
@@ -1823,16 +1831,20 @@ final class StatusBarControllerTests: XCTestCase {
         }
     }
 
-    // Rows cut long names short.
-    func testPointingAtACutOffNameShowsAllOfIt() throws {
+    func testOnlyARowThatIsCutShortHasItsFullNameAsToolTip() throws {
         let manager = MenuBarItemManagerViewController()
         _ = manager.view
-        manager.apply(found: [managedItem("a", x: 0)], accessibilityTrusted: true)
+        manager.apply(found: [ManagedMenuBarItem(id: "a", element: AXUIElementCreateSystemWide(), bundleIdentifier: "com.long", appName: "A Long Name",
+                                                 title: "CPU usage", icon: nil, position: .zero, size: CGSize(width: 20, height: 20), section: .hidden)],
+                      accessibilityTrusted: true)
         let table = try XCTUnwrap(manager.tables[.hidden])
         let row = try XCTUnwrap(manager.tableView(table, viewFor: nil, row: 0))
-        let labels = try XCTUnwrap(row.subviews.first as? NSStackView).arrangedSubviews.compactMap { $0 as? NSTextField }
-        XCTAssertEqual(labels.count, 2)
-        XCTAssertTrue(labels.allSatisfy(\.allowsExpansionToolTips))
+        for (width, toolTip) in [(400, nil), (120, "A Long Name\nCPU usage"), (400, nil)] as [(CGFloat, String?)] {
+            row.frame = NSRect(x: 0, y: 0, width: width, height: 30)
+            row.needsLayout = true
+            row.layoutSubtreeIfNeeded()
+            XCTAssertEqual(row.toolTip, toolTip, "\(width)")
+        }
     }
 
     func testMovingAnIconWithTheKeyboardKeepsItSelectedAndSaysWhere() throws {

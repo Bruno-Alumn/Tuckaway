@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Changed
-- **Menu Bar Items** without access to your icons shows only what's missing and **Grant Access**, not empty lists with "Drop items here" and a second permission button. Once you allow it and come back, the icons appear without a refresh. The buttons stay at the right edge, and pointing at a name that's cut off shows all of it.
+- **Menu Bar Items** without access to your icons shows only what's missing and **Grant Access**, instead of empty lists with "Drop items here" and a second permission button. Once you allow it and come back, the icons appear without a refresh. The buttons stay at the right edge, and pointing at a row that's cut off shows its full name.
 - **Settings**: the shortcut that shows or hides icons is now called that instead of just "Shortcut", and the explanation of "Expand across full menu bar" sits with its switch.
 
 ## v2.1.0 (2026-12-30)

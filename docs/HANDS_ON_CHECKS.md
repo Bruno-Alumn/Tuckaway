@@ -40,6 +40,13 @@ Things learned on 2026-11-05 in a macOS 27.2 VM (terminal-mac):
   a spacer shifted the installed app's arrow one place to the right
   afterwards.
 
+## After 2.1.0
+
+- **Menu Bar Items without access:** remove Tuckaway from Accessibility and open
+  the tab: only **Grant Access** shows. Press it, allow Tuckaway, and come back:
+  the icons appear without a refresh, and System Settings isn't covered before that.
+- Point at a row whose name is cut off: its full name shows.
+
 ## From 1.8.0
 
 - **Menu bar icon spacing:** pick Compact, then **Restart Menu Bar Apps…**:

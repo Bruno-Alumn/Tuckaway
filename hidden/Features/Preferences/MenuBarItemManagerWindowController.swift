@@ -99,6 +99,8 @@ final class MenuBarItemManagerViewController: NSViewController {
     let listsView = NSStackView()
     // Replaced by tests.
     var isTrusted: () -> Bool = { AXIsProcessTrusted() }
+    var isAppActive: () -> Bool = { NSApp.isActive }
+    var requestAccess: () -> Void = Util.requestAccessibilityPermission
     lazy var rescan: () -> Void = { [weak self] in self?.refresh() }
     private var itemsBySection: [MenuBarSection: [ManagedMenuBarItem]] = [:]
     private var layout: MenuBarManagementLayout?
@@ -146,12 +148,14 @@ final class MenuBarItemManagerViewController: NSViewController {
         refresh()
         NotificationCenter.default.addObserver(self, selector: #selector(profileChanged), name: .profileChanged, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(accessMayHaveChanged), name: .accessibilityPermissionChanged, object: nil)
-        // Not every macOS version posts the first one.
+        // For coming back after allowing it.
         NotificationCenter.default.addObserver(self, selector: #selector(accessMayHaveChanged), name: NSApplication.didBecomeActiveNotification, object: nil)
     }
 
     @objc private func accessMayHaveChanged() {
-        if !accessView.isHidden, isTrusted() { rescan() }
+        // Opening the bar can bring Tuckaway to the front, so not while the user
+        // is still in System Settings.
+        if !accessView.isHidden, isAppActive(), isTrusted() { rescan() }
     }
 
     @objc private func profileChanged() {
@@ -365,6 +369,10 @@ final class MenuBarItemManagerViewController: NSViewController {
         refresh()
     }
 
+    private func announceNothingFound() {
+        VoiceOver.announce((accessView.isHidden ? statusLabel : accessLabel).stringValue)
+    }
+
     private func showAccess(needed: Bool) {
         accessView.isHidden = !needed
         listsView.isHidden = needed
@@ -375,8 +383,7 @@ final class MenuBarItemManagerViewController: NSViewController {
 
     @objc func permissionPressed() {
         guard !isTrusted() else { return rescan() }
-        let prompt = [kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary
-        AXIsProcessTrustedWithOptions(prompt)
+        requestAccess()
         accessLabel.stringValue = "Enable Tuckaway in System Settings, then come back here.".localized
         VoiceOver.announce(accessLabel.stringValue)
     }
@@ -418,7 +425,7 @@ final class MenuBarItemManagerViewController: NSViewController {
             guard let self = self else { return }
             guard let layout else {
                 self.statusLabel.stringValue = "No manageable menu bar items were found.".localized
-                if !quiet { VoiceOver.announce(self.statusLabel.stringValue) }
+                if !quiet { self.announceNothingFound() }
                 return self.endScan()
             }
             self.layout = layout
@@ -534,15 +541,16 @@ final class MenuBarItemManagerViewController: NSViewController {
             selected.filter { $0.1 === focused }.forEach { select($0, insteadOfIn: $1) }
         }
         updateCounts()
-        let needsAccess = found.isEmpty && !accessibilityTrusted
-        showAccess(needed: needsAccess)
+        // Allowed during the scan, which found nothing without it.
+        if found.isEmpty, accessibilityTrusted, !accessView.isHidden { needsRefresh = true }
+        showAccess(needed: found.isEmpty && !accessibilityTrusted)
         // A quiet re-check keeps any message a failed move just showed.
         if !onlyIfChanged || found.isEmpty {
             statusLabel.stringValue = found.isEmpty
                 ? "No manageable menu bar items were found.".localized
                 : idleStatus
         }
-        if found.isEmpty, !onlyIfChanged { VoiceOver.announce((needsAccess ? accessLabel : statusLabel).stringValue) }
+        if found.isEmpty, !onlyIfChanged { announceNothingFound() }
         endScan()
     }
 
@@ -874,6 +882,16 @@ final class MenuBarItemManagerViewController: NSViewController {
 }
 
 private final class MenuBarItemCell: NSTableCellView {
+    // Name and detail, shown on pointing at the row when they don't fit.
+    var fullName = ""
+    weak var content: NSStackView?
+
+    override func layout() {
+        super.layout()
+        guard let content else { return }
+        toolTip = content.fittingSize.width > bounds.width - 4 ? fullName : nil
+    }
+
     var moveActions: () -> [NSAccessibilityCustomAction] = { [] }
 
     override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
@@ -936,14 +954,14 @@ extension MenuBarItemManagerViewController: NSTableViewDataSource, NSTableViewDe
         detail.lineBreakMode = .byTruncatingTail
         detail.setContentCompressionResistancePriority(.defaultLow - 1, for: .horizontal)
         detail.isHidden = item.secondaryName == nil
-        // Pointing at a name that's cut off shows all of it.
-        [label, detail].forEach { $0.allowsExpansionToolTips = true }
         let stack = NSStackView(views: [imageView, label, detail])
         stack.orientation = .horizontal
         stack.alignment = .centerY
         stack.spacing = 6
         stack.translatesAutoresizingMaskIntoConstraints = false
         cell.addSubview(stack)
+        cell.content = stack
+        cell.fullName = [item.primaryName, item.secondaryName].compactMap { $0 }.joined(separator: "\n")
         NSLayoutConstraint.activate([
             imageView.widthAnchor.constraint(equalToConstant: 18),
             imageView.heightAnchor.constraint(equalToConstant: 18),
