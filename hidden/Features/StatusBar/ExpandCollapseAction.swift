@@ -110,6 +110,13 @@ enum ExpandCollapseActionResolver {
         return isMouseInMenuBar || isMouseButtonDown || (usesFullMenuBar && isPreferencesVisible)
     }
 
+    // "Collapse when locked": the separate bar, or a peek for it, shows hidden
+    // icons while the menu bar itself stays collapsed.
+    static func shouldCollapseOnLock(isCollapsed: Bool, isSeparateBarVisible: Bool, isPeeking: Bool,
+                                     isManagingItems: Bool) -> Bool {
+        return !isManagingItems && (!isCollapsed || isSeparateBarVisible || isPeeking)
+    }
+
     static func isEmptyMenuBar(role: String?) -> Bool {
         return role == "AXMenuBar"
     }

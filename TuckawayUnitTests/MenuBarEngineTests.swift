@@ -16,7 +16,7 @@ import XCTest
 
 // MARK: - Fakes
 
-private final class FakeItems: MenuBarItemProvider {
+final class FakeItems: MenuBarItemProvider {
     private let bar: NSStatusBar
     let toggleItem: NSStatusItem
     let separatorItem: NSStatusItem
@@ -33,7 +33,7 @@ private final class FakeItems: MenuBarItemProvider {
     }
 }
 
-private final class FakeInventory: MenuBarInventoryProviding {
+final class FakeInventory: MenuBarInventoryProviding {
     var isAuthorized = true
     var items: [MenuBarInventoryItem] = []
     var authorizationRequests = 0
@@ -46,7 +46,16 @@ private final class FakeInventory: MenuBarInventoryProviding {
 
     func snapshot(completion: @escaping ([MenuBarInventoryItem]) -> Void) {
         snapshots += 1
+        if holdsSnapshots { return heldSnapshots.append(completion) }
         completion(items)
+    }
+    // The real read takes a while and answers later.
+    var holdsSnapshots = false
+    private var heldSnapshots: [([MenuBarInventoryItem]) -> Void] = []
+    func answerHeldSnapshots() {
+        let held = heldSnapshots
+        heldSnapshots = []
+        held.forEach { $0(items) }
     }
     var partialSnapshots = 0
     func snapshot(of bundles: Set<String>, completion: @escaping ([MenuBarInventoryItem]) -> Void) {
@@ -55,7 +64,7 @@ private final class FakeInventory: MenuBarInventoryProviding {
     }
 }
 
-private final class FakeAssertion: NativeVisibilityAssertion {
+final class FakeAssertion: NativeVisibilityAssertion {
     let allowed: [String]
     private(set) var isInvalidated = false
     var onInvalidate: (() -> Void)?
@@ -71,7 +80,7 @@ private final class FakeAssertion: NativeVisibilityAssertion {
 }
 
 // Hands every activation to the test, which decides when and how it completes.
-private final class FakeVisibility: NativeVisibilityProviding {
+final class FakeVisibility: NativeVisibilityProviding {
     struct Request {
         let systemItems: [Int]
         let bundles: [String]
@@ -99,7 +108,7 @@ private final class FakeVisibility: NativeVisibilityProviding {
     }
 }
 
-private final class FakeCaptureActivity: CaptureActivityMonitoring {
+final class FakeCaptureActivity: CaptureActivityMonitoring {
     var isActive = false
     var onChange: (() -> Void)?
 
@@ -111,7 +120,7 @@ private final class FakeCaptureActivity: CaptureActivityMonitoring {
 
 // Stands in for the menu-bar clock: the test clicks it and decides when a press
 // has been handled.
-private final class FakeClock: MenuBarClockProviding {
+final class FakeClock: MenuBarClockProviding {
     var onClick: ((CGPoint) -> Void)?
     var presses: [(location: CGPoint, completion: () -> Void)] = []
 
@@ -1013,6 +1022,23 @@ final class MenuBarStripGeometryTests: XCTestCase {
         XCTAssertNil(MenuBarStripGeometry.pixelRect(of: CGRect(x: 10, y: 0, width: 20, height: 20), in: strip, scale: 2))
     }
 
+    // The same icons on a Retina laptop and on a 1x monitor left of and above it:
+    // each capture is in its own display's pixels, wherever the display is.
+    func testCapturesOnMixedScaleDisplays() {
+        let displays = MenuBarDisplayInventory.displays([
+            ("laptop", CGRect(x: 0, y: 0, width: 1800, height: 1169)),
+            ("monitor", CGRect(x: -2560, y: 600, width: 2560, height: 1440)),
+        ])
+        for (display, height, scale) in [(displays[0], 39.0, 2.0), (displays[1], 24.0, 1.0)] {
+            let frame = display.accessibilityFrame
+            let icons = [700.0, 660.0].map { CGRect(x: frame.maxX - $0, y: frame.minY, width: 24, height: height) }
+            let strip = MenuBarStripGeometry.strip(covering: icons, menuBarHeight: height, on: display)
+            XCTAssertEqual(strip, CGRect(x: frame.maxX - 700, y: frame.minY, width: 64, height: height))
+            XCTAssertEqual(strip.flatMap { MenuBarStripGeometry.pixelRect(of: icons[1], in: $0, scale: scale) },
+                           CGRect(x: 40 * scale, y: 0, width: 24 * scale, height: height * scale))
+        }
+    }
+
     func testAccessibilityAndAppKitRectsRoundTrip() {
         // A second display above the main one: AX y grows downward from the desktop's top.
         let upper = MenuBarDisplay(identifier: "upper",
@@ -1336,6 +1362,56 @@ final class NewAppSeparateBarTests: XCTestCase {
         engine.resolveNewApp("com.new", keepVisible: false)
         XCTAssertEqual(engine.hiddenItems.map(\.bundleIdentifier), ["com.new", "com.hidden"])
         XCTAssertEqual(engine.keptVisibleApps, [])
+    }
+}
+
+// Menu Bar Items compares every icon with the arrow, which may be on another display.
+final class ItemOnAnotherDisplayTests: XCTestCase {
+    // The arrow is on the laptop, 500 pt from its right edge.
+    private let arrow = CGRect(x: 1300, y: 1140, width: 24, height: 24)
+
+    private func displays(monitorAt origin: CGPoint) -> [MenuBarDisplay] {
+        MenuBarDisplayInventory.displays([
+            ("laptop", CGRect(x: 0, y: 0, width: 1800, height: 1169)),
+            ("monitor", CGRect(origin: origin, size: CGSize(width: 2560, height: 1440))),
+        ])
+    }
+
+    // An icon `inset` points in from the monitor's trailing (or leading) edge.
+    private func x(monitorAt origin: CGPoint, inset: CGFloat, isLTR: Bool = true) -> CGFloat {
+        let displays = displays(monitorAt: origin)
+        let monitor = displays[1].accessibilityFrame
+        let midX = isLTR ? monitor.maxX - inset : monitor.minX + inset
+        return MenuBarLayoutResolver.x(of: CGRect(x: midX - 12, y: monitor.minY + 3, width: 24, height: 24),
+                                       alignedWith: arrow, displays: displays, isLTR: isLTR)
+    }
+
+    func testIconsKeepTheirDistanceFromTheEdgeWhereverTheMonitorIs() {
+        let places = [CGPoint(x: 1800, y: -271), CGPoint(x: -2560, y: 0), CGPoint(x: -200, y: 1169), CGPoint(x: 0, y: -1440)]
+        for origin in places {
+            // Further from the edge than the arrow: hidden. Nearer: visible.
+            XCTAssertEqual(MenuBarSection.of(centerX: x(monitorAt: origin, inset: 700), hiddenBoundaryX: arrow.minX,
+                                             alwaysHiddenBoundaryX: nil), .hidden, "\(origin)")
+            XCTAssertEqual(MenuBarSection.of(centerX: x(monitorAt: origin, inset: 100), hiddenBoundaryX: arrow.minX,
+                                             alwaysHiddenBoundaryX: nil), .visible, "\(origin)")
+            XCTAssertEqual(x(monitorAt: origin, inset: 700), 1100, "\(origin)")
+        }
+    }
+
+    func testRightToLeftMeasuresFromTheLeftEdge() {
+        for (inset, section) in [(700.0, MenuBarSection.visible), (1500, .hidden)] {
+            let x = x(monitorAt: CGPoint(x: 1800, y: -271), inset: inset, isLTR: false)
+            XCTAssertEqual(x, inset)
+            XCTAssertEqual(MenuBarSection.of(centerX: x, hiddenBoundaryX: arrow.maxX, alwaysHiddenBoundaryX: nil,
+                                             isLTR: false), section)
+        }
+    }
+
+    func testAnIconOnTheArrowsDisplayOrOnNoneIsUnchanged() {
+        let displays = displays(monitorAt: CGPoint(x: 1800, y: -271))
+        for icon in [CGRect(x: 900, y: 3, width: 24, height: 24), CGRect(x: 9000, y: 3, width: 24, height: 24)] {
+            XCTAssertEqual(MenuBarLayoutResolver.x(of: icon, alignedWith: arrow, displays: displays, isLTR: true), icon.midX)
+        }
     }
 }
 
@@ -1969,6 +2045,17 @@ final class EngineInteractionTests: XCTestCase {
         engine.expand()
         XCTAssertTrue(engine.isPresenting)
         XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway"])
+    }
+
+    // The collapse's answer expanding the bar (an external display holds it
+    // open) must not be followed by the restriction again.
+    func testExpandingFromTheAnswerIsNotUndoneByAChangedApp() {
+        let engine = makeEngine()
+        engine.collapse { _ in engine.expand() }
+        engine.setRevealedApps(["com.hidden"])
+        visibility.succeed(0)
+        XCTAssertEqual(engine.state, .expanded)
+        XCTAssertEqual(visibility.requests.count, 1)
     }
 
     func testHidingANewAppDuringACollapseLandsAfterIt() {

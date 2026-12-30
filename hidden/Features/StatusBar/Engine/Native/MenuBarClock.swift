@@ -106,7 +106,7 @@ final class SystemMenuBarClock: MenuBarClockProviding {
         guard let primaryHeight = NSScreen.screens.first?.frame.maxY else { return false }
         return NSScreen.screens.contains { screen in
             let top = primaryHeight - screen.frame.maxY
-            let height = max(screen.frame.maxY - screen.visibleFrame.maxY, screen.safeAreaInsets.top, NSStatusBar.system.thickness)
+            let height = screen.menuBarHeight
             return location.x >= screen.frame.minX && location.x <= screen.frame.maxX
                 && location.y >= top && location.y <= top + height
         }

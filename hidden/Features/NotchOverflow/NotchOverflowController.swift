@@ -43,18 +43,20 @@ enum NotchGeometry {
   /// - Parameters:
   ///   - screenFrame: the candidate screen's full frame (`NSScreen.frame`).
   ///   - safeAreaInsetsTop: `NSScreen.safeAreaInsets.top`; > 0 on notched Macs.
-  ///   - auxiliaryTopRightAreaMinX: `NSScreen.auxiliaryTopRightArea?.minX`,
-  ///     Apple's own safe-rect boundary for content right of the notch.
+  ///   - auxiliaryTopRightAreaWidth: `NSScreen.auxiliaryTopRightArea?.width`,
+  ///     the room between the notch and the screen's right edge. Its width, not
+  ///     its origin, which is only known to be in desktop coordinates when the
+  ///     notched screen is the primary one.
   static func computeBoundary(
     screenFrame: CGRect,
     safeAreaInsetsTop: CGFloat,
-    auxiliaryTopRightAreaMinX: CGFloat?
+    auxiliaryTopRightAreaWidth: CGFloat?
   ) -> NotchBoundary {
     let hasNotch = safeAreaInsetsTop > 0
-    guard hasNotch, let thresholdX = auxiliaryTopRightAreaMinX else {
+    guard hasNotch, let width = auxiliaryTopRightAreaWidth else {
       return NotchBoundary(hasNotch: hasNotch, overflowThresholdX: hasNotch ? screenFrame.midX : fallbackThresholdX)
     }
-    return NotchBoundary(hasNotch: true, overflowThresholdX: thresholdX)
+    return NotchBoundary(hasNotch: true, overflowThresholdX: screenFrame.maxX - width)
   }
 }
 
@@ -102,7 +104,7 @@ class NotchOverflowController: NSObject {
     return NotchGeometry.computeBoundary(
       screenFrame: screen.frame,
       safeAreaInsetsTop: screen.safeAreaInsets.top,
-      auxiliaryTopRightAreaMinX: screen.auxiliaryTopRightArea?.minX
+      auxiliaryTopRightAreaWidth: screen.auxiliaryTopRightArea?.width
     )
   }
 

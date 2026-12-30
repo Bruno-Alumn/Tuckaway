@@ -93,7 +93,7 @@ final class HiddenItemsBarPanelController: NSObject {
         let minX = screenFrame.minX + 8
         let maxX = screenFrame.maxX - panelWidth - 8
         let panelX = min(max(centeredX, minX), maxX)
-        let panelY = max(visibleFrame.maxY - panelHeight - 4, visibleFrame.minY + 8)
+        let panelY = max(capture.screen.menuBarBottom - panelHeight - 4, visibleFrame.minY + 8)
 
         contentView.frame = NSRect(origin: .zero, size: contentSize)
         scrollView.hasHorizontalScroller = needsHorizontalScroll
@@ -214,7 +214,7 @@ final class HiddenItemsBarCaptureShieldController: NSObject {
     }
 
     func show(on screen: NSScreen, near expandCollapseFrame: CGRect, covering hiddenSectionFrame: CGRect?) {
-        let menuBarHeight = max(22, screen.frame.maxY - screen.visibleFrame.maxY)
+        let menuBarHeight = screen.menuBarHeight
         let shieldPadding: CGFloat = 12
         let fallbackWidth: CGFloat = 360
         let shieldFrame: CGRect

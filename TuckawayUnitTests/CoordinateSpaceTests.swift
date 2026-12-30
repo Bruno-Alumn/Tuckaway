@@ -60,4 +60,28 @@ final class CoordinateSpaceTests: XCTestCase {
         XCTAssertFalse(MenuBarCoordinateSpace.isInHiddenSection(CGRect(x: 518, y: 0, width: 20, height: 24),
                                                                 separator: separator, expandCollapse: rtlArrow))
     }
+
+    private func menuBarHeight(maxY: CGFloat = 1169, visibleMaxY: CGFloat, notch: CGFloat = 0) -> CGFloat {
+        MenuBarCoordinateSpace.menuBarHeight(screenMaxY: maxY, visibleMaxY: visibleMaxY, notchHeight: notch,
+                                             standardHeight: 22)
+    }
+
+    // A notched MacBook at 1800x1169: a 39 pt strip above a 38 pt notch inset.
+    func testMenuBarHeightIsTheStripAboveTheVisibleFrame() {
+        XCTAssertEqual(menuBarHeight(visibleMaxY: 1130, notch: 38), 39)
+        XCTAssertEqual(menuBarHeight(maxY: 1440, visibleMaxY: 1416), 24)
+    }
+
+    // The strip is gone with an auto-hidden menu bar, though the bar still
+    // covers the notch while it shows; 22 would cut its icons in half.
+    func testAnAutoHiddenMenuBarIsAsTallAsTheNotch() {
+        XCTAssertEqual(menuBarHeight(visibleMaxY: 1169, notch: 38), 38)
+        XCTAssertEqual(menuBarHeight(maxY: 1440, visibleMaxY: 1440), 22)
+    }
+
+    // Heights are differences, so where the screen sits doesn't matter.
+    func testMenuBarHeightOnAScreenBelowThePrimaryOne() {
+        XCTAssertEqual(menuBarHeight(maxY: 0, visibleMaxY: -25), 25)
+        XCTAssertEqual(menuBarHeight(maxY: -300, visibleMaxY: -300), 22)
+    }
 }

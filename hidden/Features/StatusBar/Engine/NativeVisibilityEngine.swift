@@ -203,7 +203,8 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
                 self.applyPendingPresentation()
                 if self.visibleAppsChangedDuringCollapse {
                     self.visibleAppsChangedDuringCollapse = false
-                    if succeeded, !self.isPresenting, let layout = self.effectiveLayout {
+                    // The completion may have expanded the bar (an external display).
+                    if self.state == .collapsed, !self.isPresenting, let layout = self.effectiveLayout {
                         self.activate(allowing: layout.bundles(in: [.visible])) { _ in }
                     }
                 }

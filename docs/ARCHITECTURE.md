@@ -137,7 +137,8 @@ frontmost app's menus.
 - **⌘-dragging while collapsed.** A held restriction freezes the bar's order,
   so a ⌘-drag does nothing, and expanding after the press is too late.
   `StatusBarController.updateCommandKeyMonitor` expands as soon as ⌘ is held
-  with the pointer over the menu bar.
+  with the pointer over the menu bar. Pointer moves are watched only while ⌘ is
+  held.
 - **Assessment-mode side effects (#437).** While collapsed, macOS also hides
   Now Playing, Live Activities and the recording-indicator capsule, and ignores
   clicks on the clock. Two monitors soften this:
@@ -188,6 +189,12 @@ flowchart TD
   - decides when to collapse and expand: auto-collapse timer, collapse on app
     switch, hover to expand, empty-menu-bar clicks, external-display expansion;
   - restores the status items if they were ⌘-dragged off the bar.
+- **`CollapseSupervisor`** (`Features/StatusBar`): what happens after a collapse
+  is interrupted (an app opening, a wake, a display change) or fails: hide again
+  once things settle, wait while the user is in the menu bar, stop after three
+  failed retries, keep the arrow on the engine's state. The controller passes in
+  its side as closures and the delay is injected, so the unit tests play these
+  races against the real `NativeVisibilityEngine` without waiting.
 - **`Preferences`** (`Common/Preferences.swift`): typed accessors over
   `UserDefaults`. Setters post `NotificationCenter` notifications that the
   controller and the Settings window observe; there is no other state store.

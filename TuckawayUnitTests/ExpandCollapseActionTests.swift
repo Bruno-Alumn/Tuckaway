@@ -183,4 +183,32 @@ final class WindowClickCollapseTests: XCTestCase {
     func testNothingUnderThePointerDoesNot() {
         XCTAssertFalse(decide(clicked: nil))
     }
+
+}
+
+// "Collapse when locked": nothing hidden may stay on a locked screen.
+final class CollapseOnLockTests: XCTestCase {
+    private func collapses(isCollapsed: Bool, bar: Bool = false, peeking: Bool = false, managing: Bool = false) -> Bool {
+        ExpandCollapseActionResolver.shouldCollapseOnLock(isCollapsed: isCollapsed, isSeparateBarVisible: bar,
+                                                          isPeeking: peeking, isManagingItems: managing)
+    }
+
+    func testAnOpenMenuBarCloses() {
+        XCTAssertTrue(collapses(isCollapsed: false))
+    }
+
+    // The menu bar itself stays collapsed while these show the hidden icons.
+    func testTheSeparateBarAndAPeekClose() {
+        XCTAssertTrue(collapses(isCollapsed: true, bar: true))
+        XCTAssertTrue(collapses(isCollapsed: true, peeking: true))
+    }
+
+    func testNothingShownNeedsNothing() {
+        XCTAssertFalse(collapses(isCollapsed: true))
+    }
+
+    func testArrangingIconsIsNotInterrupted() {
+        XCTAssertFalse(collapses(isCollapsed: false, managing: true))
+        XCTAssertFalse(collapses(isCollapsed: true, bar: true, peeking: true, managing: true))
+    }
 }

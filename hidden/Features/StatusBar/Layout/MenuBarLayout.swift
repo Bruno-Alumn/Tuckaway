@@ -157,6 +157,18 @@ enum MenuBarLayoutResolver {
         return CGRect(x: projectedMidX - frame.width / 2, y: 0, width: frame.width, height: frame.height)
     }
 
+    // An item's centre as if it were on the boundary's display, for comparing
+    // with the boundary directly. Every icon on a display to the right would
+    // otherwise count as right of the arrow. Unchanged when either can't be
+    // placed on a display.
+    static func x(of item: CGRect, alignedWith boundary: CGRect, displays: [MenuBarDisplay], isLTR: Bool) -> CGFloat {
+        guard let itemDisplay = display(containingAccessibilityPoint: midpoint(of: item), in: displays),
+              let boundaryDisplay = display(containingAppKitPoint: midpoint(of: boundary), in: displays) else { return item.midX }
+        return isLTR
+            ? boundaryDisplay.appKitFrame.maxX - (itemDisplay.accessibilityFrame.maxX - item.midX)
+            : boundaryDisplay.appKitFrame.minX + (item.midX - itemDisplay.accessibilityFrame.minX)
+    }
+
     private static func display(containingAppKitPoint point: CGPoint, in displays: [MenuBarDisplay]) -> MenuBarDisplay? {
         return displays.first { $0.appKitFrame.insetBy(dx: -1, dy: -1).contains(point) }
     }
