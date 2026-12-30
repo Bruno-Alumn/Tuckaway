@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v2.1.0 (2026-12-30)
+
 ### Fixed
 - **Two arrows after logging in**: two copies of Tuckaway that opened at the same moment could both stay, each with its own arrow. Now only one can run, whichever folder they're in. A development build no longer adds itself to Login Items, which is how a second copy came to open.
 - **The bar no longer stays open when an app starts just as it hides** (macOS 27): an app opening, a wake or a display change while Tuckaway was working out what to hide cancelled that for good, most often right after logging in. It now hides again once things settle. A collapse that fails for a moment is retried too (up to three times, with Auto-collapse on), and the arrow always matches what the bar shows.
