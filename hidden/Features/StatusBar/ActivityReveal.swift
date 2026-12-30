@@ -124,7 +124,7 @@ final class ActivityRevealMonitor {
         DispatchQueue.global(qos: .utility).async {
             // One slow app shouldn't hold up the rest; results are merged in the
             // original order so an app with several processes keeps its order.
-            var perApp = [[ActivitySignature]](repeating: [], count: apps.count)
+            var perApp = [[ActivitySignature]?](repeating: nil, count: apps.count)
             let lock = NSLock()
             DispatchQueue.concurrentPerform(iterations: apps.count) { index in
                 let read = readSignatures(pid: apps[index].1)
@@ -132,32 +132,47 @@ final class ActivityRevealMonitor {
                 perApp[index] = read
                 lock.unlock()
             }
-            var signatures: [String: [ActivitySignature]] = [:]
-            for (index, (bundle, _)) in apps.enumerated() {
-                signatures[bundle, default: []] += perApp[index]
-            }
+            let signatures = merged(zip(apps, perApp).map { ($0.0, $1) })
             DispatchQueue.main.async { completion(signatures) }
         }
     }
 
-    private static func readSignatures(pid: pid_t) -> [ActivitySignature] {
+    // An app that didn't answer in time is left out, so it starts over with a
+    // new baseline. Reported as having no icons, a busy app looked changed when
+    // it stopped answering and again when it resumed, and its icon popped up.
+    static func merged(_ reads: [(bundle: String, signatures: [ActivitySignature]?)]) -> [String: [ActivitySignature]] {
+        let unread = Set(reads.filter { $0.signatures == nil }.map(\.bundle))
+        var merged: [String: [ActivitySignature]] = [:]
+        for read in reads where !unread.contains(read.bundle) {
+            merged[read.bundle, default: []] += read.signatures ?? []
+        }
+        return merged
+    }
+
+    // Nil when the app didn't answer; empty when it says it has no icons.
+    private static func readSignatures(pid: pid_t) -> [ActivitySignature]? {
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.25)
-        guard let bar = attribute(app, "AXExtrasMenuBar") else { return [] }
-        let items = attribute(bar as! AXUIElement, kAXChildrenAttribute) as? [AXUIElement] ?? []
+        var barValue: CFTypeRef?
+        let barError = AXUIElementCopyAttributeValue(app, "AXExtrasMenuBar" as CFString, &barValue)
+        if barError == .noValue || barError == .attributeUnsupported { return [] }
+        guard barError == .success, let bar = barValue, CFGetTypeID(bar) == AXUIElementGetTypeID() else { return nil }
+        var itemsValue: CFTypeRef?
+        let itemsError = AXUIElementCopyAttributeValue(bar as! AXUIElement, kAXChildrenAttribute as CFString, &itemsValue)
+        if itemsError == .noValue || itemsError == .attributeUnsupported { return [] }
+        guard itemsError == .success, let items = itemsValue as? [AXUIElement] else { return nil }
         // One Accessibility round trip per item instead of one per attribute.
         let names = [kAXSizeAttribute, kAXTitleAttribute, kAXDescriptionAttribute, kAXHelpAttribute, kAXValueAttribute] as CFArray
-        return items.map { item in
+        var signatures: [ActivitySignature] = []
+        for item in items {
             var raw: CFArray?
-            let values: [CFTypeRef?]
-            if AXUIElementCopyMultipleAttributeValues(item, names, AXCopyMultipleAttributeOptions(rawValue: 0), &raw) == .success {
-                values = ((raw as? [AnyObject]) ?? []).map(usable)
-            } else {
-                values = []
-            }
+            guard AXUIElementCopyMultipleAttributeValues(item, names, AXCopyMultipleAttributeOptions(rawValue: 0), &raw) == .success
+            else { return nil }
+            let values = ((raw as? [AnyObject]) ?? []).map(usable)
             let padded = values + Array(repeating: nil, count: max(0, 5 - values.count))
-            return signature(size: padded[0], texts: Array(padded[1..<5]))
+            signatures.append(signature(size: padded[0], texts: Array(padded[1..<5])))
         }
+        return signatures
     }
 
     // A failed attribute comes back in place as an AXValue holding an error.
@@ -174,10 +189,5 @@ final class ActivityRevealMonitor {
         }
         let text = texts.map { $0.map { "\($0)" } ?? "" }.joined(separator: "\u{1F}")
         return ActivitySignature(width: Int(size.width.rounded()), text: text)
-    }
-
-    private static func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
-        var value: CFTypeRef?
-        return AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success ? value : nil
     }
 }

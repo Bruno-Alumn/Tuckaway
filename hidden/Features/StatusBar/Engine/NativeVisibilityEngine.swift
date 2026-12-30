@@ -395,6 +395,14 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     }
 
     func updateAlwaysHiddenSection(enabled: Bool, separatorHidden: Bool) {
+        if alwaysHiddenEnabled && !enabled {
+            // Without its separator the section is part of the hidden one. The
+            // cached layout has to say so too: it stands in until the next full
+            // read, and would keep these icons out of every way to show them.
+            layout?.mergeAlwaysHiddenIntoHidden()
+            lastShownLayout?.mergeAlwaysHiddenIntoHidden()
+            refreshHiddenItems()
+        }
         alwaysHiddenEnabled = enabled
         alwaysHiddenSeparatorHidden = separatorHidden
         if isPresenting { return setSeparatorsVisible(false) }

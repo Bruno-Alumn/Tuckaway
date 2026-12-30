@@ -105,6 +105,10 @@ enum MenuBarEngineState {
     case calibrating
     case collapsed
     case unavailable
+
+    var isCollapsedOrCollapsing: Bool {
+        return self == .collapsed || self == .calibrating
+    }
 }
 
 enum CollapseResult {
