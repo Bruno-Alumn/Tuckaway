@@ -43,6 +43,9 @@ jobs:
           CODE_SIGNING_ALLOWED=NO
           build
 
+      - name: Check the App Store binary for private API
+        run: scripts/check-app-store-binary.sh build/DerivedData/Build/Products/Debug/Tuckaway.app
+
       # The package is only useful from main; pull requests stop at tests and
       # the App Store build, which roughly halves their wait.
       - name: Package and verify direct release

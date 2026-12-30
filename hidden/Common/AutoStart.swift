@@ -18,12 +18,25 @@ protocol LoginItemServing {
 
 extension SMAppService: LoginItemServing {}
 
+// The deprecated call is the only one that removes the old helper's login item.
+// Reached through a protocol because that is what keeps the compiler quiet.
+private protocol LegacyLoginItemSetting {
+    static func set(_ identifier: CFString, enabled: Bool) -> Bool
+}
+
+private enum LegacyLoginItem: LegacyLoginItemSetting {
+    @available(macOS, deprecated: 13.0)
+    static func set(_ identifier: CFString, enabled: Bool) -> Bool {
+        SMLoginItemSetEnabled(identifier, enabled)
+    }
+}
+
 enum LegacyLoginItemMigration {
     private static let migratedKey = "smAppServiceMigrated"
 
     @discardableResult
     static func migrate(defaults: UserDefaults = .standard,
-                        setEnabled: (CFString, Bool) -> Bool = SMLoginItemSetEnabled) -> Bool {
+                        setEnabled: (CFString, Bool) -> Bool = { (LegacyLoginItem.self as LegacyLoginItemSetting.Type).set($0, enabled: $1) }) -> Bool {
         guard !defaults.bool(forKey: migratedKey) else { return true }
         let succeeded = setEnabled("com.dwarvesv.LauncherApplication" as CFString, false)
         if succeeded {
@@ -63,13 +76,24 @@ enum AutoStart {
             if enabled {
                 if service.status != .enabled { try service.register() }
             } else {
-                if service.status != .notRegistered { try service.unregister() }
+                if !isOff(service.status) { try service.unregister() }
             }
         } catch {
             NSLog("AutoStart: \(enabled ? "register" : "unregister") failed: \(error.localizedDescription)")
         }
-        let ok = service.status == (enabled ? SMAppService.Status.enabled : .notRegistered)
+        let ok = enabled ? service.status == .enabled : isOff(service.status)
         NSLog("AutoStart: status = \(service.status.rawValue)")
         return ok
+    }
+
+    // Registered, but switched off in System Settings › Login Items.
+    static func isTurnedOffByUser(service: LoginItemServing = SMAppService.mainApp) -> Bool {
+        service.status == .requiresApproval
+    }
+
+    // macOS answers .notFound for an app it has never registered, which also
+    // doesn't open at login.
+    private static func isOff(_ status: SMAppService.Status) -> Bool {
+        status == .notRegistered || status == .notFound
     }
 }

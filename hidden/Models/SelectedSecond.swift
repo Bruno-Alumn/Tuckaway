@@ -30,18 +30,9 @@ enum SelectedSecond: Int {
            }
        }
        
+       // The nearest choice: a delay set with `defaults write` can be any.
        static func secondToPossition(seconds: Double) -> Int {
-           switch seconds {
-           case 10.0:
-               return 1
-           case 15.0:
-               return 2
-           case 30.0:
-               return 3
-           case 60.0:
-               return 4
-           default:
-               return 0
-           }
+           let choices = [fiveSeconds, tenSeconds, fifteenSeconds, thirdtySeconds, oneMinus]
+           return choices.min { abs($0.toSeconds() - seconds) < abs($1.toSeconds() - seconds) }?.rawValue ?? 0
        }
    }

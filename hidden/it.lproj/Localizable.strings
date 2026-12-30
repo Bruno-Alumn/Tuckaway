@@ -13,6 +13,8 @@
 "Auto-collapse" = "Riduzione automatica";
 "Show separators" = "Mostra separatori";
 "Hide separators" = "Nascondi separatori";
+"Separator" = "Separatore";
+"Always-hidden separator" = "Separatore «Sempre nascosti»";
 "Manage Menu Bar Items…" = "Gestisci elementi della barra dei menu…";
 "Check for Updates…" = "Verifica aggiornamenti…";
 "Settings…" = "Impostazioni…";
@@ -22,6 +24,7 @@
 "Hidden Behind Notch (%d)" = "Nascosti sotto il notch (%d)";
 "Visible (%d)" = "Visibili (%d)";
 "No items found (grant Accessibility permission)" = "Nessun elemento trovato (concedi l’accesso ad Accessibilità)";
+"No items found (grant Device Control and Data Access)" = "Nessun elemento trovato (concedi «Controllo del dispositivo e accesso ai dati»)";
 "Hidden items unavailable" = "Elementi nascosti non disponibili";
 "Show hidden items in separate bar" = "Mostra elementi nascosti in una barra separata";
 
@@ -39,9 +42,11 @@
 "30 seconds" = "30 secondi";
 "1 minute" = "1 minuto";
 "Collapse when another app becomes active" = "Riduci al cambio di app";
+"Collapse when you click into a window" = "Riduci quando fai clic in una finestra";
 "Revealing" = "Mostra";
 "Expand by hovering over the menu bar" = "Espandi al passaggio del puntatore";
 "Click empty menu bar to show or hide icons" = "Alterna facendo clic sulla barra vuota";
+"Scroll on empty menu bar to show or hide icons" = "Scorri sulla barra vuota per mostrare o nascondere le icone";
 "Expand when an external display is connected" = "Espandi con un monitor esterno";
 "Shortcut" = "Abbreviazione";
 "Set Shortcut" = "Imposta abbreviazione";
@@ -74,7 +79,7 @@
 "Shown" = "Visibili";
 "Hold ⌘ and drag icons to the left of the arrow to hide them." = "Tieni premuto ⌘ e trascina le icone a sinistra della freccia per nasconderle.";
 "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "Nella barra dei menu del Mac, tieni premuto ⌘ e trascina le icone\ntra le sezioni per configurare Tuckaway.";
-"Tuckaway needs Accessibility access to hide icons." = "Tuckaway ha bisogno dell’accesso ad Accessibilità per nascondere le icone.";
+"Tuckaway needs Device Control and Data Access to hide icons." = "Tuckaway ha bisogno di «Controllo del dispositivo e accesso ai dati» per nascondere le icone.";
 "Open Settings…" = "Apri Impostazioni…";
 
 /* Menu Bar Items tab */
@@ -85,6 +90,7 @@
 "Enable Tuckaway in System Settings, then return and refresh." = "Abilita Tuckaway in Impostazioni di Sistema, poi torna qui e aggiorna.";
 "Scanning menu bar items…" = "Ricerca degli elementi della barra dei menu…";
 "Accessibility permission is required to list and move menu bar items." = "È necessario l’accesso ad Accessibilità per elencare e spostare gli elementi della barra dei menu.";
+"Device Control and Data Access is required to list and move menu bar items." = "È necessario «Controllo del dispositivo e accesso ai dati» per elencare e spostare gli elementi della barra dei menu.";
 "No manageable menu bar items were found." = "Nessun elemento gestibile trovato nella barra dei menu.";
 "Drop an item to apply the real menu bar position." = "Le modifiche vengono applicate alla barra dei menu appena rilasci.";
 "Drop items here" = "Trascina gli elementi qui";
@@ -136,6 +142,7 @@
 "Find Hidden Icon…" = "Trova icona nascosta…";
 "Search hidden icons" = "Cerca tra le icone nascoste";
 "No hidden icons" = "Nessuna icona nascosta";
+"Hidden icons" = "Icone nascoste";
 "No matches" = "Nessun risultato";
 "An update is being installed" = "È in corso l’installazione di un aggiornamento";
 "Tuckaway will relaunch when it’s done." = "Tuckaway si riavvierà al termine.";
@@ -158,7 +165,7 @@
 "Name this profile" = "Assegna un nome al profilo";
 "It keeps the apps that are visible right now." = "Include le app visibili in questo momento.";
 "Save" = "Salva";
-"Profile “%@” decides what shows while collapsed. These lists are for Use the Arrow." = "Il profilo “%@” decide cosa è visibile a barra compressa. Questi elenchi valgono per “Usa la freccia”.";
+"Profile “%@” decides what shows while collapsed. These lists are for Use the Arrow." = "Il profilo “%@” decide cosa è visibile a barra ridotta. Questi elenchi valgono per “Usa la freccia”.";
 "When a Display Is Connected" = "Quando è collegato un monitor";
 "Don’t Switch" = "Non cambiare";
 
@@ -190,7 +197,7 @@
 "Edit %@" = "Modifica %@";
 "Edit Profile" = "Modifica profilo";
 "No apps" = "Nessuna app";
-"%@ and %d more" = "%@ e altre %d";
+"%@, %@ and %d more" = "%@, %@ e altre %d";
 
 /* The date the clock drops while collapsed (macOS 13–26) */
 "While icons are hidden, macOS drops the date from the clock because the menu bar looks full. To keep it, set Show Date to Always in Clock Options." = "Mentre le icone sono nascoste, macOS toglie la data dall’orologio perché la barra dei menu sembra piena. Per mantenerla, imposta “Mostra data” su “Sempre” nelle opzioni dell’orologio.";
@@ -218,7 +225,7 @@
 "Spacer" = "Spaziatore";
 
 /* What "Use the full MenuBar on expanding" does (#143) */
-"While expanded, Tuckaway comes to the front, so the current app's menus leave the menu bar and icons get its whole width. They come back when it collapses." = "Quando è espanso, Tuckaway passa in primo piano: i menu dell’app attuale lasciano la barra dei menu e le icone hanno tutta la larghezza. Tornano quando si comprime.";
+"While expanded, Tuckaway comes to the front, so the current app's menus leave the menu bar and icons get its whole width. They come back when it collapses." = "Quando la barra è espansa, Tuckaway passa in primo piano: i menu dell’app attuale lasciano la barra dei menu e le icone hanno tutta la larghezza. Tornano quando la barra si riduce.";
 
 /* A profile used while an app is open */
 "Use While an App Is Open…" = "Usa mentre un’app è aperta…";
@@ -231,7 +238,7 @@
 "Show an app's hidden icon for a moment after it updates" = "Mostra per un momento l’icona nascosta di un’app dopo un aggiornamento";
 
 /* Collapsing on lock or sleep */
-"Collapse when the Mac locks or sleeps" = "Comprimi quando il Mac si blocca o va in stop";
+"Collapse when the Mac locks or sleeps" = "Riduci quando il Mac si blocca o va in stop";
 
 /* The hidden icon count next to the arrow */
 "Show how many icons are hidden" = "Mostra quante icone sono nascoste";
@@ -250,13 +257,15 @@
 "Everything looks right." = "Sembra tutto a posto.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway non può vedere le icone della barra dei menu senza «Controllo del dispositivo e accesso ai dati».";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "La barra separata delle icone nascoste richiede «Registrazione schermo».";
-"Every icon is on the visible side, so collapsing hides nothing." = "Tutte le icone sono sul lato visibile: nascondere non nasconde nulla.";
+"The separate hidden-items bar needs Accessibility access to click its icons." = "La barra separata delle icone nascoste ha bisogno dell’accesso ad Accessibilità per fare clic sulle sue icone.";
+"Showing and hiding icons by clicking or scrolling the menu bar, or by clicking into a window, needs Accessibility access." = "Per mostrare e nascondere le icone facendo clic o scorrendo sulla barra dei menu, o facendo clic in una finestra, è necessario l’accesso ad Accessibilità.";
+"Every icon is on the visible side, so collapsing hides nothing." = "Tutte le icone sono sul lato visibile: ridurre la barra non nasconde nulla.";
 "The arrow is off screen, so there is no way to open Tuckaway's menu." = "La freccia è fuori dallo schermo: il menu di Tuckaway non si può aprire.";
 "Turn Tuckaway on in System Settings, then come back here." = "Attiva Tuckaway in Impostazioni di Sistema e torna qui.";
 "Allow it in System Settings, or turn the separate bar off." = "Consentilo in Impostazioni di Sistema oppure disattiva la barra separata.";
 "Hold ⌘ and drag an icon to the left of the arrow." = "Tieni premuto ⌘ e trascina un'icona a sinistra della freccia.";
 "Repair puts the arrow back near the right side of the bar." = "Ripara rimette la freccia vicino al bordo destro della barra.";
-"Menu Bar Items…" = "Barra dei menu…";
+"Menu Bar Items…" = "Elementi della barra dei menu…";
 "Repair" = "Ripara";
 
 /* What's New after an update */
@@ -292,3 +301,15 @@
 "At %@ (within %@)" = "A %@ (entro %@)";
 "Switched at %@" = "Attivato a %@";
 "In use" = "In uso";
+"Move Up" = "Sposta su";
+"Move Down" = "Sposta giù";
+"Tuckaway already uses this shortcut. Choose another one." = "Tuckaway usa già questa abbreviazione. Scegline un’altra.";
+"The start and end can’t be the same." = "L’inizio e la fine non possono coincidere.";
+"Couldn’t read your menu bar" = "Impossibile leggere la barra dei menu";
+"Tuckaway couldn’t tell which icons are visible, so nothing was saved. Try again in a moment." = "Tuckaway non è riuscito a stabilire quali icone sono visibili, quindi non è stato salvato nulla. Riprova tra un momento.";
+"Show Menu" = "Mostra menu";
+"Presentation mode is on" = "La modalità presentazione è attiva";
+"Presentation mode is off" = "La modalità presentazione è disattivata";
+"Profile: %@" = "Profilo: %@";
+"Tuckaway won't open at login: it's turned off in Login Items." = "Tuckaway non si aprirà al login: è disattivato in Elementi login.";
+"Turn Tuckaway on in System Settings, or turn Launch at login off here." = "Attiva Tuckaway in Impostazioni di Sistema oppure disattiva qui “Apri al login”.";

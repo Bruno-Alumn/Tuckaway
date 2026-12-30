@@ -23,7 +23,11 @@
                                             </connections>
                                         </menuItem>
                                         <menuItem isSeparatorItem="YES" id="VOq-y0-SEH"/>
-                                        <menuItem title="Preferences…" keyEquivalent="," id="BOF-NM-1cW"/>
+                                        <menuItem title="Preferences…" keyEquivalent="," id="BOF-NM-1cW">
+                                            <connections>
+                                                <action selector="openSettings:" target="Voe-Tx-rLC" id="tKs-Op-n01"/>
+                                            </connections>
+                                        </menuItem>
                                         <menuItem isSeparatorItem="YES" id="wFC-TO-SCJ"/>
                                         <menuItem title="Services" id="NMo-om-nkz">
                                             <modifierMask key="keyEquivalentModifierMask"/>
@@ -51,6 +55,48 @@
                                         <menuItem title="Quit Tuckaway" keyEquivalent="q" id="4sb-4s-VLi">
                                             <connections>
                                                 <action selector="terminate:" target="Ady-hI-5gd" id="Te7-pn-YzF"/>
+                                            </connections>
+                                        </menuItem>
+                                    </items>
+                                </menu>
+                            </menuItem>
+                            <menuItem title="Edit" id="tKe-Di-t01">
+                                <modifierMask key="keyEquivalentModifierMask"/>
+                                <menu key="submenu" title="Edit" id="tKe-Di-t02">
+                                    <items>
+                                        <menuItem title="Undo" keyEquivalent="z" id="tKe-It-m00">
+                                            <connections>
+                                                <action selector="undo:" target="Ady-hI-5gd" id="tKe-Ac-t00"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="Redo" keyEquivalent="Z" id="tKe-It-m01">
+                                            <connections>
+                                                <action selector="redo:" target="Ady-hI-5gd" id="tKe-Ac-t01"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="Cut" keyEquivalent="x" id="tKe-It-m02">
+                                            <connections>
+                                                <action selector="cut:" target="Ady-hI-5gd" id="tKe-Ac-t02"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="Copy" keyEquivalent="c" id="tKe-It-m03">
+                                            <connections>
+                                                <action selector="copy:" target="Ady-hI-5gd" id="tKe-Ac-t03"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="Paste" keyEquivalent="v" id="tKe-It-m04">
+                                            <connections>
+                                                <action selector="paste:" target="Ady-hI-5gd" id="tKe-Ac-t04"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="Select All" keyEquivalent="a" id="tKe-It-m05">
+                                            <connections>
+                                                <action selector="selectAll:" target="Ady-hI-5gd" id="tKe-Ac-t05"/>
+                                            </connections>
+                                        </menuItem>
+                                        <menuItem title="Close Window" keyEquivalent="w" id="tKe-It-m06">
+                                            <connections>
+                                                <action selector="performClose:" target="Ady-hI-5gd" id="tKe-Ac-t06"/>
                                             </connections>
                                         </menuItem>
                                     </items>

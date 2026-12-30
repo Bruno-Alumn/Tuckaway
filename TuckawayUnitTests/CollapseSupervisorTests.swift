@@ -25,6 +25,9 @@ final class CollapseSupervisorTests: XCTestCase {
     private var requests = 0
     private var isUserBusy = false
     private var isHeldOpen = false
+    private static let display = MenuBarDisplay(identifier: "main", appKitFrame: CGRect(x: 0, y: 0, width: 2000, height: 1000),
+                                                accessibilityFrame: CGRect(x: 0, y: 0, width: 2000, height: 1000))
+    private var displays = [display]
 
     override func setUp() {
         super.setUp()
@@ -53,13 +56,11 @@ final class CollapseSupervisorTests: XCTestCase {
     }
 
     private func makeEngine() -> NativeVisibilityEngine {
-        let display = MenuBarDisplay(identifier: "main", appKitFrame: CGRect(x: 0, y: 0, width: 2000, height: 1000),
-                                     accessibilityFrame: CGRect(x: 0, y: 0, width: 2000, height: 1000))
         return NativeVisibilityEngine(items: items, inventory: inventory, visibility: visibility,
                                       captureActivity: capture, clock: FakeClock(),
                                       ownBundleIdentifier: "com.brunoalumn.tuckaway",
                                       itemFrame: { _ in CGRect(x: 1300, y: 0, width: 20, height: 24) },
-                                      displays: { [display] }, isLTR: { true },
+                                      displays: { [unowned self] in displays }, isLTR: { true },
                                       afterActivationTimeout: { _ in })
     }
 
@@ -248,6 +249,50 @@ final class CollapseSupervisorTests: XCTestCase {
         XCTAssertEqual(autoCollapses, before + 1)
     }
 
+    func testRetryingAfterFailuresOnlyWhenTheBarShouldBeHidden() {
+        supervisor.retryAfterFailure()
+        XCTAssertTrue(scheduled.isEmpty, "nothing failed")
+        supervisor.collapse()
+        visibility.fail(0)
+        supervisor.retryAfterFailure()
+        fireLastDelay()
+        visibility.succeed(1)
+        XCTAssertEqual(engine.state, .collapsed)
+
+        supervisor.willExpand()
+        engine.expand()
+        supervisor.retryAfterFailure()
+        XCTAssertEqual(scheduled.count, 1, "the user opened it")
+    }
+
+    // Nobody asked for this one, so nobody would click again either.
+    func testHidingAgainIsRetriedWithoutAutoCollapse() {
+        collapseSuccessfully()
+        supervisor.layoutMayHaveChanged()
+        for attempt in 1...CollapseSupervisor.maxFailures {
+            let waiting = scheduled.count
+            fireLastDelay()
+            visibility.fail(attempt)
+            XCTAssertEqual(scheduled.count, waiting + (attempt < CollapseSupervisor.maxFailures ? 1 : 0))
+        }
+        XCTAssertEqual(engine.state, .expanded)
+    }
+
+    func testHidingAgainLeavesTheRetryToAutoCollapse() {
+        supervisor.hooks.isAutoCollapseOn = { true }
+        collapseSuccessfully()
+        supervisor.layoutMayHaveChanged()
+        fireLastDelay()
+        visibility.fail(1)
+        XCTAssertEqual(scheduled.count, 1)
+    }
+
+    func testAFailedCollapseTheUserAskedForIsNotRepeated() {
+        supervisor.collapse()
+        visibility.fail(0)
+        XCTAssertTrue(scheduled.isEmpty)
+    }
+
     func testMissingAccessibilityReportsAFailure() {
         inventory.isAuthorized = false
         supervisor.collapse()
@@ -269,6 +314,48 @@ final class CollapseSupervisorTests: XCTestCase {
         XCTAssertEqual(engine.state, .expanded)
         XCTAssertEqual(arrowShowsCollapsed, false)
         XCTAssertEqual(autoCollapses, 1)
+    }
+
+    // A display change in a call makes the engine forget the layout, and when
+    // the call ends the bar can't be read yet.
+    func testABarThatCouldntHideAgainAfterACallIsRetried() {
+        collapseSuccessfully()
+        capture.set(true)
+        supervisor.layoutMayHaveChanged()
+        fireLastDelay()
+        XCTAssertEqual(engine.state, .collapsed)
+        scheduled = []
+        displays = []
+        capture.set(false)
+        XCTAssertEqual(engine.state, .expanded)
+        XCTAssertEqual(arrowShowsCollapsed, false)
+        displays = [Self.display]
+        fireLastDelay()
+        visibility.succeed(visibility.requests.count - 1)
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
+    // Nothing said that anything changed, as when a dock with the microphone goes.
+    func testABarThatCouldntBeReadAfterACallIsRetried() {
+        collapseSuccessfully()
+        capture.set(true)
+        displays = []
+        capture.set(false)
+        XCTAssertEqual(engine.state, .expanded)
+        displays = [Self.display]
+        fireLastDelay()
+        visibility.succeed(visibility.requests.count - 1)
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
+    func testABarTheUserOpenedInACallStaysOpen() {
+        collapseSuccessfully()
+        capture.set(true)
+        supervisor.layoutMayHaveChanged()
+        supervisor.willExpand()
+        scheduled = []
+        engine.expand()
+        XCTAssertTrue(scheduled.isEmpty)
     }
 
     func testAnotherEnginesChangesAreIgnored() {

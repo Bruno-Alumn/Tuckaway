@@ -36,8 +36,9 @@ extension MenuBarSection {
 
     // Where a drop into this list, while it is empty, lands: just left of the
     // section's own boundary item, or, for Visible, just right of the arrow.
-    var emptyListSide: MenuBarDropSide {
-        self == .visible ? .after : .before
+    // Right to left the hidden side is the right one.
+    func emptyListSide(isLTR: Bool) -> MenuBarDropSide {
+        (self == .visible) == isLTR ? .after : .before
     }
 }
 
@@ -66,6 +67,40 @@ enum MenuBarItemMovePlan {
             return from == .visible ? (isKept ? .none : .drag) : .keepVisible
         }
         return isKept ? .stopKeepingAndDrag : .drag
+    }
+
+    // Where an item moved without dragging it lands in its new list: beside the
+    // boundary it crosses, so it travels as little as possible. Rows run left to
+    // right, so right to left the boundary is at the other end.
+    static func row(movingFrom from: MenuBarSection, to: MenuBarSection, count: Int, isLTR: Bool) -> Int {
+        (to > from) == isLTR ? count : 0
+    }
+
+    // Which of the Visible list's items, given by where their icons are, sit on
+    // the hidden side of the arrow: apps kept visible by name. On macOS 13–26
+    // nothing is; there the arrow has visible icons on both sides.
+    static func visibleByName(_ centers: [String: CGFloat], arrow: CGRect, marksVisibleApps: Bool, isLTR: Bool) -> Set<String> {
+        guard marksVisibleApps else { return [] }
+        return Set(centers.filter { isLTR ? $0.value < arrow.minX : $0.value > arrow.maxX }.keys)
+    }
+
+    enum Step: Int { case up = -1, down = 1 }
+
+    // Where Move Up and Move Down put an item, as the row it's dropped above:
+    // past the next one that isn't `skipped`. Passing only those would change
+    // nothing in the bar, where their icons are elsewhere. Nil if no other is left.
+    static func row(moving step: Step, _ id: String, in ids: [String], skipping skipped: Set<String> = []) -> Int? {
+        guard let index = ids.firstIndex(of: id) else { return nil }
+        switch step {
+        case .up: return ids[..<index].lastIndex { !skipped.contains($0) }
+        case .down: return ids[(index + 1)...].firstIndex { !skipped.contains($0) }.map { $0 + 1 }
+        }
+    }
+
+    // Which row its menu is about. Opened from the keyboard, no row may count as
+    // clicked. A click on the empty space below the rows is none of them.
+    static func menuRow(clicked: Int, selected: Int, isClick: Bool) -> Int {
+        clicked >= 0 || isClick ? clicked : selected
     }
 
     // The list's order after dropping `id` above `row`. `row` is NSTableView's

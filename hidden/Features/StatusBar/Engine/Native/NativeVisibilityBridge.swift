@@ -23,6 +23,7 @@ protocol NativeVisibilityProviding: AnyObject {
                   completion: @escaping (Result<NativeVisibilityAssertion, Error>) -> Void)
 }
 
+#if HIDDENBAR_NATIVE_VISIBILITY
 final class NativeVisibilityBridge: NativeVisibilityProviding {
     var isAvailable: Bool {
         return HBNativeVisibilityIsAvailable()
@@ -59,3 +60,4 @@ final class NativeVisibilityBridge: NativeVisibilityProviding {
         }
     }
 }
+#endif

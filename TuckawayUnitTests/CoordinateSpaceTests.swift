@@ -85,3 +85,49 @@ final class CoordinateSpaceTests: XCTestCase {
         XCTAssertEqual(menuBarHeight(maxY: -300, visibleMaxY: -300), 22)
     }
 }
+
+final class MenuBarPanelPlacementTests: XCTestCase {
+    func testAPanelHangsUnderTheArrowAndStaysOnItsScreen() {
+        let screen = CGRect(x: -1920, y: 100, width: 1920, height: 1080)
+        func frame(arrowX: CGFloat) -> CGRect {
+            MenuBarCoordinateSpace.panelFrame(size: CGSize(width: 300, height: 100), below: CGRect(x: arrowX, y: 1156, width: 20, height: 24),
+                                              screen: screen, menuBarBottom: 1156)
+        }
+        XCTAssertEqual(frame(arrowX: -1000), CGRect(x: -1140, y: 1050, width: 300, height: 100))
+        XCTAssertEqual(frame(arrowX: -10).maxX, -8)
+        XCTAssertEqual(frame(arrowX: 1400).maxX, -8, "an arrow still on the display that went away")
+        XCTAssertEqual(frame(arrowX: -5000).minX, -1912)
+    }
+
+    func testOnlyTheFirstScreenHasAMenuBarWithoutSeparateSpaces() {
+        XCTAssertEqual(MenuBarCoordinateSpace.screensWithMenuBar(["main", "side"], haveSeparateSpaces: true), ["main", "side"])
+        XCTAssertEqual(MenuBarCoordinateSpace.screensWithMenuBar(["main", "side"], haveSeparateSpaces: false), ["main"])
+        XCTAssertEqual(MenuBarCoordinateSpace.screensWithMenuBar([String](), haveSeparateSpaces: false), [])
+    }
+}
+
+final class MenuBarIconWindowTests: XCTestCase {
+    private let icon = CGRect(x: 1000, y: 0, width: 30, height: 24)
+
+    func testMenusAndPanelsAboveOrdinaryWindowsAreTheIcons() {
+        for layer in [3, 25, 101] {
+            XCTAssertTrue(MenuBarIconWindow.isOpened(from: icon, layer: layer, frame: CGRect(x: 200, y: 400, width: 900, height: 600)))
+        }
+    }
+
+    func testAnOrdinaryWindowIsOnlyTheIconsWhenItHangsFromIt() {
+        func isOpened(_ frame: CGRect) -> Bool { MenuBarIconWindow.isOpened(from: icon, layer: 0, frame: frame) }
+        XCTAssertTrue(isOpened(CGRect(x: 880, y: 30, width: 300, height: 400)))
+        XCTAssertTrue(isOpened(CGRect(x: 1000, y: 24, width: 300, height: 400)), "aligned with the icon's edge")
+        XCTAssertFalse(isOpened(CGRect(x: 880, y: 200, width: 300, height: 400)), "further down")
+        XCTAssertFalse(isOpened(CGRect(x: 200, y: 30, width: 300, height: 400)), "under other icons")
+        XCTAssertFalse(isOpened(CGRect(x: 0, y: 25, width: 1512, height: 900)), "zoomed")
+        XCTAssertFalse(isOpened(CGRect(x: 880, y: -900, width: 300, height: 400)), "on the display above")
+    }
+
+    // A menu cut short is worse than icons shown too long.
+    func testAWindowMacOSDoesntDescribeIsTheIcons() {
+        XCTAssertTrue(MenuBarIconWindow.isOpened(from: icon, layer: nil, frame: CGRect(x: 0, y: 500, width: 10, height: 10)))
+        XCTAssertTrue(MenuBarIconWindow.isOpened(from: icon, layer: 0, frame: nil))
+    }
+}

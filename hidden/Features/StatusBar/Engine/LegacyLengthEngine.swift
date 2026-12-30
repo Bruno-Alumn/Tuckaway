@@ -21,9 +21,20 @@ final class LegacyLengthEngine: MenuBarEngine {
     // stop trying the old mechanism (#360).
     private var hideMechanismChecked = false
     private var hideDegraded = false
+    private let isMacOS27OrLater: Bool
+    private let defaults: UserDefaults
+
+    // Also from the first moment of a later launch, before any collapse.
+    private var hasGivenUp: Bool {
+        isMacOS27OrLater && (hideDegraded || defaults.bool(forKey: "didShowMacOS27HideUnavailableNotice"))
+    }
 
     init(items: MenuBarItemProvider,
-         screenWidths: @escaping () -> [CGFloat] = { NSScreen.screens.map { $0.frame.width } }) {
+         screenWidths: @escaping () -> [CGFloat] = { NSScreen.screens.map { $0.frame.width } },
+         isMacOS27OrLater: Bool = ProcessInfo.processInfo.isMacOS27OrLater,
+         defaults: UserDefaults = .standard) {
+        self.isMacOS27OrLater = isMacOS27OrLater
+        self.defaults = defaults
         self.items = items
         self.screenWidths = screenWidths
     }
@@ -48,8 +59,7 @@ final class LegacyLengthEngine: MenuBarEngine {
     }
 
     func collapse(completion: @escaping (CollapseResult) -> Void) {
-        if ProcessInfo.processInfo.isMacOS27OrLater,
-           hideDegraded || UserDefaults.standard.bool(forKey: "didShowMacOS27HideUnavailableNotice") {
+        if hasGivenUp {
             degradeHideUnavailable()
             return completion(.unavailable)
         }
@@ -65,7 +75,8 @@ final class LegacyLengthEngine: MenuBarEngine {
     func updateAlwaysHiddenSection(enabled: Bool, separatorHidden: Bool) {
         let length: CGFloat
         if separatorHidden {
-            length = enabled ? collapsedLength : 0
+            // Widening after hiding was given up only pushes icons around.
+            length = enabled ? (hasGivenUp ? expandedLength : collapsedLength) : 0
         } else {
             length = enabled ? expandedLength : 0
         }
@@ -111,7 +122,7 @@ final class LegacyLengthEngine: MenuBarEngine {
             let buttonWidth = separatorButton.frame.width
             let screenWidth = self.screenWidths().max() ?? 0
             NSLog("HideMechanism: requested=\(requested) windowWidth=\(windowWidth) buttonWidth=\(buttonWidth) length=\(separator.length) screenWidth=\(screenWidth) os=\(ProcessInfo.processInfo.operatingSystemVersionString)")
-            guard ProcessInfo.processInfo.isMacOS27OrLater else { return }
+            guard self.isMacOS27OrLater else { return }
             if screenWidth <= 0 || windowWidth > screenWidth * 1.1 {
                 self.degradeHideUnavailable()
             }
@@ -122,14 +133,14 @@ final class LegacyLengthEngine: MenuBarEngine {
         guard !hideDegraded else { return }
         hideDegraded = true
         expand()
-        if UserDefaults.standard.bool(forKey: "areSeparatorsHidden") {
+        if defaults.bool(forKey: "areSeparatorsHidden") {
             items?.alwaysHiddenItem?.length = expandedLength
         }
         NSLog("HideMechanism: degraded - macOS 27 hide unavailable (#360)")
         NotificationCenter.default.post(name: Notification.Name("legacyHideUnavailable"), object: nil)
-        guard !UserDefaults.standard.bool(forKey: "didShowMacOS27HideUnavailableNotice") else { return }
-        UserDefaults.standard.set(true, forKey: "didShowMacOS27HideUnavailableNotice")
-        presentHideUnavailableAlert()
+        guard !defaults.bool(forKey: "didShowMacOS27HideUnavailableNotice") else { return }
+        defaults.set(true, forKey: "didShowMacOS27HideUnavailableNotice")
+        RunLoop.afterMainQueue { [weak self] in self?.presentHideUnavailableAlert() }
     }
 
     private func presentHideUnavailableAlert() {

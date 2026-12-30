@@ -59,6 +59,7 @@ private struct AboutSettingsView: View {
             }
             .labelStyle(.titleOnly)
             .padding(.top, 14)
+            #if HIDDENBAR_NATIVE_VISIBILITY
             if Updater.isSupported {
                 Button("Check for Updates…".localized) {
                     Updater.shared.checkForUpdates()
@@ -66,6 +67,7 @@ private struct AboutSettingsView: View {
                 .controlSize(.small)
                 .padding(.top, 12)
             }
+            #endif
             HStack(spacing: 8) {
                 Button("Export Settings…".localized) { SettingsBackupFlow.export() }
                 Button("Import Settings…".localized) { SettingsBackupFlow.importSettings() }
@@ -98,7 +100,7 @@ private enum SettingsBackupFlow {
         panel.allowedContentTypes = [.propertyList]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            try SettingsBackup.data(from: SettingsBackup.export(from: .standard)).write(to: url)
+            try SettingsBackup.write(SettingsBackup.export(from: .standard), to: url)
         } catch {
             alert("Couldn’t export settings".localized, error.localizedDescription)
         }
@@ -108,9 +110,15 @@ private enum SettingsBackupFlow {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.propertyList]
         guard panel.runModal() == .OK, let url = panel.url else { return }
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch {
+            return alert("Couldn’t import settings".localized, error.localizedDescription)
+        }
         let values: [String: Any]
         do {
-            values = try SettingsBackup.importable(SettingsBackup.values(from: Data(contentsOf: url)))
+            values = try SettingsBackup.importable(SettingsBackup.values(from: data))
         } catch SettingsBackup.ImportError.newerFormat {
             return alert("Couldn’t import settings".localized,
                          "This file comes from a newer version of Tuckaway. Update Tuckaway, then try again.".localized)
@@ -125,20 +133,17 @@ private enum SettingsBackupFlow {
         confirm.addButton(withTitle: "Cancel".localized)
         guard confirm.runModal() == .alertFirstButtonReturn else { return }
 
-        let defaults = UserDefaults.standard
-        for key in SettingsBackup.keys where key != UserDefaults.Key.isAutoStart {
-            defaults.set(values[key], forKey: key)
-        }
-        // This Mac's pending display switch belongs to the old settings.
-        defaults.removeObject(forKey: SettingsBackup.beforeDisplayKey)
+        SettingsBackup.apply(values, to: .standard)
         // Goes through the setter, which registers or removes the login item.
         if let autoStart = values[UserDefaults.Key.isAutoStart] as? Bool {
             Preferences.isAutoStart = autoStart
+            if Preferences.isAutoStart != autoStart { Util.showLoginItemFailure() }
         }
         relaunch()
     }
 
     private static func relaunch() {
+        #if HIDDENBAR_NATIVE_VISIBILITY
         let shell = Process()
         shell.executableURL = URL(fileURLWithPath: "/bin/sh")
         let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("TuckawayImport-\(UUID().uuidString)")
@@ -147,9 +152,17 @@ private enum SettingsBackupFlow {
                            String(ProcessInfo.processInfo.processIdentifier), Bundle.main.bundleURL.path,
                            scratch.path, Updater.Tool.open, Updater.Tool.pgrep, "0.5", "1.5"]
         guard (try? shell.run()) != nil else {
-            return alert("Settings imported".localized, "Quit and reopen Tuckaway to apply them.".localized)
+            return explainRelaunch()
         }
         NSApp.terminate(nil)
+        #else
+        guard let delegate = NSApp.delegate as? AppDelegate else { return explainRelaunch() }
+        delegate.relaunch(onFailure: explainRelaunch)
+        #endif
+    }
+
+    private static func explainRelaunch() {
+        alert("Settings imported".localized, "Quit and reopen Tuckaway to apply them.".localized)
     }
 
     private static func alert(_ title: String, _ message: String) {

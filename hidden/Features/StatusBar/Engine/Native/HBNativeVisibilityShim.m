@@ -7,6 +7,9 @@
 
 #import "HBNativeVisibilityShim.h"
 
+// The App Store build has none of this.
+#if HIDDENBAR_NATIVE_VISIBILITY
+
 static NSString *const HBNativeVisibilityErrorDomain = @"HBNativeVisibility";
 
 static NSError *HBNativeVisibilityError(NSString *reason) {
@@ -14,8 +17,6 @@ static NSError *HBNativeVisibilityError(NSString *reason) {
                                code:1
                            userInfo:@{NSLocalizedDescriptionKey: reason}];
 }
-
-#if HIDDENBAR_NATIVE_VISIBILITY
 
 #import <dlfcn.h>
 #import <objc/message.h>
@@ -28,9 +29,13 @@ static NSString *const HBFrameworkPath = @"/System/Library/PrivateFrameworks/Men
 static NSString *const HBConfigurationClassName = @"MBAssessmentModeConfiguration";
 static NSString *const HBAssertionClassName = @"MBAssessmentModeAssertion";
 
+// The framework has no headers to declare these.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wundeclared-selector"
 static SEL HBConfigurationInit(void) { return @selector(initWithAllowedSystemItems:allowedBundleIdentifiers:); }
 static SEL HBActivate(void) { return @selector(activateWithConfiguration:completionHandler:); }
 static SEL HBInvalidate(void) { return @selector(invalidate); }
+#pragma clang diagnostic pop
 
 BOOL HBNativeVisibilityIsAvailable(void) {
     static dispatch_once_t onceToken;
@@ -88,23 +93,6 @@ void HBNativeVisibilityInvalidate(id assertion) {
     } @catch (NSException *exception) {
         NSLog(@"NativeVisibility: invalidate raised %@: %@", exception.name, exception.reason);
     }
-}
-
-#else
-
-BOOL HBNativeVisibilityIsAvailable(void) {
-    return NO;
-}
-
-void HBNativeVisibilityActivate(NSArray<NSNumber *> *allowedSystemItems,
-                                NSArray<NSString *> *allowedBundleIdentifiers,
-                                void (^completion)(id _Nullable assertion, NSError * _Nullable error)) {
-    dispatch_async(dispatch_get_main_queue(), ^{
-        completion(nil, HBNativeVisibilityError(@"Native visibility is not part of this build"));
-    });
-}
-
-void HBNativeVisibilityInvalidate(id assertion) {
 }
 
 #endif

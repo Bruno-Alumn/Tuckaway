@@ -24,7 +24,8 @@ struct ManagedMenuBarItem {
     }
 
     var isSystemMenuExtra: Bool {
-        appName == "Control Center" || appName == "SystemUIServer" || appName == "控制中心"
+        // Not by name: that is in the user's language.
+        bundleIdentifier == MenuBarItemNaming.systemExtraOwner || bundleIdentifier == "com.apple.controlcenter"
     }
 
     var primaryName: String {
@@ -82,20 +83,30 @@ final class MenuBarItemManagerViewController: NSViewController {
         static let type = NSPasteboard.PasteboardType("com.brunoalumn.tuckaway.menu-item")
     }
 
-    private let tables = Dictionary(uniqueKeysWithValues: MenuBarSection.leftToRight.map { ($0, NSTableView()) })
+    // Replaced by tests.
+    var currentEventType: () -> NSEvent.EventType? = { NSApp.currentEvent?.type }
+    let tables = Dictionary(uniqueKeysWithValues: MenuBarSection.leftToRight.map { ($0, NSTableView()) })
     private let countLabels = Dictionary(uniqueKeysWithValues: MenuBarSection.leftToRight.map { ($0, NSTextField(labelWithString: "")) })
     private let emptyLabels = Dictionary(uniqueKeysWithValues: MenuBarSection.leftToRight.map { ($0, NSTextField(labelWithString: "")) })
     private var columnViews: [MenuBarSection: NSView] = [:]
-    private let statusLabel = NSTextField(wrappingLabelWithString: "")
+    let statusLabel = NSTextField(wrappingLabelWithString: "")
     private let permissionButton = NSButton(title: "Grant Access".localized, target: nil, action: nil)
     private let refreshButton = NSButton(title: "", target: nil, action: nil)
     private let layoutAccessButton = NSButton(title: "Allow Moving Icons…".localized, target: nil, action: nil)
     private var itemsBySection: [MenuBarSection: [ManagedMenuBarItem]] = [:]
     private var layout: MenuBarManagementLayout?
     private var isScanning = false
+    // Asked for during a scan, by leaving and coming back.
+    private var needsRefresh = false
     // Real menu-bar moves run one at a time, in drop order, off the main thread.
     private let moveQueue = DispatchQueue(label: "com.brunoalumn.tuckaway.item-moves")
-    private var movesInFlight = 0
+    // Moves the real icon. Replaced by tests.
+    lazy var moveInBar: (@escaping () -> Void) -> Void = { [moveQueue] in moveQueue.async(execute: $0) }
+    var movesInFlight = 0
+    // Not the window: on another tab this one is gone while that stays.
+    private var isShown = false
+    // Replaced by tests, which have no status bar controller.
+    var endItemManagement: () -> Void = { (NSApp.delegate as? AppDelegate)?.statusBarController.endItemManagement() }
 
     init() {
         super.init(nibName: nil, bundle: nil)
@@ -124,6 +135,7 @@ final class MenuBarItemManagerViewController: NSViewController {
 
     override func viewDidAppear() {
         super.viewDidAppear()
+        isShown = true
         refresh()
         NotificationCenter.default.addObserver(self, selector: #selector(profileChanged), name: .profileChanged, object: nil)
     }
@@ -136,15 +148,18 @@ final class MenuBarItemManagerViewController: NSViewController {
     // These lists are the arrow's layout; a profile replaces it while
     // collapsed, so say which one is in effect.
     private var idleStatus: String {
-        let profile = (NSApp.delegate as? AppDelegate)?.statusBarController.activeProfileName
+        let profile = (NSApp.delegate as? AppDelegate)?.statusBarController?.activeProfileName
         return profile.map { String(format: "Profile “%@” decides what shows while collapsed. These lists are for Use the Arrow.".localized, $0) }
             ?? "Drop an item to apply the real menu bar position.".localized
     }
 
     override func viewWillDisappear() {
         super.viewWillDisappear()
+        isShown = false
+        needsRefresh = false
         NotificationCenter.default.removeObserver(self, name: .profileChanged, object: nil)
-        (NSApp.delegate as? AppDelegate)?.statusBarController.endItemManagement()
+        // Hiding the bar would take an icon being moved out from under the drag.
+        if movesInFlight == 0 { endItemManagement() }
     }
 
     private func buildUI() {
@@ -154,15 +169,12 @@ final class MenuBarItemManagerViewController: NSViewController {
         help.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         help.textColor = .secondaryLabelColor
 
-        let headings: [MenuBarSection: (title: String, symbol: String)] = [
-            .alwaysHidden: ("Always Hidden".localized, "eye.slash.circle"),
-            .hidden: ("Hidden".localized, "eye.slash"),
-            .visible: ("Visible".localized, "eye")
-        ]
+        let symbols: [MenuBarSection: String] = [.alwaysHidden: "eye.slash.circle", .hidden: "eye.slash", .visible: "eye"]
         for section in MenuBarSection.leftToRight {
             let table = tables[section]!
             configure(table: table, identifier: "\(section)")
-            let header = makeHeader(title: headings[section]!.title, symbol: headings[section]!.symbol, countLabel: countLabels[section]!)
+            table.setAccessibilityLabel(Self.title(of: section))
+            let header = makeHeader(title: Self.title(of: section), symbol: symbols[section]!, countLabel: countLabels[section]!)
             columnViews[section] = makeColumn(header: header, table: table, emptyLabel: emptyLabels[section]!)
         }
         columnViews[.alwaysHidden]?.isHidden = !Preferences.alwaysHiddenSectionEnabled
@@ -224,6 +236,14 @@ final class MenuBarItemManagerViewController: NSViewController {
         columns.setContentHuggingPriority(.defaultLow, for: .vertical)
     }
 
+    private static func title(of section: MenuBarSection) -> String {
+        switch section {
+        case .alwaysHidden: return "Always Hidden".localized
+        case .hidden: return "Hidden".localized
+        case .visible: return "Visible".localized
+        }
+    }
+
     private func configure(table: NSTableView, identifier: String) {
         table.identifier = NSUserInterfaceItemIdentifier(identifier)
         table.headerView = nil
@@ -236,6 +256,9 @@ final class MenuBarItemManagerViewController: NSViewController {
         table.registerForDraggedTypes([Drag.type])
         table.setDraggingSourceOperationMask(.move, forLocal: true)
         table.draggingDestinationFeedbackStyle = .gap
+        let menu = NSMenu()
+        menu.delegate = self
+        table.menu = menu
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("item"))
         column.resizingMask = .autoresizingMask
         table.addTableColumn(column)
@@ -318,6 +341,7 @@ final class MenuBarItemManagerViewController: NSViewController {
         let prompt = [kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary
         AXIsProcessTrustedWithOptions(prompt)
         statusLabel.stringValue = "Enable Tuckaway in System Settings, then return and refresh.".localized
+        VoiceOver.announce(statusLabel.stringValue)
     }
 
     // On macOS 27, moves rewrite MenuBarAgent's order once the user lets
@@ -334,23 +358,32 @@ final class MenuBarItemManagerViewController: NSViewController {
             self.statusLabel.stringValue = granted
                 ? "Tuckaway can now arrange your menu bar.".localized
                 : "Choose the “com.apple.MenuBar” folder to let Tuckaway arrange your menu bar.".localized
+            VoiceOver.announce(self.statusLabel.stringValue)
         }
     }
 
     // `quiet` re-checks the real menu bar after a move without the scanning
     // status, and leaves the lists alone unless they turned out to be wrong.
     private func refresh(quiet: Bool = false) {
-        guard !isScanning,
-              let appDelegate = NSApp.delegate as? AppDelegate
-        else { return }
+        guard !isScanning else {
+            // Leaving ended item management, so the bar needs readying again.
+            if !quiet { needsRefresh = true }
+            return
+        }
+        guard let controller = (NSApp.delegate as? AppDelegate)?.statusBarController else { return }
         isScanning = true
         if !quiet {
             permissionButton.isHidden = AXIsProcessTrusted()
             refreshButton.isEnabled = false
             statusLabel.stringValue = "Scanning menu bar items…".localized
         }
-        appDelegate.statusBarController.prepareForItemManagement { [weak self] layout in
+        controller.prepareForItemManagement { [weak self] layout in
             guard let self = self else { return }
+            guard let layout else {
+                self.statusLabel.stringValue = "No manageable menu bar items were found.".localized
+                if !quiet { VoiceOver.announce(self.statusLabel.stringValue) }
+                return self.endScan()
+            }
             self.layout = layout
             let ownPID = ProcessInfo.processInfo.processIdentifier
             let apps = NSWorkspace.shared.runningApplications
@@ -364,16 +397,13 @@ final class MenuBarItemManagerViewController: NSViewController {
                     )
                 }
 
-            let kept = appDelegate.statusBarController.keptVisibleApps
-            DispatchQueue.global(qos: .userInitiated).async {
+            let kept = controller.keptVisibleApps
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
                 let found = Self.scanItems(layout: layout, apps: apps, kept: kept)
-                DispatchQueue.main.async { [weak self] in
+                DispatchQueue.main.async {
                     guard let self else { return }
                     // A drop that landed while scanning makes this result stale.
-                    if quiet && self.movesInFlight > 0 {
-                        self.isScanning = false
-                        return
-                    }
+                    if quiet && self.movesInFlight > 0 { return self.endScan() }
                     self.apply(found: found, accessibilityTrusted: AXIsProcessTrusted(), onlyIfChanged: quiet)
                 }
             }
@@ -441,7 +471,7 @@ final class MenuBarItemManagerViewController: NSViewController {
         return found
     }
 
-    private func apply(found: [ManagedMenuBarItem], accessibilityTrusted: Bool, onlyIfChanged: Bool = false) {
+    func apply(found: [ManagedMenuBarItem], accessibilityTrusted: Bool, onlyIfChanged: Bool = false) {
         let ordered = found.sorted { $0.position.x < $1.position.x }
         let rows = MenuBarEngineFactory.usesNativeVisibility ? Self.groupedByApp(ordered) : ordered
         var newItems: [MenuBarSection: [ManagedMenuBarItem]] = [:]
@@ -451,14 +481,26 @@ final class MenuBarItemManagerViewController: NSViewController {
         let changed = MenuBarSection.leftToRight.contains { section in
             newItems[section, default: []].map(\.id) != itemsBySection[section, default: []].map(\.id)
         }
+        let selected = tables.values.compactMap { table in
+            items(for: table).indices.contains(table.selectedRow) ? (items(for: table)[table.selectedRow].id, table) : nil
+        }
         // Fresh frames either way, so the next move aims at where items really are.
         itemsBySection = newItems
         if changed || !onlyIfChanged {
-            tables.values.forEach { $0.reloadData() }
+            tables.values.forEach {
+                $0.reloadData()
+                $0.deselectAll(nil)
+            }
+            // Two may end up in one list; the one in focus goes last and stays.
+            let focused = view.window?.firstResponder
+            selected.filter { $0.1 !== focused }.forEach { select($0, insteadOfIn: $1) }
+            selected.filter { $0.1 === focused }.forEach { select($0, insteadOfIn: $1) }
         }
         updateCounts()
         if found.isEmpty, !accessibilityTrusted {
-            statusLabel.stringValue = "Accessibility permission is required to list and move menu bar items.".localized
+            statusLabel.stringValue = Util.hasRenamedAccessibilityPane
+                ? "Device Control and Data Access is required to list and move menu bar items.".localized
+                : "Accessibility permission is required to list and move menu bar items.".localized
             permissionButton.isHidden = false
         } else {
             // A quiet re-check keeps any message a failed move just showed.
@@ -469,8 +511,16 @@ final class MenuBarItemManagerViewController: NSViewController {
             }
             permissionButton.isHidden = true
         }
+        if found.isEmpty, !onlyIfChanged { VoiceOver.announce(statusLabel.stringValue) }
+        endScan()
+    }
+
+    private func endScan() {
         isScanning = false
         refreshButton.isEnabled = true
+        guard needsRefresh else { return }
+        needsRefresh = false
+        refresh()
     }
 
     // One row per app, standing for its leftmost icon. macOS's own items are
@@ -537,6 +587,15 @@ final class MenuBarItemManagerViewController: NSViewController {
         }
     }
 
+    // Keys act on the selected row of the list in focus, so both follow the icon.
+    private func select(_ id: String, insteadOfIn table: NSTableView) {
+        for list in tables.values {
+            guard let row = items(for: list).firstIndex(where: { $0.id == id }) else { continue }
+            list.selectRowIndexes([row], byExtendingSelection: false)
+            if list !== table, let window = table.window, window.firstResponder === table { window.makeFirstResponder(list) }
+        }
+    }
+
     // Updates the lists at once, then makes the real menu bar match in the
     // background. A quiet re-scan afterwards corrects the lists if macOS put
     // the item somewhere else.
@@ -554,19 +613,13 @@ final class MenuBarItemManagerViewController: NSViewController {
         let destinationIDs = MenuBarItemMovePlan.inserting(item.id, into: items(for: table).map(\.id), aboveRow: row)
         guard let newIndex = destinationIDs.firstIndex(of: item.id) else { return }
         let oldIndex = items(for: fromTable).firstIndex { $0.id == item.id }
+        let wasSelected = oldIndex == fromTable.selectedRow
         if fromTable === table && oldIndex == newIndex { return }
 
         let movedItem = item.moved(to: toSection)
         let lookup = Dictionary(allItems.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let destination = destinationIDs.compactMap { $0 == item.id ? movedItem : lookup[$0] }
-        let arrowFrame = layout?.expandCollapseFrame
-        let onHiddenSideOfArrow = Set(destination.filter { other in
-            guard let arrowFrame, other.id != item.id, other.section == .visible else { return false }
-            let isLTR = Constant.isUsingLTRLanguage
-            let x = MenuBarLayoutResolver.x(of: CGRect(origin: other.center, size: .zero), alignedWith: arrowFrame,
-                                            displays: layout?.displays ?? [], isLTR: isLTR)
-            return isLTR ? x < arrowFrame.minX : x > arrowFrame.maxX
-        }.map(\.id))
+        let onHiddenSideOfArrow = visibleByName(in: destination.filter { $0.id != item.id })
         let anchor = MenuBarItemMovePlan.anchor(for: item.id, in: destinationIDs, excluding: onHiddenSideOfArrow)
         let anchorElement: AXUIElement? = {
             switch anchor {
@@ -586,7 +639,18 @@ final class MenuBarItemManagerViewController: NSViewController {
             if let oldIndex { fromTable.removeRows(at: IndexSet(integer: oldIndex), withAnimation: .effectFade) }
             table.insertRows(at: IndexSet(integer: newIndex), withAnimation: .effectGap)
         }
+        if wasSelected {
+            select(item.id, insteadOfIn: fromTable)
+            table.scrollRowToVisible(newIndex)
+        }
         updateCounts()
+        // An earlier move's failure says nothing about this one.
+        statusLabel.stringValue = idleStatus
+        // With no action the bar stays as it is, and so will the list.
+        if action != .none {
+            VoiceOver.announce(fromTable === table ? "\(item.primaryName), \(newIndex + 1)/\(destination.count)"
+                               : "\(item.primaryName), \(Self.title(of: toSection))")
+        }
 
         switch action {
         case .keepVisible:
@@ -608,7 +672,7 @@ final class MenuBarItemManagerViewController: NSViewController {
         switch anchor {
         case .before: side = .before
         case .after: side = .after
-        case .emptyList: side = toSection.emptyListSide
+        case .emptyList: side = toSection.emptyListSide(isLTR: Constant.isUsingLTRLanguage)
         }
         // Each icon lands next to the anchor in turn; after it, the last one
         // placed has to go first to keep the app's icons in order.
@@ -624,7 +688,7 @@ final class MenuBarItemManagerViewController: NSViewController {
             anchorAutosaveName = toSection == .alwaysHidden ? "hiddenbar_terminate" : "hiddenbar_expandcollapse"
         }
         let movingNames = Self.appNames(of: item.element)
-        moveQueue.async { [weak self] in
+        moveInBar { [weak self] in
             // Rewriting MenuBarAgent's order places the whole app at once; the
             // drags below then only check it, or take over if it didn't land.
             if Self.writePosition(of: movingNames, side, of: anchorNames, autosaveName: anchorAutosaveName) {
@@ -641,17 +705,25 @@ final class MenuBarItemManagerViewController: NSViewController {
             }
             DispatchQueue.main.async {
                 guard let self else { return }
-                self.movesInFlight -= 1
                 if !settled {
                     self.statusLabel.stringValue = String(format: "Couldn’t place %@ exactly; the lists show where it ended up.".localized, item.primaryName)
+                    VoiceOver.announce(self.statusLabel.stringValue)
                 }
-                // A refresh puts the bar back into item management (expanded,
-                // no auto-collapse); once the window is closed nothing would
-                // end that again.
-                if self.movesInFlight == 0, self.view.window?.isVisible == true {
-                    self.refresh(quiet: true)
-                }
+                self.moveDidFinish()
             }
+        }
+    }
+
+    func moveDidFinish() {
+        movesInFlight -= 1
+        guard movesInFlight == 0 else { return }
+        // A refresh puts the bar back into item management (expanded,
+        // no auto-collapse); once this tab is left nothing would
+        // end that again.
+        if isShown {
+            refresh(quiet: true)
+        } else {
+            endItemManagement()
         }
     }
 
@@ -690,6 +762,122 @@ final class MenuBarItemManagerViewController: NSViewController {
     private func setItems(_ items: [ManagedMenuBarItem], for table: NSTableView) {
         itemsBySection[section(of: table)] = items
     }
+
+    // MARK: Moving without dragging
+
+    private var shownSections: [MenuBarSection] {
+        MenuBarSection.leftToRight.filter { $0 != .alwaysHidden || Preferences.alwaysHiddenSectionEnabled }
+    }
+
+    // By identifier: the lists may have been read again since the menu opened.
+    private func moveItem(id: String, to section: MenuBarSection) {
+        guard let item = allItems.first(where: { $0.id == id }), item.section != section, let table = tables[section] else { return }
+        move(item, to: table, row: MenuBarItemMovePlan.row(movingFrom: item.section, to: section, count: items(for: table).count,
+                                                              isLTR: Constant.isUsingLTRLanguage))
+    }
+
+    @objc private func movePicked(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String, let section = MenuBarSection(rawValue: sender.tag) else { return }
+        moveItem(id: id, to: section)
+    }
+
+    // Listed as Visible while their icons sit on the hidden side of the arrow.
+    private func visibleByName(in items: [ManagedMenuBarItem]) -> Set<String> {
+        guard let arrowFrame = layout?.expandCollapseFrame else { return [] }
+        let isLTR = Constant.isUsingLTRLanguage
+        let centers = items.filter { $0.section == .visible }.map { item in
+            (item.id, MenuBarLayoutResolver.x(of: CGRect(origin: item.center, size: .zero), alignedWith: arrowFrame,
+                                              displays: layout?.displays ?? [], isLTR: isLTR))
+        }
+        return MenuBarItemMovePlan.visibleByName(Dictionary(centers, uniquingKeysWith: { first, _ in first }), arrow: arrowFrame,
+                                                 marksVisibleApps: MenuBarEngineFactory.usesNativeVisibility, isLTR: isLTR)
+    }
+
+    private func row(moving step: MenuBarItemMovePlan.Step, _ item: ManagedMenuBarItem) -> Int? {
+        let items = itemsBySection[item.section, default: []]
+        return MenuBarItemMovePlan.row(moving: step, item.id, in: items.map(\.id),
+                                       skipping: visibleByName(in: items.filter { $0.id != item.id }))
+    }
+
+    // Within its list. An app kept visible by name has its icon on the hidden
+    // side of the arrow, so its place among the visible ones can't be changed
+    // unless Tuckaway may arrange the bar.
+    private func steps(for item: ManagedMenuBarItem) -> [MenuBarItemMovePlan.Step] {
+        if MenuBarEngineFactory.usesNativeVisibility, item.section == .visible, let bundle = item.bundleIdentifier,
+           (NSApp.delegate as? AppDelegate)?.statusBarController?.keptVisibleApps.contains(bundle) == true,
+           !MenuBarLayoutStore.shared.hasAccess { return [] }
+        return [.up, .down].filter { row(moving: $0, item) != nil }
+    }
+
+    private static func title(of step: MenuBarItemMovePlan.Step) -> String {
+        step == .up ? "Move Up".localized : "Move Down".localized
+    }
+
+    private func moveItem(id: String, _ step: MenuBarItemMovePlan.Step) {
+        guard let item = allItems.first(where: { $0.id == id }), steps(for: item).contains(step), let table = tables[item.section],
+              let row = row(moving: step, item) else { return }
+        move(item, to: table, row: row)
+    }
+
+    @objc private func stepPicked(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String, let step = MenuBarItemMovePlan.Step(rawValue: sender.tag) else { return }
+        moveItem(id: id, step)
+    }
+
+    func moveActions(for item: ManagedMenuBarItem) -> [NSAccessibilityCustomAction] {
+        let stepActions = steps(for: item).map { step in
+            NSAccessibilityCustomAction(name: Self.title(of: step)) { [weak self] in
+                DispatchQueue.main.async { self?.moveItem(id: item.id, step) }
+                return true
+            }
+        }
+        return stepActions + shownSections.filter { $0 != item.section }.map { section in
+            NSAccessibilityCustomAction(name: Self.title(of: section)) { [weak self] in
+                guard let self else { return false }
+                // Not from inside the Accessibility request: it changes the row.
+                DispatchQueue.main.async { self.moveItem(id: item.id, to: section) }
+                return true
+            }
+        }
+    }
+}
+
+private final class MenuBarItemCell: NSTableCellView {
+    var moveActions: () -> [NSAccessibilityCustomAction] = { [] }
+
+    override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
+        moveActions()
+    }
+}
+
+// The row's menu, also for the keyboard and VoiceOver: the list it's in is
+// checked, and picking another one moves it there.
+extension MenuBarItemManagerViewController: NSMenuDelegate {
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        guard let table = tables.values.first(where: { $0.menu === menu }) else { return }
+        let isClick = [.leftMouseDown, .rightMouseDown].contains(currentEventType())
+        let row = MenuBarItemMovePlan.menuRow(clicked: table.clickedRow, selected: table.selectedRow, isClick: isClick)
+        let items = items(for: table)
+        guard items.indices.contains(row) else { return }
+        for section in shownSections {
+            let entry = NSMenuItem(title: Self.title(of: section), action: #selector(movePicked(_:)), keyEquivalent: "")
+            entry.target = self
+            entry.tag = section.rawValue
+            entry.representedObject = items[row].id
+            entry.state = section == items[row].section ? .on : .off
+            menu.addItem(entry)
+        }
+        let steps = steps(for: items[row])
+        if !steps.isEmpty { menu.addItem(.separator()) }
+        for step in steps {
+            let entry = NSMenuItem(title: Self.title(of: step), action: #selector(stepPicked(_:)), keyEquivalent: "")
+            entry.target = self
+            entry.tag = step.rawValue
+            entry.representedObject = items[row].id
+            menu.addItem(entry)
+        }
+    }
 }
 
 extension MenuBarItemManagerViewController: NSTableViewDataSource, NSTableViewDelegate {
@@ -699,7 +887,12 @@ extension MenuBarItemManagerViewController: NSTableViewDataSource, NSTableViewDe
 
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         let item = items(for: tableView)[row]
-        let cell = NSTableCellView()
+        let cell = MenuBarItemCell()
+        cell.moveActions = { [weak self] in
+            // Its row, and what it can do, change without a new cell.
+            guard let self, let current = self.allItems.first(where: { $0.id == item.id }) else { return [] }
+            return self.moveActions(for: current)
+        }
         let imageView = NSImageView()
         imageView.image = item.icon
         imageView.imageScaling = .scaleProportionallyDown

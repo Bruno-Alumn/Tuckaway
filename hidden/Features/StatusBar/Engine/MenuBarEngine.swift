@@ -12,10 +12,12 @@ enum ExpandIconStyle: String, CaseIterable {
     case transparent
     case ellipsis
 
-    var assetName: String? {
+    // `expands` is for the arrow of a collapsed bar. Right to left the two arrows
+    // trade places, but the see-through one stays the collapsed bar's.
+    func imageName(expands: Bool, isLTR: Bool) -> String? {
         switch self {
-        case .standard: return "ic_expand"
-        case .transparent: return "ic_expand_hidden"
+        case .transparent where expands: return "ic_expand_hidden"
+        case .standard, .transparent: return expands == isLTR ? "ic_expand" : "ic_collapse"
         case .ellipsis: return nil
         }
     }
@@ -55,10 +57,18 @@ protocol HiddenSectionPeeking: AnyObject {
     var isPeeking: Bool { get }
     func peekHiddenSection(completion: @escaping (Bool) -> Void)
     func endPeek()
-    // While peeking, re-reads where the hidden icons are now: the bar is anchored
+    // While they show (peeking or expanded), re-reads where the hidden icons are now: the bar is anchored
     // on the arrow's side, so a visible icon that changed width since the last
     // full read shifts them. Updates hiddenItems; completes on the main queue.
-    func refreshHiddenItemFrames(completion: @escaping ([MenuBarInventoryItem]) -> Void)
+    // Also with the icons in `listed`, a list made before: one of its apps may
+    // show for now, and isn't in hiddenItems then.
+    func refreshHiddenItemFrames(listed: [MenuBarInventoryItem], completion: @escaping ([MenuBarInventoryItem]) -> Void)
+}
+
+// macOS 27: which apps' icons are out of the bar right now. Accessibility goes
+// on listing them, where they were.
+protocol HiddenAppReporting: AnyObject {
+    func isHiding(_ bundle: String) -> Bool
 }
 
 // New apps whose icons macOS 27 put on the hidden side are kept visible until
@@ -98,6 +108,14 @@ protocol ActivityRevealing: AnyObject {
     var appsWatchedForActivity: Set<String> { get }
     // Apps whose icons changed, shown for a moment even though they're hidden.
     func setRevealedApps(_ bundles: Set<String>)
+}
+
+// Posted by engines whose changes the controller doesn't make itself (macOS 27).
+extension Notification.Name {
+    // The bar collapsed or expanded.
+    static let menuBarEngineStateDidChange = Notification.Name("NativeVisibilityEngineStateDidChange")
+    // The number of hidden icons changed.
+    static let menuBarEngineHiddenItemsDidChange = Notification.Name("NativeVisibilityEngineHiddenItemsDidChange")
 }
 
 enum MenuBarEngineState {

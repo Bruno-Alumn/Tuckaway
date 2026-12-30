@@ -11,8 +11,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 // The only boundary to macOS 27's private MenuBarClientCore framework, used by
 // the direct (non-App Store) build. Objective-C so that exceptions a changed
-// private API raises can be caught instead of crashing the app. In builds
-// without HIDDENBAR_NATIVE_VISIBILITY these report the API as unavailable.
+// private API raises can be caught instead of crashing the app. Not
+// implemented in builds without HIDDENBAR_NATIVE_VISIBILITY, where nothing calls it.
 
 // Whether the framework, both classes and every selector used below resolve.
 BOOL HBNativeVisibilityIsAvailable(void);

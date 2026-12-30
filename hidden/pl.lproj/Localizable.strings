@@ -13,6 +13,8 @@
 "Auto-collapse" = "Zwijaj automatycznie";
 "Show separators" = "Pokaż separatory";
 "Hide separators" = "Ukryj separatory";
+"Separator" = "Separator";
+"Always-hidden separator" = "Separator sekcji „Zawsze ukryte”";
 "Manage Menu Bar Items…" = "Zarządzaj rzeczami na pasku menu…";
 "Check for Updates…" = "Sprawdź uaktualnienia…";
 "Settings…" = "Ustawienia…";
@@ -22,6 +24,7 @@
 "Hidden Behind Notch (%d)" = "Ukryte pod wcięciem (%d)";
 "Visible (%d)" = "Widoczne (%d)";
 "No items found (grant Accessibility permission)" = "Nie znaleziono rzeczy (przyznaj dostęp do Dostępności)";
+"No items found (grant Device Control and Data Access)" = "Nie znaleziono rzeczy (przyznaj dostęp „Sterowanie urządzeniami i dostęp do danych”)";
 "Hidden items unavailable" = "Ukryte rzeczy są niedostępne";
 "Show hidden items in separate bar" = "Pokazuj ukryte rzeczy na osobnym pasku";
 
@@ -39,9 +42,11 @@
 "30 seconds" = "30 s";
 "1 minute" = "1 min";
 "Collapse when another app becomes active" = "Zwijaj po zmianie aplikacji";
+"Collapse when you click into a window" = "Zwijaj po kliknięciu w okno";
 "Revealing" = "Pokazywanie";
 "Expand by hovering over the menu bar" = "Rozwijaj po najechaniu";
 "Click empty menu bar to show or hide icons" = "Przełączaj kliknięciem w pusty pasek";
+"Scroll on empty menu bar to show or hide icons" = "Przewijanie na pustym pasku menu pokazuje lub ukrywa ikony";
 "Expand when an external display is connected" = "Rozwijaj z zewnętrznym monitorem";
 "Shortcut" = "Skrót";
 "Set Shortcut" = "Ustaw skrót";
@@ -74,7 +79,7 @@
 "Shown" = "Widoczne";
 "Hold ⌘ and drag icons to the left of the arrow to hide them." = "Przytrzymaj ⌘ i przeciągnij ikony na lewo od strzałki, aby je ukryć.";
 "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "Na pasku menu Maca przytrzymaj ⌘ i przeciągaj ikony\nmiędzy sekcjami, aby skonfigurować Tuckaway.";
-"Tuckaway needs Accessibility access to hide icons." = "Tuckaway wymaga dostępu do Dostępności, aby ukrywać ikony.";
+"Tuckaway needs Device Control and Data Access to hide icons." = "Tuckaway wymaga dostępu „Sterowanie urządzeniami i dostęp do danych”, aby ukrywać ikony.";
 "Open Settings…" = "Otwórz Ustawienia…";
 
 /* Menu Bar Items tab */
@@ -85,6 +90,7 @@
 "Enable Tuckaway in System Settings, then return and refresh." = "Włącz Tuckaway w Ustawieniach systemowych, a następnie wróć i odśwież.";
 "Scanning menu bar items…" = "Wyszukiwanie rzeczy na pasku menu…";
 "Accessibility permission is required to list and move menu bar items." = "Do wyświetlania i przenoszenia rzeczy na pasku menu wymagany jest dostęp do Dostępności.";
+"Device Control and Data Access is required to list and move menu bar items." = "Do wyświetlania i przenoszenia rzeczy na pasku menu wymagany jest dostęp „Sterowanie urządzeniami i dostęp do danych”.";
 "No manageable menu bar items were found." = "Nie znaleziono rzeczy na pasku menu, którymi można zarządzać.";
 "Drop an item to apply the real menu bar position." = "Zmiany są stosowane na pasku menu od razu po upuszczeniu.";
 "Drop items here" = "Upuść rzeczy tutaj";
@@ -136,6 +142,7 @@
 "Find Hidden Icon…" = "Znajdź ukrytą ikonę…";
 "Search hidden icons" = "Szukaj ukrytych ikon";
 "No hidden icons" = "Brak ukrytych ikon";
+"Hidden icons" = "Ukryte ikony";
 "No matches" = "Brak wyników";
 "An update is being installed" = "Trwa instalowanie uaktualnienia";
 "Tuckaway will relaunch when it’s done." = "Tuckaway uruchomi się ponownie po zakończeniu.";
@@ -190,7 +197,7 @@
 "Edit %@" = "Edytuj %@";
 "Edit Profile" = "Edytuj profil";
 "No apps" = "Brak aplikacji";
-"%@ and %d more" = "%@ i %d innych";
+"%@, %@ and %d more" = "%@, %@ i jeszcze %d";
 
 /* The date the clock drops while collapsed (macOS 13–26) */
 "While icons are hidden, macOS drops the date from the clock because the menu bar looks full. To keep it, set Show Date to Always in Clock Options." = "Gdy ikony są ukryte, macOS usuwa datę z zegara, bo pasek menu wydaje się pełny. Aby ją zachować, ustaw „Pokazuj datę” na „Zawsze” w opcjach zegara.";
@@ -248,15 +255,17 @@
 "Nothing hides? Check what's missing." = "Nic się nie ukrywa? Sprawdź, czego brakuje.";
 "Check Your Setup" = "Sprawdź konfigurację";
 "Everything looks right." = "Wszystko wygląda dobrze.";
-"Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway nie widzi ikon paska menu bez „Sterowania urządzeniem i dostępu do danych”.";
+"Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway nie widzi ikon paska menu bez dostępu „Sterowanie urządzeniami i dostęp do danych”.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Osobny pasek ukrytych ikon wymaga „Nagrywania ekranu”.";
+"The separate hidden-items bar needs Accessibility access to click its icons." = "Osobny pasek ukrytych ikon wymaga dostępu do Dostępności, aby klikać swoje ikony.";
+"Showing and hiding icons by clicking or scrolling the menu bar, or by clicking into a window, needs Accessibility access." = "Pokazywanie i ukrywanie ikon kliknięciem lub przewijaniem na pasku menu albo kliknięciem w okno wymaga dostępu do Dostępności.";
 "Every icon is on the visible side, so collapsing hides nothing." = "Wszystkie ikony są po widocznej stronie, więc zwijanie niczego nie ukrywa.";
 "The arrow is off screen, so there is no way to open Tuckaway's menu." = "Strzałka jest poza ekranem, więc menu Tuckaway nie da się otworzyć.";
 "Turn Tuckaway on in System Settings, then come back here." = "Włącz Tuckaway w Ustawieniach systemowych i wróć tutaj.";
 "Allow it in System Settings, or turn the separate bar off." = "Zezwól w Ustawieniach systemowych albo wyłącz osobny pasek.";
 "Hold ⌘ and drag an icon to the left of the arrow." = "Przytrzymaj ⌘ i przeciągnij ikonę na lewo od strzałki.";
-"Repair puts the arrow back near the right side of the bar." = "Naprawa przenosi strzałkę z powrotem przy prawą krawędź paska.";
-"Menu Bar Items…" = "Elementy paska menu…";
+"Repair puts the arrow back near the right side of the bar." = "Naprawa umieszcza strzałkę z powrotem przy prawej krawędzi paska.";
+"Menu Bar Items…" = "Rzeczy na pasku menu…";
 "Repair" = "Napraw";
 
 /* What's New after an update */
@@ -292,3 +301,15 @@
 "At %@ (within %@)" = "W miejscu %@ (w promieniu %@)";
 "Switched at %@" = "Włączony w miejscu %@";
 "In use" = "W użyciu";
+"Move Up" = "Przesuń w górę";
+"Move Down" = "Przesuń w dół";
+"Tuckaway already uses this shortcut. Choose another one." = "Tuckaway już używa tego skrótu. Wybierz inny.";
+"The start and end can’t be the same." = "Początek i koniec nie mogą być takie same.";
+"Couldn’t read your menu bar" = "Nie można odczytać paska menu";
+"Tuckaway couldn’t tell which icons are visible, so nothing was saved. Try again in a moment." = "Tuckaway nie mógł ustalić, które ikony są widoczne, więc nic nie zapisano. Spróbuj ponownie za chwilę.";
+"Show Menu" = "Pokaż menu";
+"Presentation mode is on" = "Tryb prezentacji jest włączony";
+"Presentation mode is off" = "Tryb prezentacji jest wyłączony";
+"Profile: %@" = "Profil: %@";
+"Tuckaway won't open at login: it's turned off in Login Items." = "Tuckaway nie otworzy się podczas logowania: jest wyłączony w rzeczach otwieranych podczas logowania.";
+"Turn Tuckaway on in System Settings, or turn Launch at login off here." = "Włącz Tuckaway w Ustawieniach systemowych albo wyłącz tutaj „Otwieraj po zalogowaniu”.";

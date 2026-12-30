@@ -29,7 +29,7 @@ struct HiddenItemsBarItem {
     var bundleIdentifier: String? = nil
 }
 
-final class HiddenItemsBarPanelController: NSObject {
+class HiddenItemsBarPanelController: NSObject {
     private let panel: NSPanel
     private let scrollView: NSScrollView
     private let contentView: HiddenItemsBarView
@@ -81,25 +81,29 @@ final class HiddenItemsBarPanelController: NSObject {
         contentView.menuProvider = menuProvider
         contentView.startNamingHoveredIcon()
 
-        let contentSize = contentView.preferredContentSize
-        let panelWidth = max(160, min(contentSize.width, capture.screen.visibleFrame.width - 16))
-        let needsHorizontalScroll = contentSize.width > panelWidth
-        let scrollerHeight = needsHorizontalScroll ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .overlay) : 0
-        let panelHeight = max(28, contentSize.height + scrollerHeight)
-        let screenFrame = capture.screen.frame
-        let visibleFrame = capture.screen.visibleFrame
-        let itemsMidX = capture.items.reduce(0) { $0 + $1.sourceRect.midX } / CGFloat(max(capture.items.count, 1))
-        let centeredX = itemsMidX - panelWidth / 2
-        let minX = screenFrame.minX + 8
-        let maxX = screenFrame.maxX - panelWidth - 8
-        let panelX = min(max(centeredX, minX), maxX)
-        let panelY = max(capture.screen.menuBarBottom - panelHeight - 4, visibleFrame.minY + 8)
-
-        contentView.frame = NSRect(origin: .zero, size: contentSize)
-        scrollView.hasHorizontalScroller = needsHorizontalScroll
-        scrollView.frame = NSRect(origin: .zero, size: CGSize(width: panelWidth, height: panelHeight))
-        panel.setFrame(NSRect(x: panelX, y: panelY, width: panelWidth, height: panelHeight), display: true)
+        let layout = Self.layout(contentSize: contentView.preferredContentSize, itemCenters: capture.items.map(\.sourceRect.midX),
+                                 screenFrame: capture.screen.frame, visibleFrame: capture.screen.visibleFrame,
+                                 menuBarBottom: capture.screen.menuBarBottom)
+        contentView.frame = NSRect(origin: .zero, size: layout.contentSize)
+        scrollView.hasHorizontalScroller = layout.scrolls
+        scrollView.frame = NSRect(origin: .zero, size: layout.panelFrame.size)
+        panel.setFrame(layout.panelFrame, display: true)
         panel.orderFrontRegardless()
+    }
+
+    // The row centred under the icons it shows, kept on their screen.
+    static func layout(contentSize: CGSize, itemCenters: [CGFloat], screenFrame: CGRect, visibleFrame: CGRect,
+                       menuBarBottom: CGFloat) -> (panelFrame: CGRect, contentSize: CGSize, scrolls: Bool) {
+        let panelWidth = max(160, min(contentSize.width, visibleFrame.width - 16))
+        let scrolls = contentSize.width > panelWidth
+        let scrollerHeight = scrolls ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .overlay) : 0
+        let panelHeight = max(28, contentSize.height + scrollerHeight)
+        let itemsMidX = itemCenters.reduce(0, +) / CGFloat(max(itemCenters.count, 1))
+        let panelX = min(max(itemsMidX - panelWidth / 2, screenFrame.minX + 8), screenFrame.maxX - panelWidth - 8)
+        let panelY = max(menuBarBottom - panelHeight - 4, visibleFrame.minY + 8)
+        return (CGRect(x: panelX, y: panelY, width: panelWidth, height: panelHeight),
+                // As wide as the panel, which has a minimum: the view centres the icons.
+                CGSize(width: max(contentSize.width, panelWidth), height: contentSize.height), scrolls)
     }
 
     func hide() {
@@ -346,7 +350,7 @@ final class HiddenItemsBarView: NSView {
     private var hoveredIndex: Int?
     private var hoverTimer: Timer?
     // Kept for as long as the items: VoiceOver reads them after this returns.
-    private var accessibilityItems: [HiddenItemsBarAccessibilityItem]?
+    private var accessibilityItems: [NSAccessibilityElement]?
 
     var preferredContentSize: CGSize {
         let itemWidth = items.reduce(CGFloat(0)) { $0 + max($1.image.size.width, 1) }
@@ -416,6 +420,15 @@ final class HiddenItemsBarView: NSView {
 
     override func accessibilityChildren() -> [Any]? {
         if let accessibilityItems { return accessibilityItems }
+        guard !items.isEmpty else {
+            let message = NSAccessibilityElement()
+            message.setAccessibilityParent(self)
+            message.setAccessibilityRole(.staticText)
+            message.setAccessibilityValue("Hidden items unavailable".localized)
+            message.setAccessibilityFrameInParentSpace(bounds)
+            accessibilityItems = [message]
+            return [message]
+        }
         let rects = itemRects.isEmpty ? layoutItemRects() : itemRects
         let built = items.indices.compactMap { index -> HiddenItemsBarAccessibilityItem? in
             guard rects.indices.contains(index) else { return nil }
@@ -429,6 +442,13 @@ final class HiddenItemsBarView: NSView {
                 self?.clickHandler?(sourceX)
                 return true
             }
+            // What a right-click offers.
+            element.setAccessibilityCustomActions(menuProvider?(items[index])?.items.compactMap { menuItem in
+                guard let action = menuItem.action else { return nil }
+                return NSAccessibilityCustomAction(name: menuItem.title) {
+                    NSApp.sendAction(action, to: menuItem.target, from: menuItem)
+                }
+            })
             return element
         }
         accessibilityItems = built
@@ -475,7 +495,7 @@ final class HiddenItemsBarView: NSView {
         clickHandler?(items[index].sourceRect.midX)
     }
 
-    private func layoutItemRects() -> [CGRect] {
+    func layoutItemRects() -> [CGRect] {
         let contentSize = preferredContentSize
         var currentX = (bounds.width - (contentSize.width - Metrics.paddingX * 2)) / 2
         let itemHeight = contentSize.height - Metrics.paddingY * 2
@@ -549,12 +569,20 @@ private final class HiddenItemsBarNameLabel {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
     }
 
+    // Kept on the anchor's screen: a long name would be cut off at the edge, or
+    // continue on the display beside it.
+    static func x(centeredOn center: CGFloat, width: CGFloat, in screen: CGRect?) -> CGFloat {
+        guard let screen else { return center - width / 2 }
+        return max(screen.minX + 4, min(center - width / 2, screen.maxX - width - 4))
+    }
+
     func show(_ text: String, below anchor: CGRect) {
         label.stringValue = text
         label.sizeToFit()
         let size = CGSize(width: label.frame.width + 12, height: label.frame.height + 6)
         label.setFrameOrigin(NSPoint(x: 6, y: 3))
-        panel.setFrame(NSRect(x: anchor.midX - size.width / 2, y: anchor.minY - size.height - 4,
+        let screen = NSScreen.screens.first { $0.frame.contains(CGPoint(x: anchor.midX, y: anchor.midY)) }
+        panel.setFrame(NSRect(x: Self.x(centeredOn: anchor.midX, width: size.width, in: screen?.frame), y: anchor.minY - size.height - 4,
                               width: size.width, height: size.height), display: true)
         panel.orderFrontRegardless()
     }

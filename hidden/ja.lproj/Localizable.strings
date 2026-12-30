@@ -11,6 +11,8 @@
 "Auto-collapse" = "自動的に折りたたむ";
 "Show separators" = "区切りを表示";
 "Hide separators" = "区切りを非表示";
+"Separator" = "区切り";
+"Always-hidden separator" = "「常に非表示」の区切り";
 "Manage Menu Bar Items…" = "メニューバー項目を管理…";
 "Check for Updates…" = "アップデートを確認…";
 "Settings…" = "設定…";
@@ -20,8 +22,9 @@
 "Hidden Behind Notch (%d)" = "ノッチの裏に隠れた項目（%d）";
 "Visible (%d)" = "表示中（%d）";
 "No items found (grant Accessibility permission)" = "項目が見つかりません（アクセシビリティの許可が必要です）";
+"No items found (grant Device Control and Data Access)" = "項目が見つかりません（「デバイスの制御とデータへのアクセス」の許可が必要です）";
 "Hidden items unavailable" = "非表示の項目を取得できません";
-"Show hidden items in separate bar" = "非表示の項目を別のバーに表示";
+"Show hidden items in separate bar" = "非表示の項目を別表示のバーに表示";
 
 /* Settings window tabs */
 "General" = "一般";
@@ -37,9 +40,11 @@
 "30 seconds" = "30秒";
 "1 minute" = "1分";
 "Collapse when another app becomes active" = "アプリ切り替え時に折りたたむ";
+"Collapse when you click into a window" = "ウインドウ内をクリックしたときに折りたたむ";
 "Revealing" = "表示";
 "Expand by hovering over the menu bar" = "ポインタを置いて展開";
 "Click empty menu bar to show or hide icons" = "メニューバーの空き領域をクリックで切り替え";
+"Scroll on empty menu bar to show or hide icons" = "メニューバーの空き領域をスクロールしてアイコンを表示/非表示";
 "Expand when an external display is connected" = "外部ディスプレイ接続時に展開";
 "Shortcut" = "ショートカット";
 "Set Shortcut" = "ショートカットを設定";
@@ -72,7 +77,7 @@
 "Shown" = "表示";
 "Hold ⌘ and drag icons to the left of the arrow to hide them." = "⌘キーを押しながらアイコンを矢印の左側にドラッグすると非表示になります。";
 "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "Macのメニューバーで⌘キーを押しながら、アイコンを\nセクション間でドラッグしてTuckawayを設定します。";
-"Tuckaway needs Accessibility access to hide icons." = "アイコンを非表示にするには、Tuckawayにアクセシビリティへのアクセスを許可する必要があります。";
+"Tuckaway needs Device Control and Data Access to hide icons." = "アイコンを非表示にするには、Tuckaway に「デバイスの制御とデータへのアクセス」を許可する必要があります。";
 "Open Settings…" = "設定を開く…";
 
 /* Menu Bar Items tab */
@@ -83,6 +88,7 @@
 "Enable Tuckaway in System Settings, then return and refresh." = "システム設定でTuckawayを有効にしてから、戻って更新してください。";
 "Scanning menu bar items…" = "メニューバー項目をスキャン中…";
 "Accessibility permission is required to list and move menu bar items." = "メニューバー項目の一覧表示と移動には、アクセシビリティの許可が必要です。";
+"Device Control and Data Access is required to list and move menu bar items." = "メニューバー項目の一覧表示と移動には、「デバイスの制御とデータへのアクセス」の許可が必要です。";
 "No manageable menu bar items were found." = "管理できるメニューバー項目が見つかりませんでした。";
 "Drop an item to apply the real menu bar position." = "ドロップするとすぐにメニューバーに反映されます。";
 "Drop items here" = "ここに項目をドロップ";
@@ -134,6 +140,7 @@
 "Find Hidden Icon…" = "隠れているアイコンを検索…";
 "Search hidden icons" = "隠れているアイコンを検索";
 "No hidden icons" = "隠れているアイコンはありません";
+"Hidden icons" = "隠れているアイコン";
 "No matches" = "一致する項目はありません";
 "An update is being installed" = "アップデートをインストール中です";
 "Tuckaway will relaunch when it’s done." = "完了すると Tuckaway が再起動します。";
@@ -179,7 +186,7 @@
 "Rename this profile" = "プロファイルの名前を変更";
 "Rename" = "名前を変更";
 "A profile named “%@” already exists." = "“%@”という名前のプロファイルはすでにあります。";
-"Delete the profile “%@”?" = "プロファイル“%@”を削除しますか?";
+"Delete the profile “%@”?" = "プロファイル“%@”を削除しますか？";
 "Delete" = "削除";
 "Rename…" = "名前を変更…";
 "Use Current Layout" = "現在のレイアウトを使用";
@@ -188,7 +195,7 @@
 "Edit %@" = "%@を編集";
 "Edit Profile" = "プロファイルを編集";
 "No apps" = "アプリなし";
-"%@ and %d more" = "%@、ほか%d個";
+"%@, %@ and %d more" = "%@、%@、ほか%d個";
 
 /* The date the clock drops while collapsed (macOS 13–26) */
 "While icons are hidden, macOS drops the date from the clock because the menu bar looks full. To keep it, set Show Date to Always in Clock Options." = "アイコンを隠している間は、メニューバーがいっぱいに見えるため、macOSが時計から日付を省きます。表示し続けるには、時計のオプションで“日付を表示”を“常に”にしてください。";
@@ -246,15 +253,17 @@
 "Nothing hides? Check what's missing." = "何も隠れませんか？不足しているものを確認しましょう。";
 "Check Your Setup" = "設定を診断";
 "Everything looks right." = "問題は見つかりませんでした。";
-"Tuckaway can't see your menu bar icons without Device Control and Data Access." = "「デバイス制御とデータアクセス」がないと、Tuckaway はメニューバーのアイコンを読み取れません。";
-"The separate hidden-items bar needs Screen Recording to capture the icons." = "別表示の非表示アイコンバーには「画面収録」の許可が必要です。";
+"Tuckaway can't see your menu bar icons without Device Control and Data Access." = "「デバイスの制御とデータへのアクセス」がないと、Tuckaway はメニューバーのアイコンを読み取れません。";
+"The separate hidden-items bar needs Screen Recording to capture the icons." = "別表示のバーには「画面収録」の許可が必要です。";
+"The separate hidden-items bar needs Accessibility access to click its icons." = "別表示のバーでアイコンをクリックするには、アクセシビリティへのアクセスを許可する必要があります。";
+"Showing and hiding icons by clicking or scrolling the menu bar, or by clicking into a window, needs Accessibility access." = "メニューバーのクリックやスクロール、ウインドウ内のクリックでアイコンの表示を切り替えるには、アクセシビリティの許可が必要です。";
 "Every icon is on the visible side, so collapsing hides nothing." = "すべてのアイコンが表示側にあるため、折りたたんでも何も隠れません。";
 "The arrow is off screen, so there is no way to open Tuckaway's menu." = "矢印が画面外にあり、Tuckaway のメニューを開けません。";
 "Turn Tuckaway on in System Settings, then come back here." = "システム設定で Tuckaway をオンにしてから、ここに戻ってください。";
 "Allow it in System Settings, or turn the separate bar off." = "システム設定で許可するか、別表示のバーをオフにしてください。";
 "Hold ⌘ and drag an icon to the left of the arrow." = "⌘ を押しながらアイコンを矢印の左へドラッグしてください。";
 "Repair puts the arrow back near the right side of the bar." = "修復すると矢印がバーの右端近くに戻ります。";
-"Menu Bar Items…" = "メニューバーの項目…";
+"Menu Bar Items…" = "メニューバー項目…";
 "Repair" = "修復";
 
 /* What's New after an update */
@@ -290,3 +299,15 @@
 "At %@ (within %@)" = "%@（%@以内）";
 "Switched at %@" = "%@で切り替え済み";
 "In use" = "使用中";
+"Move Up" = "上に移動";
+"Move Down" = "下に移動";
+"Tuckaway already uses this shortcut. Choose another one." = "このショートカットはTuckawayですでに使用されています。別のものを選んでください。";
+"The start and end can’t be the same." = "開始時刻と終了時刻を同じにすることはできません。";
+"Couldn’t read your menu bar" = "メニューバーを読み取れませんでした";
+"Tuckaway couldn’t tell which icons are visible, so nothing was saved. Try again in a moment." = "表示されているアイコンを確認できなかったため、何も保存されませんでした。しばらくしてからもう一度お試しください。";
+"Show Menu" = "メニューを表示";
+"Presentation mode is on" = "プレゼンテーションモードはオンです";
+"Presentation mode is off" = "プレゼンテーションモードはオフです";
+"Profile: %@" = "プロファイル：%@";
+"Tuckaway won't open at login: it's turned off in Login Items." = "Tuckaway はログイン時に開きません。「ログイン項目」でオフになっています。";
+"Turn Tuckaway on in System Settings, or turn Launch at login off here." = "システム設定で Tuckaway をオンにするか、ここで「ログイン時に起動」をオフにしてください。";

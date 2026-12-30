@@ -43,6 +43,21 @@ final class AutoStartTests: XCTestCase {
         XCTAssertFalse(AutoStart.mayRegister(bundleURL: installed, isDebugBuild: true))
     }
 
+    // What macOS answers for an app it has never registered.
+    func testTurningOffAnAppMacOSNeverRegisteredWorks() {
+        let service = FakeLoginItem(status: .notFound)
+        XCTAssertTrue(AutoStart.apply(enabled: false, service: service))
+        XCTAssertEqual(service.unregisterCalls, 0)
+        XCTAssertFalse(AutoStart.apply(enabled: true, service: service))
+    }
+
+    func testOnlyAnItemTheUserSwitchedOffCountsAsTurnedOff() {
+        XCTAssertTrue(AutoStart.isTurnedOffByUser(service: FakeLoginItem(status: .requiresApproval)))
+        for status in [SMAppService.Status.enabled, .notRegistered, .notFound] {
+            XCTAssertFalse(AutoStart.isTurnedOffByUser(service: FakeLoginItem(status: status)))
+        }
+    }
+
     func testEnableCallsRegisterWhenNotRegistered() {
         let service = FakeLoginItem(status: .notRegistered)
         _ = AutoStart.apply(enabled: true, service: service)

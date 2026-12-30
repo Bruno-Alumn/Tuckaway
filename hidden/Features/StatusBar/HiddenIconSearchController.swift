@@ -26,9 +26,17 @@ final class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindo
     private let rows = NSStackView()
     private let emptyLabel = NSTextField(labelWithString: "")
     private var entries: [Entry] = []
-    private var shown: [Entry] = []
+    // Every match; the list shows `maxRows` of them, from `firstRow`.
+    private var matches: [Entry] = []
+    private var firstRow = 0
     private var selection = 0
     private var onOpen: ((Entry) -> Void)?
+    // Replaced by tests, so no panel shows.
+    var present: (NSPanel) -> Void = { $0.makeKeyAndOrderFront(nil) }
+
+    var rowTitles: [String] {
+        rows.arrangedSubviews.compactMap { ($0 as? NSButton)?.title }
+    }
 
     var isVisible: Bool {
         panel.isVisible
@@ -87,6 +95,7 @@ final class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindo
         panel.level = .statusBar
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
         panel.delegate = self
+        panel.onCancel = { [weak self] in self?.hide() }
     }
 
     func show(entries: [Entry], below arrowFrame: CGRect, on screen: NSScreen, onOpen: @escaping (Entry) -> Void) {
@@ -97,9 +106,10 @@ final class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindo
         selection = 0
         emptyLabel.stringValue = "No hidden icons".localized
         update()
-        place(below: arrowFrame, on: screen)
-        panel.makeKeyAndOrderFront(nil)
+        panel.place(below: arrowFrame, on: screen)
+        present(panel)
         panel.makeFirstResponder(searchField)
+        announceSelection()
     }
 
     func hide() {
@@ -107,22 +117,16 @@ final class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindo
         onOpen = nil
     }
 
-    private func place(below arrowFrame: CGRect, on screen: NSScreen) {
-        panel.contentView?.layoutSubtreeIfNeeded()
-        let size = panel.contentView?.fittingSize ?? CGSize(width: Self.width, height: 100)
-        let x = min(max(arrowFrame.midX - size.width / 2, screen.frame.minX + 8), screen.frame.maxX - size.width - 8)
-        let top = screen.menuBarBottom - 6
-        panel.setFrame(NSRect(x: x, y: top - size.height, width: size.width, height: size.height), display: true)
-    }
-
     private func update() {
-        shown = Array(HiddenIconSearch.matches(entries, query: searchField.stringValue, name: \.name).prefix(Self.maxRows))
-        selection = min(selection, max(shown.count - 1, 0))
+        matches = HiddenIconSearch.matches(entries, query: searchField.stringValue, name: \.name)
+        selection = min(selection, max(matches.count - 1, 0))
+        // Scroll just enough to keep the selection in the list.
+        firstRow = min(max(firstRow, selection - Self.maxRows + 1), selection)
         rows.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        for (index, entry) in shown.enumerated() {
+        for (index, entry) in matches.enumerated().dropFirst(firstRow).prefix(Self.maxRows) {
             rows.addArrangedSubview(row(for: entry, index: index))
         }
-        emptyLabel.isHidden = !shown.isEmpty
+        emptyLabel.isHidden = !matches.isEmpty
         if !entries.isEmpty {
             emptyLabel.stringValue = "No matches".localized
         }
@@ -141,7 +145,7 @@ final class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindo
         button.isBordered = false
         button.imagePosition = entry.icon == nil ? .noImage : .imageLeading
         button.imageScaling = .scaleProportionallyDown
-        button.alignment = .left
+        button.alignment = .natural
         button.wantsLayer = true
         button.layer?.cornerRadius = 5
         button.layer?.backgroundColor = index == selection ? NSColor.selectedContentBackgroundColor.cgColor : nil
@@ -161,8 +165,8 @@ final class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindo
     }
 
     private func open() {
-        guard shown.indices.contains(selection) else { return }
-        let entry = shown[selection]
+        guard matches.indices.contains(selection) else { return }
+        let entry = matches[selection]
         let onOpen = self.onOpen
         hide()
         onOpen?(entry)
@@ -173,16 +177,25 @@ final class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindo
     func controlTextDidChange(_ obj: Notification) {
         selection = 0
         update()
+        announceSelection()
+    }
+
+    // The keyboard stays in the search field, so VoiceOver doesn't follow the
+    // highlighted row by itself.
+    private func announceSelection() {
+        VoiceOver.announce(matches.indices.contains(selection) ? matches[selection].name : emptyLabel.stringValue)
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
         switch commandSelector {
         case #selector(NSResponder.moveDown(_:)):
-            selection = min(selection + 1, max(shown.count - 1, 0))
+            selection = min(selection + 1, max(matches.count - 1, 0))
             update()
+            announceSelection()
         case #selector(NSResponder.moveUp(_:)):
             selection = max(selection - 1, 0)
             update()
+            announceSelection()
         case #selector(NSResponder.insertNewline(_:)):
             open()
         case #selector(NSResponder.cancelOperation(_:)):
@@ -204,5 +217,11 @@ final class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindo
 // Borderless panels can't become key by default, and the search field needs
 // the keyboard.
 private final class SearchPanel: NSPanel {
+    var onCancel: () -> Void = {}
     override var canBecomeKey: Bool { true }
+
+    // Esc with a row focused; in the search field the delegate gets it.
+    override func cancelOperation(_ sender: Any?) {
+        onCancel()
+    }
 }

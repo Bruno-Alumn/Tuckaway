@@ -69,7 +69,8 @@ It shows app names and icons, so it needs no Screen Recording.
 
 **Profiles** in the arrow's menu saves sets of visible apps to switch between
 (macOS 27). **Save Current Layout as Profile…** names what the collapsed bar
-shows right now and switches to it. Pick a profile to show only its apps while
+shows right now and switches to it; a name already in use is refused (use
+**Use Current Layout** in Settings to change that profile). Pick a profile to show only its apps while
 collapsed, or **Use the Arrow** to go back to your ⌘-dragged layout. Expanding
 still shows everything. New apps are still asked about, and Keep Visible adds
 them to the active profile. The active profile is remembered across restarts;
@@ -83,7 +84,7 @@ Choosing a profile yourself while docked sticks until the displays change.
 Each profile can have a shortcut, set under **Profiles** in Settings › General
 (the section appears once you've saved a profile). Pressing it switches to that
 profile, and pressing it again goes back to the arrow. Keys already used by
-another Tuckaway shortcut are refused with a beep, deleting a profile drops its
+another Tuckaway shortcut are refused with a message, deleting a profile drops its
 shortcut, and the shortcuts are included in Export Settings.
 
 The **⋯** button next to each profile in Settings edits it. **Rename…** changes
@@ -103,14 +104,15 @@ Work) so the profile's row and the Profiles menu say which place. While the Mac 
 close, Tuckaway uses the profile, and when it leaves, goes back to the one you
 had, by the same rules as a schedule. The first time, macOS asks to let
 Tuckaway use your location; it's only checked while some profile has a place,
-to the nearest hundred meters, and never leaves your Mac. **Move Place Here…**
+to the nearest hundred meters, and Tuckaway sends it nowhere. **Move Place Here…**
 replaces the saved place with where the Mac is now, and **Stop Using at a
 Place** removes it.
 
 A scheduled profile switches on when its time starts (or when the Mac wakes
 inside it) and back to the profile you were using when it ends. Picking another
-profile in between stays until the next time starts. A window that ends before
-it starts, such as 22:00 to 7:00, runs overnight. If two windows overlap, the
+profile in between stays until the next time starts, on another day too. A window that ends before
+it starts, such as 22:00 to 7:00, runs overnight, and midnight to midnight is
+the whole day. If two windows overlap, the
 first profile in the menu wins.
 
 #### Presentation Mode
@@ -159,13 +161,13 @@ Open it with **Settings…** (⌘,) from the arrow's menu. It has three tabs.
 | Hiding | Collapse after | The delay: 5, 10, 15 or 30 seconds, or 1 minute. Shown only while auto-collapse is on. |
 | Hiding | Collapse on app switch | Hide again as soon as another app becomes active. |
 | Hiding | Collapse when the Mac locks or sleeps | Off by default. An expanded bar collapses when the screen locks or the displays sleep. |
-| Hiding | Collapse when you click into a window | Hides the icons again once you click into an ordinary window, including one of the app that was already in front. Clicks inside a menu bar app's popover or menu, and in Tuckaway's own windows, don't count. |
-| Revealing | Scroll on empty menu bar to show or hide icons | Scroll up on empty menu bar space to show the hidden icons, down to hide them. Scrolling over an icon is left to its app. With the separate bar on, scrolling up opens that bar. |
+| Hiding | Collapse when you click into a window | Hides the icons again once you click into an ordinary window, including one of the app that was already in front. Clicks inside a menu bar app's popover or menu, and in Tuckaway's own windows, don't count. On macOS 13–26 it needs Accessibility. |
+| Revealing | Scroll on empty menu bar to show or hide icons | Scroll up on empty menu bar space to show the hidden icons, down to hide them. Scrolling over an icon is left to its app. With the separate bar on, scrolling up opens that bar. On macOS 13–26 it needs Accessibility. |
 | Revealing | Hover to expand | Expand after hovering over the menu bar for about half a second. With the separate bar on, this opens that bar instead. |
 | Revealing | Show hidden icons briefly when they change | macOS 27 only, off by default. While collapsed, a hidden icon whose width or text changes (a timer, a count, a status in its tooltip) shows for 8 seconds. A change to the picture alone isn't noticed. Icons in Always Hidden never show. |
 | Revealing | Show an app's hidden icon for a moment after it updates | macOS 27 only, off by default. Tuckaway notes each app's version when it launches; when a hidden app launches with a different one, its icon shows for 30 seconds. Apps already running when Tuckaway starts are noted too. |
 | Revealing | Show the icon of the app you're using | macOS 27 only, off by default. A hidden app's icon shows while that app is in front, and hides again when you switch away. Each switch can shift the menu bar a little. |
-| Revealing | Toggle by clicking empty menu bar | Click an empty part of the menu bar to hide or show icons. |
+| Revealing | Toggle by clicking empty menu bar | Click an empty part of the menu bar to hide or show icons. On macOS 13–26 it needs Accessibility. |
 | Revealing | Expand with an external display | Show everything while an external display is connected. |
 | Revealing | Shortcut | A system-wide expand/collapse hotkey. Click to record, Esc to cancel, ⓧ to clear. F-keys work on their own. |
 | Revealing | Presentation Mode | macOS 27 only. A second hotkey that turns presentation mode on and off. |
@@ -183,15 +185,17 @@ Open it with **Settings…** (⌘,) from the arrow's menu. It has three tabs.
 | Updates | Check for updates automatically | Direct-download build only. See [Updates](#updates). |
 
 Under the menu bar picture at the top of General, **Check Your Setup** runs the
-checks that explain a bar that hides nothing. On macOS 27: the App Store version
+checks that explain a bar that hides nothing, or another feature that doesn't work. On macOS 27: the App Store version
 (which can't hide there), a missing Device Control and Data Access grant, Screen
 Recording off while the separate hidden-items bar is on, and every icon on the
 visible side. On macOS 13–26, where hiding needs no permission: the arrow off
-screen. Each finding says what to do, and where Tuckaway can do it itself
+screen, and missing permissions for the separate bar, or for clicking or scrolling
+the menu bar and clicking into a window. On every version: Launch at login being on
+while Tuckaway is turned off in macOS's Login Items. Each finding says what to do, and where Tuckaway can do it itself
 (**Get Direct Download**, **Open Settings…**, **Repair**, **Menu Bar Items…**)
 there is a button for it.
 
-If Accessibility is missing on macOS 27, a banner at the top of General
+If **Device Control and Data Access** is missing on macOS 27, a banner at the top of General
 explains why nothing hides and links to System Settings.
 
 ### Menu Bar Items
@@ -205,8 +209,14 @@ so every icon can be moved; both go back to normal when you close it.
 - **Drag between lists** to change whether an icon is hidden. Tuckaway performs
   the ⌘-drag in the real menu bar for you. On macOS 27, dragging into **Visible** keeps that app
   visible by name instead, since the icon can't be dragged past the arrow there.
+- **Right-click an icon** and pick a list to move it without dragging, or **Move
+  Up** / **Move Down** to reorder it. On macOS 27 an app kept visible by name can
+  only be reordered once you've used **Allow Moving Icons…**, and the others move
+  past it. This also
+  works from the keyboard and with VoiceOver.
 - Use the refresh button after you change the menu bar yourself.
-- Needs Accessibility permission. Without it, a **Grant Access** button shows.
+- Needs Accessibility permission (**Device Control and Data Access** on macOS 27).
+  Without it, a **Grant Access** button shows.
 
 ### About
 
@@ -214,7 +224,8 @@ Version and build number, links to the source and issue tracker, **Check for
 Updates…** (direct-download build), and **Export Settings…** / **Import
 Settings…**. Export saves Tuckaway's options, shortcuts and kept-visible apps to
 a `.plist`; Import loads one (from this or another Mac), asks first, and
-relaunches Tuckaway to apply it. Icon positions belong to macOS and aren't
+relaunches Tuckaway to apply it. The file holds your profiles too, with the
+coordinates of any place they're used at, so mind who you share it with. Icon positions belong to macOS and aren't
 included, nor is this Mac's update and launch bookkeeping.
 
 > **Always-hidden section, current behavior:** items in the always-hidden zone

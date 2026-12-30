@@ -22,12 +22,11 @@ struct Assets {
     // so it says what a click will do.
     private static func image(expanded: Bool) -> NSImage? {
         let description = (expanded ? "Show hidden icons" : "Hide icons").localized
-        let style = Preferences.expandIconStyle
-        guard let expandIcon = style.assetName else {
+        guard let name = Preferences.expandIconStyle.imageName(expands: expanded, isLTR: Constant.isUsingLTRLanguage) else {
             return NSImage(systemSymbolName: "ellipsis", accessibilityDescription: description)
         }
         // A copy: named images are shared, and the description differs by state.
-        let image = NSImage(named: NSImage.Name(Constant.isUsingLTRLanguage == expanded ? expandIcon : "ic_collapse"))?.copy() as? NSImage
+        let image = NSImage(named: NSImage.Name(name))?.copy() as? NSImage
         image?.accessibilityDescription = description
         return image
     }

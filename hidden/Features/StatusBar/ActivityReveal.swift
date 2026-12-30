@@ -67,7 +67,13 @@ final class ActivityRevealMonitor {
     private let now: () -> Date
     private var tracker = ActivityTracker()
     private var revealedUntil: [String: Date] = [:]
+    // Kept while another app opening interrupts the reveal.
+    private var updatedUntil: [String: Date] = [:]
     private var isReading = false
+    // Goes up when watching stops, so a read still running then is dropped.
+    private var session = 0
+
+    var isRevealing: Bool { !revealedUntil.isEmpty }
 
     init(read: @escaping (Set<String>, @escaping ([String: [ActivitySignature]]) -> Void) -> Void = ActivityRevealMonitor.readInBackground,
          now: @escaping () -> Date = Date.init) {
@@ -81,6 +87,8 @@ final class ActivityRevealMonitor {
     func tick(watching: Set<String>?, reveal: @escaping (Set<String>) -> Void) {
         guard let watching else {
             tracker.reset()
+            session += 1
+            isReading = false
             if !revealedUntil.isEmpty {
                 revealedUntil = [:]
                 reveal([])
@@ -96,8 +104,9 @@ final class ActivityRevealMonitor {
         guard !watching.isEmpty else { return tracker.reset() }
         guard !isReading else { return }
         isReading = true
+        let session = self.session
         read(watching.subtracting(Self.ignoredOwners)) { [weak self] signatures in
-            guard let self else { return }
+            guard let self, session == self.session else { return }
             self.isReading = false
             let changed = self.tracker.changes(in: signatures)
             guard !changed.isEmpty else { return }
@@ -107,12 +116,26 @@ final class ActivityRevealMonitor {
         }
     }
 
-    // An app that just updated shows like a changed icon, for longer. Returns
-    // every app to show now. The next tick ends it on time, or right away if
-    // the bar is expanded.
-    func revealUpdated(_ bundle: String) -> Set<String> {
-        revealedUntil[bundle] = now().addingTimeInterval(Self.updateRevealDuration)
+    // Apps that just updated show like changed icons, for longer, from when the
+    // bar next hides: opening an app opens a hidden bar for a moment.
+    func updated(_ bundles: [String]) {
+        bundles.forEach { updatedUntil[$0] = .distantFuture }
+    }
+
+    // The bar is hidden (again). Returns every app to show now, or nil when no
+    // updated one has time left. The next tick ends it on time.
+    func barDidHide() -> Set<String>? {
+        for (bundle, until) in updatedUntil {
+            updatedUntil[bundle] = until == .distantFuture ? now().addingTimeInterval(Self.updateRevealDuration) : until > now() ? until : nil
+        }
+        guard !updatedUntil.isEmpty else { return nil }
+        revealedUntil.merge(updatedUntil) { max($0, $1) }
         return Set(revealedUntil.keys)
+    }
+
+    // The user opened the bar and can see them, or turned the option off.
+    func forgetUpdated() {
+        updatedUntil = [:]
     }
 
     // Accessibility can block on a busy app, so the read happens off the main
@@ -122,19 +145,38 @@ final class ActivityRevealMonitor {
             app.bundleIdentifier.map(bundles.contains) ?? false
         }.map { ($0.bundleIdentifier!, $0.processIdentifier) }
         DispatchQueue.global(qos: .utility).async {
-            // One slow app shouldn't hold up the rest; results are merged in the
-            // original order so an app with several processes keeps its order.
-            var perApp = [[ActivitySignature]?](repeating: nil, count: apps.count)
-            let lock = NSLock()
-            DispatchQueue.concurrentPerform(iterations: apps.count) { index in
-                let read = readSignatures(pid: apps[index].1)
-                lock.lock()
-                perApp[index] = read
-                lock.unlock()
-            }
-            let signatures = merged(zip(apps, perApp).map { ($0.0, $1) })
+            let signatures = signatures(read: { readAll(apps) }, isMenuBarShowing: {
+                // Tuckaway's own icon is always there while the menu bar is.
+                readSignatures(pid: ProcessInfo.processInfo.processIdentifier)?.isEmpty == false
+            })
             DispatchQueue.main.async { completion(signatures) }
         }
+    }
+
+    private static func readAll(_ apps: [(String, pid_t)]) -> [(bundle: String, signatures: [ActivitySignature]?)] {
+        // One slow app shouldn't hold up the rest; results keep the original
+        // order so an app with several processes keeps its order.
+        var perApp = [[ActivitySignature]?](repeating: nil, count: apps.count)
+        let lock = NSLock()
+        DispatchQueue.concurrentPerform(iterations: apps.count) { index in
+            let read = readSignatures(pid: apps[index].1)
+            lock.lock()
+            perApp[index] = read
+            lock.unlock()
+        }
+        return zip(apps, perApp).map { ($0.0, $1) }
+    }
+
+    // On a full-screen Space macOS lists no icons for any app. That isn't every
+    // icon going away, and leaving it isn't every icon changing, so then nothing
+    // was read. With the menu bar showing, the icons really are gone (often the
+    // only one watched). Read again to be sure: the Space may have been left
+    // between the two answers.
+    static func signatures(read: () -> [(bundle: String, signatures: [ActivitySignature]?)],
+                           isMenuBarShowing: () -> Bool) -> [String: [ActivitySignature]] {
+        let first = merged(read())
+        guard !first.isEmpty, first.values.allSatisfy(\.isEmpty) else { return first }
+        return isMenuBarShowing() ? merged(read()) : [:]
     }
 
     // An app that didn't answer in time is left out, so it starts over with a

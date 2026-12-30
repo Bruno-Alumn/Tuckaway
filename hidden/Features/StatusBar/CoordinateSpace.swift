@@ -20,6 +20,18 @@ enum MenuBarCoordinateSpace {
         return max(strip >= 1 ? strip : notchHeight, standardHeight)
     }
 
+    // The screens that have a menu bar. With "Displays have separate Spaces" off
+    // that's only the first, and the top of any other belongs to its windows.
+    static func screensWithMenuBar<Screen>(_ screens: [Screen], haveSeparateSpaces: Bool) -> [Screen] {
+        haveSeparateSpaces ? screens : Array(screens.prefix(1))
+    }
+
+    // A panel hanging from the menu bar, centered on the arrow but on the screen.
+    static func panelFrame(size: CGSize, below arrow: CGRect, screen: CGRect, menuBarBottom: CGFloat) -> CGRect {
+        let x = min(max(arrow.midX - size.width / 2, screen.minX + 8), screen.maxX - size.width - 8)
+        return CGRect(x: x, y: menuBarBottom - 6 - size.height, width: size.width, height: size.height)
+    }
+
     struct Conversion {
         // The primary screen's top edge in AppKit's coordinates. Quartz calls it
         // zero, so this is the one number both spaces share.
@@ -59,5 +71,23 @@ enum MenuBarCoordinateSpace {
     // distance of the rectangle's opposite edge from the shared top.
     private static func flipped(_ rect: CGRect, in space: Conversion, edge: CGFloat) -> CGRect {
         CGRect(x: rect.minX, y: space.referenceMaxY - edge, width: rect.width, height: rect.height)
+    }
+}
+
+// Which of an app's windows is what a click on its icon opened, and not an
+// ordinary window. Both are in Quartz coordinates.
+enum MenuBarIconWindow {
+    // How far below the icon a window's top may be and still hang from it.
+    static let maximumGap: CGFloat = 40
+    // An ordinary window can sit under the icon by chance, a zoomed one always does.
+    static let maximumWidth: CGFloat = 800
+
+    // Menus, popovers and status-level panels aren't on the ordinary level. A few
+    // apps open their panel on it, but place it at the icon. Anything macOS
+    // doesn't say counts as opened from the icon, so it's never cut short.
+    static func isOpened(from icon: CGRect, layer: Int?, frame: CGRect?) -> Bool {
+        guard let layer, layer == 0, let frame else { return true }
+        return frame.minY >= icon.minY && frame.minY <= icon.maxY + maximumGap
+            && frame.minX <= icon.maxX && frame.maxX >= icon.minX && frame.width < maximumWidth
     }
 }

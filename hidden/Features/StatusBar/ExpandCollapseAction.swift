@@ -58,11 +58,28 @@ struct MenuBarScrollGesture {
 }
 
 enum ExpandCollapseActionResolver {
+    // ⌘ and nothing else held, as for dragging an icon. Caps Lock is a state,
+    // not a key being held.
+    static func isOnlyCommand(_ flags: NSEvent.ModifierFlags) -> Bool {
+        flags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock) == .command
+    }
+
     // On macOS 27 the mouse-up event a status bar button hands to its action
     // carries empty modifier flags even while Option is held (#434), so the live
     // keyboard state is consulted as well.
     static func isOptionPressed(eventFlags: NSEvent.ModifierFlags?, liveFlags: NSEvent.ModifierFlags) -> Bool {
         return (eventFlags?.contains(.option) ?? false) || liveFlags.contains(.option)
+    }
+
+    // Whether the event at hand is the click behind a press on the arrow. For an
+    // Accessibility press (VoiceOver, Voice Control) it's whatever came before:
+    // a key, an old click, or the one that pressed the arrow the last time.
+    // Taking a click for one of those would lose Option and Control, so only
+    // what can't be this click is ruled out.
+    static func isClick(_ type: NSEvent.EventType, at timestamp: TimeInterval, lastPress: TimeInterval?, now: TimeInterval) -> Bool {
+        guard type == .leftMouseUp || type == .rightMouseUp else { return false }
+        guard timestamp > 0 else { return true }
+        return timestamp != lastPress && now - timestamp < 2
     }
 
     // A nil event type means there is no real NSEvent behind the press, which is
@@ -184,5 +201,42 @@ final class ClickObserver {
 
     deinit {
         stop()
+    }
+}
+
+// When the row that hovering opened closes again: once the pointer has been
+// away from it for a moment. Checked a few times a second.
+struct HoverRowWatch {
+    enum Action {
+        case keepWatching, close, stop
+    }
+
+    // The row waits for the icons to settle and be captured.
+    static let openingTime: TimeInterval = 3
+    static let awayTime: TimeInterval = 0.6
+
+    let start: Date
+    private var wasVisible = false
+    private var outsideSince: Date?
+
+    init(start: Date) {
+        self.start = start
+    }
+
+    mutating func step(at now: Date, isRowVisible: Bool, isOpening: Bool, isInside: Bool) -> Action {
+        guard isRowVisible else {
+            let mayStillOpen = !wasVisible && now.timeIntervalSince(start) < Self.openingTime
+            return isOpening || mayStillOpen ? .keepWatching : .stop
+        }
+        wasVisible = true
+        guard !isInside else {
+            outsideSince = nil
+            return .keepWatching
+        }
+        guard let outsideSince else {
+            self.outsideSince = now
+            return .keepWatching
+        }
+        return now.timeIntervalSince(outsideSince) > Self.awayTime ? .close : .keepWatching
     }
 }

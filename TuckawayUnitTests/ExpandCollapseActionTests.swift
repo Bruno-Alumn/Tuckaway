@@ -10,6 +10,15 @@ import XCTest
 
 final class ExpandCollapseActionTests: XCTestCase {
 
+    // With Caps Lock on, holding ⌘ over the bar no longer opened it for a drag.
+    func testCapsLockDoesntCountAsAHeldModifier() {
+        XCTAssertTrue(ExpandCollapseActionResolver.isOnlyCommand(.command))
+        XCTAssertTrue(ExpandCollapseActionResolver.isOnlyCommand([.command, .capsLock]))
+        XCTAssertFalse(ExpandCollapseActionResolver.isOnlyCommand(.capsLock))
+        XCTAssertFalse(ExpandCollapseActionResolver.isOnlyCommand([.command, .shift]))
+        XCTAssertFalse(ExpandCollapseActionResolver.isOnlyCommand([.command, .option, .capsLock]))
+    }
+
     // Assistive synthesis (VoiceOver AXPress) produces no NSEvent; a nil event
     // must still toggle the bar, matching a plain left click.
     func testNilEventToggles() {
@@ -49,6 +58,20 @@ final class ExpandCollapseActionTests: XCTestCase {
     func testNoOptionWhenNeitherSourceHasIt() {
         XCTAssertFalse(ExpandCollapseActionResolver.isOptionPressed(eventFlags: [], liveFlags: []))
         XCTAssertFalse(ExpandCollapseActionResolver.isOptionPressed(eventFlags: nil, liveFlags: .shift))
+    }
+
+    func testOnlyARecentNewMouseUpIsAClick() {
+        func isClick(_ type: NSEvent.EventType = .leftMouseUp, at timestamp: TimeInterval = 100, lastPress: TimeInterval? = nil) -> Bool {
+            ExpandCollapseActionResolver.isClick(type, at: timestamp, lastPress: lastPress, now: 100.1)
+        }
+        XCTAssertTrue(isClick())
+        XCTAssertTrue(isClick(.rightMouseUp, lastPress: 99.9))
+        XCTAssertTrue(isClick(at: 99), "a busy Mac is late")
+        XCTAssertTrue(isClick(at: 0, lastPress: 0), "without a time there is nothing to go by")
+        XCTAssertFalse(isClick(at: 90))
+        XCTAssertFalse(isClick(lastPress: 100), "VoiceOver, after a click on the arrow")
+        XCTAssertFalse(isClick(.keyUp))
+        XCTAssertFalse(isClick(.systemDefined))
     }
 
     func testOtherMouseEventTogglesSeparators() {
@@ -210,5 +233,41 @@ final class CollapseOnLockTests: XCTestCase {
     func testArrangingIconsIsNotInterrupted() {
         XCTAssertFalse(collapses(isCollapsed: false, managing: true))
         XCTAssertFalse(collapses(isCollapsed: true, bar: true, peeking: true, managing: true))
+    }
+}
+
+final class HoverRowWatchTests: XCTestCase {
+    private let start = Date(timeIntervalSinceReferenceDate: 0)
+
+    private func step(_ watch: inout HoverRowWatch, at time: TimeInterval, visible: Bool = true, opening: Bool = false,
+                      inside: Bool = false) -> HoverRowWatch.Action {
+        watch.step(at: start.addingTimeInterval(time), isRowVisible: visible, isOpening: opening, isInside: inside)
+    }
+
+    // It gave up before the row was up, which then never closed.
+    func testWaitsForTheRowToOpenThenClosesIt() {
+        var watch = HoverRowWatch(start: start)
+        XCTAssertEqual(step(&watch, at: 0.25, visible: false), .keepWatching)
+        XCTAssertEqual(step(&watch, at: 0.5, inside: true), .keepWatching)
+        XCTAssertEqual(step(&watch, at: 0.75), .keepWatching)
+        XCTAssertEqual(step(&watch, at: 1), .keepWatching)
+        XCTAssertEqual(step(&watch, at: 1.5), .close)
+    }
+
+    func testComingBackStartsTheWaitOver() {
+        var watch = HoverRowWatch(start: start)
+        XCTAssertEqual(step(&watch, at: 1), .keepWatching)
+        XCTAssertEqual(step(&watch, at: 1.5, inside: true), .keepWatching)
+        XCTAssertEqual(step(&watch, at: 1.75), .keepWatching)
+        XCTAssertEqual(step(&watch, at: 2), .keepWatching)
+    }
+
+    func testStopsWhenTheRowIsGoneOrNeverCame() {
+        var closed = HoverRowWatch(start: start)
+        XCTAssertEqual(step(&closed, at: 0.5), .keepWatching)
+        XCTAssertEqual(step(&closed, at: 0.75, visible: false), .stop)
+        var never = HoverRowWatch(start: start)
+        XCTAssertEqual(step(&never, at: 5, visible: false, opening: true), .keepWatching)
+        XCTAssertEqual(step(&never, at: 5.25, visible: false), .stop)
     }
 }

@@ -1,0 +1,2 @@
+"NSLocationUsageDescription" = "Tuckawayは、自宅や職場などの場所に設定したプロファイルに切り替えるためだけに位置情報を使用します。位置情報がMacの外に送られることはありません。";
+"NSLocationAlwaysAndWhenInUseUsageDescription" = "Tuckawayは、自宅や職場などの場所に設定したプロファイルに切り替えるためだけに位置情報を使用します。位置情報がMacの外に送られることはありません。";

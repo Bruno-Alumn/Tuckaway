@@ -13,6 +13,8 @@
 "Auto-collapse" = "Otomatik daralt";
 "Show separators" = "Ayırıcıları göster";
 "Hide separators" = "Ayırıcıları gizle";
+"Separator" = "Ayırıcı";
+"Always-hidden separator" = "“Her Zaman Gizli” ayırıcısı";
 "Manage Menu Bar Items…" = "Menü Çubuğu Öğelerini Yönet…";
 "Check for Updates…" = "Güncellemeleri Denetle…";
 "Settings…" = "Ayarlar…";
@@ -22,6 +24,7 @@
 "Hidden Behind Notch (%d)" = "Çentiğin Arkasında Gizli (%d)";
 "Visible (%d)" = "Görünür (%d)";
 "No items found (grant Accessibility permission)" = "Öğe bulunamadı (Erişilebilirlik izni verin)";
+"No items found (grant Device Control and Data Access)" = "Öğe bulunamadı (“Aygıt Denetimi ve Veri Erişimi” izni verin)";
 "Hidden items unavailable" = "Gizli öğeler kullanılamıyor";
 "Show hidden items in separate bar" = "Gizli öğeleri ayrı çubukta göster";
 
@@ -39,9 +42,11 @@
 "30 seconds" = "30 saniye";
 "1 minute" = "1 dakika";
 "Collapse when another app becomes active" = "Uygulama değişince daralt";
+"Collapse when you click into a window" = "Bir pencereye tıklayınca daralt";
 "Revealing" = "Gösterme";
 "Expand by hovering over the menu bar" = "Üzerine gelince genişlet";
 "Click empty menu bar to show or hide icons" = "Boş menü çubuğuna tıklayınca aç/kapat";
+"Scroll on empty menu bar to show or hide icons" = "Boş menü çubuğunda kaydırınca simgeleri göster veya gizle";
 "Expand when an external display is connected" = "Harici ekran bağlanınca genişlet";
 "Shortcut" = "Kısayol";
 "Set Shortcut" = "Kısayol Ayarla";
@@ -62,7 +67,7 @@
 "Start Tuckaway when I log in" = "Girişte başlat";
 "Show preferences on launch" = "Açılışta ayarları aç";
 "Could not update the login item" = "Giriş öğesi güncellenemedi";
-"Check System Settings > General > Login Items and make sure Tuckaway is allowed." = "Sistem Ayarları > Genel > Giriş Öğeleri’ni açın ve Tuckaway’e izin verildiğinden emin olun.";
+"Check System Settings > General > Login Items and make sure Tuckaway is allowed." = "Sistem Ayarları > Genel > Oturum Açma Öğeleri’ni açın ve Tuckaway’e izin verildiğinden emin olun.";
 "Updates" = "Güncellemeler";
 "Check for updates automatically" = "Güncellemeleri otomatik olarak denetle";
 "Check Now" = "Şimdi Denetle";
@@ -74,7 +79,7 @@
 "Shown" = "Gösterilen";
 "Hold ⌘ and drag icons to the left of the arrow to hide them." = "Simgeleri gizlemek için ⌘ tuşunu basılı tutup okun soluna sürükleyin.";
 "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "Tuckaway’i yapılandırmak için Mac’inizin menü çubuğunda ⌘ tuşunu basılı tutun\nve simgeleri bölümler arasında sürükleyin.";
-"Tuckaway needs Accessibility access to hide icons." = "Tuckaway’in simgeleri gizlemek için Erişilebilirlik iznine ihtiyacı var.";
+"Tuckaway needs Device Control and Data Access to hide icons." = "Tuckaway’in simgeleri gizlemek için “Aygıt Denetimi ve Veri Erişimi” iznine ihtiyacı var.";
 "Open Settings…" = "Ayarları Aç…";
 
 /* Menu Bar Items tab */
@@ -85,6 +90,7 @@
 "Enable Tuckaway in System Settings, then return and refresh." = "Sistem Ayarları’nda Tuckaway’i etkinleştirin, sonra geri dönüp yenileyin.";
 "Scanning menu bar items…" = "Menü çubuğu öğeleri taranıyor…";
 "Accessibility permission is required to list and move menu bar items." = "Menü çubuğu öğelerini listelemek ve taşımak için Erişilebilirlik izni gerekir.";
+"Device Control and Data Access is required to list and move menu bar items." = "Menü çubuğu öğelerini listelemek ve taşımak için “Aygıt Denetimi ve Veri Erişimi” izni gerekir.";
 "No manageable menu bar items were found." = "Yönetilebilir menü çubuğu öğesi bulunamadı.";
 "Drop an item to apply the real menu bar position." = "Değişiklikler bıraktığınız anda menü çubuğunuza uygulanır.";
 "Drop items here" = "Öğeleri buraya bırakın";
@@ -136,6 +142,7 @@
 "Find Hidden Icon…" = "Gizli Simgeyi Bul…";
 "Search hidden icons" = "Gizli simgelerde ara";
 "No hidden icons" = "Gizli simge yok";
+"Hidden icons" = "Gizli simgeler";
 "No matches" = "Sonuç yok";
 "An update is being installed" = "Bir güncelleme yükleniyor";
 "Tuckaway will relaunch when it’s done." = "Tuckaway işlem bitince yeniden başlatılacak.";
@@ -190,7 +197,7 @@
 "Edit %@" = "%@ profilini düzenle";
 "Edit Profile" = "Profili Düzenle";
 "No apps" = "Uygulama yok";
-"%@ and %d more" = "%@ ve %d tane daha";
+"%@, %@ and %d more" = "%@, %@ ve %d tane daha";
 
 /* The date the clock drops while collapsed (macOS 13–26) */
 "While icons are hidden, macOS drops the date from the clock because the menu bar looks full. To keep it, set Show Date to Always in Clock Options." = "Simgeler gizliyken menü çubuğu dolu göründüğü için macOS saatten tarihi kaldırır. Tarihi korumak için Saat Seçenekleri’nde “Tarihi Göster”i “Her Zaman” olarak ayarlayın.";
@@ -241,15 +248,17 @@
 "Undo: hide %@" = "Geri al: %@ gizlensin";
 
 /* A rescue panel when the arrow is pushed off screen (macOS 13-26) */
-"Tuckaway can't be reached" = "Tuckaway’a ulaşılamıyor";
+"Tuckaway can't be reached" = "Tuckaway’e ulaşılamıyor";
 "The menu bar left no room for the arrow, so it is off screen. Repair Menu Bar puts it back near the right side of the bar." = "Menü çubuğu ok için yer bırakmadı, ekranın dışında kaldı. “Menü çubuğunu onar” onu sağ kenara yakın bir yere geri koyar.";
 "Repair Menu Bar" = "Menü çubuğunu onar";
 /* Check Your Setup in Settings */
 "Nothing hides? Check what's missing." = "Hiçbir şey gizlenmiyor mu? Eksik olanı kontrol edin.";
 "Check Your Setup" = "Kurulumu denetle";
 "Everything looks right." = "Her şey doğru görünüyor.";
-"Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway, “Cihaz Kontrolü ve Veri Erişimi” olmadan menü çubuğu simgelerinizi göremez.";
+"Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway, “Aygıt Denetimi ve Veri Erişimi” olmadan menü çubuğu simgelerinizi göremez.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Ayrı gizli simge çubuğu simgeleri yakalamak için “Ekran Kaydı” ister.";
+"The separate hidden-items bar needs Accessibility access to click its icons." = "Ayrı gizli simge çubuğunun simgelerine tıklayabilmesi için Erişilebilirlik iznine ihtiyacı var.";
+"Showing and hiding icons by clicking or scrolling the menu bar, or by clicking into a window, needs Accessibility access." = "Menü çubuğunda tıklayarak veya kaydırarak ya da bir pencereye tıklayarak simgeleri gösterip gizlemek için Erişilebilirlik izni gerekir.";
 "Every icon is on the visible side, so collapsing hides nothing." = "Tüm simgeler görünür tarafta olduğu için daraltma hiçbir şeyi gizlemez.";
 "The arrow is off screen, so there is no way to open Tuckaway's menu." = "Ok ekran dışında, Tuckaway menüsü açılamıyor.";
 "Turn Tuckaway on in System Settings, then come back here." = "Sistem Ayarları’nda Tuckaway’i açın ve buraya dönün.";
@@ -260,7 +269,7 @@
 "Repair" = "Onar";
 
 /* What's New after an update */
-"What's New in Tuckaway %@" = "Tuckaway %@'ta Yenilikler";
+"What's New in Tuckaway %@" = "Tuckaway %@ Yenilikleri";
 "Done" = "Bitti";
 "%d icons" = "%d simge";
 
@@ -292,3 +301,15 @@
 "At %@ (within %@)" = "%@ konumunda (%@ içinde)";
 "Switched at %@" = "%@ konumunda geçildi";
 "In use" = "Kullanımda";
+"Move Up" = "Yukarı Taşı";
+"Move Down" = "Aşağı Taşı";
+"Tuckaway already uses this shortcut. Choose another one." = "Tuckaway bu kısayolu zaten kullanıyor. Başka bir tane seçin.";
+"The start and end can’t be the same." = "Başlangıç ve bitiş aynı olamaz.";
+"Couldn’t read your menu bar" = "Menü çubuğu okunamadı";
+"Tuckaway couldn’t tell which icons are visible, so nothing was saved. Try again in a moment." = "Tuckaway hangi simgelerin görünür olduğunu belirleyemedi, bu yüzden hiçbir şey kaydedilmedi. Birazdan yeniden deneyin.";
+"Show Menu" = "Menüyü Göster";
+"Presentation mode is on" = "Sunum modu açık";
+"Presentation mode is off" = "Sunum modu kapalı";
+"Profile: %@" = "Profil: %@";
+"Tuckaway won't open at login: it's turned off in Login Items." = "Tuckaway oturum açılınca açılmayacak: Oturum Açma Öğeleri’nde kapalı.";
+"Turn Tuckaway on in System Settings, or turn Launch at login off here." = "Sistem Ayarları’nda Tuckaway’i açın ya da buradan “Girişte başlat” seçeneğini kapatın.";

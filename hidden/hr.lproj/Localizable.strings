@@ -13,6 +13,8 @@
 "Auto-collapse" = "Automatsko sklapanje";
 "Show separators" = "Prikaži razdjelnike";
 "Hide separators" = "Sakrij razdjelnike";
+"Separator" = "Razdjelnik";
+"Always-hidden separator" = "Razdjelnik odjeljka „Uvijek skriveno“";
 "Manage Menu Bar Items…" = "Upravljaj stavkama trake s izbornicima…";
 "Check for Updates…" = "Provjeri ima li ažuriranja…";
 "Settings…" = "Postavke…";
@@ -22,8 +24,9 @@
 "Hidden Behind Notch (%d)" = "Skriveno iza ureza (%d)";
 "Visible (%d)" = "Vidljivo (%d)";
 "No items found (grant Accessibility permission)" = "Nema stavki (dodijelite dopuštenje za Pristupačnost)";
+"No items found (grant Device Control and Data Access)" = "Nema stavki (dodijelite dopuštenje „Upravljanje uređajem i pristup podacima“)";
 "Hidden items unavailable" = "Skrivene stavke nisu dostupne";
-"Show hidden items in separate bar" = "Prikaži skrivene stavke u zasebnoj traci";
+"Show hidden items in separate bar" = "Prikaži skrivene stavke u odvojenoj traci";
 
 /* Settings window tabs */
 "General" = "Općenito";
@@ -39,9 +42,11 @@
 "30 seconds" = "30 sekundi";
 "1 minute" = "1 minuta";
 "Collapse when another app becomes active" = "Sklopi pri promjeni aplikacije";
+"Collapse when you click into a window" = "Sklopi pri kliku u prozor";
 "Revealing" = "Prikazivanje";
 "Expand by hovering over the menu bar" = "Rasklopi prelaskom pokazivača";
 "Click empty menu bar to show or hide icons" = "Uklj./isklj. klikom na praznu traku";
+"Scroll on empty menu bar to show or hide icons" = "Pomicanje na praznoj traci izbornika prikazuje ili skriva ikone";
 "Expand when an external display is connected" = "Rasklopi uz vanjski zaslon";
 "Shortcut" = "Prečac";
 "Set Shortcut" = "Postavi prečac";
@@ -74,7 +79,7 @@
 "Shown" = "Prikazano";
 "Hold ⌘ and drag icons to the left of the arrow to hide them." = "Držite ⌘ i povucite ikone lijevo od strelice da biste ih sakrili.";
 "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "U traci s izbornicima Maca držite ⌘ i povlačite ikone\nizmeđu odjeljaka da biste konfigurirali Tuckaway.";
-"Tuckaway needs Accessibility access to hide icons." = "Za skrivanje ikona Tuckaway treba dopuštenje za Pristupačnost.";
+"Tuckaway needs Device Control and Data Access to hide icons." = "Za skrivanje ikona Tuckaway treba dopuštenje „Upravljanje uređajem i pristup podacima“.";
 "Open Settings…" = "Otvori Postavke…";
 
 /* Menu Bar Items tab */
@@ -85,6 +90,7 @@
 "Enable Tuckaway in System Settings, then return and refresh." = "Uključite Tuckaway u Postavkama sustava, a zatim se vratite i osvježite.";
 "Scanning menu bar items…" = "Pretraživanje stavki trake s izbornicima…";
 "Accessibility permission is required to list and move menu bar items." = "Za prikaz i premještanje stavki trake s izbornicima potrebno je dopuštenje za Pristupačnost.";
+"Device Control and Data Access is required to list and move menu bar items." = "Za prikaz i premještanje stavki trake s izbornicima potrebno je dopuštenje „Upravljanje uređajem i pristup podacima“.";
 "No manageable menu bar items were found." = "Nisu pronađene stavke trake s izbornicima kojima se može upravljati.";
 "Drop an item to apply the real menu bar position." = "Promjene se primjenjuju na traku s izbornicima čim ispustite stavku.";
 "Drop items here" = "Ispustite stavke ovdje";
@@ -136,6 +142,7 @@
 "Find Hidden Icon…" = "Pronađi skrivenu ikonu…";
 "Search hidden icons" = "Pretraži skrivene ikone";
 "No hidden icons" = "Nema skrivenih ikona";
+"Hidden icons" = "Skrivene ikone";
 "No matches" = "Nema rezultata";
 "An update is being installed" = "Instalira se ažuriranje";
 "Tuckaway will relaunch when it’s done." = "Tuckaway će se ponovno pokrenuti kad završi.";
@@ -153,12 +160,12 @@
 "Show the icon of the app you're using" = "Prikaži ikonu aplikacije koju koristiš";
 "Profiles" = "Profili";
 "Use the Arrow" = "Koristi strelicu";
-"Save Current Layout as Profile…" = "Spremi trenutačni raspored kao profil…";
+"Save Current Layout as Profile…" = "Spremi trenutačni razmještaj kao profil…";
 "Delete Profile" = "Obriši profil";
 "Name this profile" = "Imenuj ovaj profil";
 "It keeps the apps that are visible right now." = "Zadržava aplikacije koje su sada vidljive.";
 "Save" = "Spremi";
-"Profile “%@” decides what shows while collapsed. These lists are for Use the Arrow." = "Profil „%@” određuje što se vidi kad je traka skupljena. Ovi su popisi za „Koristi strelicu”.";
+"Profile “%@” decides what shows while collapsed. These lists are for Use the Arrow." = "Profil „%@” određuje što se vidi kad je traka sklopljena. Ovi su popisi za „Koristi strelicu”.";
 "When a Display Is Connected" = "Kad je zaslon spojen";
 "Don’t Switch" = "Ne mijenjaj";
 
@@ -184,13 +191,13 @@
 "Delete the profile “%@”?" = "Obrisati profil „%@”?";
 "Delete" = "Obriši";
 "Rename…" = "Preimenuj…";
-"Use Current Layout" = "Koristi trenutni raspored";
+"Use Current Layout" = "Koristi trenutačni razmještaj";
 "Remove App" = "Ukloni aplikaciju";
 "Delete Profile…" = "Obriši profil…";
 "Edit %@" = "Uredi %@";
 "Edit Profile" = "Uredi profil";
 "No apps" = "Nema aplikacija";
-"%@ and %d more" = "%@ i još %d";
+"%@, %@ and %d more" = "%@, %@ i još %d";
 
 /* The date the clock drops while collapsed (macOS 13–26) */
 "While icons are hidden, macOS drops the date from the clock because the menu bar looks full. To keep it, set Show Date to Always in Clock Options." = "Dok su ikone skrivene, macOS uklanja datum iz sata jer traka izbornika izgleda puna. Da ga zadržite, postavite „Prikaži datum” na „Uvijek” u opcijama sata.";
@@ -218,7 +225,7 @@
 "Spacer" = "Razmak";
 
 /* What "Use the full MenuBar on expanding" does (#143) */
-"While expanded, Tuckaway comes to the front, so the current app's menus leave the menu bar and icons get its whole width. They come back when it collapses." = "Dok je proširen, Tuckaway dolazi u prvi plan pa izbornici trenutne aplikacije napuštaju traku izbornika, a ikone dobivaju cijelu širinu. Vraćaju se kad se sažme.";
+"While expanded, Tuckaway comes to the front, so the current app's menus leave the menu bar and icons get its whole width. They come back when it collapses." = "Dok je traka rasklopljena, Tuckaway dolazi u prvi plan pa izbornici trenutne aplikacije napuštaju traku izbornika, a ikone dobivaju cijelu širinu. Vraćaju se kad se sklopi.";
 
 /* A profile used while an app is open */
 "Use While an App Is Open…" = "Koristi dok je aplikacija otvorena…";
@@ -231,14 +238,14 @@
 "Show an app's hidden icon for a moment after it updates" = "Nakratko prikaži skrivenu ikonu aplikacije nakon ažuriranja";
 
 /* Collapsing on lock or sleep */
-"Collapse when the Mac locks or sleeps" = "Sažmi kad se Mac zaključa ili uspava";
+"Collapse when the Mac locks or sleeps" = "Sklopi kad se Mac zaključa ili uspava";
 
 /* The hidden icon count next to the arrow */
 "Show how many icons are hidden" = "Prikaži koliko je ikona skriveno";
 
 /* Undoing the answer to the new-app question */
 "Undo: keep %@ visible" = "Poništi: zadrži %@ vidljivim";
-"Undo: hide %@" = "Poništi: skrij %@";
+"Undo: hide %@" = "Poništi: sakrij %@";
 
 /* A rescue panel when the arrow is pushed off screen (macOS 13-26) */
 "Tuckaway can't be reached" = "Tuckaway nije dostupan";
@@ -250,13 +257,15 @@
 "Everything looks right." = "Sve izgleda ispravno.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway ne može vidjeti ikone trake izbornika bez „Upravljanja uređajem i pristupa podacima“.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Odvojena traka skrivenih ikona treba „Snimanje zaslona“.";
-"Every icon is on the visible side, so collapsing hides nothing." = "Sve su ikone na vidljivoj strani pa skupljanje ništa ne skriva.";
+"The separate hidden-items bar needs Accessibility access to click its icons." = "Odvojena traka skrivenih ikona treba dopuštenje za Pristupačnost kako bi kliknula svoje ikone.";
+"Showing and hiding icons by clicking or scrolling the menu bar, or by clicking into a window, needs Accessibility access." = "Za prikaz i skrivanje ikona klikom ili pomicanjem na traci s izbornicima, ili klikom u prozor, potrebno je dopuštenje za Pristupačnost.";
+"Every icon is on the visible side, so collapsing hides nothing." = "Sve su ikone na vidljivoj strani pa sklapanje ništa ne skriva.";
 "The arrow is off screen, so there is no way to open Tuckaway's menu." = "Strelica je izvan zaslona pa se izbornik Tuckawayja ne može otvoriti.";
 "Turn Tuckaway on in System Settings, then come back here." = "Uključi Tuckaway u Postavkama sustava, pa se vrati ovamo.";
 "Allow it in System Settings, or turn the separate bar off." = "Dopusti to u Postavkama sustava ili isključi odvojenu traku.";
 "Hold ⌘ and drag an icon to the left of the arrow." = "Drži ⌘ i povuci ikonu lijevo od strelice.";
 "Repair puts the arrow back near the right side of the bar." = "Popravak vraća strelicu uz desni rub trake.";
-"Menu Bar Items…" = "Stavke trake izbornika…";
+"Menu Bar Items…" = "Stavke trake s izbornicima…";
 "Repair" = "Popravi";
 
 /* What's New after an update */
@@ -292,3 +301,15 @@
 "At %@ (within %@)" = "Na mjestu %@ (unutar %@)";
 "Switched at %@" = "Uključeno na mjestu %@";
 "In use" = "U upotrebi";
+"Move Up" = "Pomakni gore";
+"Move Down" = "Pomakni dolje";
+"Tuckaway already uses this shortcut. Choose another one." = "Tuckaway već koristi ovaj prečac. Odaberite drugi.";
+"The start and end can’t be the same." = "Početak i kraj ne mogu biti isti.";
+"Couldn’t read your menu bar" = "Nije moguće pročitati traku izbornika";
+"Tuckaway couldn’t tell which icons are visible, so nothing was saved. Try again in a moment." = "Tuckaway nije mogao utvrditi koje su ikone vidljive pa ništa nije spremljeno. Pokušajte ponovno za trenutak.";
+"Show Menu" = "Prikaži izbornik";
+"Presentation mode is on" = "Način prezentacije je uključen";
+"Presentation mode is off" = "Način prezentacije je isključen";
+"Profile: %@" = "Profil: %@";
+"Tuckaway won't open at login: it's turned off in Login Items." = "Tuckaway se neće otvoriti pri prijavi: isključen je u stavkama za prijavu.";
+"Turn Tuckaway on in System Settings, or turn Launch at login off here." = "Uključi Tuckaway u Postavkama sustava ili ovdje isključi „Pokreni pri prijavi”.";

@@ -17,7 +17,15 @@ The same target builds two ways, chosen by configuration:
 | Hiding on macOS 27 | `NativeVisibilityEngine` | none; shows a one-time notice |
 | Hiding on macOS 13–26 | `LegacyLengthEngine` | `LegacyLengthEngine` |
 | Menu Bar Items manager, macOS 27 sections | Yes (Accessibility works outside the sandbox) | No |
-| Updater | Yes | Hidden |
+| Updater | Yes | Not compiled in |
+
+The flag also keeps everything only the direct build may contain out of the App
+Store binary: the updater, `NativeVisibilityEngine` with its bridge, shim, clock
+and capture monitor, and the private preference calls of `MenuBarLayoutStore`
+(which then reports itself unsupported). App Review scans for private names even
+in code that never runs. `scripts/check-app-store-binary.sh` fails if any of them
+is back, and CI runs it. The unit-test target defines the flag in every
+configuration, because it compiles those sources itself.
 
 The **Tuckaway** scheme runs and archives the direct configurations; the
 **Tuckaway App Store** scheme uses the sandboxed ones. Releases on GitHub must
@@ -85,8 +93,8 @@ frontmost app's menus.
   can be ⌘-dragged.
 - **`HBNativeVisibilityShim` (Objective-C)** is the only code that touches the
   private `MenuBarClientCore` framework. It is Objective-C so exceptions from a
-  changed private API can be caught instead of crashing. Without the compile
-  flag it reports the API as unavailable. `NativeVisibilityBridge` wraps the
+  changed private API can be caught instead of crashing. It is empty
+  without the compile flag. `NativeVisibilityBridge` wraps the
   held restriction: hiding lasts until it is invalidated or the process exits,
   when macOS restores the bar by itself.
 - **`AccessibilityMenuBarInventory`** lists other apps' status items through
@@ -101,8 +109,9 @@ frontmost app's menus.
   undecided new apps, or instead the active profile's apps
   (`ProfileApplying.setProfile`, `MenuBarProfiles`), then the frontmost app if
   "show the icon of the app you're using" is on (`ActiveAppShowing`), and apps
-  whose hidden icons just changed (`ActivityRevealing`); Always Hidden wins
-  over all of them. `ActivityRevealMonitor` polls every 2 s while collapsed,
+  whose hidden icons just changed (`ActivityRevealing`). Always Hidden wins
+  over all of them except new apps still being asked about and kept ones (with
+  a profile, those it lists). `ActivityRevealMonitor` polls every 2 s while collapsed,
   reading the hidden icons' width and title, description, help and value
   through Accessibility off the main thread. A change reveals the app for 8 s.
   An app's first read after collapsing or after a reveal is only a baseline,
@@ -112,28 +121,53 @@ frontmost app's menus.
   so a change in one place reaches all of them. A change while a collapse is in
   flight is re-applied when it lands. Profiles can follow a display connection
   (`MenuBarProfiles.displaysChanged`, using `CGDisplayIsBuiltin`, so a closed
-  MacBook at a desk counts).
+  MacBook at a desk counts), a schedule, an app or a place. `chosen` is the user's
+  pick and `switches` the triggers in effect over it, oldest first; the last one
+  decides, and each ends on its own. Picking a profile clears them. `switched`
+  keeps what each trigger last wanted, so a pick isn't overridden until the trigger
+  starts anew; for a schedule `scheduleStartDay` tells today's window from
+  yesterday's. An edit (a delete, a rename, a changed or removed schedule) isn't a new start:
+  `settle` hands the trigger's switch, in its place, to what it wants next, and
+  under a pick only the record changes.
 - **Find Hidden Icon.** `HiddenIconSearchController` lists `hiddenItems` by name in
   a key-capable non-activating panel; opening one reuses the separate bar's
   peek-and-click (`clickNativeHiddenItem`). Filtering is `HiddenIconSearch`.
 - **Presentation mode.** `PresentationModeProviding.setPresenting(true)` holds a
   restriction that allows no app but Tuckaway; collapse and expand only update
-  `state` meanwhile, and ending it re-applies that state. It survives
+  `state` meanwhile, and ending it re-applies that state (after about 2 s of
+  showing everything if the layout changed meanwhile). It survives
   `invalidateLayout`, waits for a collapse in flight, and, unlike the other
   states, keeps hiding while a camera or microphone is in use. It wins over
   profiles and the frontmost app.
+- **Always Hidden after a layout change.** With separators hidden, a restriction
+  is normally held even in the open bar. An app opening, a wake or a display
+  change lifts it, so Always Hidden icons show until things settle (2 s, longer
+  while the pointer is in the menu bar). This is on purpose. A new app has no
+  icon yet when it opens, and any restriction made before its icon was read
+  hides it without the new-app question. Holding one that allows every running
+  app but the Always Hidden ones would avoid the flicker, but then a new icon
+  can't be placed: the always-hidden separator it has to be compared with is out
+  of the bar while its section is hidden. See BACKLOG.
 - **Undo.** `NewAppAnswerUndo` keeps the last answer for five minutes, so the
-  arrow's menu can offer the opposite answer to it; the item hides itself once
+  arrow's menu can offer the opposite answer to it, in the profile it was given in
+  or one saved from the layout since; the item hides itself once
   it ages out or the app quits, since a decision about a missing app can't be
   seen to matter.
 - **New apps.** macOS puts a new app's icon on the hidden side.
   `NewMenuBarAppTracker` (persisted by `UserDefaultsNewMenuBarAppStore`)
   remembers every app seen; the first read only records what is there. A new
+  app that doesn't answer a read shows, but isn't recorded until one finds it. A new
   app found on the hidden side stays visible (pending) and is reported through
   `NewMenuBarAppReporting`; `NewMenuBarAppPromptController` asks under the
   arrow. Keep Visible marks the app (kept) rather than ⌘-dragging its icon:
   synthesized drags didn't pass Tuckaway's own arrow on 27.2. Menu Bar Items
   lists kept apps as Visible and clears the mark when one is moved out.
+- **Apps that hang.** One that doesn't answer a read counts as visible, so nothing
+  unknown gets hidden. `hangingHiddenApps` keeps the section a hidden one was in:
+  saving a layout leaves it out, and it goes back there once it answers.
+  `refreshShownApps`, which reads while a restriction is held, doesn't use the
+  always-hidden separator, as that is out of the bar then. It can tell the arrow's
+  two sides apart, and an app from Always Hidden left of the arrow stays in it.
 - **⌘-dragging while collapsed.** A held restriction freezes the bar's order,
   so a ⌘-drag does nothing, and expanding after the press is too late.
   `StatusBarController.updateCommandKeyMonitor` expands as soon as ⌘ is held
@@ -183,18 +217,33 @@ flowchart TD
   reports `.repair` while the arrow is outside every screen's frame (plus 8pt of
   slack for a bar mid-reflow) and repairs are under the limit, `.giveUp` after
   it, and `.none` whenever there is nothing to judge. `StatusBarController` acts
-  on it and a capped-out bar shows `ArrowLostNoticeController`'s panel.
+  on it and a capped-out bar shows `ArrowLostNoticeController`'s panel. A change of
+  displays closes that and lets the bar hide once more, as the arrow may fit now.
 - **`StatusBarController`** (`Features/StatusBar`, the core of the product):
   - owns the status items and builds a fresh menu on every Control-click;
   - decides when to collapse and expand: auto-collapse timer, collapse on app
     switch, hover to expand, empty-menu-bar clicks, external-display expansion;
-  - restores the status items if they were ⌘-dragged off the bar.
+  - restores the status items if they were ⌘-dragged off the bar;
+  - re-reads the bar when the displays change. macOS posts the same notice for the
+    brightness range or the Dock, so it first compares `ScreenLayout` (each
+    display's ID, frame and notch).
 - **`CollapseSupervisor`** (`Features/StatusBar`): what happens after a collapse
   is interrupted (an app opening, a wake, a display change) or fails: hide again
   once things settle, wait while the user is in the menu bar, stop after three
-  failed retries, keep the arrow on the engine's state. The controller passes in
+  failed retries, keep the arrow on the engine's state.
+  A bar that opens without `willExpand()` first counts as opened by the engine
+  (it couldn't read the icons after a call, say) and is hidden again too, so
+  every deliberate way to open it calls that. While Menu Bar Items is open
+  nothing hides; the controller's `hidesAfterManaging` remembers to do it
+  afterwards, and the window waits for its last icon move before it ends item
+  management. The controller passes in
   its side as closures and the delay is injected, so the unit tests play these
   races against the real `NativeVisibilityEngine` without waiting.
+- **`StatusBarEnvironment`** (`Features/StatusBar`): what the controller takes
+  from the system: the status bar, the engine, delays, the pointer, displays and
+  the Accessibility permission. `StatusBarControllerTests` replaces it, with
+  `Preferences.store`, to run the real controller without touching the
+  developer's menu bar or settings.
 - **`Preferences`** (`Common/Preferences.swift`): typed accessors over
   `UserDefaults`. Setters post `NotificationCenter` notifications that the
   controller and the Settings window observe; there is no other state store.
@@ -236,6 +285,9 @@ flowchart TD
   (`MenuBarStripCapture`), crops each icon at the Accessibility frames from the
   last unrestricted read, and ends the peek. A click peeks again, clicks the
   real icon and ends the peek once the windows the click opened have closed.
+  `MenuBarIconWindow` leaves out ordinary windows, which don't need the icon: those
+  on the normal window level that don't hang from it.
+  Any layout change closes the row: its clicks go to positions.
 - **`NotchOverflowController`**: on notched Macs, lists icons the notch covers
   in a menu (**Show Notch Items**). Its geometry is pure and unit-tested.
 - **`Updater`** (`Features/Update`): see [Updates](#updates).
@@ -247,13 +299,15 @@ flowchart TD
 | Auto-collapse | One-shot `Timer` after expanding. When it fires with the pointer in any screen's menu-bar band, it re-arms instead of collapsing. | None |
 | Collapse on app switch | `NSWorkspace.didActivateApplicationNotification` | None |
 | Hover to expand | Global `.mouseMoved` monitor plus a 0.5s dwell timer, installed only while the preference is on | Monitor not installed |
-| Empty-menu-bar click | Global click monitor; an Accessibility hit test confirms the click hit the bare `AXMenuBar` | Monitor not installed |
+| Empty-menu-bar click | Global click monitor; an Accessibility hit test (`AccessibilityHit`, off the main thread; answers later than 1 s are dropped) confirms the click hit the bare `AXMenuBar` | Monitor not installed |
 | Self-restore | `isVisible = true` forced on Tuckaway's items at launch; ⌘-dragging them off would otherwise leave no UI | None |
 | Always-hidden section | A second separator item, gated by `alwaysHiddenSectionEnabled` | Item not created |
 
 ## Updates
 
-`Updater` runs only when the app isn't sandboxed (the direct build).
+`Updater` is only in the direct build. Its alerts, like every alert that isn't a
+direct answer to a click, go through `RunLoop.afterMainQueue`: `runModal` inside
+a main-queue block stops the main queue until the alert is closed.
 
 1. **Check:** a `GET` to
    `api.github.com/repos/Bruno-Alumn/Tuckaway/releases/latest`. It runs about
@@ -321,14 +375,17 @@ nothing at launch when it only hosts unit tests.
 
 ## Security posture
 
-- **App Store build:** sandboxed, hardened runtime, no network entitlement, no
-  file I/O, no IPC surface, no shell or subprocess use.
+- **App Store build:** sandboxed, hardened runtime, no network entitlement, no IPC
+  surface. It reads and writes only settings files the user picks. Import
+  relaunches by asking macOS for a second copy and quitting, letting go of the
+  instance lock in between; it runs no subprocess. It contains no private API
+  names (see [Two builds](#two-builds)).
 - **Direct build:** unsandboxed, because native hiding and the Accessibility
   inventory don't work in the sandbox.
   - It loads one private framework, `MenuBarClientCore`, only through the
     exception-catching shim.
-  - Its only network request is the update check. The updater is also the only
-    code that runs subprocesses (`diskutil`/`hdiutil`, `ditto`, `codesign`,
+  - Its only network request is the update check. Apart from
+    Import's relaunch, the updater is the only code that runs subprocesses (`diskutil`/`hdiutil`, `ditto`, `codesign`,
     `xattr`, and the `/bin/sh` relauncher). They get fixed tool paths and pass paths as
     arguments, never interpolated into a shell string.
 - **Both builds:**

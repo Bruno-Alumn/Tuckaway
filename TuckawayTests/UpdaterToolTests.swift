@@ -3,6 +3,7 @@
 //  TuckawayTests
 //
 
+#if HIDDENBAR_NATIVE_VISIBILITY
 import XCTest
 @testable import Tuckaway
 
@@ -13,6 +14,132 @@ final class UpdaterToolTests: XCTestCase {
         for tool in Updater.Tool.all {
             XCTAssertTrue(FileManager.default.isExecutableFile(atPath: tool), tool)
         }
+    }
+}
+
+final class UpdaterCheckTests: XCTestCase {
+    private var answers: [(Data?, URLResponse?, Error?) -> Void] = []
+    private var delivered: [() -> Void] = []
+    private var alerts: [String] = []
+    private var whileAlertIsOpen: () -> Void = {}
+    private var timesBroughtForward = 0
+    private var updater: Updater!
+    private var defaults: TestDefaults!
+
+    override func setUp() {
+        super.setUp()
+        defaults = TestDefaults("Updater")
+        Preferences.store = defaults.defaults
+        updater = Updater(fetch: { [unowned self] in answers.append($1) }, deliver: { [unowned self] in delivered.append($0) },
+                          present: { [unowned self] in
+                              alerts.append($0.messageText)
+                              whileAlertIsOpen()
+                              return .alertSecondButtonReturn
+                          }, bringForward: { [unowned self] in timesBroughtForward += 1 })
+    }
+
+    override func tearDown() {
+        Preferences.store = .standard
+        defaults.remove()
+        super.tearDown()
+    }
+
+    private func answer(_ index: Int, version: String) {
+        let json = #"{"tag_name": "v\#(version)", "html_url": "https://example.com", "draft": false, "prerelease": false, "assets": []}"#
+        answers[index](Data(json.utf8), HTTPURLResponse(url: Updater.latestReleaseURL, statusCode: 200, httpVersion: nil, headerFields: nil), nil)
+    }
+
+    // An alert opened straight from the network's callback, or from the main
+    // queue, would hold up everything else there.
+    func testTheAnswerWaitsForTheRunLoop() {
+        updater.checkForUpdates()
+        answer(0, version: "999.0")
+        XCTAssertEqual(alerts, [])
+        delivered.removeFirst()()
+        XCTAssertEqual(alerts, [String(format: "Tuckaway %@ is available".localized, "999.0")])
+    }
+
+    // The arrow's menu may still work then. A check left running made Install
+    // do nothing.
+    func testNoCheckStartsWhileAnUpdateIsOffered() {
+        whileAlertIsOpen = { [unowned self] in updater.checkForUpdates() }
+        updater.checkForUpdates()
+        answer(0, version: "999.0")
+        delivered.removeFirst()()
+        XCTAssertEqual(answers.count, 1)
+        XCTAssertEqual(alerts.count, 1)
+        XCTAssertEqual(timesBroughtForward, 1, "it may be behind other windows")
+        whileAlertIsOpen = { [unowned self] in updater.check(userInitiated: false) }
+        updater.checkForUpdates()
+        answer(1, version: "999.0")
+        delivered.removeFirst()()
+        XCTAssertEqual(timesBroughtForward, 1, "nobody asked")
+        whileAlertIsOpen = {}
+        updater.checkForUpdates()
+        XCTAssertEqual(answers.count, 3, "once it's answered")
+    }
+
+    func testAskingDuringTheDailyCheckGetsAnAnswer() {
+        updater.check(userInitiated: false)
+        answers[0](nil, nil, nil)
+        delivered.removeFirst()()
+        XCTAssertEqual(alerts, [], "nobody asked")
+        updater.check(userInitiated: false)
+        updater.checkForUpdates()
+        answers[1](nil, nil, nil)
+        delivered.removeFirst()()
+        XCTAssertEqual(alerts.count, 1)
+    }
+
+    // Asked with the message about the check before still open.
+    func testAskingDuringAnEarlierAnswerIsAnsweredToo() {
+        whileAlertIsOpen = { [unowned self] in
+            whileAlertIsOpen = {}
+            updater.check(userInitiated: false)
+            updater.checkForUpdates()
+        }
+        updater.checkForUpdates()
+        answers[0](nil, nil, nil)
+        delivered.removeFirst()()
+        answers[1](nil, nil, nil)
+        delivered.removeFirst()()
+        XCTAssertEqual(alerts.count, 2)
+    }
+
+    func testAskingBringsAnyOpenMessageForward() {
+        whileAlertIsOpen = { [unowned self] in
+            updater.check(userInitiated: false)
+            XCTAssertEqual(timesBroughtForward, 0, "nobody asked")
+            updater.checkForUpdates()
+        }
+        updater.checkForUpdates()
+        answers[0](nil, nil, nil)
+        delivered.removeFirst()()
+        XCTAssertEqual(alerts.count, 1)
+        XCTAssertEqual(timesBroughtForward, 1)
+        updater.checkForUpdates()
+        XCTAssertEqual(timesBroughtForward, 1, "none is open")
+    }
+
+    func testAskingTwiceAnswersOnce() {
+        updater.checkForUpdates()
+        updater.checkForUpdates()
+        XCTAssertEqual(answers.count, 1)
+        answers[0](nil, nil, nil)
+        delivered.removeFirst()()
+        XCTAssertEqual(alerts, ["Couldn’t check for updates".localized])
+        XCTAssertNil(Preferences.lastUpdateCheck, "no answer, so not a check")
+    }
+}
+
+private extension Process {
+    // waitUntilExit runs the run loop, in which macOS 15 frees status items of
+    // earlier tests and crashes.
+    func runToEnd() throws {
+        let ended = DispatchSemaphore(value: 0)
+        terminationHandler = { _ in ended.signal() }
+        try run()
+        ended.wait()
     }
 }
 
@@ -32,12 +159,19 @@ final class UpdaterRelaunchScriptTests: XCTestCase {
     // app running from the given call on.
     private func run(runningFromCall: Int) throws -> (opens: Int, workFolderLeft: Bool) {
         let count = folder.appendingPathComponent("count")
+        return try run(app: "/Applications/Example.app",
+                       pgrep: "[ \"$(/usr/bin/wc -l < \"\(count.path)\")\" -ge \(runningFromCall) ]")
+    }
+
+    private func run(app: String, pgrep script: String) throws -> (opens: Int, workFolderLeft: Bool) {
+        try? FileManager.default.removeItem(at: folder.appendingPathComponent("count"))
+        let count = folder.appendingPathComponent("count")
         let open = folder.appendingPathComponent("open")
         let pgrep = folder.appendingPathComponent("pgrep")
         let work = folder.appendingPathComponent("work")
         try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
         try "#!/bin/sh\necho x >> \"\(count.path)\"\n".write(to: open, atomically: true, encoding: .utf8)
-        try "#!/bin/sh\n[ \"$(/usr/bin/wc -l < \"\(count.path)\")\" -ge \(runningFromCall) ]\n".write(to: pgrep, atomically: true, encoding: .utf8)
+        try "#!/bin/sh\n\(script)\n".write(to: pgrep, atomically: true, encoding: .utf8)
         for tool in [open, pgrep] {
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: tool.path)
         }
@@ -45,10 +179,9 @@ final class UpdaterRelaunchScriptTests: XCTestCase {
         let shell = Process()
         shell.executableURL = URL(fileURLWithPath: "/bin/sh")
         // The "old process" is one that has already exited.
-        shell.arguments = ["-c", Updater.relaunchScript, "test", "999999", "/Applications/Example.app",
+        shell.arguments = ["-c", Updater.relaunchScript, "test", "999999", app,
                            work.path, open.path, pgrep.path, "0", "0"]
-        try shell.run()
-        shell.waitUntilExit()
+        try shell.runToEnd()
         let opens = (try? String(contentsOf: count, encoding: .utf8))?.split(separator: "\n").count ?? 0
         return (opens, FileManager.default.fileExists(atPath: work.path))
     }
@@ -61,6 +194,23 @@ final class UpdaterRelaunchScriptTests: XCTestCase {
 
     func testOpensOnceWhenTheFirstTryWorks() throws {
         XCTAssertEqual(try run(runningFromCall: 1).opens, 1)
+    }
+
+    // pgrep takes a regular expression, and never found the app in one of these.
+    func testFindsTheAppInAFolderWithSpecialCharacters() throws {
+        for path in ["/Applications/Tuckaway (1).app", "/Apps [old]/C++/Tuckaway.app", #"/a.b*c?d^e$f{2}|g\h/Tuckaway.app"#] {
+            XCTAssertEqual(try run(app: path).opens, 1, path)
+        }
+        XCTAssertEqual(try run(app: "/Applications/Tuckaway.app", running: "/Applications/Tuckaway2app").opens, 10,
+                       "a dot is only a dot")
+    }
+
+    // `app` as the script gets it, with `running` in the list of processes.
+    private func run(app: String, running: String? = nil) throws -> (opens: Int, workFolderLeft: Bool) {
+        let processes = folder.appendingPathComponent("processes")
+        try "\(running ?? app)/Contents/MacOS/Tuckaway\n".write(to: processes, atomically: true, encoding: .utf8)
+        // Its pattern is pgrep's last argument, of the same kind as grep -E's.
+        return try run(app: app, pgrep: "for pattern; do :; done\n/usr/bin/grep -qE -- \"$pattern\" \"\(processes.path)\"")
     }
 
     func testGivesUpAfterTenTriesAndStillCleansUp() throws {
@@ -96,8 +246,7 @@ final class UpdaterSignatureTests: XCTestCase {
         let sign = Process()
         sign.executableURL = URL(fileURLWithPath: Updater.Tool.codesign)
         sign.arguments = ["--force", "--sign", "-", app.path]
-        try sign.run()
-        sign.waitUntilExit()
+        try sign.runToEnd()
         XCTAssertEqual(sign.terminationStatus, 0)
         return app
     }
@@ -130,3 +279,4 @@ final class UpdaterSignatureTests: XCTestCase {
         XCTAssertTrue(Updater.isSignedLikeThisApp(release, runningApp: try adHocApp("Running")))
     }
 }
+#endif

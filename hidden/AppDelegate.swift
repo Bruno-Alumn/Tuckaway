@@ -22,6 +22,25 @@ class AppDelegate: NSObject, NSApplicationDelegate{
     // Held until the process ends.
     private let instanceLock = SingleInstanceLock.defaultURL.map(SingleInstanceLock.init)
 
+    #if !HIDDENBAR_NATIVE_VISIBILITY
+    // Starts a new copy and quits this one. The direct build has a shell wait
+    // for this process to end and open the app then; the App Store build asks
+    // macOS for a second copy instead. That copy gives up unless it gets the
+    // lock, so this one lets go of it first, and takes it back if nothing starts.
+    func relaunch(onFailure: @escaping () -> Void) {
+        instanceLock?.release()
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = true
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration) { [weak self] app, _ in
+            DispatchQueue.main.async {
+                // Held elsewhere: a copy did start, whatever the error says.
+                if app != nil || self?.instanceLock?.acquire() == .heldElsewhere { return NSApp.terminate(nil) }
+                RunLoop.afterMainQueue(onFailure)
+            }
+        }
+    }
+    #endif
+
     var hotKey: HotKey? {
         didSet {
             guard let hotKey = hotKey else { return }
@@ -35,7 +54,7 @@ class AppDelegate: NSObject, NSApplicationDelegate{
     var presentationHotKey: HotKey? {
         didSet {
             presentationHotKey?.keyDownHandler = { [weak self] in
-                self?.statusBarController.togglePresentationMode()
+                self?.statusBarController.togglePresentationModeFromShortcut()
             }
         }
     }
@@ -48,20 +67,33 @@ class AppDelegate: NSObject, NSApplicationDelegate{
         }
     }
 
-    private var profileHotKeys: [HotKey] = []
+    private(set) var profileHotKeys: [HotKey] = []
+
+    private var areHotKeysPaused = false
+
+    // While a shortcut is recorded, so pressing one of these reaches the
+    // recorder (which refuses it) instead of doing its job.
+    func pauseHotKeys(_ paused: Bool) {
+        areHotKeysPaused = paused
+        for hotKey in [hotKey, presentationHotKey, findHotKey].compactMap({ $0 }) + profileHotKeys
+        where hotKey.isPaused != paused {
+            hotKey.isPaused = paused
+        }
+    }
 
     // Rebuilt whenever a profile's shortcut changes or a profile is deleted.
     // Releasing them all first frees the keys before any is registered again.
     func registerProfileHotKeys() {
         profileHotKeys = []
         guard StatusBarController.supportsPresentationMode else { return }
-        let profiles = UserDefaultsMenuBarProfilesStore().profiles.profiles
+        let profiles = UserDefaultsMenuBarProfilesStore(defaults: Preferences.store).profiles.profiles
         profileHotKeys = Preferences.profileShortcuts.compactMap { name, key in
             guard profiles[name] != nil else { return nil }
             let hotKey = HotKey(keyCombo: KeyCombo(carbonKeyCode: key.keyCode, carbonModifiers: key.carbonFlags))
             hotKey.keyDownHandler = { [weak self] in
-                self?.statusBarController.toggleProfile(named: name)
+                self?.statusBarController.toggleProfileFromShortcut(named: name)
             }
+            if areHotKeysPaused { hotKey.isPaused = true }
             return hotKey
         }
     }
@@ -70,14 +102,18 @@ class AppDelegate: NSObject, NSApplicationDelegate{
         guard !Self.isHostingTests, ensureSingleInstance() else { return }
         Preferences.migrateFromHiddenBar()
         registerDefaultValues()
+        #if HIDDENBAR_NATIVE_VISIBILITY
         Updater.resetStaleGrantsAfterSigningChange()
+        #endif
         statusBarController = StatusBarController()
         setupAutoStartApp()
         setupHotKey()
         let isFirstLaunch = !UserDefaults.standard.bool(forKey: UserDefaults.Key.hasLaunchedBefore)
         openPreferencesIfNeeded(isFirstLaunch: isFirstLaunch)
         WhatsNewWindowController.showIfNeeded(isFirstLaunch: isFirstLaunch)
+        #if HIDDENBAR_NATIVE_VISIBILITY
         Updater.shared.start()
+        #endif
     }
 
     /// Tuckaway is a menu bar utility with no visible window, so launching it a
@@ -126,6 +162,11 @@ class AppDelegate: NSObject, NSApplicationDelegate{
         if Self.opensPreferencesOnLaunch(isFirstLaunch: isFirstLaunch, showPreferencesOnLaunch: Preferences.isShowPreference) {
             Util.showPrefWindow()
         }
+    }
+
+    // ⌘, in the main menu, which never shows but handles its shortcuts.
+    @IBAction func openSettings(_ sender: Any?) {
+        Util.showPrefWindow()
     }
 
     static func opensPreferencesOnLaunch(isFirstLaunch: Bool, showPreferencesOnLaunch: Bool) -> Bool {

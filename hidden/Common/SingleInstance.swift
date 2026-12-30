@@ -88,9 +88,8 @@ enum SingleInstance {
         switch outcome {
         case .heldElsewhere:
             return false
-        case .unavailable:
-            return !isAnotherCopyRunning()
-        case .acquired:
+        // Without a lock too: a copy that starts another one is about to quit.
+        case .unavailable, .acquired:
             waited = 0
             while isAnotherCopyRunning() {
                 guard waited < otherCopiesWait else { return false }

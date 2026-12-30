@@ -38,6 +38,7 @@ struct ReleaseVersion: Comparable, CustomStringConvertible {
     }
 }
 
+#if HIDDENBAR_NATIVE_VISIBILITY
 // A last check in the future means the clock was turned back; treat it as due
 // rather than waiting until that date comes round.
 enum UpdateCheckSchedule {
@@ -132,7 +133,7 @@ struct GitHubRelease: Decodable {
 
     // The release notes as plain text for the update alert: install and
     // download sections are dropped (the updater does that part), Markdown
-    // markup is removed, and long notes are cut at a paragraph.
+    // markup is removed, and long notes are cut at a line.
     var updateNotes: String? {
         body.flatMap { Self.updateNotes(fromMarkdown: $0) }
     }
@@ -167,6 +168,13 @@ struct GitHubRelease: Decodable {
         for paragraph in paragraphs {
             let next = result.isEmpty ? paragraph : result + "\n\n" + paragraph
             if next.count > limit {
+                // As many of its lines as fit: a list is one paragraph.
+                var separator = result.isEmpty ? "" : "\n\n"
+                for line in paragraph.components(separatedBy: "\n") {
+                    guard result.count + separator.count + line.count <= limit else { break }
+                    result += separator + line
+                    separator = "\n"
+                }
                 if result.isEmpty { result = String(paragraph.prefix(limit)) }
                 return result + "…"
             }
@@ -191,3 +199,4 @@ struct GitHubRelease: Decodable {
         return version > current
     }
 }
+#endif

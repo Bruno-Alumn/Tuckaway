@@ -53,14 +53,24 @@ final class FakeInventory: MenuBarInventoryProviding {
     var holdsSnapshots = false
     private var heldSnapshots: [([MenuBarInventoryItem]) -> Void] = []
     func answerHeldSnapshots() {
-        let held = heldSnapshots
+        answer(heldSnapshots)
+    }
+    // Each runs on its own, so a later one can overtake a slow one.
+    func answerHeldSnapshotsNewestFirst() {
+        answer(heldSnapshots.reversed())
+    }
+    private func answer(_ held: [([MenuBarInventoryItem]) -> Void]) {
         heldSnapshots = []
         held.forEach { $0(items) }
     }
     var partialSnapshots = 0
     func snapshot(of bundles: Set<String>, completion: @escaping ([MenuBarInventoryItem]) -> Void) {
         partialSnapshots += 1
-        completion(items.filter { $0.bundleIdentifier.map(bundles.contains) ?? false })
+        let wanted = { (items: [MenuBarInventoryItem]) in
+            completion(items.filter { $0.bundleIdentifier.map(bundles.contains) ?? false })
+        }
+        if holdsSnapshots { return heldSnapshots.append(wanted) }
+        wanted(items)
     }
 }
 
@@ -154,6 +164,21 @@ final class MenuBarLayoutResolverTests: XCTestCase {
             separatorFrame: separator, alwaysHiddenSeparatorFrame: alwaysHiddenSeparator, displays: [mainDisplay],
             isLTR: true, excludingBundle: nil)
         XCTAssertEqual(layout?.sections, ["com.always": .alwaysHidden, "com.hidden": .hidden, "com.visible": .visible])
+    }
+
+    // Accessibility may report the icons on another display than the arrow's window.
+    func testTuckawaysOwnItemIsFoundOnAnotherDisplay() {
+        let other = MenuBarDisplay(identifier: "other", appKitFrame: CGRect(x: 2000, y: 0, width: 1000, height: 800),
+                                   accessibilityFrame: CGRect(x: 2000, y: 200, width: 1000, height: 800))
+        func matches(_ x: CGFloat, y: CGFloat = 0, isLTR: Bool = true) -> Bool {
+            MenuBarLayoutResolver.isOwnItem(at: CGRect(x: x, y: y, width: 20, height: 24), window: CGRect(x: 1300, y: 970, width: 20, height: 24),
+                                            displays: [mainDisplay, other], isLTR: isLTR)
+        }
+        XCTAssertTrue(matches(1301))
+        XCTAssertFalse(matches(1304))
+        XCTAssertTrue(matches(2300, y: 200), "as far from the right edge")
+        XCTAssertFalse(matches(2320, y: 200))
+        XCTAssertFalse(matches(2300, y: 200, isLTR: false))
     }
 
     func testRTLSectionsAreMirrored() {
@@ -296,6 +321,20 @@ final class NativeVisibilityEngineTests: XCTestCase {
 
         engine.expand()
         XCTAssertFalse(items.separatorItem.isVisible)
+    }
+
+    func testOnlyWhatIsntAllowedCountsAsHidden() {
+        let engine = makeEngine()
+        XCTAssertFalse(engine.isHiding("com.hidden"), "nothing is held yet")
+        engine.collapse { _ in }
+        visibility.succeed(0)
+        XCTAssertTrue(engine.isHiding("com.hidden"))
+        XCTAssertTrue(engine.isHiding("com.openedSince"))
+        XCTAssertFalse(engine.isHiding("com.visible"))
+        XCTAssertFalse(engine.isHiding("com.brunoalumn.tuckaway"))
+        XCTAssertFalse(engine.isHiding("com.apple.controlcenter"))
+        engine.expand()
+        XCTAssertFalse(engine.isHiding("com.hidden"))
     }
 
     // In a full-screen Space every app reports no status items; hiding all of
@@ -667,6 +706,19 @@ final class NativeVisibilityEngineTests: XCTestCase {
         XCTAssertEqual(engine.state, .collapsed)
     }
 
+    // The notice of a short recording comes after it ended, so the activation
+    // that ran into it is the only thing that saw it.
+    func testACaptureOnlyAnActivationSawStillHidesAgain() {
+        let engine = makeEngine()
+        engine.collapse { _ in }
+        capture.isActive = true
+        XCTAssertTrue(visibility.succeed(0).isInvalidated)
+        capture.set(false)
+        XCTAssertEqual(visibility.requests.count, 2)
+        visibility.succeed(1)
+        XCTAssertTrue(engine.isHiding("com.hidden"))
+    }
+
     func testUnchangedCaptureStateLeavesTheRestrictionAlone() {
         let engine = makeEngine()
         engine.collapse { _ in }
@@ -831,6 +883,28 @@ final class LegacyLengthEngineTests: XCTestCase {
         }
     }
 
+    // Widening the separator there only pushes icons around.
+    func testAlwaysHiddenSectionStaysNarrowAfterHidingIsGivenUp() {
+        let suite = TestDefaults("HidingGivenUp")
+        defer { suite.remove() }
+        suite.defaults.set(true, forKey: "didShowMacOS27HideUnavailableNotice")
+        let items = FakeItems()
+        let engine = LegacyLengthEngine(items: items, screenWidths: { [900] }, isMacOS27OrLater: true, defaults: suite.defaults)
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        XCTAssertEqual(items.alwaysHiddenItem?.length, 20, "an earlier launch gave up")
+        var result: CollapseResult?
+        engine.collapse { result = $0 }
+        XCTAssertEqual(result, .unavailable)
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        XCTAssertEqual(items.alwaysHiddenItem?.length, 20)
+        engine.updateAlwaysHiddenSection(enabled: false, separatorHidden: true)
+        XCTAssertEqual(items.alwaysHiddenItem?.length, 0)
+
+        let older = LegacyLengthEngine(items: items, screenWidths: { [900] }, isMacOS27OrLater: false, defaults: suite.defaults)
+        older.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        XCTAssertEqual(items.alwaysHiddenItem?.length, 1800)
+    }
+
     func testCollapseAndExpandFlipSeparatorLength() {
         let items = FakeItems()
         let engine = LegacyLengthEngine(items: items)
@@ -851,9 +925,23 @@ final class LegacyLengthEngineTests: XCTestCase {
 final class ExpandIconStyleTests: XCTestCase {
     func testStylesCoverStandardTransparentAndEllipsis() {
         XCTAssertEqual(ExpandIconStyle.allCases, [.standard, .transparent, .ellipsis])
-        XCTAssertEqual(ExpandIconStyle.standard.assetName, "ic_expand")
-        XCTAssertEqual(ExpandIconStyle.transparent.assetName, "ic_expand_hidden")
-        XCTAssertNil(ExpandIconStyle.ellipsis.assetName)
+        XCTAssertNil(ExpandIconStyle.ellipsis.imageName(expands: true, isLTR: true))
+    }
+
+    func testTheArrowsTradePlacesRightToLeft() {
+        XCTAssertEqual(ExpandIconStyle.standard.imageName(expands: true, isLTR: true), "ic_expand")
+        XCTAssertEqual(ExpandIconStyle.standard.imageName(expands: false, isLTR: true), "ic_collapse")
+        XCTAssertEqual(ExpandIconStyle.standard.imageName(expands: true, isLTR: false), "ic_collapse")
+        XCTAssertEqual(ExpandIconStyle.standard.imageName(expands: false, isLTR: false), "ic_expand")
+    }
+
+    // It vanished from the open bar instead, right to left.
+    func testTheTransparentArrowIsTheCollapsedBars() {
+        for isLTR in [true, false] {
+            XCTAssertEqual(ExpandIconStyle.transparent.imageName(expands: true, isLTR: isLTR), "ic_expand_hidden")
+        }
+        XCTAssertEqual(ExpandIconStyle.transparent.imageName(expands: false, isLTR: true), "ic_collapse")
+        XCTAssertEqual(ExpandIconStyle.transparent.imageName(expands: false, isLTR: false), "ic_expand")
     }
 }
 
@@ -943,6 +1031,25 @@ final class HiddenSectionPeekTests: XCTestCase {
     func testHiddenItemsAreTheHiddenSectionsIcons() {
         let engine = makeCollapsedEngine()
         XCTAssertEqual(engine.hiddenItems, [item("com.hidden", x: 1100)])
+    }
+
+    // Listed, they'd be counted, clicked at the corner of the screen, and keep
+    // the other icons' frames from being refreshed.
+    func testItemsWithoutAnIconArentListed() {
+        inventory.items += [MenuBarInventoryItem(bundleIdentifier: "com.hung", frame: .zero, isUnreadable: true),
+                            MenuBarInventoryItem(bundleIdentifier: "com.blank", frame: CGRect(x: 1080, y: 0, width: 0, height: 24))]
+        let engine = makeCollapsedEngine()
+        // A profile hides what it doesn't name, the ones that didn't answer too.
+        engine.setProfile(["com.visible"])
+        XCTAssertEqual(engine.hiddenItems, [item("com.hidden", x: 1100)])
+        XCTAssertTrue(engine.appsWatchedForActivity.isSuperset(of: ["com.hidden", "com.hung"]), "it may show an icon later")
+
+        engine.expand()
+        inventory.items = [item("com.hidden", x: 1130), item("com.visible", x: 1400),
+                           MenuBarInventoryItem(bundleIdentifier: "com.hung", frame: .zero, isUnreadable: true)]
+        var fresh: [MenuBarInventoryItem] = []
+        engine.refreshHiddenItemFrames { fresh = $0 }
+        XCTAssertEqual(fresh, [item("com.hidden", x: 1130)])
     }
 
     func testPeekShowsTheHiddenSectionAndStaysCollapsed() {
@@ -1058,6 +1165,9 @@ final class NewMenuBarAppTrackerTests: XCTestCase {
         XCTAssertEqual(tracker.observe(MenuBarLayout(sections: ["com.a": .hidden, "com.b": .visible])), [])
         XCTAssertEqual(tracker.known, ["com.a", "com.b"])
         XCTAssertEqual(tracker.pending, [])
+        tracker = NewMenuBarAppTracker()
+        XCTAssertEqual(tracker.observe(MenuBarLayout(sections: ["com.a": .visible]), unreadable: ["com.a"]), [])
+        XCTAssertEqual(tracker.known, ["com.a"], "not new, so not asked about later")
     }
 
     func testNewAppOnTheHiddenSideStaysVisibleUntilDecided() {
@@ -1133,6 +1243,104 @@ final class NativeVisibilityEngineNewAppTests: XCTestCase {
         engine.expand()
         engine.collapse { _ in }
         XCTAssertEqual(reported, [["com.new"], ["com.new"]], "still undecided, so asked about again")
+    }
+
+    // It counted as seen, so the next read hid it without the question.
+    func testANewAppThatDoesntAnswerAtFirstIsAskedAboutOnceItDoes() {
+        for profile in [nil, ["com.visible"]] as [Set<String>?] {
+            store.tracker = NewMenuBarAppTracker(known: ["com.hidden", "com.visible"])
+            inventory.items = [item("com.hidden", x: 1100), item("com.visible", x: 1400),
+                               MenuBarInventoryItem(bundleIdentifier: "com.new", frame: .zero, isUnreadable: true)]
+            let engine = makeEngine()
+            engine.setProfile(profile)
+            var reported: [[String]] = []
+            engine.onNewApps = { reported.append($0) }
+            engine.collapse { _ in }
+            XCTAssertEqual(reported, [], "nothing to say about it yet")
+            XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.new", "com.visible"])
+            visibility.succeed(visibility.requests.count - 1)
+
+            engine.expand()
+            inventory.items = [item("com.hidden", x: 1100), item("com.visible", x: 1400), item("com.new", x: 1050)]
+            engine.collapse { _ in }
+            XCTAssertEqual(reported, [["com.new"]])
+            XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.new", "com.visible"])
+        }
+    }
+
+    // macOS puts a new icon at the far left, which is Always Hidden with that
+    // section on. The question says the icon shows until it's answered.
+    func testANewAppInAlwaysHiddenShowsWithAProfileToo() {
+        let separators = self.items!
+        let engine = NativeVisibilityEngine(items: separators, inventory: inventory, visibility: visibility,
+                                            captureActivity: FakeCaptureActivity(), clock: FakeClock(),
+                                            newApps: store, ownBundleIdentifier: "com.brunoalumn.tuckaway",
+                                            itemFrame: { $0 === separators.toggleItem ? separator : alwaysHiddenSeparator },
+                                            displays: { [mainDisplay] }, isLTR: { true })
+        store.tracker = NewMenuBarAppTracker(known: ["com.always", "com.visible"])
+        inventory.items = [item("com.new", x: 850), item("com.always", x: 900), item("com.visible", x: 1400)]
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: false)
+        // com.always is in the profile, but moving it to Always Hidden wins.
+        engine.setProfile(["com.always", "com.visible"])
+        engine.collapse { _ in }
+        XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.new", "com.visible"])
+        visibility.succeed(visibility.requests.count - 1)
+
+        // As Keep Visible does.
+        engine.resolveNewApp("com.new", keepVisible: true)
+        engine.setProfile(["com.always", "com.new", "com.visible"])
+        XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.new", "com.visible"])
+        visibility.succeed(visibility.requests.count - 1)
+
+        engine.setProfile(["com.visible"])
+        XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.visible"],
+                       "a profile without it still hides it")
+    }
+
+    // A decision counts even if no read has found the app.
+    func testANewAppThatNeverAnswersCanBeHidden() {
+        inventory.items.append(MenuBarInventoryItem(bundleIdentifier: "com.new", frame: .zero, isUnreadable: true))
+        let engine = makeEngine()
+        engine.setProfile(["com.visible"])
+        engine.collapse { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+        engine.resolveNewApp("com.new", keepVisible: false)
+        XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.visible"])
+        visibility.succeed(visibility.requests.count - 1)
+        engine.expand()
+        engine.collapse { _ in }
+        XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.visible"])
+    }
+
+    // It may be any app that was busy just then.
+    func testANewAppThatDoesntAnswerIsntSavedInAProfile() {
+        inventory.items.append(MenuBarInventoryItem(bundleIdentifier: "com.new", frame: .zero, isUnreadable: true))
+        var saved: [String]?
+        makeEngine().readVisibleApps { saved = $0 }
+        XCTAssertEqual(saved, ["com.visible"])
+
+        // Chosen before, in imported settings.
+        let engine = makeEngine()
+        engine.setProfile(["com.new"])
+        engine.readVisibleApps { saved = $0 }
+        XCTAssertEqual(saved, ["com.new"])
+        store.tracker.kept = ["com.new"]
+        let other = makeEngine()
+        other.setProfile(["com.visible"])
+        other.readVisibleApps { saved = $0 }
+        XCTAssertEqual(saved, ["com.visible"], "the profile leaves it out")
+        makeEngine().readVisibleApps { saved = $0 }
+        XCTAssertEqual(saved, ["com.new", "com.visible"])
+    }
+
+    // One Tuckaway knows has a place already.
+    func testAKnownAppThatDoesntAnswerIsLeftToTheProfile() {
+        inventory.items = [item("com.visible", x: 1400),
+                           MenuBarInventoryItem(bundleIdentifier: "com.hidden", frame: .zero, isUnreadable: true)]
+        let engine = makeEngine()
+        engine.setProfile(["com.visible"])
+        engine.collapse { _ in }
+        XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.visible"])
     }
 
     func testHidingANewAppWhileCollapsedHidesItRightAway() {
@@ -1465,12 +1673,173 @@ final class FreshHiddenFramesTests: XCTestCase {
         XCTAssertEqual(engine.hiddenItems, [item("com.hidden", x: 1130)])
     }
 
+    // One busy app kept every icon's old place, so a click went to a neighbour.
+    func testABusyHiddenAppDoesntHoldBackTheOthers() {
+        let (engine, inventory) = makePeekableEngine()
+        inventory.items = [MenuBarInventoryItem(bundleIdentifier: "com.busy", frame: .zero, isUnreadable: true),
+                           item("com.hidden", x: 1130), item("com.visible", x: 1400)]
+        engine.refreshHiddenItemFrames { _ in }
+        XCTAssertEqual(engine.hiddenItems, [item("com.busy", x: 1060), item("com.hidden", x: 1130)])
+        // Behind a full-screen app nothing has an icon.
+        inventory.items = []
+        engine.refreshHiddenItemFrames { _ in }
+        XCTAssertEqual(engine.hiddenItems, [item("com.busy", x: 1060), item("com.hidden", x: 1130)])
+    }
+
+    // Everything shifted left by one icon: the busy app's old place is the other's
+    // now, and a pick there would go to the wrong one of them.
+    func testABusyAppsOldPlaceGivesWayToTheIconNowThere() {
+        let (engine, inventory) = makePeekableEngine()
+        let listed = engine.hiddenItems
+        inventory.items = [MenuBarInventoryItem(bundleIdentifier: "com.busy", frame: .zero, isUnreadable: true),
+                           item("com.hidden", x: 1062), item("com.visible", x: 1400)]
+        var fresh: [MenuBarInventoryItem] = []
+        engine.refreshHiddenItemFrames { fresh = $0 }
+        XCTAssertEqual(fresh, [item("com.hidden", x: 1062)])
+        XCTAssertNil(MenuBarStripGeometry.currentFrame(ofItemAt: item("com.busy", x: 1060).frame, in: listed, among: fresh), "not the neighbour")
+        inventory.items = [item("com.busy", x: 1022), item("com.hidden", x: 1062), item("com.visible", x: 1400)]
+        engine.refreshHiddenItemFrames { fresh = $0 }
+        XCTAssertEqual(fresh, [item("com.busy", x: 1022), item("com.hidden", x: 1062)], "back once it answers")
+        // Either of the two may be the wider one, so only one covers the other's middle.
+        for (old, new) in [((1022, 24), (1000, 100)), ((1022, 100), (1030, 24))] as [((CGFloat, CGFloat), (CGFloat, CGFloat))] {
+            func icon(_ bundle: String, _ place: (CGFloat, CGFloat)) -> MenuBarInventoryItem {
+                MenuBarInventoryItem(bundleIdentifier: bundle, frame: CGRect(x: place.0, y: 0, width: place.1, height: 24))
+            }
+            inventory.items = [icon("com.busy", old), item("com.hidden", x: 1200)]
+            engine.refreshHiddenItemFrames { _ in }
+            inventory.items = [MenuBarInventoryItem(bundleIdentifier: "com.busy", frame: .zero, isUnreadable: true), icon("com.hidden", new)]
+            engine.refreshHiddenItemFrames { fresh = $0 }
+            XCTAssertEqual(fresh, [icon("com.hidden", new)])
+        }
+    }
+
+    // The list changed while a slow read was out: a profile switched, or an app was
+    // shown for now. The new list stays, and a click still gets the places just read.
+    func testAListChangedMeanwhileStaysButTheClickGetsFreshPlaces() {
+        let (engine, inventory) = makePeekableEngine()
+        let listed = engine.hiddenItems
+        inventory.holdsSnapshots = true
+        var fresh: [MenuBarInventoryItem] = []
+        engine.refreshHiddenItemFrames { fresh = $0 }
+        engine.setProfile(["com.visible", "com.busy"])
+        inventory.items = [item("com.busy", x: 1100), item("com.hidden", x: 1140), item("com.visible", x: 1400)]
+        inventory.holdsSnapshots = false
+        inventory.answerHeldSnapshotsNewestFirst()
+        XCTAssertEqual(engine.hiddenItems.map(\.bundleIdentifier), ["com.hidden"])
+        for (old, x) in zip(listed, [1100, 1140] as [CGFloat]) {
+            XCTAssertEqual(MenuBarStripGeometry.currentFrame(ofItemAt: old.frame, in: listed, among: fresh)?.minX, x)
+        }
+    }
+
+    // Shown for now after the list was made, so no longer hidden, but still picked.
+    func testAPickedAppThatShowsMeanwhileIsRead() {
+        let (engine, inventory) = makePeekableEngine()
+        let listed = engine.hiddenItems
+        engine.setRevealedApps(["com.busy"])
+        XCTAssertEqual(engine.hiddenItems.map(\.bundleIdentifier), ["com.hidden"])
+        inventory.items = [item("com.busy", x: 1030), item("com.hidden", x: 1070), item("com.visible", x: 1400)]
+        var fresh: [MenuBarInventoryItem] = []
+        engine.refreshHiddenItemFrames(listed: listed) { fresh = $0 }
+        XCTAssertEqual(MenuBarStripGeometry.currentFrame(ofItemAt: listed[0].frame, in: listed, among: fresh)?.minX, 1030)
+        XCTAssertEqual(engine.hiddenItems, [item("com.hidden", x: 1070)], "it isn't hidden now")
+        // Too busy to answer, it is where the list had it.
+        inventory.items[0] = MenuBarInventoryItem(bundleIdentifier: "com.busy", frame: .zero, isUnreadable: true)
+        inventory.items[1] = item("com.hidden", x: 1100)
+        engine.refreshHiddenItemFrames(listed: listed) { fresh = $0 }
+        XCTAssertEqual(fresh, listed)
+        XCTAssertEqual(engine.hiddenItems, [item("com.hidden", x: 1100)])
+    }
+
+    func testAPickOfAnIconInAlwaysHiddenFindsNothing() {
+        let items = self.items
+        let inventory = FakeInventory(), visibility = FakeVisibility()
+        inventory.items = [item("com.always", x: 900), item("com.hidden", x: 1100), item("com.visible", x: 1400)]
+        let engine = NativeVisibilityEngine(items: items, inventory: inventory, visibility: visibility,
+                                            captureActivity: FakeCaptureActivity(), clock: FakeClock(),
+                                            ownBundleIdentifier: "com.brunoalumn.tuckaway",
+                                            itemFrame: { $0 === items.toggleItem ? separator : alwaysHiddenSeparator },
+                                            displays: { [mainDisplay] },
+                                            isLTR: { true })
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        visibility.succeed(visibility.requests.count - 1)
+        // Listed before it was ⌘-dragged there.
+        let listed = [item("com.always", x: 1050), item("com.hidden", x: 1100)]
+        var fresh: [MenuBarInventoryItem] = []
+        engine.refreshHiddenItemFrames(listed: listed) { fresh = $0 }
+        XCTAssertEqual(fresh, [item("com.hidden", x: 1100)])
+    }
+
+    func testAShownAppThatHangsIsStillWhereItWas() {
+        let (engine, inventory) = makePeekableEngine()
+        let listed = engine.hiddenItems
+        engine.setRevealedApps(["com.busy"])
+        inventory.items = ["com.busy", "com.hidden"].map { MenuBarInventoryItem(bundleIdentifier: $0, frame: .zero, isUnreadable: true) }
+        var fresh: [MenuBarInventoryItem] = []
+        engine.refreshHiddenItemFrames(listed: listed) { fresh = $0 }
+        XCTAssertEqual(MenuBarStripGeometry.currentFrame(ofItemAt: listed[0].frame, in: listed, among: fresh), listed[0].frame)
+        XCTAssertEqual(engine.hiddenItems, [item("com.hidden", x: 1100)])
+    }
+
+    func testAnAppShownDuringTheReadThatFindsItIsntHidden() {
+        let (engine, inventory) = makePeekableEngine()
+        inventory.items[1] = item("com.hidden", x: 1100, width: 0)
+        engine.readVisibleApps { _ in }
+        XCTAssertEqual(engine.hiddenItems, [item("com.busy", x: 1060)])
+        inventory.holdsSnapshots = true
+        engine.refreshHiddenItemFrames { _ in }
+        engine.setRevealedApps(["com.hidden"])
+        inventory.items[1] = item("com.hidden", x: 1100)
+        inventory.holdsSnapshots = false
+        inventory.answerHeldSnapshots()
+        XCTAssertEqual(engine.hiddenItems, [item("com.busy", x: 1060)])
+    }
+
+    // An app that doesn't answer shows, but that isn't the user's layout.
+    func testSavingLeavesOutAHiddenAppThatHangs() {
+        let (engine, inventory) = makePeekableEngine()
+        let known = inventory.items
+        func save() -> [String]? {
+            var saved: [String]?
+            engine.readVisibleApps { saved = $0 }
+            return saved
+        }
+        XCTAssertEqual(save(), ["com.visible"])
+        inventory.items[0] = MenuBarInventoryItem(bundleIdentifier: "com.busy", frame: .zero, isUnreadable: true)
+        XCTAssertEqual(save(), ["com.visible"])
+        XCTAssertEqual(save(), ["com.visible"], "still")
+        engine.resolveNewApp("com.busy", keepVisible: true)
+        XCTAssertEqual(save(), ["com.busy", "com.visible"], "kept visible")
+        engine.resolveNewApp("com.busy", keepVisible: false)
+        inventory.items = [item("com.busy", x: 1350)] + known.dropFirst()
+        XCTAssertEqual(save(), ["com.busy", "com.visible"], "moved")
+        inventory.items[0] = MenuBarInventoryItem(bundleIdentifier: "com.busy", frame: .zero, isUnreadable: true)
+        XCTAssertEqual(save(), ["com.busy", "com.visible"], "it was visible")
+    }
+
+    // The engine doesn't keep it.
+    private let items = FakeItems()
+    private func makePeekableEngine() -> (NativeVisibilityEngine, FakeInventory) {
+        let inventory = FakeInventory()
+        inventory.items = [item("com.busy", x: 1060), item("com.hidden", x: 1100), item("com.visible", x: 1400)]
+        let engine = NativeVisibilityEngine(items: items, inventory: inventory, visibility: FakeVisibility(),
+                                            captureActivity: FakeCaptureActivity(), clock: FakeClock(),
+                                            ownBundleIdentifier: "com.brunoalumn.tuckaway",
+                                            itemFrame: { _ in separator },
+                                            displays: { [mainDisplay] },
+                                            isLTR: { true })
+        engine.readVisibleApps { _ in }
+        return (engine, inventory)
+    }
+
     func testCounterpartFollowsAnAppsIconsInOrder() {
         let previous = [item("com.a", x: 100), item("com.a", x: 130), item("com.b", x: 160)]
         let shifted = [item("com.a", x: 120), item("com.a", x: 150), item("com.b", x: 180)]
         XCTAssertEqual(MenuBarStripGeometry.counterpart(of: previous[1], among: shifted, in: previous), shifted[1])
         XCTAssertEqual(MenuBarStripGeometry.counterpart(of: previous[2], among: shifted, in: previous), shifted[2])
         XCTAssertNil(MenuBarStripGeometry.counterpart(of: previous[1], among: [item("com.a", x: 120)], in: previous))
+        XCTAssertNil(MenuBarStripGeometry.counterpart(of: previous[0], among: [item("com.a", x: 120)], in: previous), "either may be left")
+        let blank = MenuBarInventoryItem(bundleIdentifier: "com.b", frame: CGRect(x: 200, y: 0, width: 0, height: 24))
+        XCTAssertEqual(MenuBarStripGeometry.counterpart(of: previous[2], among: shifted, in: previous + [blank]), shifted[2])
     }
 }
 
@@ -1489,6 +1858,12 @@ final class HiddenIconSearchTests: XCTestCase {
     func testCaseAndAccentsDontMatter() {
         XCTAssertEqual(HiddenIconSearch.matches(names, query: "CAFE", name: { $0 }), ["Bartender Café"])
         XCTAssertEqual(HiddenIconSearch.matches(names, query: "zzz", name: { $0 }), [])
+    }
+
+    // As a Japanese or Chinese input method types them.
+    func testFullWidthLettersMatch() {
+        XCTAssertEqual(HiddenIconSearch.matches(names, query: "ｌｕ", name: { $0 }), ["LuLu"])
+        XCTAssertEqual(HiddenIconSearch.matches(names, query: "ｃｏｄｅ", name: { $0 }), ["Kimi Code"])
     }
 }
 
@@ -1548,9 +1923,10 @@ final class MenuBarProfilesTests: XCTestCase {
         profiles.save("Work", apps: ["com.slack", "com.calendar"])
         profiles.active = "Work"
         XCTAssertEqual(profiles.activeApps, ["com.slack", "com.calendar"])
-        profiles.addToActive("com.zoom")
+        profiles.add("com.zoom", to: "Work")
+        profiles.add("com.zoom", to: "Deleted")
         XCTAssertEqual(profiles.profiles["Work"], ["com.calendar", "com.slack", "com.zoom"])
-        profiles.removeFromActive("com.slack")
+        profiles.remove("com.slack", from: "Work")
         XCTAssertEqual(profiles.profiles["Work"], ["com.calendar", "com.zoom"])
         profiles.delete("Work")
         XCTAssertNil(profiles.active)
@@ -1559,10 +1935,13 @@ final class MenuBarProfilesTests: XCTestCase {
 
     func testRenamingMovesEveryReferenceToTheProfile() {
         var profiles = MenuBarProfiles(profiles: ["Work": ["com.a"], "Home": ["com.b"]], active: "Work",
-                                       displayProfile: "Work", beforeDisplay: .from("Work"))
+                                       displayProfile: "Work")
+        profiles.displaysChanged(external: true)
         XCTAssertTrue(profiles.rename("Work", to: "Office"))
-        XCTAssertEqual(profiles, MenuBarProfiles(profiles: ["Office": ["com.a"], "Home": ["com.b"]], active: "Office",
-                                                 displayProfile: "Office", beforeDisplay: .from("Office")))
+        var expected = MenuBarProfiles(profiles: ["Office": ["com.a"], "Home": ["com.b"]], active: "Office",
+                                       displayProfile: "Office")
+        expected.displaysChanged(external: true)
+        XCTAssertEqual(profiles, expected)
     }
 
     func testRenamingRefusesATakenOrEmptyName() {
@@ -1595,6 +1974,14 @@ final class MenuBarProfilesTests: XCTestCase {
         XCTAssertFalse(ProfileSchedule(start: 600, end: 600).contains(600))
     }
 
+    // The editor shows a whole day from a settings file as midnight to midnight.
+    func testTheEditorKeepsAWholeDay() {
+        XCTAssertEqual(ProfileSchedule.edited(start: 0, end: 0), ProfileSchedule(start: 0, end: 1440))
+        XCTAssertEqual(ProfileSchedule.edited(start: 0, end: 0)?.contains(23 * 60 + 59), true)
+        XCTAssertNil(ProfileSchedule.edited(start: 540, end: 540))
+        XCTAssertEqual(ProfileSchedule.edited(start: 1320, end: 0), ProfileSchedule(start: 1320, end: 0))
+    }
+
     func testTheScheduleSwitchesInAndBackOut() {
         var profiles = MenuBarProfiles(profiles: ["Work": ["com.a"], "Home": ["com.b"]], active: "Home",
                                        schedules: ["Work": ProfileSchedule(start: 540, end: 1020)])
@@ -1602,13 +1989,13 @@ final class MenuBarProfilesTests: XCTestCase {
         XCTAssertEqual(profiles.active, "Home")
         profiles.timeChanged(minute: 540)
         XCTAssertEqual(profiles.active, "Work")
-        XCTAssertEqual(profiles.scheduled, "Work")
+        XCTAssertEqual(profiles.switched[.schedule], "Work")
         profiles.timeChanged(minute: 600)
         XCTAssertEqual(profiles.active, "Work")
         profiles.timeChanged(minute: 1020)
         XCTAssertEqual(profiles.active, "Home")
-        XCTAssertNil(profiles.scheduled)
-        XCTAssertNil(profiles.beforeSchedule)
+        XCTAssertNil(profiles.switched[.schedule])
+        XCTAssertTrue(profiles.switches.isEmpty)
     }
 
     func testAChoiceMadeInsideTheWindowStays() {
@@ -1630,17 +2017,17 @@ final class MenuBarProfilesTests: XCTestCase {
         profiles.timeChanged(minute: 600)
         XCTAssertTrue(profiles.rename("Work", to: "Office"))
         XCTAssertEqual(profiles.schedules, ["Office": ProfileSchedule(start: 540, end: 1020)])
-        XCTAssertEqual(profiles.scheduled, "Office")
+        XCTAssertEqual(profiles.switched[.schedule], "Office")
         XCTAssertTrue(profiles.rename("Home", to: "House"))
-        XCTAssertEqual(profiles.beforeSchedule, .from("House"))
+        XCTAssertEqual(profiles.chosen, "House")
         profiles.timeChanged(minute: 1020)
         XCTAssertEqual(profiles.active, "House")
 
         profiles.timeChanged(minute: 600)
         profiles.delete("Office")
-        XCTAssertNil(profiles.active)
+        XCTAssertEqual(profiles.active, "House", "back to what the schedule switched from")
         XCTAssertTrue(profiles.schedules.isEmpty)
-        XCTAssertNil(profiles.scheduled)
+        XCTAssertNil(profiles.switched[.schedule])
     }
 
     func testStoreRoundTripsSchedules() {
@@ -1648,9 +2035,9 @@ final class MenuBarProfilesTests: XCTestCase {
         defer { suite.remove() }
         let defaults = suite.defaults
         let store = UserDefaultsMenuBarProfilesStore(defaults: defaults)
-        let profiles = MenuBarProfiles(profiles: ["Work": ["com.a"]], active: "Work",
-                                       schedules: ["Work": ProfileSchedule(start: 1320, end: 420)],
-                                       scheduled: "Work", beforeSchedule: .from(nil))
+        var profiles = MenuBarProfiles(profiles: ["Work": ["com.a"]],
+                                       schedules: ["Work": ProfileSchedule(start: 1320, end: 420)])
+        profiles.timeChanged(minute: 1320)
         store.profiles = profiles
         XCTAssertEqual(UserDefaultsMenuBarProfilesStore(defaults: defaults).profiles, profiles)
     }
@@ -1662,10 +2049,10 @@ final class MenuBarProfilesTests: XCTestCase {
         XCTAssertEqual(profiles.active, "Home")
         profiles.appsChanged(running: ["com.apple.finder", "us.zoom.xos"])
         XCTAssertEqual(profiles.active, "Meetings")
-        XCTAssertEqual(profiles.appSwitched, "Meetings")
+        XCTAssertEqual(profiles.switched[.app], "Meetings")
         profiles.appsChanged(running: ["com.apple.finder"])
         XCTAssertEqual(profiles.active, "Home")
-        XCTAssertNil(profiles.appSwitched)
+        XCTAssertNil(profiles.switched[.app])
     }
 
     func testAChoiceMadeWhileTheAppIsOpenStays() {
@@ -1682,12 +2069,12 @@ final class MenuBarProfilesTests: XCTestCase {
     func testRenamingAndDeletingCarryTheAppTrigger() {
         var profiles = MenuBarProfiles(profiles: ["Meetings": ["us.zoom"]], appTriggers: ["Meetings": "us.zoom.xos"])
         profiles.appsChanged(running: ["us.zoom.xos"])
-        XCTAssertTrue(profiles.rename("Meetings", to: "Calls"))
+        XCTAssertTrue(profiles.rename("Meetings", to: "Calls", running: ["us.zoom.xos"]))
         XCTAssertEqual(profiles.appTriggers, ["Calls": "us.zoom.xos"])
-        XCTAssertEqual(profiles.appSwitched, "Calls")
+        XCTAssertEqual(profiles.switched[.app], "Calls")
         profiles.delete("Calls")
         XCTAssertTrue(profiles.appTriggers.isEmpty)
-        XCTAssertNil(profiles.appSwitched)
+        XCTAssertNil(profiles.switched[.app])
         XCTAssertNil(profiles.active)
     }
 
@@ -1696,9 +2083,8 @@ final class MenuBarProfilesTests: XCTestCase {
         defer { suite.remove() }
         let defaults = suite.defaults
         let store = UserDefaultsMenuBarProfilesStore(defaults: defaults)
-        let profiles = MenuBarProfiles(profiles: ["Meetings": ["us.zoom"]], active: "Meetings",
-                                       appTriggers: ["Meetings": "us.zoom.xos"], appSwitched: "Meetings",
-                                       beforeApp: .from(nil))
+        var profiles = MenuBarProfiles(profiles: ["Meetings": ["us.zoom"]], appTriggers: ["Meetings": "us.zoom.xos"])
+        profiles.appsChanged(running: ["us.zoom.xos"])
         store.profiles = profiles
         XCTAssertEqual(UserDefaultsMenuBarProfilesStore(defaults: defaults).profiles, profiles)
     }
@@ -1719,13 +2105,13 @@ final class MenuBarProfilesTests: XCTestCase {
         XCTAssertEqual(profiles.active, "Home")
         profiles.locationChanged(latitude: 40.4169, longitude: -3.7039)
         XCTAssertEqual(profiles.active, "Work")
-        XCTAssertEqual(profiles.placeSwitched, "Work")
+        XCTAssertEqual(profiles.switched[.place], "Work")
         // Moving around inside the place changes nothing.
         profiles.locationChanged(latitude: 40.4170, longitude: -3.7037)
         XCTAssertEqual(profiles.active, "Work")
         profiles.locationChanged(latitude: 41.0, longitude: 2.0)
         XCTAssertEqual(profiles.active, "Home")
-        XCTAssertNil(profiles.placeSwitched)
+        XCTAssertNil(profiles.switched[.place])
     }
 
     // Just outside the radius, within the fix's uncertainty: still there.
@@ -1758,10 +2144,10 @@ final class MenuBarProfilesTests: XCTestCase {
         profiles.locationChanged(latitude: 40.4168, longitude: -3.7038)
         XCTAssertTrue(profiles.rename("Work", to: "Office"))
         XCTAssertEqual(profiles.places, ["Office": office])
-        XCTAssertEqual(profiles.placeSwitched, "Office")
+        XCTAssertEqual(profiles.switched[.place], "Office")
         profiles.delete("Office")
         XCTAssertTrue(profiles.places.isEmpty)
-        XCTAssertNil(profiles.placeSwitched)
+        XCTAssertNil(profiles.switched[.place])
         XCTAssertNil(profiles.active)
     }
 
@@ -1775,7 +2161,6 @@ final class MenuBarProfilesTests: XCTestCase {
         // Picked by hand: no reason, even though the place still holds.
         profiles.active = "Home"
         profiles.active = "Work"
-        profiles.beforePlace = nil
         XCTAssertNil(profiles.switchReason(for: "Work"))
     }
 
@@ -1795,8 +2180,8 @@ final class MenuBarProfilesTests: XCTestCase {
         defer { suite.remove() }
         let defaults = suite.defaults
         let store = UserDefaultsMenuBarProfilesStore(defaults: defaults)
-        let profiles = MenuBarProfiles(profiles: ["Work": ["com.a"]], active: "Work",
-                                       places: ["Work": office], placeSwitched: "Work", beforePlace: .from(nil))
+        var profiles = MenuBarProfiles(profiles: ["Work": ["com.a"]], places: ["Work": office])
+        profiles.locationChanged(latitude: 40.4168, longitude: -3.7038)
         store.profiles = profiles
         XCTAssertEqual(UserDefaultsMenuBarProfilesStore(defaults: defaults).profiles, profiles)
     }
@@ -1847,13 +2232,14 @@ final class MenuBarProfilesTests: XCTestCase {
 final class FreshReadKeepsChoicesTests: XCTestCase {
     private var visibility: FakeVisibility!
     private var engine: NativeVisibilityEngine!
+    private var inventory: FakeInventory!
     // The engine holds its items weakly.
     private var items: FakeItems!
 
     override func setUp() {
         super.setUp()
         items = FakeItems()
-        let inventory = FakeInventory()
+        inventory = FakeInventory()
         inventory.items = [item("com.hidden", x: 1100), item("com.other", x: 1150), item("com.visible", x: 1400)]
         visibility = FakeVisibility()
         engine = NativeVisibilityEngine(items: items, inventory: inventory, visibility: visibility,
@@ -1879,6 +2265,20 @@ final class FreshReadKeepsChoicesTests: XCTestCase {
         XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.other"])
     }
 
+    // The bar is hidden from the last read then, and the list of hidden icons
+    // has to follow a profile that changed since.
+    func testHidingBehindAFullScreenAppListsWhatTheProfileHides() {
+        engine.collapse { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+        engine.invalidateLayout()
+        engine.setProfile(["com.hidden"])
+        inventory.items = []
+        inventory.lastSnapshotMissedMenuBar = true
+        engine.collapse { _ in }
+        XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.hidden"])
+        XCTAssertEqual(engine.hiddenItems.compactMap(\.bundleIdentifier), ["com.other", "com.visible"])
+    }
+
     func testASwitchDuringACollapseIsAppliedOnceItLands() {
         engine.collapse { _ in }
         let collapse = visibility.requests.count - 1
@@ -1894,6 +2294,7 @@ final class SavingProfilesTests: XCTestCase {
     private var inventory: FakeInventory!
     private var visibility: FakeVisibility!
     private var engine: NativeVisibilityEngine!
+    private var capture: FakeCaptureActivity!
 
     override func setUp() {
         super.setUp()
@@ -1901,8 +2302,9 @@ final class SavingProfilesTests: XCTestCase {
         inventory = FakeInventory()
         inventory.items = [item("com.hidden", x: 1100), item("com.visible", x: 1400)]
         visibility = FakeVisibility()
+        capture = FakeCaptureActivity()
         engine = NativeVisibilityEngine(items: items, inventory: inventory, visibility: visibility,
-                                        captureActivity: FakeCaptureActivity(), clock: FakeClock(),
+                                        captureActivity: capture, clock: FakeClock(),
                                         ownBundleIdentifier: "com.brunoalumn.tuckaway",
                                         itemFrame: { _ in separator },
                                         displays: { [mainDisplay] },
@@ -1919,6 +2321,71 @@ final class SavingProfilesTests: XCTestCase {
         inventory.items = [item("com.hidden", x: 1350), item("com.visible", x: 1400)]
         engine.readVisibleApps { saved = $0 }
         XCTAssertEqual(saved, ["com.hidden", "com.visible"], "moved right of the arrow since the last read")
+    }
+
+    // It never answered, so Save Current Layout did nothing at all.
+    func testSavingAnswersWhenTheBarChangesDuringTheRead() {
+        inventory.holdsSnapshots = true
+        var answers: [[String]?] = []
+        engine.readVisibleApps { answers.append($0) }
+        engine.invalidateLayout()
+        XCTAssertTrue(answers.isEmpty)
+        inventory.answerHeldSnapshots()
+        XCTAssertEqual(answers, [nil])
+    }
+
+    // Superseded, the read says nothing about where the icons are.
+    func testSavingDuringAReadThatIsDroppedSaysSo() {
+        engine.collapse { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+        capture.set(true)
+        inventory.holdsSnapshots = true
+        capture.set(false)
+        var answers: [[String]?] = []
+        engine.readVisibleApps { answers.append($0) }
+        engine.expand()
+        inventory.answerHeldSnapshots()
+        XCTAssertEqual(answers, [nil])
+    }
+
+    // The hide's read was given up on, so there's nothing to wait for.
+    func testSavingAfterOpeningTheBarMidHideReadsItAgain() {
+        inventory.holdsSnapshots = true
+        engine.collapse { _ in }
+        engine.expand()
+        var answers: [[String]?] = []
+        engine.readVisibleApps { answers.append($0) }
+        inventory.answerHeldSnapshots()
+        XCTAssertEqual(answers, [["com.visible"]])
+    }
+
+    func testSavingAnUnresolvableBarSaysSo() {
+        var answers: [[String]?] = []
+        engine.readVisibleApps { answers.append($0) }
+        inventory.items = [item("com.hidden", x: 5000), item("com.visible", x: 1400)]
+        inventory.holdsSnapshots = true
+        engine.readVisibleApps { answers.append($0) }
+        engine.readVisibleApps { answers.append($0) }
+        inventory.answerHeldSnapshots()
+        XCTAssertEqual(answers, [["com.visible"], nil, nil], "not where the icons were before")
+    }
+
+    // Reading again then dropped the hide that was waiting for the first read.
+    func testSavingRightAfterACallStillHidesTheIcons() {
+        engine.collapse { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+        capture.set(true)
+        inventory.holdsSnapshots = true
+        capture.set(false)
+        let requests = visibility.requests.count
+        var answers: [[String]?] = []
+        engine.readVisibleApps { answers.append($0) }
+        engine.readVisibleApps { answers.append($0) }
+        XCTAssertEqual(answers, [])
+        inventory.answerHeldSnapshots()
+        XCTAssertEqual(answers, [["com.visible"], ["com.visible"]])
+        XCTAssertEqual(visibility.requests.count, requests + 1)
+        XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.visible"])
     }
 
     func testTheAppInFrontIsntSaved() {
@@ -1949,7 +2416,7 @@ final class DisplayProfileTests: XCTestCase {
         XCTAssertEqual(p.active, "Desk", "repeated display changes don't stack")
         p.displaysChanged(external: false)
         XCTAssertEqual(p.active, "Laptop")
-        XCTAssertNil(p.beforeDisplay)
+        XCTAssertTrue(p.switches.isEmpty)
     }
 
     func testRestoresTheArrowToo() {
@@ -1982,7 +2449,7 @@ final class DisplayProfileTests: XCTestCase {
         p.displaysChanged(external: true)
         p.delete("Work")
         XCTAssertEqual(p.active, "Laptop", "deleting the display profile while switched goes back")
-        XCTAssertNil(p.beforeDisplay)
+        XCTAssertTrue(p.switches.isEmpty)
     }
 
     func testNoDisplayProfileChangesNothing() {
@@ -2000,9 +2467,345 @@ final class DisplayProfileTests: XCTestCase {
         p.displaysChanged(external: true)
         store.profiles = p
         var reloaded = UserDefaultsMenuBarProfilesStore(defaults: defaults).profiles
-        XCTAssertEqual(reloaded.beforeDisplay, .from(nil))
+        XCTAssertEqual(reloaded, p)
         reloaded.displaysChanged(external: false)
         XCTAssertNil(reloaded.active)
+    }
+}
+
+final class DeletedProfileTests: XCTestCase {
+    // A pick made over a schedule stays when the scheduled profile is deleted
+    // and another schedule covers the same time.
+    func testAPickOutlivesADeletedProfilesSchedule() {
+        let day = ProfileSchedule(start: 0, end: 1439)
+        var p = MenuBarProfiles(profiles: ["One": [], "Two": [], "Mine": []], schedules: ["One": day, "Two": day])
+        p.timeChanged(minute: 60)
+        XCTAssertEqual(p.active, "One")
+        p.active = "Mine"
+        p.delete("One", minute: 60)
+        p.timeChanged(minute: 61)
+        XCTAssertEqual(p.active, "Mine")
+
+        p.active = nil
+        p.timeChanged(minute: 1439)
+        p.timeChanged(minute: 60)
+        XCTAssertEqual(p.active, "Two", "the next time it starts")
+    }
+
+    // Every trigger, ended by deleting its profile or by removing the trigger, over
+    // each kind of choice.
+    func testAChoiceStandsHoweverItsTriggerEnds() {
+        let day = ProfileSchedule(start: 0, end: 1439)
+        let here = ProfilePlace(latitude: 52, longitude: 4, radius: 200)
+        let now = MenuBarProfiles.Conditions(running: ["com.app"], minute: 60, day: 1,
+                                             location: MenuBarProfiles.Location(latitude: 52, longitude: 4))
+        func check(_ p: inout MenuBarProfiles) {
+            p.appsChanged(running: now.running)
+            p.timeChanged(minute: 61, day: 1)
+            p.locationChanged(latitude: 52, longitude: 4)
+        }
+        for trigger in [MenuBarProfiles.Trigger.app, .schedule, .place] {
+            for choice in ["Mine", nil, "One"] {
+                for deletes in [true, false] {
+                    var p = MenuBarProfiles(profiles: ["One": [], "Two": [], "Mine": []])
+                    for name in ["One", "Two"] {
+                        switch trigger {
+                        case .app: p.setAppTrigger("com.app", for: name)
+                        case .schedule: p.setSchedule(day, for: name)
+                        default: p.setPlace(here, for: name)
+                        }
+                    }
+                    check(&p)
+                    XCTAssertEqual(p.active, "One")
+                    p.active = choice
+                    if deletes {
+                        p.delete("One", now: now)
+                    } else {
+                        switch trigger {
+                        case .app: p.setAppTrigger(nil, for: "One", now: now)
+                        case .schedule: p.setSchedule(nil, for: "One", now: now)
+                        default: p.setPlace(nil, for: "One", now: now)
+                        }
+                    }
+                    check(&p)
+                    // Deleting the very profile that was picked leaves no choice.
+                    let expected = deletes && choice == "One" ? "Two" : choice
+                    XCTAssertEqual(p.active, expected, "\(trigger), \(choice ?? "none"), \(deletes ? "deleted" : "removed")")
+                }
+            }
+        }
+    }
+
+    // The triggers it stood against apply again.
+    func testDeletingTheChosenProfileLetsTheTriggerSwitchAgain() {
+        var p = MenuBarProfiles(profiles: ["Work": [], "Mine": []], schedules: ["Work": ProfileSchedule(start: 540, end: 1020)])
+        p.timeChanged(minute: 600)
+        p.active = "Mine"
+        p.delete("Mine", minute: 601)
+        XCTAssertEqual(p.active, "Work")
+        p.timeChanged(minute: 602)
+        XCTAssertEqual(p.active, "Work")
+        p.timeChanged(minute: 1020)
+        XCTAssertNil(p.active)
+    }
+
+    func testDeletingAChoiceUnderASwitchKeepsTheSwitch() {
+        var p = MenuBarProfiles(profiles: ["Work": [], "Mine": [], "Game": []], schedules: ["Work": ProfileSchedule(start: 540, end: 1020)],
+                                appTriggers: ["Game": "com.game"])
+        p.timeChanged(minute: 600)
+        p.active = "Mine"
+        p.appsChanged(running: ["com.game"])
+        p.delete("Mine", running: ["com.game"], minute: 601)
+        p.timeChanged(minute: 602)
+        XCTAssertEqual(p.active, "Game")
+        p.appsChanged(running: [])
+        XCTAssertEqual(p.active, "Work")
+    }
+
+    // The next profile the trigger wants takes the old one's place, below a newer
+    // trigger, whichever way the old one stopped applying.
+    func testAnEditDoesntPutAnOlderTriggerOnTop() {
+        typealias Edit = (inout MenuBarProfiles, MenuBarProfiles.Conditions) -> Void
+        let day = ProfileSchedule(start: 540, end: 1020)
+        let edits: [(String, choice: String?, Edit)] = [
+            ("deleted, picked", "Mine", { $0.delete("Mine", now: $1) }),
+            ("deleted", nil, { $0.delete("Mine", now: $1) }),
+            ("schedule removed", nil, { $0.setSchedule(nil, for: "Mine", now: $1) }),
+            ("schedule moved", nil, { $0.setSchedule(ProfileSchedule(start: 780, end: 1020), for: "Mine", now: $1) }),
+            ("renamed", nil, { _ = $0.rename("Mine", to: "Zed", now: $1) }),
+        ]
+        for (name, choice, edit) in edits {
+            var p = MenuBarProfiles(profiles: ["Mine": [], "Work": [], "Game": []], schedules: ["Mine": day, "Work": day],
+                                    appTriggers: ["Game": "com.game"])
+            p.timeChanged(minute: 600, day: 1)
+            XCTAssertEqual(p.active, "Mine", name)
+            if let choice { p.active = choice }
+            p.appsChanged(running: ["com.game"])
+            edit(&p, MenuBarProfiles.Conditions(running: ["com.game"], minute: 601, day: 1))
+            XCTAssertEqual(p.active, "Game", name)
+            p.timeChanged(minute: 602, day: 1)
+            XCTAssertEqual(p.active, "Game", name)
+            p.appsChanged(running: [])
+            XCTAssertEqual(p.active, "Work", name)
+            p.timeChanged(minute: 1020, day: 1)
+            XCTAssertNil(p.active, name)
+        }
+    }
+
+    // The next profile the trigger wants isn't a reason to leave the user's pick.
+    func testAChoiceStandsWhenItsTriggerIsChanged() {
+        let day = ProfileSchedule(start: 540, end: 1020)
+        let now = MenuBarProfiles.Conditions(running: ["x"], minute: 600, day: 1)
+        var p = MenuBarProfiles(profiles: ["Home": [], "Mine": [], "Work": []], schedules: ["Mine": day, "Work": day])
+        p.timeChanged(minute: 600, day: 1)
+        p.active = "Home"
+        p.setSchedule(ProfileSchedule(start: 780, end: 1020), for: "Mine", now: now)
+        p.timeChanged(minute: 601, day: 1)
+        XCTAssertEqual(p.active, "Home")
+
+        p = MenuBarProfiles(profiles: ["Home": [], "Mine": [], "Work": []], appTriggers: ["Mine": "x", "Work": "x"])
+        p.appsChanged(running: ["x"])
+        p.active = nil
+        p.setAppTrigger("y", for: "Mine", now: now)
+        p.appsChanged(running: ["x"])
+        XCTAssertNil(p.active, "the arrow is a choice too")
+
+        // Moved to where the Mac is, before that location was reported.
+        let home = MenuBarProfiles.Location(latitude: 52, longitude: 4), away = MenuBarProfiles.Location(latitude: 40, longitude: 4)
+        p = MenuBarProfiles(profiles: ["Home": [], "Mine": []], places: ["Home": ProfilePlace(latitude: 52, longitude: 4, radius: 200)])
+        p.locationChanged(latitude: home.latitude, longitude: home.longitude)
+        p.active = "Mine"
+        p.setPlace(ProfilePlace(latitude: away.latitude, longitude: away.longitude, radius: 200), for: "Home",
+                   now: MenuBarProfiles.Conditions(location: home))
+        p.locationChanged(latitude: away.latitude, longitude: away.longitude)
+        XCTAssertEqual(p.active, "Mine")
+    }
+
+    func testDeletingAPlaceWithoutALocationEndsItsSwitch() {
+        var p = MenuBarProfiles(profiles: ["Home": [], "Mine": []], active: "Mine",
+                                places: ["Home": ProfilePlace(latitude: 52, longitude: 4, radius: 200)])
+        p.locationChanged(latitude: 52, longitude: 4)
+        XCTAssertEqual(p.active, "Home")
+        p.delete("Home", now: MenuBarProfiles.Conditions(minute: 600))
+        XCTAssertEqual(p.active, "Mine")
+        XCTAssertNil(p.switched[.place])
+    }
+
+    // Any order of edits, choices and triggers leaves switches that make sense,
+    // and deleting or renaming a profile never overrides another one's choice.
+    func testRandomEditsKeepSwitchesConsistent() {
+        struct Generator: RandomNumberGenerator {
+            var state: UInt64
+            mutating func next() -> UInt64 {
+                state = state &* 6364136223846793005 &+ 1442695040888963407
+                return state ^ (state >> 31)
+            }
+        }
+        var random = Generator(state: 7)
+        let names = ["A", "B", "C", "D"]
+        for round in 0..<150 {
+            let suite = TestDefaults("RandomEdits")
+            defer { suite.remove() }
+            let store = UserDefaultsMenuBarProfilesStore(defaults: suite.defaults)
+            var p = MenuBarProfiles()
+            var now = MenuBarProfiles.Conditions(running: [], minute: 0, day: 1)
+            for step in 0..<40 {
+                let name = names.randomElement(using: &random)!
+                func check(_ p: inout MenuBarProfiles) {
+                    p.timeChanged(minute: now.minute!, day: now.day)
+                    p.appsChanged(running: now.running)
+                    if let place = now.location { p.locationChanged(latitude: place.latitude, longitude: place.longitude) }
+                }
+                let before = p
+                // What must be active afterwards, if that's certain.
+                var expected: String??
+                switch Int.random(in: 0..<12, using: &random) {
+                case 0, 1: p.save(name, apps: [name])
+                case 2: p.setSchedule(Bool.random(using: &random) ? ProfileSchedule(start: 300, end: 1200) : nil, for: name, now: now)
+                case 3: p.setAppTrigger(["x", "y", nil].randomElement(using: &random)!, for: name, now: now)
+                case 4: p.setPlace(Bool.random(using: &random) ? ProfilePlace(latitude: 52, longitude: 4, radius: 200) : nil, for: name, now: now)
+                case 5:
+                    p.delete(name, now: now)
+                    if before.active != name, before.chosen != name { expected = .some(before.active) }
+                case 6:
+                    let newName = names.randomElement(using: &random)!
+                    let renamed = p.rename(name, to: newName, now: now)
+                    if before.switches.isEmpty { expected = .some(renamed && before.active == name ? newName : before.active) }
+                case 7:
+                    p.active = p.names.randomElement(using: &random)
+                case 8:
+                    now.minute = Int.random(in: 0..<1440, using: &random)
+                    now.day! += 1
+                    p.timeChanged(minute: now.minute!, day: now.day)
+                case 9:
+                    now.running = Set(["x", "y"].filter { _ in Bool.random(using: &random) })
+                    p.appsChanged(running: now.running)
+                case 10:
+                    now.location = MenuBarProfiles.Location(latitude: Bool.random(using: &random) ? 52 : 40, longitude: 4)
+                    p.locationChanged(latitude: now.location!.latitude, longitude: 4)
+                default: p.displaysChanged(external: Bool.random(using: &random))
+                }
+                let message = "round \(round), step \(step)"
+                XCTAssertEqual(Set(p.switches.map(\.trigger)).count, p.switches.count, message)
+                for item in p.switches {
+                    XCTAssertEqual(p.switched[item.trigger], item.profile, message)
+                }
+                XCTAssertTrue(p.switched.values.allSatisfy { p.profiles[$0] != nil }, message)
+                check(&p)
+                if let expected { XCTAssertEqual(p.active, expected, message) }
+                store.profiles = p
+                XCTAssertEqual(store.profiles, p, message)
+            }
+        }
+    }
+
+    func testRenamingWithoutALocationKeepsAChoice() {
+        var p = MenuBarProfiles(profiles: ["Home": [], "Mine": []], places: ["Home": ProfilePlace(latitude: 52, longitude: 4, radius: 200)])
+        p.locationChanged(latitude: 52, longitude: 4)
+        p.active = "Mine"
+        XCTAssertTrue(p.rename("Home", to: "House", now: MenuBarProfiles.Conditions(minute: 600)))
+        p.locationChanged(latitude: 52, longitude: 4)
+        XCTAssertEqual(p.active, "Mine")
+    }
+
+    // The first name wins where two windows overlap.
+    func testRenamingDoesntOverrideAChoice() {
+        let day = ProfileSchedule(start: 0, end: 1440)
+        for (old, new) in [("One", "Zed"), ("Two", "Aaa")] {
+            var p = MenuBarProfiles(profiles: ["One": [], "Two": [], "Mine": []], schedules: ["One": day, "Two": day])
+            p.timeChanged(minute: 600)
+            p.active = "Mine"
+            XCTAssertTrue(p.rename(old, to: new, now: MenuBarProfiles.Conditions(minute: 601)))
+            p.timeChanged(minute: 602)
+            XCTAssertEqual(p.active, "Mine", old)
+        }
+    }
+
+    // Asleep from inside one window to inside the next, the same profile is
+    // wanted before and after.
+    func testAScheduleStartsAgainTheNextDay() {
+        for (schedule, minute, next) in [(ProfileSchedule(start: 540, end: 1020), 600, 2),
+                                         (ProfileSchedule(start: 0, end: 1440), 600, 2),
+                                         (ProfileSchedule(start: 1320, end: 360), 1380, 2)] {
+            var p = MenuBarProfiles(profiles: ["Work": [], "Mine": []], schedules: ["Work": schedule])
+            p.timeChanged(minute: minute, day: 1)
+            XCTAssertEqual(p.active, "Work")
+            p.active = "Mine"
+            p.timeChanged(minute: minute + 1, day: 1)
+            XCTAssertEqual(p.active, "Mine")
+            p.timeChanged(minute: minute, day: next)
+            XCTAssertEqual(p.active, "Work")
+        }
+    }
+
+    func testANightIsOneWindow() {
+        var p = MenuBarProfiles(profiles: ["Night": [], "Mine": []], schedules: ["Night": ProfileSchedule(start: 1320, end: 360)])
+        p.timeChanged(minute: 1380, day: 1)
+        p.active = "Mine"
+        p.timeChanged(minute: 60, day: 2)
+        XCTAssertEqual(p.active, "Mine", "past midnight")
+        p.timeChanged(minute: 1380, day: 2)
+        XCTAssertEqual(p.active, "Night", "the next night")
+    }
+
+    // Settings from before the day was saved.
+    func testAnUnknownStartDayDoesntOverrideAChoice() {
+        var p = MenuBarProfiles(profiles: ["Work": [], "Mine": []], schedules: ["Work": ProfileSchedule(start: 540, end: 1020)])
+        p.timeChanged(minute: 600, day: nil)
+        p.active = "Mine"
+        p.timeChanged(minute: 601, day: 5)
+        XCTAssertEqual(p.active, "Mine")
+        p.setSchedule(ProfileSchedule(start: 560, end: 1000), for: "Work")
+        p.timeChanged(minute: 602, day: 5)
+        XCTAssertEqual(p.active, "Mine", "other times for the same window")
+        p.timeChanged(minute: 600, day: 6)
+        XCTAssertEqual(p.active, "Work")
+
+        // One that began yesterday, changed to one that began today.
+        p.setSchedule(ProfileSchedule(start: 1320, end: 1200), for: "Work")
+        p.timeChanged(minute: 601, day: 6)
+        p.active = "Mine"
+        p.setSchedule(ProfileSchedule(start: 540, end: 1020), for: "Work")
+        p.timeChanged(minute: 602, day: 6)
+        XCTAssertEqual(p.active, "Mine")
+    }
+
+    // A switch in effect isn't made again, which would put it over a newer one.
+    func testANewDayDoesntReorderSwitches() {
+        var p = MenuBarProfiles(profiles: ["Work": [], "Desk": []], displayProfile: "Desk",
+                                schedules: ["Work": ProfileSchedule(start: 0, end: 1440)])
+        p.timeChanged(minute: 600, day: 1)
+        p.displaysChanged(external: true)
+        p.timeChanged(minute: 600, day: 2)
+        XCTAssertEqual(p.active, "Desk")
+    }
+
+    func testTheStartDayIsSaved() {
+        let suite = TestDefaults("StartDay")
+        defer { suite.remove() }
+        let store = UserDefaultsMenuBarProfilesStore(defaults: suite.defaults)
+        var p = MenuBarProfiles(profiles: ["Work": [], "Mine": []], schedules: ["Work": ProfileSchedule(start: 540, end: 1020)])
+        p.timeChanged(minute: 600, day: 1)
+        p.active = "Mine"
+        store.profiles = p
+        p = store.profiles
+        p.timeChanged(minute: 600, day: 2)
+        XCTAssertEqual(p.active, "Work")
+    }
+
+    func testAKeptAppIsntAskedAbout() {
+        var tracker = NewMenuBarAppTracker(known: [], kept: ["x"])
+        XCTAssertEqual(tracker.observe(MenuBarLayout(sections: ["x": .hidden, "y": .hidden])), ["y"])
+        XCTAssertEqual(tracker.pending, ["y"])
+    }
+
+    func testDeletingTheProfileInUseMovesOnToTheNextTrigger() {
+        let day = ProfileSchedule(start: 0, end: 1439)
+        var p = MenuBarProfiles(profiles: ["One": [], "Two": []], schedules: ["One": day, "Two": day])
+        p.timeChanged(minute: 60)
+        p.delete("One", minute: 60)
+        p.timeChanged(minute: 60)
+        XCTAssertEqual(p.active, "Two")
     }
 }
 
@@ -2106,6 +2909,45 @@ final class EngineInteractionTests: XCTestCase {
         XCTAssertFalse(engine.isPeeking)
     }
 
+    // Find Hidden Icon clicks in the open bar too.
+    func testAnOpenBarsIconsAreReadAgainBeforeAClick() {
+        let engine = makeEngine()
+        store.tracker = NewMenuBarAppTracker(known: ["com.hidden", "com.new", "com.visible"])
+        engine.collapse { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+        engine.expand()
+        let old = engine.hiddenItems
+        inventory.items = [item("com.new", x: 1000), item("com.hidden", x: 1060), item("com.visible", x: 1400)]
+        var fresh: [MenuBarInventoryItem] = []
+        engine.refreshHiddenItemFrames { fresh = $0 }
+        let hidden = old.first { $0.bundleIdentifier == "com.hidden" }!
+        XCTAssertEqual(MenuBarStripGeometry.currentFrame(ofItemAt: hidden.frame, in: old, among: fresh)?.minX, 1060)
+        XCTAssertNil(MenuBarStripGeometry.currentFrame(ofItemAt: hidden.frame, in: old, among: []), "gone")
+        XCTAssertEqual(MenuBarStripGeometry.currentFrame(ofItemAt: hidden.frame, in: [], among: fresh), hidden.frame)
+
+        inventory.items = [item("com.hidden", x: 1060)]
+        engine.refreshHiddenItemFrames { fresh = $0 }
+        XCTAssertEqual(fresh.map(\.frame.minX), [1060], "com.new took its icon away")
+        inventory.items = [MenuBarInventoryItem(bundleIdentifier: "com.new", frame: .zero, isUnreadable: true), item("com.hidden", x: 1070)]
+        engine.refreshHiddenItemFrames { fresh = $0 }
+        XCTAssertEqual(fresh.map(\.frame.minX), [1070], "and no longer holds up the others")
+        inventory.items = [item("com.new", x: 1000), item("com.hidden", x: 1060)]
+        engine.refreshHiddenItemFrames { fresh = $0 }
+        XCTAssertEqual(fresh.map(\.frame.minX), [1000, 1060], "and put it back")
+
+        inventory.items = [item("com.new", x: 1000), MenuBarInventoryItem(bundleIdentifier: "com.hidden", frame: .zero, isUnreadable: true)]
+        engine.refreshHiddenItemFrames { fresh = $0 }
+        XCTAssertEqual(fresh.map(\.frame.minX), [1000, 1060], "an app that doesn't answer keeps its place")
+        inventory.items = []
+        engine.refreshHiddenItemFrames { fresh = $0 }
+        XCTAssertEqual(fresh.map(\.frame.minX), [1000, 1060], "so do all of them behind a full-screen app")
+
+        engine.setPresenting(true)
+        inventory.items = [item("com.new", x: 1), item("com.hidden", x: 2), item("com.visible", x: 1400)]
+        engine.refreshHiddenItemFrames { fresh = $0 }
+        XCTAssertEqual(fresh.map(\.frame.minX), [1000, 1060], "not while they're hidden")
+    }
+
     func testSavingDoesntCancelAnActivationInFlight() {
         let engine = makeEngine()
         engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
@@ -2123,6 +2965,13 @@ final class HiddenSeparatorsRereadTests: XCTestCase {
     private var inventory: FakeInventory!
     private var visibility: FakeVisibility!
     private var engine: NativeVisibilityEngine!
+    private var clock: FakeClock!
+    private var store: InMemoryNewMenuBarAppStore!
+    private var separatorPlace: CGRect!
+
+    private func unreadable(_ bundle: String) -> MenuBarInventoryItem {
+        MenuBarInventoryItem(bundleIdentifier: bundle, frame: .zero, isUnreadable: true)
+    }
 
     override func setUp() {
         super.setUp()
@@ -2130,11 +2979,14 @@ final class HiddenSeparatorsRereadTests: XCTestCase {
         inventory = FakeInventory()
         inventory.items = [item("com.always", x: 900), item("com.hidden", x: 1100), item("com.visible", x: 1400)]
         visibility = FakeVisibility()
+        clock = FakeClock()
+        store = InMemoryNewMenuBarAppStore()
+        separatorPlace = alwaysHiddenSeparator
         let items = self.items!
         engine = NativeVisibilityEngine(items: items, inventory: inventory, visibility: visibility,
-                                        captureActivity: FakeCaptureActivity(), clock: FakeClock(),
+                                        captureActivity: FakeCaptureActivity(), clock: clock, newApps: store,
                                         ownBundleIdentifier: "com.brunoalumn.tuckaway",
-                                        itemFrame: { $0 === items.toggleItem ? separator : alwaysHiddenSeparator },
+                                        itemFrame: { [unowned self] in $0 === items.toggleItem ? separator : separatorPlace },
                                         displays: { [mainDisplay] },
                                         isLTR: { true })
         // Expanded with "hide separators": a restriction is held from the start.
@@ -2150,6 +3002,227 @@ final class HiddenSeparatorsRereadTests: XCTestCase {
         XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.hidden", "com.visible"])
     }
 
+    // The separator is out of the bar with its section, so where its window was
+    // last says nothing.
+    func testTheSeparatorThatIsntInTheBarDecidesNothing() {
+        for (place, hidden) in [(alwaysHiddenSeparator, CGFloat(950)), (CGRect(x: 5000, y: 0, width: 20, height: 24), 1350)] {
+            separatorPlace = place
+            inventory.items = [item("com.always", x: 900), item("com.hidden", x: hidden), item("com.visible", x: 1400)]
+            engine.collapse { _ in }
+            visibility.succeed(visibility.requests.count - 1)
+            XCTAssertEqual(visibility.requests.last?.bundles.contains("com.hidden"), hidden > 1300)
+            engine.expand()
+            visibility.succeed(visibility.requests.count - 1)
+            XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.hidden", "com.visible"])
+        }
+    }
+
+    // A kept app shows out of Always Hidden, and goes back there after.
+    func testAKeptAppsSectionStaysAlwaysHidden() {
+        engine.resolveNewApp("com.always", keepVisible: true)
+        engine.invalidateLayout()
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        visibility.succeed(visibility.requests.count - 1)
+        engine.collapse { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+        XCTAssertEqual(visibility.requests.last?.bundles.contains("com.always"), true)
+        XCTAssertEqual(engine.layout?.sections["com.always"], .alwaysHidden)
+    }
+
+    // It shows until it answers, but that doesn't take it out of Always Hidden.
+    func testAnAppThatHungIsStillInAlwaysHidden() {
+        let icons = inventory.items
+        inventory.items[0] = unreadable("com.always")
+        for _ in 0..<2 {
+            engine.invalidateLayout()
+            engine.collapse { _ in }
+            visibility.succeed(visibility.requests.count - 1)
+        }
+        XCTAssertEqual(visibility.requests.last?.bundles.contains("com.always"), true, "hanging")
+        engine.expand()
+        visibility.succeed(visibility.requests.count - 1)
+        inventory.items = icons
+        engine.collapse { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+        XCTAssertEqual(visibility.requests.last?.bundles.contains("com.always"), false)
+        XCTAssertEqual(engine.layout?.sections["com.always"], .alwaysHidden)
+        engine.expand()
+        visibility.succeed(visibility.requests.count - 1)
+        XCTAssertEqual(visibility.requests.last?.bundles.contains("com.always"), false)
+    }
+
+    func testAnAppThatAnsweredFromVisibleStaysThereWhenItHangsAgain() {
+        let icons = inventory.items
+        func reread() {
+            engine.invalidateLayout()
+            engine.collapse { _ in }
+            visibility.succeed(visibility.requests.count - 1)
+            engine.expand()
+            visibility.succeed(visibility.requests.count - 1)
+        }
+        inventory.items[1] = unreadable("com.hidden")
+        reread()
+        // Dragged there meanwhile.
+        inventory.items = [icons[0], item("com.hidden", x: 1350), icons[2]]
+        engine.collapse { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+        engine.expand()
+        visibility.succeed(visibility.requests.count - 1)
+        XCTAssertEqual(engine.layout?.sections["com.hidden"], .visible)
+        inventory.items[1] = unreadable("com.hidden")
+        reread()
+        var saved: [String]?
+        engine.readVisibleApps { saved = $0 }
+        XCTAssertEqual(saved, ["com.hidden", "com.visible"])
+    }
+
+    // No app reports an icon then, which emptied Find Hidden Icon and the count
+    // until the bar was opened and hidden again.
+    func testHidingBehindAFullScreenAppKeepsTheHiddenIcons() {
+        XCTAssertEqual(engine.hiddenItems.compactMap(\.bundleIdentifier), ["com.hidden"])
+        for icons in [[], [MenuBarInventoryItem(bundleIdentifier: "com.visible", frame: .zero, isUnreadable: true)]] {
+            inventory.items = icons
+            engine.collapse { _ in }
+            visibility.succeed(visibility.requests.count - 1)
+            XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.visible"])
+            XCTAssertEqual(engine.hiddenItems.compactMap(\.bundleIdentifier), ["com.hidden"])
+            engine.expand()
+            visibility.succeed(visibility.requests.count - 1)
+        }
+    }
+
+    // The last known places stand in while a full-screen app covers the bar.
+    func testAnIconMovedInTheOpenBarStaysMoved() {
+        inventory.items = [item("com.always", x: 900), item("com.hidden", x: 1350), item("com.visible", x: 1400)]
+        engine.collapse { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+        engine.invalidateLayout()
+        inventory.lastSnapshotMissedMenuBar = true
+        engine.collapse { _ in }
+        XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.hidden", "com.visible"])
+    }
+
+    func testSavingALayoutReadsTheOpenBar() {
+        inventory.items = [item("com.always", x: 900), item("com.hidden", x: 1350), item("com.visible", x: 1400)]
+        let requests = visibility.requests.count
+        var saved: [String]?
+        engine.readVisibleApps { saved = $0 }
+        XCTAssertEqual(saved, ["com.hidden", "com.visible"])
+        XCTAssertEqual(visibility.requests.count, requests, "reading changes nothing in the bar")
+
+        // Nor does it end what the held restriction does.
+        clock.onClick?(.zero)
+        XCTAssertEqual(clock.presses.count, 1)
+    }
+
+    func testSavingAnswersWhenTheOpenBarChangesDuringTheRead() {
+        inventory.holdsSnapshots = true
+        var answers: [[String]?] = []
+        engine.readVisibleApps { answers.append($0) }
+        engine.invalidateLayout()
+        inventory.answerHeldSnapshots()
+        XCTAssertEqual(answers, [nil])
+    }
+
+    // Only the read of the open bar ever finds it here, and that one hid it
+    // without the question.
+    func testANewAppThatAnswersInTheOpenBarIsAskedAbout() {
+        for profile in [nil, ["com.visible"]] as [Set<String>?] {
+            store.tracker = NewMenuBarAppTracker(known: ["com.always", "com.hidden", "com.visible"])
+            let known = [item("com.always", x: 900), item("com.hidden", x: 1100), item("com.visible", x: 1400)]
+            inventory.items = known + [unreadable("com.new")]
+            engine.setProfile(profile)
+            engine.invalidateLayout()
+            engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+            visibility.succeed(visibility.requests.count - 1)
+            var reported: [[String]] = []
+            engine.onNewApps = { reported.append($0) }
+            // Still busy.
+            engine.collapse { _ in }
+            visibility.succeed(visibility.requests.count - 1)
+            engine.expand()
+            visibility.succeed(visibility.requests.count - 1)
+            XCTAssertEqual(reported, [])
+
+            inventory.items = known + [item("com.new", x: 850)]
+            engine.collapse { _ in }
+            XCTAssertEqual(reported, [["com.new"]])
+            XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.new", "com.visible"])
+            visibility.succeed(visibility.requests.count - 1)
+            engine.resolveNewApp("com.new", keepVisible: false)
+            XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.visible"])
+            visibility.succeed(visibility.requests.count - 1)
+        }
+    }
+
+    // It counted as visible, for good once a profile was saved.
+    func testABusyAppKeepsItsPlaceInTheOpenBar() {
+        inventory.items = [item("com.always", x: 900), unreadable("com.hidden"), item("com.visible", x: 1400)]
+        var saved: [String]?
+        engine.readVisibleApps { saved = $0 }
+        XCTAssertEqual(saved, ["com.visible"])
+        XCTAssertEqual(engine.hiddenItems, [item("com.hidden", x: 1100)], "still there to find and click")
+        engine.collapse { _ in }
+        XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.visible"])
+        XCTAssertEqual(engine.hiddenItems, [item("com.hidden", x: 1100)])
+    }
+
+    // Two icons in one place: the pick went to the busy one.
+    func testABusyAppGivesUpItsPlaceToTheIconNowThere() {
+        inventory.items = [item("com.always", x: 900), unreadable("com.hidden"), item("com.visible", x: 1102)]
+        engine.collapse { _ in }
+        XCTAssertEqual(engine.hiddenItems, [item("com.visible", x: 1102)])
+        engine.expand()
+        inventory.items = [item("com.always", x: 900), item("com.hidden", x: 1062), item("com.visible", x: 1102)]
+        engine.refreshHiddenItemFrames { _ in }
+        XCTAssertEqual(engine.hiddenItems, [item("com.hidden", x: 1062), item("com.visible", x: 1102)], "back once it answers")
+    }
+
+    // An item without a width takes no place, so nothing can take it away.
+    func testABusyAppsEmptyItemDoesntCostItItsIcon() {
+        inventory.items = [item("com.always", x: 900), item("com.hidden", x: 1100), item("com.hidden", x: 1200, width: 0), item("com.visible", x: 1200)]
+        engine.readVisibleApps { _ in }
+        XCTAssertEqual(engine.hiddenItems, [item("com.hidden", x: 1100), item("com.visible", x: 1200)])
+        inventory.items = [item("com.always", x: 900), unreadable("com.hidden"), item("com.visible", x: 1200)]
+        engine.readVisibleApps { _ in }
+        XCTAssertEqual(engine.hiddenItems, [item("com.hidden", x: 1100), item("com.visible", x: 1200)])
+    }
+
+    // Right of the arrow it needs no question, and the profile decides.
+    func testANewAppThatAnswersOnTheVisibleSideFollowsTheProfile() {
+        store.tracker = NewMenuBarAppTracker(known: ["com.always", "com.hidden", "com.visible"])
+        inventory.items = [item("com.visible", x: 1400), unreadable("com.new")]
+        engine.setProfile(["com.visible"])
+        engine.invalidateLayout()
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        visibility.succeed(visibility.requests.count - 1)
+        inventory.items = [item("com.visible", x: 1400), item("com.new", x: 1450)]
+        engine.collapse { _ in }
+        XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.visible"])
+    }
+
+    func testASaveOvertakenByTheReadThatReplacedItIsAnswered() {
+        inventory.holdsSnapshots = true
+        var answers: [[String]?] = []
+        engine.readVisibleApps { answers.append($0) }
+        engine.collapse { _ in }
+        inventory.answerHeldSnapshotsNewestFirst()
+        XCTAssertEqual(answers, [["com.visible"]])
+    }
+
+    // The hide then took the places from before the icons were moved.
+    func testHidingDuringASaveReadsTheBarToo() {
+        inventory.items = [item("com.always", x: 900), item("com.hidden", x: 1350), item("com.visible", x: 1400)]
+        inventory.holdsSnapshots = true
+        var answers: [[String]?] = []
+        engine.readVisibleApps { answers.append($0) }
+        engine.readVisibleApps { answers.append($0) }
+        engine.collapse { _ in }
+        inventory.answerHeldSnapshots()
+        XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.hidden", "com.visible"])
+        XCTAssertEqual(answers, [["com.hidden", "com.visible"], ["com.hidden", "com.visible"]])
+    }
+
     func testAlwaysHiddenAppsKeepTheirSection() {
         // Hidden by the held restriction, so its frame is stale; it isn't re-read.
         inventory.items = [item("com.always", x: 1450), item("com.hidden", x: 1100), item("com.visible", x: 1400)]
@@ -2157,10 +3230,361 @@ final class HiddenSeparatorsRereadTests: XCTestCase {
         XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.visible"])
     }
 
+    func testEndingPresentationModeAfterALayoutChangeReadsTheBarAgain() {
+        engine.setPresenting(true)
+        let presenting = visibility.succeed(visibility.requests.count - 1)
+        engine.invalidateLayout()
+        XCTAssertFalse(presenting.isInvalidated)
+        XCTAssertEqual(items.alwaysHiddenItem?.isVisible, false)
+        let requests = visibility.requests.count
+
+        engine.setPresenting(false)
+        XCTAssertTrue(presenting.isInvalidated)
+        XCTAssertEqual(visibility.requests.count, requests, "a new app's icon may not be there yet")
+        XCTAssertEqual(items.alwaysHiddenItem?.isVisible, true, "the read needs its position")
+
+        // What the controller asks for once things settle.
+        let reads = inventory.snapshots
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        XCTAssertEqual(inventory.snapshots, reads + 1)
+        XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.hidden", "com.visible"])
+        XCTAssertFalse(visibility.succeed(visibility.requests.count - 1).isInvalidated)
+    }
+
     func testAnUnresolvableReadKeepsTheCachedLayout() {
         inventory.items = [item("com.hidden", x: 5000), item("com.visible", x: 1400)]
         engine.collapse { _ in }
         XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.visible"])
+    }
+}
+
+// Triggers overlap: a display, a schedule, an app and a place can each switch.
+final class OverlappingProfileTriggerTests: XCTestCase {
+    private func profiles(active: String?) -> MenuBarProfiles {
+        var p = MenuBarProfiles(profiles: ["Home": ["h"], "Desk": ["d"], "Night": ["n"]], active: active, displayProfile: "Desk")
+        p.setSchedule(ProfileSchedule(start: 1200, end: 1400), for: "Night")
+        return p
+    }
+
+    func testUnpluggingDuringAWindowIsNotUndoneWhenItEnds() {
+        var p = profiles(active: "Home")
+        p.displaysChanged(external: true)
+        p.timeChanged(minute: 1200)
+        XCTAssertEqual(p.active, "Night")
+        p.displaysChanged(external: false)
+        XCTAssertEqual(p.active, "Night")
+        p.timeChanged(minute: 1400)
+        XCTAssertEqual(p.active, "Home", "not Desk, whose display is gone")
+    }
+
+    func testAWindowEndingWhileAnAppIsOpenIsNotUndoneWhenItQuits() {
+        var p = profiles(active: "Home")
+        p.setAppTrigger("com.game", for: "Desk")
+        p.timeChanged(minute: 1200)
+        p.appsChanged(running: ["com.game"])
+        p.timeChanged(minute: 1400)
+        XCTAssertEqual(p.active, "Desk")
+        p.appsChanged(running: [])
+        XCTAssertEqual(p.active, "Home")
+    }
+
+    // Both want the same profile: it stays until the last one ends.
+    func testAProfileStaysWhileAnotherTriggerWantsIt() {
+        var p = profiles(active: "Home")
+        p.setAppTrigger("com.game", for: "Night")
+        p.timeChanged(minute: 1200)
+        p.appsChanged(running: ["com.game"])
+        p.timeChanged(minute: 1400)
+        XCTAssertEqual(p.active, "Night")
+        p.appsChanged(running: [])
+        XCTAssertEqual(p.active, "Home")
+    }
+
+    func testAChoiceAfterDockingWithTheDisplaysProfileActiveSticks() {
+        var p = profiles(active: "Desk")
+        p.displaysChanged(external: true)
+        XCTAssertNil(p.switchReason(for: "Desk"), "the user picked it")
+        p.active = "Home"
+        p.displaysChanged(external: true)
+        XCTAssertEqual(p.active, "Home")
+        p.displaysChanged(external: false)
+        XCTAssertEqual(p.active, "Home")
+    }
+
+    // The user's pick survives triggers that share a profile.
+    func testAPickSurvivesTwoTriggersForTheSameProfile() {
+        var p = profiles(active: "Home")
+        p.profiles["Play"] = ["p"]
+        p.setSchedule(ProfileSchedule(start: 1200, end: 1400), for: "Desk")
+        p.displaysChanged(external: true)
+        p.active = "Play"
+        p.timeChanged(minute: 1200)
+        XCTAssertEqual(p.active, "Desk")
+        XCTAssertEqual(p.chosen, "Play")
+        p.timeChanged(minute: 1400)
+        XCTAssertEqual(p.active, "Play")
+        p.displaysChanged(external: false)
+        XCTAssertEqual(p.active, "Play")
+    }
+
+    // However triggers start and end between each other, the newest one still
+    // on decides, and the user's choice returns after the last.
+    func testEveryOrderOfStartingAndEnding() {
+        let wants = ["Desk", "Night", "Night"]
+        // Every sequence of six turns of three triggers.
+        for sequence in 0..<729 {
+            var p = profiles(active: "Home")
+            p.setAppTrigger("com.game", for: "Night")
+            var on: [Int] = []
+            var rest = sequence
+            for step in 0..<6 {
+                let trigger = rest % 3
+                rest /= 3
+                let starts = !on.contains(trigger)
+                on.removeAll { $0 == trigger }
+                if starts { on.append(trigger) }
+                switch trigger {
+                case 0: p.displaysChanged(external: starts)
+                case 1: p.timeChanged(minute: starts ? 1200 : 1400)
+                default: p.appsChanged(running: starts ? ["com.game"] : [])
+                }
+                XCTAssertEqual(p.active, on.last.map { wants[$0] } ?? "Home", "sequence \(sequence), step \(step)")
+            }
+        }
+    }
+
+    func testDeletingTheSharedProfileGoesBackToTheChoice() {
+        var p = profiles(active: "Home")
+        p.setSchedule(ProfileSchedule(start: 1200, end: 1400), for: "Desk")
+        p.displaysChanged(external: true)
+        p.timeChanged(minute: 1200)
+        p.delete("Desk")
+        XCTAssertEqual(p.active, "Home")
+    }
+
+    func testEditingAScheduleInItsWindowKeepsTheSwitchAndRemovingItEndsIt() {
+        var p = profiles(active: "Home")
+        p.timeChanged(minute: 1200)
+        p.setSchedule(ProfileSchedule(start: 1200, end: 1300), for: "Night")
+        XCTAssertEqual(p.active, "Night")
+        p.timeChanged(minute: 1201)
+        XCTAssertEqual(p.active, "Night")
+        p.setSchedule(nil, for: "Night")
+        XCTAssertEqual(p.active, "Home")
+    }
+
+    // Settings saved by 2.0 in the middle of two switches.
+    func testReadsSwitchesSavedByEarlierVersions() {
+        let suite = TestDefaults("EarlierProfileSwitches")
+        defer { suite.remove() }
+        let defaults = suite.defaults
+        let store = UserDefaultsMenuBarProfilesStore(defaults: defaults)
+        store.profiles = profiles(active: "Home")
+        UserDefaultsMenuBarProfilesStore.switchKeys.forEach(defaults.removeObject)
+        defaults.set("Night", forKey: "activeMenuBarProfile")
+        defaults.set("Home", forKey: "menuBarProfileBeforeDisplay")
+        defaults.set("Night", forKey: "scheduledMenuBarProfile")
+        defaults.set("Desk", forKey: "menuBarProfileBeforeSchedule")
+
+        var p = store.profiles
+        XCTAssertEqual(p.chosen, "Home")
+        XCTAssertEqual(p.active, "Night")
+        p.timeChanged(minute: 1400)
+        XCTAssertEqual(p.active, "Desk")
+        p.displaysChanged(external: false)
+        XCTAssertEqual(p.active, "Home")
+        store.profiles = p
+        XCTAssertNil(defaults.string(forKey: "menuBarProfileBeforeDisplay"))
+        XCTAssertEqual(store.profiles, p)
+    }
+
+    // 2.0 kept the link of a switch the user had overridden.
+    func testReadsAChoiceMadeDuringASwitchByEarlierVersions() {
+        let suite = TestDefaults("EarlierOverriddenSwitch")
+        defer { suite.remove() }
+        let defaults = suite.defaults
+        let store = UserDefaultsMenuBarProfilesStore(defaults: defaults)
+        store.profiles = profiles(active: "Home")
+        UserDefaultsMenuBarProfilesStore.switchKeys.forEach(defaults.removeObject)
+        defaults.set("Night", forKey: "activeMenuBarProfile")
+        defaults.set("Home", forKey: "menuBarProfileBeforeDisplay")
+
+        var p = store.profiles
+        p.displaysChanged(external: true)
+        XCTAssertEqual(p.active, "Night")
+        p.displaysChanged(external: false)
+        XCTAssertEqual(p.active, "Night")
+    }
+
+    // 2.0 saved no link for a trigger that wanted the profile already in use.
+    func testReadsASharedProfileSavedByEarlierVersions() {
+        let suite = TestDefaults("EarlierSharedProfile")
+        defer { suite.remove() }
+        let defaults = suite.defaults
+        let store = UserDefaultsMenuBarProfilesStore(defaults: defaults)
+        store.profiles = profiles(active: "Home")
+        UserDefaultsMenuBarProfilesStore.switchKeys.forEach(defaults.removeObject)
+        defaults.set("Night", forKey: "activeMenuBarProfile")
+        defaults.set("Night", forKey: "scheduledMenuBarProfile")
+        defaults.set("", forKey: "menuBarProfileBeforeSchedule")
+        defaults.set("Night", forKey: "appMenuBarProfile")
+
+        var p = store.profiles
+        XCTAssertNil(p.chosen, "the arrow's layout")
+        p.timeChanged(minute: 1400)
+        XCTAssertEqual(p.active, "Night", "its app is still open")
+        p.appsChanged(running: [])
+        XCTAssertNil(p.active)
+    }
+
+    // An older copy shares the settings but knows nothing of the newer keys.
+    func testAChoiceMadeInAnOlderCopyIsKept() {
+        let suite = TestDefaults("OlderCopyProfiles")
+        defer { suite.remove() }
+        let store = UserDefaultsMenuBarProfilesStore(defaults: suite.defaults)
+        var p = profiles(active: "Home")
+        p.displaysChanged(external: true)
+        store.profiles = p
+        XCTAssertEqual(store.profiles, p)
+
+        suite.defaults.set("Night", forKey: "activeMenuBarProfile")
+        XCTAssertEqual(store.profiles.active, "Night")
+        XCTAssertEqual(store.profiles.chosen, "Night")
+        p = store.profiles
+        p.displaysChanged(external: true)
+        XCTAssertEqual(p.active, "Night", "still docked, so the choice stays")
+
+        suite.defaults.set("Desk", forKey: "activeMenuBarProfile")
+        suite.defaults.set("Night", forKey: "menuBarProfileBeforeDisplay")
+        XCTAssertEqual(store.profiles.active, "Desk")
+        XCTAssertEqual(store.profiles.chosen, "Night")
+    }
+
+    // What each set of keys left by 2.0 reads as: [trigger: (profile, before)],
+    // a nil `before` for a trigger that switched nothing.
+    private func reading(active: String?, _ links: [MenuBarProfiles.Trigger: (profile: String, before: String?)],
+                         saved: MenuBarProfiles? = nil) -> MenuBarProfiles {
+        let suite = TestDefaults("ProfileLinks")
+        defer { suite.remove() }
+        let defaults = suite.defaults
+        let store = UserDefaultsMenuBarProfilesStore(defaults: defaults)
+        store.profiles = saved ?? profiles(active: active)
+        if saved == nil { UserDefaultsMenuBarProfilesStore.switchKeys.forEach(defaults.removeObject) }
+        defaults.set(active, forKey: "activeMenuBarProfile")
+        let names: [MenuBarProfiles.Trigger: (String, String)] = [
+            .display: ("", "Display"), .schedule: ("scheduledMenuBarProfile", "Schedule"),
+            .app: ("appMenuBarProfile", "App"), .place: ("placeMenuBarProfile", "Place")]
+        for (trigger, link) in links {
+            if trigger != .display { defaults.set(link.profile, forKey: names[trigger]!.0) }
+            defaults.set(link.before, forKey: "menuBarProfileBefore" + names[trigger]!.1)
+        }
+        return store.profiles
+    }
+
+    // Two ways lead down from Desk; only one of them uses every link.
+    func testReadsEveryTriggerThatWasOnInEarlierVersions() {
+        // Docked, then an app, then a schedule for the display's profile.
+        var p = reading(active: "Desk", [.display: ("Desk", "Home"), .app: ("Night", "Desk"), .schedule: ("Desk", "Night")])
+        XCTAssertEqual(p.switches.map(\.trigger), [.display, .app, .schedule])
+        XCTAssertEqual(p.chosen, "Home")
+        p.setSchedule(ProfileSchedule(start: 0, end: 1), for: "Desk")
+        p.timeChanged(minute: 700)
+        XCTAssertEqual(p.active, "Night", "its app is still open")
+
+        // Docked, an app that wants the same profile, then the schedule's.
+        p = reading(active: "Night", [.display: ("Desk", "Home"), .app: ("Desk", nil), .schedule: ("Night", "Desk")])
+        XCTAssertEqual(p.switches.map(\.trigger), [.display, .app, .schedule])
+        p.timeChanged(minute: 1400)
+        p.displaysChanged(external: false)
+        XCTAssertEqual(p.active, "Desk", "its app is still open")
+        p.appsChanged(running: [])
+        XCTAssertEqual(p.active, "Home")
+    }
+
+    // A pick made while one trigger was on survives another one.
+    func testReadsAPickBetweenTwoSwitchesOfEarlierVersions() {
+        var p = reading(active: "Night", [.display: ("Desk", "Home"), .schedule: ("Night", "Play")])
+        XCTAssertNil(p.chosen, "there is no such profile")
+        p = reading(active: "Desk", [.schedule: ("Night", "Desk"), .display: ("Desk", "Home")])
+        XCTAssertEqual(p.chosen, "Home")
+        XCTAssertEqual(p.switches.map(\.trigger), [.display])
+        p.timeChanged(minute: 1400)
+        XCTAssertEqual(p.active, "Desk")
+    }
+
+    // An older copy running in between ends, adds and deletes on its own.
+    func testAnOlderCopyRunningInBetween() {
+        // It saw the schedule's window end.
+        var night = profiles(active: "Home")
+        night.timeChanged(minute: 1200)
+        let suite = TestDefaults("OlderCopyEndedASwitch")
+        defer { suite.remove() }
+        let store = UserDefaultsMenuBarProfilesStore(defaults: suite.defaults)
+        store.profiles = night
+        suite.defaults.removeObject(forKey: "scheduledMenuBarProfile")
+        XCTAssertEqual(store.profiles.active, "Home")
+
+        // It started one over the display's.
+        var docked = profiles(active: "Home")
+        docked.displaysChanged(external: true)
+        var p = reading(active: "Night", [.schedule: ("Night", "Desk")], saved: docked)
+        XCTAssertEqual(p.switches.map(\.trigger), [.display, .schedule])
+        p.timeChanged(minute: 1400)
+        p.displaysChanged(external: false)
+        XCTAssertEqual(p.active, "Home")
+
+        // It moved the schedule to the profile an app already used, with no link.
+        var shared = profiles(active: "Home")
+        shared.setAppTrigger("com.game", for: "Desk")
+        shared.timeChanged(minute: 1200)
+        shared.appsChanged(running: ["com.game"])
+        p = reading(active: "Desk", [.schedule: ("Desk", nil)], saved: shared)
+        p.appsChanged(running: [])
+        XCTAssertEqual(p.active, "Desk", "the schedule's window is still on")
+        p.timeChanged(minute: 1000)
+        XCTAssertEqual(p.active, "Home")
+
+        // It renamed the profiles in use.
+        var renamed = night
+        renamed.profiles["Late"] = renamed.profiles.removeValue(forKey: "Night")
+        p = reading(active: "Late", [.schedule: ("Late", nil)], saved: renamed)
+        p.timeChanged(minute: 1000)
+        XCTAssertEqual(p.active, "Home")
+        renamed = MenuBarProfiles(profiles: ["Home": [], "Desk": []], active: "Home", displayProfile: "Desk")
+        renamed.displaysChanged(external: true)
+        store.profiles = renamed
+        suite.defaults.set(["Home": [], "Office": []] as [String: [String]], forKey: "menuBarProfiles")
+        suite.defaults.set("Office", forKey: "activeMenuBarProfile")
+        suite.defaults.set("Office", forKey: "displayMenuBarProfile")
+        p = store.profiles
+        p.displaysChanged(external: true)
+        XCTAssertEqual(p.active, "Office")
+        p.displaysChanged(external: false)
+        XCTAssertEqual(p.active, "Home")
+
+        // It deleted the display's profile and picked another one for displays.
+        store.profiles = renamed
+        suite.defaults.set(["Home": [], "Office": []] as [String: [String]], forKey: "menuBarProfiles")
+        suite.defaults.removeObject(forKey: "activeMenuBarProfile")
+        suite.defaults.set("Office", forKey: "displayMenuBarProfile")
+        p = store.profiles
+        p.displaysChanged(external: true)
+        XCTAssertEqual(p.active, "Office")
+
+        // It deleted the profile to go back to.
+        docked.profiles["Home"] = nil
+        p = reading(active: "Desk", [:], saved: docked)
+        p.displaysChanged(external: false)
+        XCTAssertNil(p.active)
+    }
+
+    func testTheChoiceUnderSeveralSwitches() {
+        var p = profiles(active: "Home")
+        p.displaysChanged(external: true)
+        p.timeChanged(minute: 1200)
+        XCTAssertEqual(p.chosen, "Home")
+        p.active = nil
+        XCTAssertNil(p.chosen)
     }
 }
 
@@ -2185,4 +3609,18 @@ final class ProfileShortcutToggleTests: XCTestCase {
         profiles.toggle("Gone")
         XCTAssertEqual(profiles.active, "Work")
     }
+}
+
+// Most tests don't care about the day, or about what else a trigger could want.
+extension MenuBarProfiles {
+    mutating func timeChanged(minute: Int) { timeChanged(minute: minute, day: nil) }
+    mutating func delete(_ name: String, running: Set<String> = [], minute: Int? = nil) {
+        delete(name, now: Conditions(running: running, minute: minute))
+    }
+    mutating func rename(_ name: String, to newName: String, running: Set<String> = []) -> Bool {
+        rename(name, to: newName, now: Conditions(running: running))
+    }
+    mutating func setSchedule(_ schedule: ProfileSchedule?, for name: String) { setSchedule(schedule, for: name, now: Conditions()) }
+    mutating func setAppTrigger(_ bundle: String?, for name: String) { setAppTrigger(bundle, for: name, now: Conditions()) }
+    mutating func setPlace(_ place: ProfilePlace?, for name: String) { setPlace(place, for: name, now: Conditions()) }
 }

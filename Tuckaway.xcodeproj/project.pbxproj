@@ -11,6 +11,7 @@
         AABBDD1122334455667788A1 /* UpdaterToolTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AABBDD1122334455667788A2 /* UpdaterToolTests.swift */; };
 		00117C4426600671005E517C /* Assets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00117C4326600671005E517C /* Assets.swift */; };
 		00137CDF24A63DB1004AC855 /* Notification.Name+Extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00137CDE24A63DB1004AC855 /* Notification.Name+Extension.swift */; };
+		51A6E0040000000000000003 /* GlobalKeybindingPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0842CDFA23A9FDD000D14BD4 /* GlobalKeybindingPreferences.swift */; };
 		0842CDFB23A9FDD000D14BD4 /* GlobalKeybindingPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0842CDFA23A9FDD000D14BD4 /* GlobalKeybindingPreferences.swift */; };
 		08A5F85A23AA007A00981CA5 /* PreferencesViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08A5F85923AA007A00981CA5 /* PreferencesViewController.swift */; };
 		7A4D10012E10000100B4A001 /* MenuBarItemManagerWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A4D10002E10000100B4A001 /* MenuBarItemManagerWindowController.swift */; };
@@ -26,6 +27,9 @@
 		08A5F86423AA09F300981CA5 /* UserDefault+Extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08A5F86323AA09F300981CA5 /* UserDefault+Extension.swift */; };
 		08B9F32C2411883300AA0551 /* NSWindow+Extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08B9F32B2411883300AA0551 /* NSWindow+Extension.swift */; };
 		51A6E0020000000000000006 /* NSScreen+Extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A6E0020000000000000007 /* NSScreen+Extension.swift */; };
+		51A6E0030000000000000001 /* VoiceOver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A6E0030000000000000002 /* VoiceOver.swift */; };
+		51A6E0050000000000000001 /* RunLoop+MainQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A6E0050000000000000002 /* RunLoop+MainQueue.swift */; };
+		51A6E0050000000000000003 /* RunLoop+MainQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A6E0050000000000000002 /* RunLoop+MainQueue.swift */; };
 		51A6E0020000000000000008 /* NSScreen+Extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A6E0020000000000000007 /* NSScreen+Extension.swift */; };
 		08C20FE023AB44E60035D978 /* Bundle+Extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08C20FDF23AB44E60035D978 /* Bundle+Extension.swift */; };
 		08C20FE223AB452C0035D978 /* AboutViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08C20FE123AB452C0035D978 /* AboutViewController.swift */; };
@@ -38,6 +42,7 @@
 		C3D4E5F6071829304A5B6C07 /* LaunchPreferencesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3D4E5F6071829304A5B6C03 /* LaunchPreferencesTests.swift */; };
 		73B9E6554B24487EA995C7C3 /* MenuBarLayoutResolverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACE30458A6074188B93CD466 /* MenuBarLayoutResolverTests.swift */; };
 		8557996B406181A91CBF5917 /* MenuBarExtraClassifierTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B6D80CB37CBB7622AC8455D /* MenuBarExtraClassifierTests.swift */; };
+		51A6E0030000000000000005 /* StatusBarControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A6E0030000000000000006 /* StatusBarControllerTests.swift */; };
 		6C0A10012DEBF00100A5E001 /* HiddenItemsBarPanelController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C0A10002DEBF00100A5E001 /* HiddenItemsBarPanelController.swift */; };
 		AABBDD1122334455667788C2 /* HiddenIconSearchController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AABBDD1122334455667788C1 /* HiddenIconSearchController.swift */; };
 		AABBDD1122334455667788B2 /* NewMenuBarAppPromptController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AABBDD1122334455667788B1 /* NewMenuBarAppPromptController.swift */; };
@@ -51,6 +56,7 @@
 		92C97B9122018C1F0007559C /* StatusBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92C97B9022018C1F0007559C /* StatusBarController.swift */; };
 		967F4B2524169BC800F18D3C /* String+Extension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 967F4B2424169BC800F18D3C /* String+Extension.swift */; };
 		967F4B2824169CAF00F18D3C /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 967F4B2A24169CAF00F18D3C /* Localizable.strings */; };
+		51A6E0040000000000000001 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 51A6E0040000000000000002 /* InfoPlist.strings */; };
 		B0934CB18EB875D05B3EF781 /* MenuBarEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8DDBB306F3907BFB2D9E6DCF /* MenuBarEngine.swift */; };
 		800F5C1749A0BF5F18E5CB1E /* MenuBarEngineFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56DFDDDEF0042F0DBA1F3307 /* MenuBarEngineFactory.swift */; };
 		7B3502A74602F87B6207E929 /* LegacyLengthEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47BB7E409FBDF2230E9FB31C /* LegacyLengthEngine.swift */; };
@@ -111,6 +117,7 @@
 		C77AA0382E20000400B4A001 /* NewAppAnswerUndoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77AA0082E20000400B4A001 /* NewAppAnswerUndoTests.swift */; };
 		C77AA0162E20000200B4A001 /* MenuBarRescue.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77AA0062E20000200B4A001 /* MenuBarRescue.swift */; };
 		51A6E0020000000000000001 /* CollapseSupervisor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A6E0020000000000000003 /* CollapseSupervisor.swift */; };
+		51A6E0030000000000000003 /* StatusBarEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A6E0030000000000000004 /* StatusBarEnvironment.swift */; };
 		C77AA0172E20000200B4A001 /* ArrowLostNoticeController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77AA0072E20000200B4A001 /* ArrowLostNoticeController.swift */; };
 		C77AA0182E20000200B4A001 /* MenuBarRescue.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77AA0062E20000200B4A001 /* MenuBarRescue.swift */; };
 		51A6E0020000000000000002 /* CollapseSupervisor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A6E0020000000000000003 /* CollapseSupervisor.swift */; };
@@ -154,6 +161,8 @@
 		08A5F86323AA09F300981CA5 /* UserDefault+Extension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "UserDefault+Extension.swift"; sourceTree = "<group>"; };
 		08B9F32B2411883300AA0551 /* NSWindow+Extension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NSWindow+Extension.swift"; sourceTree = "<group>"; };
 		51A6E0020000000000000007 /* NSScreen+Extension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "NSScreen+Extension.swift"; sourceTree = "<group>"; };
+		51A6E0030000000000000002 /* VoiceOver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "VoiceOver.swift"; sourceTree = "<group>"; };
+		51A6E0050000000000000002 /* RunLoop+MainQueue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RunLoop+MainQueue.swift"; sourceTree = "<group>"; };
 		08C20FDF23AB44E60035D978 /* Bundle+Extension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Bundle+Extension.swift"; sourceTree = "<group>"; };
 		08C20FE123AB452C0035D978 /* AboutViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutViewController.swift; sourceTree = "<group>"; };
 		3CF14C81221FA49D0083D42B /* PreferencesWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferencesWindowController.swift; sourceTree = "<group>"; };
@@ -171,6 +180,7 @@
 		55D9B6BB2661DEE7007AF073 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/Main.strings; sourceTree = "<group>"; };
 		55D9B6BD2661DEE8007AF073 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/Localizable.strings; sourceTree = "<group>"; };
 		6B6D80CB37CBB7622AC8455D /* MenuBarExtraClassifierTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MenuBarExtraClassifierTests.swift; sourceTree = "<group>"; };
+		51A6E0030000000000000006 /* StatusBarControllerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StatusBarControllerTests.swift; sourceTree = "<group>"; };
 		6F2F828CAAE82A4D34BDDCBB /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.0.sdk/System/Library/Frameworks/Cocoa.framework; sourceTree = DEVELOPER_DIR; };
 		6C0A10002DEBF00100A5E001 /* HiddenItemsBarPanelController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HiddenItemsBarPanelController.swift; sourceTree = "<group>"; };
 		AABBDD1122334455667788C1 /* HiddenIconSearchController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HiddenIconSearchController.swift; sourceTree = "<group>"; };
@@ -187,6 +197,19 @@
 		92C97B8E220147FE0007559C /* Constant.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Constant.swift; sourceTree = "<group>"; };
 		92C97B9022018C1F0007559C /* StatusBarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusBarController.swift; sourceTree = "<group>"; };
 		967F4B2424169BC800F18D3C /* String+Extension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "String+Extension.swift"; sourceTree = "<group>"; };
+		51A6E0040000000000000010 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		51A6E0040000000000000011 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		51A6E0040000000000000012 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = ja.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		51A6E0040000000000000013 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		51A6E0040000000000000014 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		51A6E0040000000000000015 /* vi */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = vi; path = vi.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		51A6E0040000000000000016 /* ar */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ar; path = ar.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		51A6E0040000000000000017 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		51A6E0040000000000000018 /* hr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = hr; path = hr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		51A6E0040000000000000019 /* pl */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = pl; path = pl.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		51A6E004000000000000001A /* it */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = it; path = it.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		51A6E004000000000000001B /* uk */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = uk; path = uk.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		51A6E004000000000000001C /* tr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = tr; path = tr.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		967F4B2924169CAF00F18D3C /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		967F4B2B24169CB200F18D3C /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		967F4B2C24169CB400F18D3C /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = ja.lproj/Localizable.strings; sourceTree = "<group>"; };
@@ -247,6 +270,7 @@
 		C77AA0082E20000400B4A001 /* NewAppAnswerUndoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewAppAnswerUndoTests.swift; sourceTree = "<group>"; };
 		C77AA0062E20000200B4A001 /* MenuBarRescue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarRescue.swift; sourceTree = "<group>"; };
 		51A6E0020000000000000003 /* CollapseSupervisor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollapseSupervisor.swift; sourceTree = "<group>"; };
+		51A6E0030000000000000004 /* StatusBarEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusBarEnvironment.swift; sourceTree = "<group>"; };
 		C77AA0072E20000200B4A001 /* ArrowLostNoticeController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArrowLostNoticeController.swift; sourceTree = "<group>"; };
 		C77AA0082E20000200B4A001 /* MenuBarRescueTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarRescueTests.swift; sourceTree = "<group>"; };
 		51A6E0020000000000000005 /* CollapseSupervisorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CollapseSupervisorTests.swift; sourceTree = "<group>"; };
@@ -344,6 +368,7 @@
 				C77AA0072E20000400B4A001 /* NewAppAnswerUndo.swift */,
 				C77AA0062E20000200B4A001 /* MenuBarRescue.swift */,
 				51A6E0020000000000000003 /* CollapseSupervisor.swift */,
+				51A6E0030000000000000004 /* StatusBarEnvironment.swift */,
 				C77AA0072E20000200B4A001 /* ArrowLostNoticeController.swift */,
 			);
 			path = StatusBar;
@@ -383,6 +408,8 @@
 				08C20FDF23AB44E60035D978 /* Bundle+Extension.swift */,
 				08B9F32B2411883300AA0551 /* NSWindow+Extension.swift */,
 				51A6E0020000000000000007 /* NSScreen+Extension.swift */,
+				51A6E0030000000000000002 /* VoiceOver.swift */,
+				51A6E0050000000000000002 /* RunLoop+MainQueue.swift */,
 				967F4B2424169BC800F18D3C /* String+Extension.swift */,
 				00137CDE24A63DB1004AC855 /* Notification.Name+Extension.swift */,
 			);
@@ -402,6 +429,7 @@
 			children = (
 				9B44EDBC1C09AEF89C472D74 /* NotchGeometryTests.swift */,
 				6B6D80CB37CBB7622AC8455D /* MenuBarExtraClassifierTests.swift */,
+				51A6E0030000000000000006 /* StatusBarControllerTests.swift */,
 				ACE30458A6074188B93CD466 /* MenuBarLayoutResolverTests.swift */,
 				E3BF69BE15B7DE0272612470 /* NotchOverflowMenuBuilderTests.swift */,
 				06495EE4F823D325A44A357C /* NotchOverflowPreferencesTests.swift */,
@@ -482,6 +510,7 @@
 				929113FA21F9D04200173149 /* Main.storyboard */,
 				929113FD21F9D04200173149 /* Info.plist */,
 				967F4B2A24169CAF00F18D3C /* Localizable.strings */,
+				51A6E0040000000000000002 /* InfoPlist.strings */,
 			);
 			path = hidden;
 			sourceTree = "<group>";
@@ -679,6 +708,7 @@
 			files = (
 				929113F921F9D04200173149 /* Assets.xcassets in Resources */,
 				967F4B2824169CAF00F18D3C /* Localizable.strings in Resources */,
+				51A6E0040000000000000001 /* InfoPlist.strings in Resources */,
 				929113FC21F9D04200173149 /* Main.storyboard in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -716,6 +746,7 @@
 			files = (
 				1A6C9D316FF97AF473765572 /* NotchGeometryTests.swift in Sources */,
 				8557996B406181A91CBF5917 /* MenuBarExtraClassifierTests.swift in Sources */,
+				51A6E0030000000000000005 /* StatusBarControllerTests.swift in Sources */,
 				73B9E6554B24487EA995C7C3 /* MenuBarLayoutResolverTests.swift in Sources */,
 				0C57EC38D13980EBF7C9BBDA /* NotchOverflowMenuBuilderTests.swift in Sources */,
 				70F996B8AD634F42175AE89C /* NotchOverflowPreferencesTests.swift in Sources */,
@@ -755,6 +786,8 @@
 				AABBDD1122334455667788B2 /* NewMenuBarAppPromptController.swift in Sources */,
 				08B9F32C2411883300AA0551 /* NSWindow+Extension.swift in Sources */,
 				51A6E0020000000000000006 /* NSScreen+Extension.swift in Sources */,
+				51A6E0030000000000000001 /* VoiceOver.swift in Sources */,
+				51A6E0050000000000000001 /* RunLoop+MainQueue.swift in Sources */,
 				929113F521F9D04100173149 /* AppDelegate.swift in Sources */,
 				92C97B88220032ED0007559C /* Util.swift in Sources */,
 				83E0D6A1FA184019932AECA5 /* AutoStart.swift in Sources */,
@@ -783,6 +816,7 @@
 				C77AA0362E20000400B4A001 /* NewAppAnswerUndo.swift in Sources */,
 				C77AA0162E20000200B4A001 /* MenuBarRescue.swift in Sources */,
 				51A6E0020000000000000001 /* CollapseSupervisor.swift in Sources */,
+				51A6E0030000000000000003 /* StatusBarEnvironment.swift in Sources */,
 				C77AA0172E20000200B4A001 /* ArrowLostNoticeController.swift in Sources */,
 				C77AA0262E20000300B4A001 /* SetupCheck.swift in Sources */,
 			);
@@ -794,10 +828,12 @@
 			files = (
 				78703EDD27C9AA283482C1E3 /* Constant.swift in Sources */,
 				AABBDD1122334455667788D3 /* SettingsBackup.swift in Sources */,
+				51A6E0040000000000000003 /* GlobalKeybindingPreferences.swift in Sources */,
 				AABBDD1122334455667788E3 /* MenuBarItemSpacing.swift in Sources */,
 				AABBDD11223344556677880C /* ClockDateSetting.swift in Sources */,
 				8835DF2D3C3ECAE4C7766945 /* MenuBarEngine.swift in Sources */,
 				D098DA3D69DAABA3A931202C /* LegacyLengthEngine.swift in Sources */,
+				51A6E0050000000000000003 /* RunLoop+MainQueue.swift in Sources */,
 				4B5A38D6B3BEBF31D9920742 /* MenuBarLayout.swift in Sources */,
 				A554D3CDC5D46BD58888E63F /* AccessibilityMenuBarInventory.swift in Sources */,
 				869644DE3B6CBE7AE976E88A /* NativeVisibilityEngine.swift in Sources */,
@@ -891,6 +927,26 @@
 				AA3200000000000000000002 /* tr */,
 			);
 			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
+		51A6E0040000000000000002 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				51A6E0040000000000000010 /* en */,
+				51A6E0040000000000000011 /* zh-Hans */,
+				51A6E0040000000000000012 /* ja */,
+				51A6E0040000000000000013 /* zh-Hant */,
+				51A6E0040000000000000014 /* fr */,
+				51A6E0040000000000000015 /* vi */,
+				51A6E0040000000000000016 /* ar */,
+				51A6E0040000000000000017 /* de */,
+				51A6E0040000000000000018 /* hr */,
+				51A6E0040000000000000019 /* pl */,
+				51A6E004000000000000001A /* it */,
+				51A6E004000000000000001B /* uk */,
+				51A6E004000000000000001C /* tr */,
+			);
+			name = InfoPlist.strings;
 			sourceTree = "<group>";
 		};
 /* End PBXVariantGroup section */
@@ -1298,6 +1354,10 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"HIDDENBAR_NATIVE_VISIBILITY=1",
+				);
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1307,6 +1367,7 @@
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.brunoalumn.TuckawayUnitTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) HIDDENBAR_NATIVE_VISIBILITY";
 				SWIFT_OBJC_BRIDGING_HEADER = "hidden/Hidden-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 			};
@@ -1316,6 +1377,10 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"HIDDENBAR_NATIVE_VISIBILITY=1",
+				);
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1325,6 +1390,7 @@
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.brunoalumn.TuckawayUnitTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) HIDDENBAR_NATIVE_VISIBILITY";
 				SWIFT_OBJC_BRIDGING_HEADER = "hidden/Hidden-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 			};

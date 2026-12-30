@@ -1,7 +1,225 @@
+import Carbon
 import XCTest
 @testable import Tuckaway
 
 final class GlobalShortcutTests: XCTestCase {
+    private let currentCharacter = GlobalKeybindPreferences.currentCharacter
+
+    override func setUp() {
+        super.setUp()
+        GlobalKeybindPreferences.currentCharacter = { _ in nil }
+    }
+
+    override func tearDown() {
+        GlobalKeybindPreferences.currentCharacter = currentCharacter
+        super.tearDown()
+    }
+
+    // Recorded on a QWERTY keyboard, then switched to AZERTY.
+    func testALabelFollowsTheKeyboardLayout() {
+        let recorded = shortcut(flags: 1 << 8)
+        XCTAssertEqual(recorded.description, "A")
+        GlobalKeybindPreferences.currentCharacter = { $0 == 0 ? "q" : "?" }
+        XCTAssertEqual(recorded.description, "Q")
+        XCTAssertEqual(shortcut(keyCode: 79).description, "F18", "keys with a name of their own keep it")
+        GlobalKeybindPreferences.currentCharacter = { _ in "ß" }
+        XCTAssertEqual(recorded.description, "ß")
+    }
+
+    private func layoutData(_ id: String) throws -> Data {
+        let filter = [kTISPropertyInputSourceID as String: id] as CFDictionary
+        let sources = TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource]
+        let property = try XCTUnwrap(sources?.first.flatMap { TISGetInputSourceProperty($0, kTISPropertyUnicodeKeyLayoutData) })
+        return Unmanaged<CFData>.fromOpaque(property).takeUnretainedValue() as Data
+    }
+
+    func testCharactersComeFromTheLayout() throws {
+        let us = try layoutData("com.apple.keylayout.US"), french = try layoutData("com.apple.keylayout.French")
+        XCTAssertEqual(KeyboardLayout.character(for: 0, layout: us), "a")
+        XCTAssertEqual(KeyboardLayout.character(for: 0, layout: french), "q")
+        XCTAssertEqual(KeyboardLayout.character(for: 33, layout: french), "^", "a dead key shows its accent")
+        XCTAssertNil(KeyboardLayout.character(for: 53, layout: us), "Esc types nothing to show")
+    }
+
+    func testTheShortcutTitlesAreReadAgain() {
+        let defaults = TestDefaults("Shortcuts")
+        Preferences.store = defaults.defaults
+        defer {
+            Preferences.store = .standard
+            defaults.remove()
+        }
+        Preferences.globalKey = shortcut(flags: 1 << 8)
+        let model = GeneralSettingsModel()
+        model.refreshShortcutTitles()
+        XCTAssertEqual(model.shortcutTitle, "A")
+        GlobalKeybindPreferences.currentCharacter = { _ in "q" }
+        model.refreshShortcutTitles()
+        XCTAssertEqual(model.shortcutTitle, "Q")
+    }
+
+    // Keeps observers to itself; the real one would reach every app.
+    private final class RecordingCenter: DistributedNotificationCenter, @unchecked Sendable {
+        var observed: [(observer: AnyObject, selector: Selector, name: Notification.Name?, behavior: SuspensionBehavior)] = []
+        override func addObserver(_ observer: Any, selector: Selector, name: NSNotification.Name?, object: String?,
+                                  suspensionBehavior: SuspensionBehavior) {
+            observed.append((observer as AnyObject, selector, name, suspensionBehavior))
+        }
+        var removals = 0
+        override func removeObserver(_ observer: Any) {
+            removals += 1
+        }
+    }
+
+    func testAnotherKeyboardLayoutRefreshesTheTitles() throws {
+        let defaults = TestDefaults("Shortcuts"), previousCenter = PreferencesViewController.keyboardLayoutCenter
+        Preferences.store = defaults.defaults
+        defer {
+            Preferences.store = .standard
+            defaults.remove()
+            PreferencesViewController.keyboardLayoutCenter = previousCenter
+        }
+        let center = RecordingCenter()
+        PreferencesViewController.keyboardLayoutCenter = center
+        Preferences.globalKey = shortcut(flags: 1 << 8)
+        let settings = PreferencesViewController.initWithStoryboard()
+        _ = settings.view
+        let observed = try XCTUnwrap(center.observed.first)
+        XCTAssertEqual(center.observed.count, 1)
+        XCTAssertEqual(observed.name?.rawValue, kTISNotifySelectedKeyboardInputSourceChanged as String)
+        XCTAssertEqual(observed.behavior, .deliverImmediately, "Tuckaway is rarely in front")
+        let model = try XCTUnwrap(observed.observer as? GeneralSettingsModel)
+        XCTAssertEqual(model.shortcutTitle, "A")
+        GlobalKeybindPreferences.currentCharacter = { _ in "q" }
+        // A center of this test's own to deliver it.
+        let local = NotificationCenter()
+        local.addObserver(model, selector: observed.selector, name: observed.name, object: nil)
+        local.post(name: try XCTUnwrap(observed.name), object: nil)
+        XCTAssertEqual(model.shortcutTitle, "Q")
+    }
+
+    // Coming back from System Settings, where what it found was fixed.
+    func testTheSetupCheckRunsAgainWhenTuckawayIsBackInFront() throws {
+        let previous = PreferencesViewController.keyboardLayoutCenter
+        defer { PreferencesViewController.keyboardLayoutCenter = previous }
+        let center = RecordingCenter()
+        PreferencesViewController.keyboardLayoutCenter = center
+        let settings = PreferencesViewController.initWithStoryboard()
+        _ = settings.view
+        let model = try XCTUnwrap(center.observed.first?.observer as? GeneralSettingsModel)
+        var checks = 0
+        let subscription = model.$setupIssues.dropFirst().sink { _ in checks += 1 }
+        defer { subscription.cancel() }
+        NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: nil)
+        XCTAssertEqual(checks, 0, "not before the user ran it")
+        model.runSetupCheck()
+        NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: nil)
+        XCTAssertEqual(checks, 2)
+    }
+
+    // One without a view, which AppKit would keep until later.
+    func testClosingSettingsStopsWatchingTheKeyboard() {
+        let previous = PreferencesViewController.keyboardLayoutCenter
+        defer { PreferencesViewController.keyboardLayoutCenter = previous }
+        let center = RecordingCenter()
+        PreferencesViewController.keyboardLayoutCenter = center
+        autoreleasepool { _ = PreferencesViewController() }
+        XCTAssertEqual(center.removals, 1)
+    }
+
+    func testTheSetupCheckSaysWhatChanged() {
+        let post = VoiceOver.post
+        defer { VoiceOver.post = post }
+        var said: [String] = []
+        VoiceOver.post = { said.append($0) }
+        let model = GeneralSettingsModel()
+        var isAccessibilityGranted = false, layoutIsReadable = true
+        model.setupInputs = {
+            SetupCheck.Inputs(hidingUnavailable: false, runsNativeHiding: true, isAccessibilityGranted: isAccessibilityGranted,
+                              usesSeparateBar: false, isScreenRecordingGranted: true, hiddenIconCount: 1, layoutIsReadable: layoutIsReadable,
+                              isArrowOnScreen: true)
+        }
+        model.recheckSetup()
+        model.runSetupCheck()
+        XCTAssertEqual(model.setupIssues, [.missingAccessibility])
+        model.recheckSetup()
+        XCTAssertEqual(said, [], "nothing changed")
+        isAccessibilityGranted = true
+        model.recheckSetup()
+        XCTAssertEqual(said, ["Everything looks right.".localized])
+        model.recheckSetup()
+        XCTAssertEqual(said.count, 1)
+        isAccessibilityGranted = false
+        model.isShown = false
+        model.recheckSetup()
+        XCTAssertEqual(said.count, 1, "Settings is closed")
+        model.isShown = true
+        isAccessibilityGranted = true
+        layoutIsReadable = false
+        model.recheckSetup()
+        XCTAssertEqual(said.count, 1, "the icons aren't read yet")
+        layoutIsReadable = true
+        model.recheckSetup()
+        XCTAssertEqual(said.count, 1, "nothing changed since it was last said")
+        isAccessibilityGranted = false
+        model.recheckSetup()
+        XCTAssertEqual(said.count, 2)
+        isAccessibilityGranted = true
+        layoutIsReadable = false
+        model.recheckSetup()
+        XCTAssertEqual(said.count, 2)
+        layoutIsReadable = true
+        model.recheckSetup()
+        XCTAssertEqual(said.dropFirst(2), ["Everything looks right.".localized], "now they are")
+    }
+
+    // It stopped listening without a word.
+    func testAKeyThatCantBeAShortcutBeeps() throws {
+        let beep = PreferencesViewController.beep
+        defer { PreferencesViewController.beep = beep }
+        // If the key were accepted, it would be saved.
+        let defaults = TestDefaults("Shortcuts")
+        Preferences.store = defaults.defaults
+        defer {
+            Preferences.store = .standard
+            defaults.remove()
+        }
+        var beeps = 0
+        PreferencesViewController.beep = { beeps += 1 }
+        let settings = PreferencesViewController.initWithStoryboard()
+        _ = settings.view
+        settings.updateGlobalShortcut(try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+            characters: "a", charactersIgnoringModifiers: "a", isARepeat: false, keyCode: 0)))
+        XCTAssertEqual(beeps, 1)
+    }
+
+    func testASavedShortcutIsShownAndSaid() {
+        let post = VoiceOver.post
+        defer { VoiceOver.post = post }
+        var said: [String] = []
+        VoiceOver.post = { said.append($0) }
+        let model = GeneralSettingsModel()
+        for (kind, title) in [(ShortcutKind.toggle, \GeneralSettingsModel.shortcutTitle),
+                              (.presentation, \.presentationShortcutTitle), (.find, \.findShortcutTitle)] {
+            model.recordingKind = kind
+            model.didRecord(shortcut(keyCode: 79))
+            XCTAssertEqual(model[keyPath: title], "F18")
+        }
+        XCTAssertEqual(said, ["F18", "F18", "F18"])
+    }
+
+    func testARefusedShortcutSaysWhy() {
+        let post = VoiceOver.post
+        defer { VoiceOver.post = post }
+        var said: [String] = []
+        VoiceOver.post = { said.append($0) }
+        let model = GeneralSettingsModel()
+        model.recordingKind = .find
+        model.refuseRecording()
+        XCTAssertEqual(model.refusedShortcut, .find)
+        XCTAssertEqual(said, [GeneralSettingsModel.refusedShortcutMessage])
+    }
+
     private func shortcut(keyCode: UInt32 = 0, flags: UInt32 = 0,
                           function: Bool = false, capsLock: Bool = false) -> GlobalKeybindPreferences {
         GlobalKeybindPreferences(function: function, control: false, command: false,
@@ -24,6 +242,17 @@ final class GlobalShortcutTests: XCTestCase {
 
     func testStandaloneFunctionKeyIsAccepted() {
         XCTAssertTrue(shortcut(keyCode: 79).isValidGlobalShortcut)
+    }
+
+    // They were blank or a box, and said Fn for keys pressed without it.
+    func testKeysWithoutACharacterHaveAName() {
+        for (keyCode, name): (UInt32, String) in [(123, "←"), (124, "→"), (125, "↓"), (126, "↑"), (115, "↖"), (119, "↘"),
+                                                  (116, "⇞"), (121, "⇟"), (48, "⇥"), (117, "⌦"), (76, "⌤")] {
+            XCTAssertEqual(shortcut(keyCode: keyCode, function: true).description, name)
+            XCTAssertFalse(shortcut(keyCode: keyCode, function: true).isValidGlobalShortcut, "\(name) still needs a modifier")
+        }
+        XCTAssertEqual(shortcut(function: true).description, "FnA")
+        XCTAssertEqual(shortcut(keyCode: 79, function: true).description, "F18")
     }
 
     func testInvalidSavedShortcutIsIgnored() {

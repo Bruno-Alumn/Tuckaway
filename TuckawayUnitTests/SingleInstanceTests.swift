@@ -106,5 +106,6 @@ final class SingleInstanceTests: XCTestCase {
     func testWithoutALockTheListDecides() {
         XCTAssertTrue(mayStay(lock: { _ in .unavailable }, otherCopy: { _ in false }))
         XCTAssertFalse(mayStay(lock: { _ in .unavailable }, otherCopy: { _ in true }))
+        XCTAssertTrue(mayStay(lock: { _ in .unavailable }, otherCopy: { $0 < 0.5 }), "the copy that opened this one is quitting")
     }
 }

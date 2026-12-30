@@ -50,12 +50,11 @@ before merging.
   repair assumes. Notch Overflow's boundary now uses only the width of
   `auxiliaryTopRightArea`, so its coordinate space no longer matters when the
   notched display isn't the primary one (unit-tested, not tried on that setup).
-  Still open: with several displays, a Menu Bar Items drag can't find the arrow
-  when Accessibility reports the icons on another display than the arrow's
-  window (`MenuBarItemDragger.ownItem` compares x directly), and
-  `MenuBarRescue.isReachable` accepts an arrow pushed onto a neighbouring
-  display; right-to-left, Notch Overflow still uses the area right of the notch;
-  an auto-hidden menu bar without a notch is assumed to be 22 pt; the Hidden Bar settings migration may find nothing for users
+  Still open: with several displays, `MenuBarRescue.isReachable` accepts an
+  arrow pushed onto a neighbouring display; right-to-left, Notch Overflow still
+  uses the area right of the notch; Fast User Switching and mirrored displays are
+  untested; the new-app question and the lost-arrow notice
+  can't be answered with Return or Esc, as their panels never become key; the Hidden Bar settings migration may find nothing for users
   of the sandboxed App Store Hidden Bar (won't fix: its settings are in its
   sandbox container, and reading another app's container makes macOS 14+ ask
   for "data from other apps" on first launch); right-to-left, the repair assumes
@@ -71,6 +70,85 @@ before merging.
   Accessibility frames of the arrow's display only).
 - **Presentation-mode shortcut and the shortcut recorder's second row**: key presses
   can't be synthesized from the agents' shell, so only the menu path was tested.
+
+- **Open review findings (2026-12-26), not fixed.** An app that adds its icon more
+  than 2 s after opening while icons are hidden stays hidden without the new-app
+  question until the next full read: the next time the bar opens and hides, or
+  with Always Hidden and hidden separators on, the next app that opens, wake or
+  display change (why it isn't fixed: "Late icons" below). The Arabic
+  texts about Repair say the right edge; right-to-left that may be the left
+  (see the repair note above). Croatian has two names for the menu bar ("traka s
+  izbornicima", "traka izbornika") and mixes formal and informal address.
+  `Main.strings` is partly English, but its menus never
+  show.
+
+- **Menu-bar direction (found 2026-12-26, not measured).** `Constant.isUsingLTRLanguage`
+  asks the app's language, but macOS lays the menu bar out by the system's. The
+  two differ on a Hebrew, Persian or Urdu system (no translation, so Tuckaway
+  runs in English) and on an Arabic one with Tuckaway set to another language;
+  there the hidden and visible sides would be swapped. Confirm on such a system
+  first: a wrong guess would break Arabic, which works now.
+- **Small gaps found 2026-12-26, not fixed.** With a hidden icon's menu open
+  from the separate bar, a call that ends with a bar that can't be read hides
+  the icon under its menu (macOS 27). Check Your Setup drops "every icon is on
+  the visible side" while the bar can't be read. A click on the arrow handled
+  2 s late or more loses Option and Control, and VoiceOver's press within 2 s
+  of a click elsewhere in Tuckaway still counts as an Option-click. With
+  Auto-collapse off, the bar stays open after Menu Bar Items if ⌘ was held over
+  it there after hiding it, or if its lists were read again just as the user
+  hid a bar an external display held open.
+- **Open findings (2026-12-26, second round), for the owner or needing hardware.**
+  - *Approving the login item later is undone.* Start at Login with Tuckaway
+    switched off in Login Items saves "off" and says to allow it there. Once
+    allowed, the next launch unregisters it, because "off" is saved
+    (`Preferences.isAutoStart`, `AppDelegate`). Saving "on" while approval is
+    pending would fix it, but the switch going back was chosen on purpose
+    (#416), and what macOS answers after a refusal hasn't been measured.
+  - *A profile picked during overlapping schedules.* Work 9:00–17:00 and Lunch
+    12:00–13:00, another profile picked at 12:30: at 13:00 Tuckaway switches to
+    Work, though its time started before the pick and MANUAL says a pick stays
+    until the next time starts. The same goes for two apps or places. It needs
+    to remember, per trigger, which profiles the pick stood against.
+  - *Three failed hides in a row* leave the bar open until the user or a Space
+    change; a wake or a display coming back could retry too. The limit is
+    documented (ARCHITECTURE), so that's a choice.
+  - *A display connected while hidden*, with "expand when an external display is
+    connected", Always Hidden and hidden separators on: the icons are read at
+    once, before macOS has moved the arrow, and that reading is kept. Whether an
+    icon ends up in the wrong section needs a second display to see.
+  - *A first launch signed with a Developer ID* counts as a changed certificate,
+    so on macOS 27 it may open System Settings by itself (`StaleGrantReset`).
+  - *Picking the busy app itself* (macOS 27). An app that doesn't answer keeps its
+    old place in the hidden list unless a hidden icon that answered is there now.
+    If a visible or another busy app's icon took the place, or the bar shifted
+    past it, that click goes to the wrong spot. Picks could carry the app instead
+    of a place, and give up when it doesn't answer.
+- **Open findings (2026-12-26, third round), needing hardware or a decision.**
+  - *A mirrored projector* may not count as an external display: `NSScreen.screens`
+    lists only the main one of a mirrored set, so nothing that waits for an external
+    display happens. `CGGetOnlineDisplayList` should include the other. Needs a
+    mirrored display to confirm.
+  - *A monitor that disconnects while the displays sleep* counts as connected anew:
+    its profile replaces the one picked, and a bar closed by hand opens. MANUAL
+    says a pick stays until the displays change, so whether sleep counts is a choice.
+  - *The separate bar on another display than the last read* opens the menu bar
+    instead (macOS 27), if Accessibility reports icons on one display at a time: the
+    saved places are filtered to the arrow's display and none is left.
+  - *Saving a layout while a hidden app hangs* still adds that app if Tuckaway
+    started, or the app restarted, while it hung: nothing says yet where its icon was.
+  - *Dragging the Always Hidden separator past an app that hangs* (macOS 27): the
+    app goes back to Always Hidden when it answers, until the bar is next read in
+    full. Its section from before it hung is remembered, not which side it's on.
+  - *Two icons of one app in Menu Bar Items* are told apart by their order in
+    Accessibility. If macOS lists them by position, swapping them swaps their
+    names, and the selection goes to the other one. Needs a real menu bar.
+  - *The Menu Bar Items menu opened from the keyboard* uses `clickedRow` when there
+    is one. If AppKit keeps it after an ordinary click, the menu acts on the row
+    clicked last instead of the selected one. Needs real events to see.
+
+- **Always-hidden icons after a call with hidden separators (macOS 27).** The
+  separator is out of the bar when the call ends, so icons next to it may be read
+  as Hidden instead of Always Hidden. Needs a real call to see.
 
 - **#351 external-monitor visible bar (26.4).** The widest-attached-screen fix is
   code-only; confirm no full-width bar leak on a real second monitor.
@@ -89,6 +167,41 @@ before merging.
   "hide separators" is on (see the note in [MANUAL.md](MANUAL.md)). Decouple the two
   and add a way to recover a stuck off-screen item. Reproduce #242 (permanent icon
   loss) with a throwaway defaults profile first.
+
+- **Always Hidden without the 2 s reveal.** With separators hidden, an app opening
+  shows the Always Hidden icons for a moment (why: ARCHITECTURE, "Always Hidden
+  after a layout change"). Candidate: hold a restriction that allows every
+  running app except the known Always Hidden ones, and read the bar under it.
+  It would also find late icons. Measure on a real macOS 27 bar first: whether
+  swapping it flashes, whether a long allow-list is accepted, and where a new
+  icon sits relative to the separator that isn't there. A smaller step is not
+  to reveal at all when the app that opened already has a section.
+
+- **Late icons** (macOS 27). An icon added more than 2 s after its app opened is
+  missed while icons are hidden. Reopening the bar to read it would flash every
+  hidden icon, and polling for it costs work. A design without a flash: after an
+  app opens, read only that app's `AXExtrasMenuBar` a few times (say 3, 6, 12 and
+  30 s later, off the main thread, stopping when it quits or the bar opens). When
+  an item appears, a new app goes to `pending` and one with a known section keeps
+  it, so only that app is added to the allow-list. Measure first, on a real bar:
+  whether an item created *while* hidden is listed at all (existing ones are),
+  and where it sits once shown.
+- **Import's relaunch in the App Store build is untested.** It opens a second copy
+  with `NSWorkspace` and quits. Whether the sandbox allows that, and the
+  Accessibility prompt on macOS 13–26, needs a signed sandboxed copy to measure.
+  If it fails, a message asks to quit and reopen Tuckaway.
+- **The App Store binary still names MenuBarAgent's settings folder**
+  (`Group Containers/com.apple.MenuBar`, in `MenuBarLayoutStore`). It isn't private
+  API and nothing opens it there, so `check-app-store-binary.sh` doesn't look for it.
+- **The separate bar on macOS 13–26 can't be cancelled while it opens** (about
+  0.3 s, `expandHiddenItemsBar`): a display change in that moment isn't noticed.
+- **Which windows keep a hidden icon showing** (macOS 27, `MenuBarIconWindow`) is
+  a rule not yet measured in real apps: a normal-level window counts as the icon's
+  only if its top is within 40 pt below it, it overlaps the icon sideways, and it's
+  narrower than 800 pt. An app that places a normal-level panel elsewhere loses its
+  icon from the bar after 1.5 s, though the panel stays open.
+- **Export contains the coordinates of profiles' places** (MANUAL says so). Leaving
+  them out, or asking, is a product choice.
 
 ## Done since the Hidden Bar fork
 

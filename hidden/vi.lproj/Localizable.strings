@@ -11,6 +11,8 @@
 "Auto-collapse" = "Tự động thu gọn";
 "Show separators" = "Hiện dấu phân cách";
 "Hide separators" = "Ẩn dấu phân cách";
+"Separator" = "Dấu phân cách";
+"Always-hidden separator" = "Dấu phân cách “Luôn ẩn”";
 "Manage Menu Bar Items…" = "Quản lý mục thanh menu…";
 "Check for Updates…" = "Kiểm tra bản cập nhật…";
 "Settings…" = "Cài đặt…";
@@ -20,6 +22,7 @@
 "Hidden Behind Notch (%d)" = "Bị tai thỏ che (%d)";
 "Visible (%d)" = "Đang hiện (%d)";
 "No items found (grant Accessibility permission)" = "Không tìm thấy mục nào (hãy cấp quyền Trợ năng)";
+"No items found (grant Device Control and Data Access)" = "Không tìm thấy mục nào (hãy cấp quyền “Điều khiển thiết bị và truy cập dữ liệu”)";
 "Hidden items unavailable" = "Không thể hiển thị các mục ẩn";
 "Show hidden items in separate bar" = "Hiện các mục ẩn trong thanh riêng";
 
@@ -37,9 +40,11 @@
 "30 seconds" = "30 giây";
 "1 minute" = "1 phút";
 "Collapse when another app becomes active" = "Thu gọn khi chuyển ứng dụng";
+"Collapse when you click into a window" = "Thu gọn khi bấm vào một cửa sổ";
 "Revealing" = "Hiện";
 "Expand by hovering over the menu bar" = "Di chuột để mở rộng";
 "Click empty menu bar to show or hide icons" = "Bấm vùng trống trên thanh menu để ẩn/hiện";
+"Scroll on empty menu bar to show or hide icons" = "Cuộn trên vùng trống của thanh menu để hiện hoặc ẩn biểu tượng";
 "Expand when an external display is connected" = "Mở rộng khi có màn hình ngoài";
 "Shortcut" = "Phím tắt";
 "Set Shortcut" = "Đặt phím tắt";
@@ -72,7 +77,7 @@
 "Shown" = "Hiện";
 "Hold ⌘ and drag icons to the left of the arrow to hide them." = "Giữ ⌘ và kéo biểu tượng sang bên trái mũi tên để ẩn chúng.";
 "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "Trên thanh menu của máy Mac, giữ ⌘ và kéo biểu tượng\ngiữa các vùng để cấu hình Tuckaway.";
-"Tuckaway needs Accessibility access to hide icons." = "Tuckaway cần quyền truy cập Trợ năng để ẩn biểu tượng.";
+"Tuckaway needs Device Control and Data Access to hide icons." = "Tuckaway cần quyền “Điều khiển thiết bị và truy cập dữ liệu” để ẩn biểu tượng.";
 "Open Settings…" = "Mở Cài đặt…";
 
 /* Menu Bar Items tab */
@@ -83,6 +88,7 @@
 "Enable Tuckaway in System Settings, then return and refresh." = "Bật Tuckaway trong Cài đặt hệ thống, sau đó quay lại và làm mới.";
 "Scanning menu bar items…" = "Đang quét các mục thanh menu…";
 "Accessibility permission is required to list and move menu bar items." = "Cần quyền Trợ năng để liệt kê và di chuyển các mục thanh menu.";
+"Device Control and Data Access is required to list and move menu bar items." = "Cần quyền “Điều khiển thiết bị và truy cập dữ liệu” để liệt kê và di chuyển các mục thanh menu.";
 "No manageable menu bar items were found." = "Không tìm thấy mục thanh menu nào có thể quản lý.";
 "Drop an item to apply the real menu bar position." = "Thay đổi được áp dụng cho thanh menu ngay khi bạn thả.";
 "Drop items here" = "Thả mục vào đây";
@@ -134,6 +140,7 @@
 "Find Hidden Icon…" = "Tìm biểu tượng bị ẩn…";
 "Search hidden icons" = "Tìm trong các biểu tượng bị ẩn";
 "No hidden icons" = "Không có biểu tượng bị ẩn";
+"Hidden icons" = "Các biểu tượng bị ẩn";
 "No matches" = "Không có kết quả";
 "An update is being installed" = "Đang cài đặt bản cập nhật";
 "Tuckaway will relaunch when it’s done." = "Tuckaway sẽ khởi động lại khi hoàn tất.";
@@ -188,7 +195,7 @@
 "Edit %@" = "Sửa %@";
 "Edit Profile" = "Sửa hồ sơ";
 "No apps" = "Không có ứng dụng";
-"%@ and %d more" = "%@ và %d ứng dụng khác";
+"%@, %@ and %d more" = "%@, %@ và %d ứng dụng khác";
 
 /* The date the clock drops while collapsed (macOS 13–26) */
 "While icons are hidden, macOS drops the date from the clock because the menu bar looks full. To keep it, set Show Date to Always in Clock Options." = "Khi các biểu tượng bị ẩn, macOS bỏ ngày khỏi đồng hồ vì thanh menu trông như đã đầy. Để giữ ngày, hãy đặt “Hiển thị ngày” thành “Luôn luôn” trong Tùy chọn đồng hồ.";
@@ -248,6 +255,8 @@
 "Everything looks right." = "Mọi thứ có vẻ đúng.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway không thể thấy các biểu tượng thanh menu nếu thiếu “Điều khiển thiết bị và truy cập dữ liệu”.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Thanh biểu tượng ẩn riêng cần “Ghi màn hình”.";
+"The separate hidden-items bar needs Accessibility access to click its icons." = "Thanh biểu tượng ẩn riêng cần quyền truy cập Trợ năng để bấm vào các biểu tượng của nó.";
+"Showing and hiding icons by clicking or scrolling the menu bar, or by clicking into a window, needs Accessibility access." = "Cần quyền Trợ năng để hiện và ẩn biểu tượng khi bấm hoặc cuộn trên thanh menu, hoặc khi bấm vào một cửa sổ.";
 "Every icon is on the visible side, so collapsing hides nothing." = "Mọi biểu tượng đều ở phía hiển thị nên thu gọn không ẩn gì.";
 "The arrow is off screen, so there is no way to open Tuckaway's menu." = "Mũi tên nằm ngoài màn hình nên không mở được menu Tuckaway.";
 "Turn Tuckaway on in System Settings, then come back here." = "Bật Tuckaway trong Cài đặt Hệ thống rồi quay lại đây.";
@@ -290,3 +299,15 @@
 "At %@ (within %@)" = "Tại %@ (trong phạm vi %@)";
 "Switched at %@" = "Đã chuyển tại %@";
 "In use" = "Đang dùng";
+"Move Up" = "Di chuyển lên";
+"Move Down" = "Di chuyển xuống";
+"Tuckaway already uses this shortcut. Choose another one." = "Tuckaway đã dùng phím tắt này. Hãy chọn phím tắt khác.";
+"The start and end can’t be the same." = "Thời điểm bắt đầu và kết thúc không được trùng nhau.";
+"Couldn’t read your menu bar" = "Không thể đọc thanh menu";
+"Tuckaway couldn’t tell which icons are visible, so nothing was saved. Try again in a moment." = "Tuckaway không xác định được biểu tượng nào đang hiển thị nên chưa lưu gì. Hãy thử lại sau giây lát.";
+"Show Menu" = "Hiện menu";
+"Presentation mode is on" = "Chế độ trình bày đang bật";
+"Presentation mode is off" = "Chế độ trình bày đang tắt";
+"Profile: %@" = "Hồ sơ: %@";
+"Tuckaway won't open at login: it's turned off in Login Items." = "Tuckaway sẽ không mở khi đăng nhập: ứng dụng đang bị tắt trong Mục đăng nhập.";
+"Turn Tuckaway on in System Settings, or turn Launch at login off here." = "Bật Tuckaway trong Cài đặt Hệ thống hoặc tắt “Mở khi đăng nhập” tại đây.";

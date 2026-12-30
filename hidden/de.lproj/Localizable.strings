@@ -13,6 +13,8 @@
 "Auto-collapse" = "Automatisch einklappen";
 "Show separators" = "Trennlinien einblenden";
 "Hide separators" = "Trennlinien ausblenden";
+"Separator" = "Trennlinie";
+"Always-hidden separator" = "Trennlinie für „Immer ausgeblendet“";
 "Manage Menu Bar Items…" = "Menüleistenobjekte verwalten …";
 "Check for Updates…" = "Nach Updates suchen …";
 "Settings…" = "Einstellungen …";
@@ -22,8 +24,9 @@
 "Hidden Behind Notch (%d)" = "Hinter der Notch verborgen (%d)";
 "Visible (%d)" = "Sichtbar (%d)";
 "No items found (grant Accessibility permission)" = "Keine Objekte gefunden (Zugriff auf Bedienungshilfen erlauben)";
+"No items found (grant Device Control and Data Access)" = "Keine Objekte gefunden („Gerätesteuerung und Datenzugriff“ erlauben)";
 "Hidden items unavailable" = "Ausgeblendete Objekte nicht verfügbar";
-"Show hidden items in separate bar" = "Ausgeblendete Objekte in eigener Leiste zeigen";
+"Show hidden items in separate bar" = "Ausgeblendete Objekte in separater Leiste zeigen";
 
 /* Settings window tabs */
 "General" = "Allgemein";
@@ -39,9 +42,11 @@
 "30 seconds" = "30 Sekunden";
 "1 minute" = "1 Minute";
 "Collapse when another app becomes active" = "Bei App-Wechsel einklappen";
+"Collapse when you click into a window" = "Beim Klicken in ein Fenster einklappen";
 "Revealing" = "Einblenden";
 "Expand by hovering over the menu bar" = "Ausklappen per Mauszeiger";
 "Click empty menu bar to show or hide icons" = "Klick auf leere Menüleiste schaltet um";
+"Scroll on empty menu bar to show or hide icons" = "Scrollen auf leerer Menüleiste blendet Symbole ein oder aus";
 "Expand when an external display is connected" = "Mit externem Display ausklappen";
 "Shortcut" = "Tastenkurzbefehl";
 "Set Shortcut" = "Kurzbefehl festlegen";
@@ -74,7 +79,7 @@
 "Shown" = "Sichtbar";
 "Hold ⌘ and drag icons to the left of the arrow to hide them." = "Halte ⌘ gedrückt und ziehe Symbole links neben den Pfeil, um sie auszublenden.";
 "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "Halte in der Menüleiste deines Mac ⌘ gedrückt und ziehe Symbole\nzwischen die Bereiche, um Tuckaway zu konfigurieren.";
-"Tuckaway needs Accessibility access to hide icons." = "Tuckaway benötigt Zugriff auf Bedienungshilfen, um Symbole auszublenden.";
+"Tuckaway needs Device Control and Data Access to hide icons." = "Tuckaway benötigt „Gerätesteuerung und Datenzugriff“, um Symbole auszublenden.";
 "Open Settings…" = "Einstellungen öffnen …";
 
 /* Menu Bar Items tab */
@@ -85,6 +90,7 @@
 "Enable Tuckaway in System Settings, then return and refresh." = "Aktiviere Tuckaway in den Systemeinstellungen, kehre dann zurück und aktualisiere.";
 "Scanning menu bar items…" = "Menüleistenobjekte werden gesucht …";
 "Accessibility permission is required to list and move menu bar items." = "Zum Anzeigen und Bewegen von Menüleistenobjekten ist Zugriff auf Bedienungshilfen erforderlich.";
+"Device Control and Data Access is required to list and move menu bar items." = "Zum Anzeigen und Bewegen von Menüleistenobjekten ist „Gerätesteuerung und Datenzugriff“ erforderlich.";
 "No manageable menu bar items were found." = "Keine verwaltbaren Menüleistenobjekte gefunden.";
 "Drop an item to apply the real menu bar position." = "Änderungen werden beim Loslassen direkt in der Menüleiste übernommen.";
 "Drop items here" = "Objekte hierher ziehen";
@@ -136,6 +142,7 @@
 "Find Hidden Icon…" = "Ausgeblendetes Symbol finden…";
 "Search hidden icons" = "Ausgeblendete Symbole durchsuchen";
 "No hidden icons" = "Keine ausgeblendeten Symbole";
+"Hidden icons" = "Ausgeblendete Symbole";
 "No matches" = "Keine Treffer";
 "An update is being installed" = "Ein Update wird installiert";
 "Tuckaway will relaunch when it’s done." = "Tuckaway startet neu, sobald es fertig ist.";
@@ -190,7 +197,7 @@
 "Edit %@" = "%@ bearbeiten";
 "Edit Profile" = "Profil bearbeiten";
 "No apps" = "Keine Apps";
-"%@ and %d more" = "%@ und %d weitere";
+"%@, %@ and %d more" = "%@, %@ und %d weitere";
 
 /* The date the clock drops while collapsed (macOS 13–26) */
 "While icons are hidden, macOS drops the date from the clock because the menu bar looks full. To keep it, set Show Date to Always in Clock Options." = "Solange Symbole ausgeblendet sind, lässt macOS das Datum in der Uhr weg, weil die Menüleiste voll wirkt. Um es zu behalten, setze in den Uhroptionen „Datum anzeigen“ auf „Immer“.";
@@ -250,7 +257,9 @@
 "Everything looks right." = "Alles sieht richtig aus.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway kann deine Menüleistensymbole ohne „Gerätesteuerung und Datenzugriff“ nicht sehen.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Für die separate Leiste mit ausgeblendeten Symbolen ist „Bildschirmaufnahme“ nötig.";
-"Every icon is on the visible side, so collapsing hides nothing." = "Alle Symbole stehen auf der sichtbaren Seite, Ausblenden versteckt also nichts.";
+"The separate hidden-items bar needs Accessibility access to click its icons." = "Die separate Leiste mit ausgeblendeten Symbolen benötigt Zugriff auf Bedienungshilfen, um ihre Symbole anzuklicken.";
+"Showing and hiding icons by clicking or scrolling the menu bar, or by clicking into a window, needs Accessibility access." = "Um Symbole durch Klicken oder Scrollen in der Menüleiste oder durch Klicken in ein Fenster ein- und auszublenden, ist Zugriff auf Bedienungshilfen erforderlich.";
+"Every icon is on the visible side, so collapsing hides nothing." = "Alle Symbole stehen auf der sichtbaren Seite, Einklappen blendet also nichts aus.";
 "The arrow is off screen, so there is no way to open Tuckaway's menu." = "Der Pfeil liegt außerhalb des Bildschirms, das Menü von Tuckaway ist nicht erreichbar.";
 "Turn Tuckaway on in System Settings, then come back here." = "Aktiviere Tuckaway in den Systemeinstellungen und komm hierher zurück.";
 "Allow it in System Settings, or turn the separate bar off." = "Erlaube es in den Systemeinstellungen oder schalte die separate Leiste aus.";
@@ -292,3 +301,15 @@
 "At %@ (within %@)" = "%@ (im Umkreis von %@)";
 "Switched at %@" = "Gewechselt bei %@";
 "In use" = "Aktiv";
+"Move Up" = "Nach oben";
+"Move Down" = "Nach unten";
+"Tuckaway already uses this shortcut. Choose another one." = "Tuckaway verwendet diesen Kurzbefehl bereits. Wähle einen anderen.";
+"The start and end can’t be the same." = "Beginn und Ende dürfen nicht gleich sein.";
+"Couldn’t read your menu bar" = "Die Menüleiste konnte nicht gelesen werden";
+"Tuckaway couldn’t tell which icons are visible, so nothing was saved. Try again in a moment." = "Tuckaway konnte nicht feststellen, welche Symbole sichtbar sind. Es wurde nichts gesichert. Versuche es gleich noch einmal.";
+"Show Menu" = "Menü anzeigen";
+"Presentation mode is on" = "Präsentationsmodus ist eingeschaltet";
+"Presentation mode is off" = "Präsentationsmodus ist ausgeschaltet";
+"Profile: %@" = "Profil: %@";
+"Tuckaway won't open at login: it's turned off in Login Items." = "Tuckaway öffnet sich nicht bei der Anmeldung: In den Anmeldeobjekten ist es ausgeschaltet.";
+"Turn Tuckaway on in System Settings, or turn Launch at login off here." = "Aktiviere Tuckaway in den Systemeinstellungen oder schalte hier „Bei Anmeldung öffnen“ aus.";

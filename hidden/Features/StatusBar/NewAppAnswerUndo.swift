@@ -16,6 +16,8 @@ struct NewAppAnswerUndo: Equatable {
     // The answer to undo: Hide marks an app undecided again, Keep Visible hides it.
     let wasKeptVisible: Bool
     let answeredAt: Date
+    // The profile in use then, which the answer changed too.
+    var profile: String?
 
     // Long enough to notice, short enough that it can't be mistaken for a
     // setting.

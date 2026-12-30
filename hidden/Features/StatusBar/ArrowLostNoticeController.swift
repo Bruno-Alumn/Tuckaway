@@ -9,7 +9,7 @@ import AppKit
 // can't be trusted: the app is running but its only control is somewhere the user
 // can't click. A panel rather than an alert, like the other notices under the
 // arrow, so it appears where the arrow should have been.
-final class ArrowLostNoticeController: NSObject {
+class ArrowLostNoticeController: NSObject {
     struct Actions {
         let repair: () -> Void
         let openSettings: () -> Void
@@ -18,6 +18,8 @@ final class ArrowLostNoticeController: NSObject {
     }
 
     private let panel: NSPanel
+    private let titleLabel = NSTextField(labelWithString: "Tuckaway can't be reached".localized)
+    private let messageLabel = NSTextField(wrappingLabelWithString: "")
     private var actions: Actions?
 
     var isVisible: Bool {
@@ -43,10 +45,11 @@ final class ArrowLostNoticeController: NSObject {
         let icon = NSImageView(image: NSImage(systemSymbolName: "exclamationmark.triangle.fill",
                                               accessibilityDescription: nil) ?? NSImage())
         icon.contentTintColor = .systemOrange
-        let title = NSTextField(labelWithString: "Tuckaway can't be reached".localized)
+        let title = titleLabel
         title.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
-        let message = NSTextField(wrappingLabelWithString:
-            "The menu bar left no room for the arrow, so it is off screen. Repair Menu Bar puts it back near the right side of the bar.".localized)
+        let message = messageLabel
+        message.stringValue =
+            "The menu bar left no room for the arrow, so it is off screen. Repair Menu Bar puts it back near the right side of the bar.".localized
         message.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         message.textColor = .secondaryLabelColor
         message.preferredMaxLayoutWidth = 240
@@ -85,6 +88,9 @@ final class ArrowLostNoticeController: NSObject {
             content.trailingAnchor.constraint(equalTo: background.trailingAnchor),
             content.topAnchor.constraint(equalTo: background.topAnchor),
             content.bottomAnchor.constraint(equalTo: background.bottomAnchor),
+            // The buttons can be wider than the text; the stack alone lets them
+            // run to the edge.
+            buttons.trailingAnchor.constraint(lessThanOrEqualTo: content.trailingAnchor, constant: -12),
             icon.widthAnchor.constraint(equalToConstant: 20),
             icon.heightAnchor.constraint(equalToConstant: 20),
         ])
@@ -103,12 +109,9 @@ final class ArrowLostNoticeController: NSObject {
 
     func show(below arrowFrame: CGRect, on screen: NSScreen, actions: Actions) {
         self.actions = actions
-        panel.contentView?.layoutSubtreeIfNeeded()
-        let size = panel.contentView?.fittingSize ?? CGSize(width: 320, height: 120)
-        let x = min(max(arrowFrame.midX - size.width / 2, screen.frame.minX + 8), screen.frame.maxX - size.width - 8)
-        let y = screen.menuBarBottom - size.height - 6
-        panel.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: true)
+        panel.place(below: arrowFrame, on: screen)
         panel.orderFrontRegardless()
+        VoiceOver.announce(titleLabel.stringValue + " " + messageLabel.stringValue)
     }
 
     func hide() {

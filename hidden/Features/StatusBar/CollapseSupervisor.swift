@@ -20,6 +20,8 @@ final class CollapseSupervisor {
         // The user-facing collapse, which ends in `collapse()` below.
         var requestCollapse: () -> Void = {}
         var startAutoCollapse: () -> Void = {}
+        // Whether that hides an open bar again by itself.
+        var isAutoCollapseOn: () -> Bool = { false }
         // Matches the arrow to the engine's state.
         var updateArrow: () -> Void = {}
         var didCollapse: () -> Void = {}
@@ -37,7 +39,14 @@ final class CollapseSupervisor {
     private let engine: MenuBarEngine
     private let after: (TimeInterval, DispatchWorkItem) -> Void
     private var failures = 0
+    // This collapse puts back a bar that was hidden, so nobody is watching it.
+    private var isHidingAgain = false
     private var pending: DispatchWorkItem?
+    // Whether the bar should be hidden, so one the engine opens by itself (it
+    // couldn't read the icons after a call) is hidden again.
+    private var isHidden = false
+    // The bar is open only until things settle.
+    var isCollapsePending: Bool { pending != nil }
 
     init(engine: MenuBarEngine,
          after: @escaping (TimeInterval, DispatchWorkItem) -> Void = {
@@ -46,7 +55,7 @@ final class CollapseSupervisor {
         self.engine = engine
         self.after = after
         NotificationCenter.default.addObserver(self, selector: #selector(engineStateChanged),
-                                               name: NativeVisibilityEngine.stateDidChange, object: engine)
+                                               name: .menuBarEngineStateDidChange, object: engine)
     }
 
     deinit {
@@ -55,15 +64,21 @@ final class CollapseSupervisor {
     }
 
     func collapse() {
+        let isHidingAgain = self.isHidingAgain
         engine.collapse { [weak self] result in
             guard let self else { return }
             switch result {
             case .collapsed:
                 self.failures = 0
+                self.isHidden = true
                 self.hooks.didCollapse()
             case .unavailable:
                 self.failures += 1
                 self.hooks.didFailToCollapse()
+                // With Auto-collapse on, its timer tries again.
+                if isHidingAgain, self.failures < Self.maxFailures, !self.hooks.isAutoCollapseOn() {
+                    self.collapseSoon()
+                }
             }
         }
     }
@@ -73,6 +88,10 @@ final class CollapseSupervisor {
     // matches, and let auto-collapse try again.
     @objc private func engineStateChanged() {
         hooks.updateArrow()
+        if engine.state == .expanded, isHidden {
+            isHidden = false
+            collapseSoon()
+        }
         guard engine.state == .expanded, failures < Self.maxFailures else { return }
         hooks.startAutoCollapse()
     }
@@ -89,12 +108,24 @@ final class CollapseSupervisor {
         // a display connecting just after a wake is the same as while hidden.
         let isWaiting = pending != nil
         let wasHiding = engine.state.isCollapsedOrCollapsing || isWaiting
+        // What this opens is handled below.
+        isHidden = false
         engine.invalidateLayout()
+        isHidden = engine.state == .collapsed
         if wasHiding && engine.state != .collapsed {
             hooks.didFailToCollapse()
             collapseSoon()
         }
         return wasHiding
+    }
+
+    // Something that can make a collapse fail is over: leaving a full-screen
+    // Space, where no icon can be read. Only a bar that should be hidden and
+    // couldn't be is tried again, never one the user left open.
+    func retryAfterFailure() {
+        guard failures > 0, engine.state == .expanded else { return }
+        failures = 0
+        collapseSoon()
     }
 
     // Each call restarts the wait.
@@ -105,10 +136,18 @@ final class CollapseSupervisor {
             self.pending = nil
             guard self.engine.state != .collapsed, !self.hooks.isHeldOpen() else { return }
             if self.hooks.isUserBusy() { return self.collapseSoon(after: Self.busyDelay) }
+            self.isHidingAgain = true
             self.hooks.requestCollapse()
+            self.isHidingAgain = false
         }
         pending = workItem
         after(delay, workItem)
+    }
+
+    // Before the bar opens because the user or an option wants it open.
+    func willExpand() {
+        isHidden = false
+        cancelCollapseSoon()
     }
 
     // The user or an option decided meanwhile.

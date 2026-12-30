@@ -16,6 +16,8 @@ xcodebuild -project 'Tuckaway.xcodeproj' -scheme 'Tuckaway' \
 # the sandboxed App Store variant must keep compiling too
 xcodebuild -project 'Tuckaway.xcodeproj' -scheme 'Tuckaway' \
   -configuration Debug CODE_SIGNING_ALLOWED=NO build
+# and contain no private API or updater code (pass the built app)
+scripts/check-app-store-binary.sh <DerivedData>/Build/Products/Debug/Tuckaway.app
 ```
 
 Use the `-Direct` configurations for anything you run on macOS 27. Plain
@@ -135,7 +137,8 @@ reads.
 4. App Store (separate lane, **Tuckaway App Store** scheme): Tuckaway has no
    App Store listing, and Hidden Bar's belongs to its original maintainers
    (#393). The sandboxed build also can't hide on macOS 27, so decide
-   deliberately before starting one.
+   deliberately before starting one. Run `scripts/check-app-store-binary.sh` on
+   the app in the archive before submitting: CI only checks a Debug build.
 5. Homebrew: after publishing, run `scripts/update-cask.sh --publish`. It sets
    the version and sha256 in `packaging/tuckaway.rb` from GitHub's digest of
    the uploaded DMG and pushes the cask to the tap,

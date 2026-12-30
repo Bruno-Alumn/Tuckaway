@@ -3,14 +3,15 @@
 //  Tuckaway
 //
 
+#if HIDDENBAR_NATIVE_VISIBILITY
 import AppKit
 import CryptoKit
 import Security
 
 // Checks GitHub releases for a newer Tuckaway and installs it in place.
 //
-// Only the direct-download build updates itself. The App Store build is
-// sandboxed without network access, and the App Store delivers its updates.
+// Only the direct-download build has this: the App Store delivers its own
+// updates, and its build is sandboxed without network access.
 final class Updater {
     static let shared = Updater()
 
@@ -28,9 +29,32 @@ final class Updater {
     // check then reports its result as if the user had asked.
     private var userAskedDuringCheck = false
     private var isChecking = false
+    // A check started from the menu meanwhile would still be running when the
+    // user picks Install, which then did nothing.
+    private var isOffering = false
+    private var openMessages = 0
     private var timer: Timer?
 
-    private init() {}
+    // Replaced by tests, which have no network and may not show an alert.
+    private let fetch: (URLRequest, @escaping (Data?, URLResponse?, Error?) -> Void) -> Void
+    private let deliver: (@escaping () -> Void) -> Void
+    private let present: (NSAlert) -> NSApplication.ModalResponse
+    private let bringForward: () -> Void
+
+    init(fetch: @escaping (URLRequest, @escaping (Data?, URLResponse?, Error?) -> Void) -> Void = {
+             URLSession.shared.dataTask(with: $0, completionHandler: $1).resume()
+         },
+         deliver: @escaping (@escaping () -> Void) -> Void = RunLoop.afterMainQueue,
+         present: @escaping (NSAlert) -> NSApplication.ModalResponse = {
+             NSApp.activate(ignoringOtherApps: true)
+             return $0.runModal()
+         },
+         bringForward: @escaping () -> Void = { NSApp.activate(ignoringOtherApps: true) }) {
+        self.fetch = fetch
+        self.deliver = deliver
+        self.present = present
+        self.bringForward = bringForward
+    }
 
     // MARK: - Scheduling
 
@@ -71,11 +95,13 @@ final class Updater {
         return ReleaseVersion(Bundle.main.releaseVersionNumber ?? "") ?? ReleaseVersion("0")!
     }
 
-    private func check(userInitiated: Bool) {
+    func check(userInitiated: Bool) {
         guard Self.isSupported else {
             if userInitiated { NSWorkspace.shared.open(Self.releasesPageURL) }
             return
         }
+        // The message still open may be behind other windows.
+        if userInitiated && openMessages > 0 { bringForward() }
         guard !isBusy else {
             if userInitiated {
                 if isChecking {
@@ -87,6 +113,7 @@ final class Updater {
             }
             return
         }
+        guard !isOffering else { return }
         isBusy = true
         isChecking = true
         userAskedDuringCheck = false
@@ -94,14 +121,14 @@ final class Updater {
         let request = GitHubRelease.updateRequest(url: Self.latestReleaseURL,
                                                   currentVersion: Bundle.main.releaseVersionNumber ?? "0")
 
-        URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
+        fetch(request) { [weak self] data, response, error in
             let release: GitHubRelease?
             if error == nil, (response as? HTTPURLResponse)?.statusCode == 200, let data {
                 release = try? JSONDecoder().decode(GitHubRelease.self, from: data)
             } else {
                 release = nil
             }
-            DispatchQueue.main.async {
+            self?.deliver {
                 guard let self else { return }
                 self.isBusy = false
                 self.isChecking = false
@@ -110,10 +137,12 @@ final class Updater {
                 if release != nil {
                     Preferences.lastUpdateCheck = Date()
                 }
-                self.handle(release: release, userInitiated: userInitiated || self.userAskedDuringCheck)
+                // Before the message: another check can start while it's open.
+                let userAsked = userInitiated || self.userAskedDuringCheck
                 self.userAskedDuringCheck = false
+                self.handle(release: release, userInitiated: userAsked)
             }
-        }.resume()
+        }
     }
 
     private func handle(release: GitHubRelease?, userInitiated: Bool) {
@@ -148,8 +177,10 @@ final class Updater {
         alert.addButton(withTitle: "Later".localized)
         alert.addButton(withTitle: "Skip This Version".localized)
 
-        NSApp.activate(ignoringOtherApps: true)
-        switch alert.runModal() {
+        isOffering = true
+        let choice = show(alert)
+        isOffering = false
+        switch choice {
         case .alertFirstButtonReturn:
             if canInstall, let asset = release.appPackage {
                 install(asset, version: version, fallback: release.htmlURL)
@@ -187,7 +218,9 @@ final class Updater {
             } else {
                 result = .failure(.downloadFailed)
             }
-            DispatchQueue.main.async {
+            // Waits for an open alert: one with a Cancel button keeps the app from
+            // quitting, and the update would be in place without a relaunch.
+            RunLoop.afterMainQueue {
                 guard let self else { return }
                 self.isBusy = false
                 switch result {
@@ -230,18 +263,19 @@ final class Updater {
     // 1.3.1 → 1.6.0 update on macOS 27.2 (it had worked from 1.3.0), and no
     // new process ever started. So it tries again until the app is running,
     // which also covers a new copy that quits because it still saw the old
-    // one in the list of running apps.
-    static let relaunchScript = """
+    // one in the list of running apps. Another user's copy doesn't count.
+    static let relaunchScript = #"""
         while /bin/kill -0 "$1" 2>/dev/null; do /bin/sleep 0.2; done
+        pattern=$(printf '%s' "$2" | /usr/bin/sed 's/[][\.*^$(){}?+|]/\\&/g')
         attempt=0
         while [ "$attempt" -lt 10 ]; do
             attempt=$((attempt + 1))
             /bin/sleep "$6"
             "$4" "$2" && /bin/sleep "$7"
-            "$5" -qf "$2/Contents/MacOS/" && break
+            "$5" -U "$(/usr/bin/id -u)" -qf "$pattern/Contents/MacOS/" && break
         done
         /bin/rm -rf "$3"
-        """
+        """#
 
     private static let workDirectoryPrefix = "TuckawayUpdate-"
 
@@ -501,8 +535,7 @@ final class Updater {
         }
         alert.addButton(withTitle: "Open Release Page".localized)
         alert.addButton(withTitle: "Cancel".localized)
-        NSApp.activate(ignoringOtherApps: true)
-        if alert.runModal() == .alertFirstButtonReturn {
+        if show(alert) == .alertFirstButtonReturn {
             NSWorkspace.shared.open(fallback)
         }
     }
@@ -511,7 +544,13 @@ final class Updater {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = message
-        NSApp.activate(ignoringOtherApps: true)
-        alert.runModal()
+        _ = show(alert)
+    }
+
+    private func show(_ alert: NSAlert) -> NSApplication.ModalResponse {
+        openMessages += 1
+        defer { openMessages -= 1 }
+        return present(alert)
     }
 }
+#endif

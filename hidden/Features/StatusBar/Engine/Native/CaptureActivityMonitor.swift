@@ -21,6 +21,7 @@ protocol CaptureActivityMonitoring: AnyObject {
     var onChange: (() -> Void)? { get set }
 }
 
+#if HIDDENBAR_NATIVE_VISIBILITY
 // Reads the same public state the recording indicators reflect, for every
 // process, without the microphone or camera permission:
 // - microphone: each audio process object's "is running input" (macOS 14.2+).
@@ -251,3 +252,4 @@ final class CaptureActivityMonitor: CaptureActivityMonitoring {
             && value != 0
     }
 }
+#endif

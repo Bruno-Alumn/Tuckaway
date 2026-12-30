@@ -47,7 +47,7 @@ Things learned on 2026-11-05 in a macOS 27.2 VM (terminal-mac):
   and their icons are closer together. Back to Default afterwards.
 - **Profile shortcuts** (checked 2026-11-05 in the VM: ⌃⌥⌘N, posted as HID
   key events, switched to the profile and back). Still to check: a shortcut
-  already used elsewhere is refused with a beep.
+  already used elsewhere is refused with a message under its row.
 
 ## Unreleased
 
@@ -57,6 +57,10 @@ Things learned on 2026-11-05 in a macOS 27.2 VM (terminal-mac):
   within five minutes: **Undo: keep <app> visible** is there and its icon comes
   back. Answer a second app with **Keep Visible** and the menu offers **Undo:
   hide <app>**. The item is gone after five minutes.
+- **Screen Recording settings**: with the separate bar on and Screen Recording
+  denied, **Open Settings…** in Check Your Setup opens that pane of Privacy &
+  Security (macOS 27 and 13–26 use different addresses). If Tuckaway never asked
+  before, macOS's own prompt shows as well and isn't covered up.
 - **Check Your Setup** (checked 2026-11-03: "collapsing hides nothing" with
   no hidden icons, "Everything looks right." with one, the picture and caption
   still above it). Still to check: revoke Accessibility and it lists only that
@@ -92,16 +96,35 @@ Things learned on 2026-11-05 in a macOS 27.2 VM (terminal-mac):
 - **Expand across full menu bar caption:** reads well and doesn't crowd the
   Appearance section.
 
+- **Clicks on the arrow and VoiceOver**: a click, an Option-click (hides the
+  separators) and a Control-click (the menu) still do that, also twice in a row
+  and right after another click; with VoiceOver on, ⌃⌥Space on the arrow only
+  shows or hides, and its **Show Menu** action opens the menu. Tested only with
+  made-up events.
+- **Unplugging a display with "Expand with an external display" on**: the bar
+  hides about two seconds later, and with Menu Bar Items open only once it closes.
+- **Screen notices that change nothing**: with icons hidden, play an HDR video or
+  switch HDR on, change the brightness, and show or resize the Dock. The bar and the
+  separate bar stay as they are. Changing the resolution still re-reads the icons.
+- **Two displays**: in Menu Bar Items, move an icon into an empty list with the
+  arrow on either display.
+- **Menu Bar Items with VoiceOver**: Move Up and Move Down several times in a row
+  move the same icon, which stays selected and in view, also in a long list, and
+  each move is read out. Then do it with two icons of one app.
+- **Login Items**: with Launch at login on, turn Tuckaway off in System Settings ›
+  General › Login Items; Check Your Setup says so and its button opens that pane.
+
 ## macOS 13–26 only
 
 Needs a Mac on 26 or earlier.
 
 - **Arrow rescue notice**: ⌘-drag the arrow to the far left of the
   bar, past the separator, collapse, and relaunch — the first repair puts it
-  back. To reach the notice itself, repeat it within the same run until the
-  repair limit is hit: the panel appears under the menu bar (on the main
-  display, since the arrow has none) and **Repair Menu Bar** clears it. Do it
-  again and press **Later** (or Esc): the panel closes and doesn't come back
+  back. The notice itself appears only when two repairs in a row
+  don't bring the arrow back (one that works starts the count over), so moving
+  it away again isn't enough; the bar has to be too full for it. Then the
+  panel appears under the menu bar (on the main display, since the arrow has none) and **Repair Menu Bar** clears it. Do it
+  again and press **Later**: the panel closes and doesn't come back
   on the next collapse.
 - **Clock date note (#207):** with the clock's Show Date on "When Space
   Allows", Settings › General shows the note; **Clock Options…** opens System

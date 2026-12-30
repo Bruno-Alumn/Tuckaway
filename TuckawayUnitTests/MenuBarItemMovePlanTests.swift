@@ -7,6 +7,39 @@ import CoreGraphics
 import XCTest
 
 final class MenuBarItemMovePlanTests: XCTestCase {
+    func testAppsAreVisibleByNameOnlyWhereTheyCanBeKept() {
+        let arrow = CGRect(x: 500, y: 0, width: 20, height: 24)
+        let centers: [String: CGFloat] = ["left": 480, "right": 540]
+        func byName(marks: Bool, isLTR: Bool = true) -> Set<String> {
+            MenuBarItemMovePlan.visibleByName(centers, arrow: arrow, marksVisibleApps: marks, isLTR: isLTR)
+        }
+        XCTAssertEqual(byName(marks: true), ["left"])
+        XCTAssertEqual(byName(marks: true, isLTR: false), ["right"])
+        // On macOS 13–26 what is between the separator and the arrow is visible by its place.
+        XCTAssertEqual(byName(marks: false), [])
+    }
+
+    func testMoveUpAndDown() {
+        let ids = ["a", "b", "c"]
+        func moved(_ step: MenuBarItemMovePlan.Step, _ index: Int, skipping: Set<String> = []) -> [String]? {
+            MenuBarItemMovePlan.row(moving: step, ids[index], in: ids, skipping: skipping).map {
+                MenuBarItemMovePlan.inserting(ids[index], into: ids, aboveRow: $0)
+            }
+        }
+        XCTAssertNil(moved(.up, 0))
+        XCTAssertEqual(moved(.down, 0), ["b", "a", "c"])
+        XCTAssertEqual(moved(.up, 1), ["b", "a", "c"])
+        XCTAssertEqual(moved(.down, 1), ["a", "c", "b"])
+        XCTAssertEqual(moved(.up, 2), ["a", "c", "b"])
+        XCTAssertNil(moved(.down, 2))
+        // An app kept visible by name: its icon is elsewhere in the bar.
+        XCTAssertNil(moved(.up, 1, skipping: ["a"]))
+        XCTAssertNil(moved(.down, 1, skipping: ["c"]))
+        XCTAssertEqual(moved(.up, 2, skipping: ["b"]), ["c", "a", "b"])
+        XCTAssertEqual(moved(.down, 0, skipping: ["b"]), ["b", "c", "a"])
+        XCTAssertNil(MenuBarItemMovePlan.row(moving: .up, "gone", in: ids))
+    }
+
     func testInsertsIntoAnotherListAtTheDropRow() {
         XCTAssertEqual(MenuBarItemMovePlan.inserting("x", into: ["a", "b", "c"], aboveRow: 0), ["x", "a", "b", "c"])
         XCTAssertEqual(MenuBarItemMovePlan.inserting("x", into: ["a", "b", "c"], aboveRow: 2), ["a", "b", "x", "c"])
@@ -34,9 +67,17 @@ final class MenuBarItemMovePlanTests: XCTestCase {
     }
 
     func testEmptyListsLandBesideTheirBoundary() {
-        XCTAssertEqual(MenuBarSection.alwaysHidden.emptyListSide, .before)
-        XCTAssertEqual(MenuBarSection.hidden.emptyListSide, .before)
-        XCTAssertEqual(MenuBarSection.visible.emptyListSide, .after)
+        for (section, side, mirrored): (MenuBarSection, MenuBarDropSide, MenuBarDropSide) in
+            [(.alwaysHidden, .before, .after), (.hidden, .before, .after), (.visible, .after, .before)] {
+            XCTAssertEqual(section.emptyListSide(isLTR: true), side)
+            XCTAssertEqual(section.emptyListSide(isLTR: false), mirrored)
+        }
+    }
+
+    func testTheMenuIsAboutTheClickedRowOrFromTheKeyboardTheSelectedOne() {
+        XCTAssertEqual(MenuBarItemMovePlan.menuRow(clicked: 2, selected: 0, isClick: true), 2)
+        XCTAssertEqual(MenuBarItemMovePlan.menuRow(clicked: -1, selected: 0, isClick: true), -1, "the empty space")
+        XCTAssertEqual(MenuBarItemMovePlan.menuRow(clicked: -1, selected: 3, isClick: false), 3)
     }
 
     func testClampsOutOfRangeRows() {
@@ -268,7 +309,46 @@ final class ActivityRevealTests: XCTestCase {
         XCTAssertEqual(tracker.changes(in: ActivityRevealMonitor.merged([("com.a", nil)])), [])
         XCTAssertEqual(tracker.changes(in: ActivityRevealMonitor.merged([("com.a", [quiet])])), [])
         // An icon that really goes away still counts.
-        XCTAssertEqual(tracker.changes(in: ActivityRevealMonitor.merged([("com.a", [])])), ["com.a"])
+        _ = tracker.changes(in: ActivityRevealMonitor.merged([("com.a", [quiet]), ("com.b", [quiet])]))
+        XCTAssertEqual(tracker.changes(in: ActivityRevealMonitor.merged([("com.a", []), ("com.b", [quiet])])), ["com.a"])
+    }
+
+    // On a full-screen Space no app reports an icon.
+    func testAFullScreenAppIsNotEveryIconChanging() {
+        var tracker = ActivityTracker()
+        func read(_ reads: [(bundle: String, signatures: [ActivitySignature]?)], showing: Bool) -> [String: [ActivitySignature]] {
+            ActivityRevealMonitor.signatures(read: { reads }, isMenuBarShowing: { showing })
+        }
+        let shown = read([("com.a", [quiet]), ("com.b", [busy])], showing: true)
+        _ = tracker.changes(in: shown)
+        XCTAssertEqual(tracker.changes(in: read([("com.a", []), ("com.b", [])], showing: false)), [])
+        XCTAssertEqual(tracker.changes(in: shown), [])
+    }
+
+    func testTheOnlyWatchedIconGoingAndComingBackIsAChange() {
+        var tracker = ActivityTracker()
+        func read(_ icons: [ActivitySignature]) -> [String: [ActivitySignature]] {
+            ActivityRevealMonitor.signatures(read: { [("com.a", icons)] }, isMenuBarShowing: { true })
+        }
+        _ = tracker.changes(in: read([quiet]))
+        XCTAssertEqual(tracker.changes(in: read([])), ["com.a"])
+        XCTAssertEqual(tracker.changes(in: read([quiet])), ["com.a"])
+    }
+
+    // Read behind the full-screen app, with the menu bar back a moment later.
+    func testLeavingAFullScreenAppMidReadIsNotAChange() {
+        var reads: [[(bundle: String, signatures: [ActivitySignature]?)]] = [[("com.a", [])], [("com.a", [quiet])]]
+        XCTAssertEqual(ActivityRevealMonitor.signatures(read: { reads.removeFirst() }, isMenuBarShowing: { true }), ["com.a": [quiet]])
+    }
+
+    func testMovingWithoutDraggingLandsBesideTheBoundary() {
+        XCTAssertEqual(MenuBarItemMovePlan.row(movingFrom: .visible, to: .hidden, count: 3, isLTR: true), 3)
+        XCTAssertEqual(MenuBarItemMovePlan.row(movingFrom: .hidden, to: .alwaysHidden, count: 2, isLTR: true), 2)
+        XCTAssertEqual(MenuBarItemMovePlan.row(movingFrom: .hidden, to: .visible, count: 3, isLTR: true), 0)
+        XCTAssertEqual(MenuBarItemMovePlan.row(movingFrom: .alwaysHidden, to: .hidden, count: 3, isLTR: true), 0)
+        // Right to left, Visible is on the left and its boundary at the end.
+        XCTAssertEqual(MenuBarItemMovePlan.row(movingFrom: .hidden, to: .visible, count: 3, isLTR: false), 3)
+        XCTAssertEqual(MenuBarItemMovePlan.row(movingFrom: .visible, to: .hidden, count: 3, isLTR: false), 0)
     }
 
     func testAnAppWithSeveralProcessesNeedsAnAnswerFromEach() {
@@ -291,6 +371,20 @@ final class ActivityRevealTests: XCTestCase {
         pending?([:])
         monitor.tick(watching: ["com.a"]) { _ in }
         XCTAssertEqual(reads, 2)
+    }
+
+    // The bar opened meanwhile, so what it saw is no baseline for the next time.
+    func testAReadThatOutlivesTheWatchingIsDropped() {
+        var pending: [([String: [ActivitySignature]]) -> Void] = []
+        var revealed: [Set<String>] = []
+        let monitor = ActivityRevealMonitor(read: { _, completion in pending.append(completion) }, now: Date.init)
+        monitor.tick(watching: ["com.a"]) { revealed.append($0) }
+        monitor.tick(watching: nil) { revealed.append($0) }
+        pending[0](["com.a": [quiet]])
+        monitor.tick(watching: ["com.a"]) { revealed.append($0) }
+        XCTAssertEqual(pending.count, 2)
+        pending[1](["com.a": [busy]])
+        XCTAssertEqual(revealed, [])
     }
 }
 
@@ -329,7 +423,9 @@ final class AppUpdateRevealTests: XCTestCase {
         var clock = Date(timeIntervalSinceReferenceDate: 0)
         var reads = 0
         let monitor = ActivityRevealMonitor(read: { _, completion in reads += 1; completion([:]) }, now: { clock })
-        XCTAssertEqual(monitor.revealUpdated("com.a"), ["com.a"])
+        XCTAssertNil(monitor.barDidHide())
+        monitor.updated(["com.a"])
+        XCTAssertEqual(monitor.barDidHide(), ["com.a"])
         var revealed: [Set<String>] = []
         clock += ActivityRevealMonitor.updateRevealDuration - 1
         monitor.tick(watching: []) { revealed.append($0) }
@@ -338,6 +434,28 @@ final class AppUpdateRevealTests: XCTestCase {
         monitor.tick(watching: []) { revealed.append($0) }
         XCTAssertEqual(revealed, [[]])
         XCTAssertEqual(reads, 0)
+        XCTAssertNil(monitor.barDidHide())
+    }
+
+    // Another app opening opens the bar for a moment too.
+    func testAnInterruptedRevealOfAnUpdatedAppGoesOnForTheRestOfItsTime() {
+        var clock = Date(timeIntervalSinceReferenceDate: 0)
+        let monitor = ActivityRevealMonitor(read: { _, completion in completion([:]) }, now: { clock })
+        monitor.updated(["com.a"])
+        clock += 100
+        XCTAssertEqual(monitor.barDidHide(), ["com.a"], "its time starts when it shows")
+        clock += 5
+        monitor.tick(watching: nil) { _ in }
+        XCTAssertFalse(monitor.isRevealing)
+        XCTAssertEqual(monitor.barDidHide(), ["com.a"])
+        clock += ActivityRevealMonitor.updateRevealDuration - 5
+        var revealed: [Set<String>] = []
+        monitor.tick(watching: []) { revealed.append($0) }
+        XCTAssertEqual(revealed, [[]])
+
+        monitor.updated(["com.a"])
+        monitor.forgetUpdated()
+        XCTAssertNil(monitor.barDidHide())
     }
 }
 
