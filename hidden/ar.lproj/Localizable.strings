@@ -47,6 +47,7 @@
 "Expand by hovering over the menu bar" = "التوسيع عند التمرير فوقه";
 "Click empty menu bar to show or hide icons" = "التبديل بالنقر على مساحة فارغة في شريط القوائم";
 "Scroll on empty menu bar to show or hide icons" = "إظهار الأيقونات أو إخفاؤها بالتمرير على مساحة فارغة في شريط القوائم";
+"Show or hide icons" = "إظهار الأيقونات أو إخفاؤها";
 "Expand when an external display is connected" = "التوسيع عند توصيل شاشة خارجية";
 "Set Shortcut" = "تعيين اختصار";
 "Type Shortcut…" = "اكتب الاختصار…";
@@ -86,7 +87,7 @@
 "Visible" = "ظاهرة";
 "Refresh" = "تحديث";
 "Grant Access" = "منح الوصول";
-"Enable Tuckaway in System Settings, then return and refresh." = "قم بتمكين Tuckaway في إعدادات النظام، ثم عُد وانقر على تحديث.";
+"Enable Tuckaway in System Settings, then come back here." = "قم بتمكين Tuckaway في إعدادات النظام، ثم عُد إلى هنا.";
 "Scanning menu bar items…" = "جارٍ فحص عناصر شريط القوائم…";
 "Accessibility permission is required to list and move menu bar items." = "يلزم إذن تسهيلات الاستخدام لعرض عناصر شريط القوائم ونقلها.";
 "Device Control and Data Access is required to list and move menu bar items." = "يلزم إذن «التحكم في الأجهزة والوصول إلى البيانات» لعرض عناصر شريط القوائم ونقلها.";

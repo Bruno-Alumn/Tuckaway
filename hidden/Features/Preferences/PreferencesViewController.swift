@@ -906,7 +906,7 @@ struct GeneralSettingsView: View {
                     settingsToggle("Show hidden icons briefly when they change", isOn: model.revealIconsOnActivity)
                     settingsToggle("Show an app's hidden icon for a moment after it updates", isOn: model.revealUpdatedApps)
                 }
-                LabeledContent(Self.label("Show hidden icons")) { shortcutRecorder(.toggle, name: "Show hidden icons".localized) }
+                LabeledContent(Self.label("Show or hide icons")) { shortcutRecorder(.toggle, name: "Show or hide icons".localized) }
                 if StatusBarController.supportsPresentationMode {
                     LabeledContent(Self.label("Presentation Mode")) { shortcutRecorder(.presentation, name: "Presentation Mode".localized) }
                 }

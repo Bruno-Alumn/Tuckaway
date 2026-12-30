@@ -47,6 +47,7 @@
 "Expand by hovering over the menu bar" = "Hover to expand";
 "Click empty menu bar to show or hide icons" = "Toggle by clicking empty menu bar";
 "Scroll on empty menu bar to show or hide icons" = "Scroll on empty menu bar to show or hide icons";
+"Show or hide icons" = "Show or hide icons";
 "Expand when an external display is connected" = "Expand with an external display";
 "Set Shortcut" = "Set Shortcut";
 "Type Shortcut…" = "Type Shortcut…";
@@ -86,7 +87,7 @@
 "Visible" = "Visible";
 "Refresh" = "Refresh";
 "Grant Access" = "Grant Access";
-"Enable Tuckaway in System Settings, then return and refresh." = "Enable Tuckaway in System Settings, then return and refresh.";
+"Enable Tuckaway in System Settings, then come back here." = "Enable Tuckaway in System Settings, then come back here.";
 "Scanning menu bar items…" = "Scanning menu bar items…";
 "Accessibility permission is required to list and move menu bar items." = "Accessibility permission is required to list and move menu bar items.";
 "Device Control and Data Access is required to list and move menu bar items." = "Device Control and Data Access is required to list and move menu bar items.";

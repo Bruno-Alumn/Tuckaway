@@ -47,6 +47,7 @@
 "Expand by hovering over the menu bar" = "Rasklopi prelaskom pokazivača";
 "Click empty menu bar to show or hide icons" = "Uklj./isklj. klikom na praznu traku";
 "Scroll on empty menu bar to show or hide icons" = "Pomicanje na praznoj traci izbornika prikazuje ili skriva ikone";
+"Show or hide icons" = "Prikaži ili sakrij ikone";
 "Expand when an external display is connected" = "Rasklopi uz vanjski zaslon";
 "Set Shortcut" = "Postavi prečac";
 "Type Shortcut…" = "Unesite prečac…";
@@ -86,7 +87,7 @@
 "Visible" = "Vidljivo";
 "Refresh" = "Osvježi";
 "Grant Access" = "Dodijeli pristup";
-"Enable Tuckaway in System Settings, then return and refresh." = "Uključite Tuckaway u Postavkama sustava, a zatim se vratite i osvježite.";
+"Enable Tuckaway in System Settings, then come back here." = "Uključite Tuckaway u Postavkama sustava, a zatim se vratite ovamo.";
 "Scanning menu bar items…" = "Pretraživanje stavki trake s izbornicima…";
 "Accessibility permission is required to list and move menu bar items." = "Za prikaz i premještanje stavki trake s izbornicima potrebno je dopuštenje za Pristupačnost.";
 "Device Control and Data Access is required to list and move menu bar items." = "Za prikaz i premještanje stavki trake s izbornicima potrebno je dopuštenje „Upravljanje uređajem i pristup podacima“.";

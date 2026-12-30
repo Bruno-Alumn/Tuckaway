@@ -93,6 +93,13 @@ final class MenuBarItemManagerViewController: NSViewController {
     let permissionButton = NSButton(title: "Grant Access".localized, target: nil, action: nil)
     let refreshButton = NSButton(title: "", target: nil, action: nil)
     let layoutAccessButton = NSButton(title: "Allow Moving Icons…".localized, target: nil, action: nil)
+    // Without access there is nothing to list, so this replaces the lists.
+    let accessLabel = NSTextField(wrappingLabelWithString: "")
+    let accessView = NSStackView()
+    let listsView = NSStackView()
+    // Replaced by tests.
+    var isTrusted: () -> Bool = { AXIsProcessTrusted() }
+    lazy var rescan: () -> Void = { [weak self] in self?.refresh() }
     private var itemsBySection: [MenuBarSection: [ManagedMenuBarItem]] = [:]
     private var layout: MenuBarManagementLayout?
     private var isScanning = false
@@ -138,6 +145,13 @@ final class MenuBarItemManagerViewController: NSViewController {
         isShown = true
         refresh()
         NotificationCenter.default.addObserver(self, selector: #selector(profileChanged), name: .profileChanged, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(accessMayHaveChanged), name: .accessibilityPermissionChanged, object: nil)
+        // Not every macOS version posts the first one.
+        NotificationCenter.default.addObserver(self, selector: #selector(accessMayHaveChanged), name: NSApplication.didBecomeActiveNotification, object: nil)
+    }
+
+    @objc private func accessMayHaveChanged() {
+        if !accessView.isHidden, isTrusted() { rescan() }
     }
 
     @objc private func profileChanged() {
@@ -157,7 +171,9 @@ final class MenuBarItemManagerViewController: NSViewController {
         super.viewWillDisappear()
         isShown = false
         needsRefresh = false
-        NotificationCenter.default.removeObserver(self, name: .profileChanged, object: nil)
+        for name in [.profileChanged, .accessibilityPermissionChanged, NSApplication.didBecomeActiveNotification] {
+            NotificationCenter.default.removeObserver(self, name: name, object: nil)
+        }
         // Hiding the bar would take an icon being moved out from under the drag.
         if movesInFlight == 0 { endItemManagement() }
     }
@@ -189,11 +205,9 @@ final class MenuBarItemManagerViewController: NSViewController {
         refreshButton.controlSize = .small
         refreshButton.target = self
         refreshButton.action = #selector(refreshPressed)
-        permissionButton.controlSize = .small
         permissionButton.bezelStyle = .rounded
         permissionButton.target = self
         permissionButton.action = #selector(permissionPressed)
-        permissionButton.isHidden = true
         layoutAccessButton.controlSize = .small
         layoutAccessButton.bezelStyle = .rounded
         layoutAccessButton.target = self
@@ -202,23 +216,30 @@ final class MenuBarItemManagerViewController: NSViewController {
         updateLayoutAccessButton()
         statusLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         statusLabel.textColor = .secondaryLabelColor
-        // With the permission buttons showing, the label is narrow; let it
+        // With the button next to it showing, the label is narrow; let it
         // wrap rather than cut a message short.
         statusLabel.maximumNumberOfLines = 0
         // Gravity keeps the buttons at the edge when the label is short.
         let footer = NSStackView()
         footer.setViews([statusLabel], in: .leading)
-        footer.setViews([permissionButton, layoutAccessButton, refreshButton], in: .trailing)
+        footer.setViews([layoutAccessButton, refreshButton], in: .trailing)
         footer.orientation = .horizontal
         footer.alignment = .centerY
         footer.spacing = 8
         statusLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
         statusLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        permissionButton.setContentHuggingPriority(.required, for: .horizontal)
         layoutAccessButton.setContentHuggingPriority(.required, for: .horizontal)
         refreshButton.setContentHuggingPriority(.required, for: .horizontal)
 
-        let root = NSStackView(views: [help, columns, footer])
+        accessLabel.alignment = .center
+        accessView.setViews([accessLabel, permissionButton], in: .center)
+        accessView.orientation = .vertical
+        accessView.spacing = 12
+        accessView.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(accessView)
+
+        let root = listsView
+        root.setViews([help, columns, footer], in: .top)
         root.orientation = .vertical
         root.alignment = .leading
         root.spacing = 10
@@ -226,8 +247,12 @@ final class MenuBarItemManagerViewController: NSViewController {
         columns.translatesAutoresizingMaskIntoConstraints = false
         footer.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(root)
+        showAccess(needed: false)
 
         NSLayoutConstraint.activate([
+            accessView.centerXAnchor.constraint(equalTo: contentView.centerXAnchor),
+            accessView.centerYAnchor.constraint(equalTo: contentView.safeAreaLayoutGuide.centerYAnchor),
+            accessLabel.widthAnchor.constraint(equalToConstant: 320),
             root.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 20),
             root.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -20),
             root.topAnchor.constraint(equalTo: contentView.safeAreaLayoutGuide.topAnchor, constant: 14),
@@ -340,19 +365,27 @@ final class MenuBarItemManagerViewController: NSViewController {
         refresh()
     }
 
-    @objc private func permissionPressed() {
+    private func showAccess(needed: Bool) {
+        accessView.isHidden = !needed
+        listsView.isHidden = needed
+        accessLabel.stringValue = Util.hasRenamedAccessibilityPane
+            ? "Device Control and Data Access is required to list and move menu bar items.".localized
+            : "Accessibility permission is required to list and move menu bar items.".localized
+    }
+
+    @objc func permissionPressed() {
+        guard !isTrusted() else { return rescan() }
         let prompt = [kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary
         AXIsProcessTrustedWithOptions(prompt)
-        statusLabel.stringValue = "Enable Tuckaway in System Settings, then return and refresh.".localized
-        VoiceOver.announce(statusLabel.stringValue)
+        accessLabel.stringValue = "Enable Tuckaway in System Settings, then come back here.".localized
+        VoiceOver.announce(accessLabel.stringValue)
     }
 
     // On macOS 27, moves rewrite MenuBarAgent's order once the user lets
     // Tuckaway into it; until then they fall back to synthesized drags.
-    // It comes after access to the icons, without which there's nothing to move.
     private func updateLayoutAccessButton() {
         let store = MenuBarLayoutStore.shared
-        layoutAccessButton.isHidden = !store.isSupported || store.hasAccess || !permissionButton.isHidden
+        layoutAccessButton.isHidden = !store.isSupported || store.hasAccess
     }
 
     @objc private func layoutAccessPressed() {
@@ -377,8 +410,7 @@ final class MenuBarItemManagerViewController: NSViewController {
         guard let controller = (NSApp.delegate as? AppDelegate)?.statusBarController else { return }
         isScanning = true
         if !quiet {
-            permissionButton.isHidden = AXIsProcessTrusted()
-            updateLayoutAccessButton()
+            showAccess(needed: !isTrusted())
             refreshButton.isEnabled = false
             statusLabel.stringValue = "Scanning menu bar items…".localized
         }
@@ -502,22 +534,15 @@ final class MenuBarItemManagerViewController: NSViewController {
             selected.filter { $0.1 === focused }.forEach { select($0, insteadOfIn: $1) }
         }
         updateCounts()
-        if found.isEmpty, !accessibilityTrusted {
-            statusLabel.stringValue = Util.hasRenamedAccessibilityPane
-                ? "Device Control and Data Access is required to list and move menu bar items.".localized
-                : "Accessibility permission is required to list and move menu bar items.".localized
-            permissionButton.isHidden = false
-        } else {
-            // A quiet re-check keeps any message a failed move just showed.
-            if !onlyIfChanged || found.isEmpty {
-                statusLabel.stringValue = found.isEmpty
-                    ? "No manageable menu bar items were found.".localized
-                    : idleStatus
-            }
-            permissionButton.isHidden = true
+        let needsAccess = found.isEmpty && !accessibilityTrusted
+        showAccess(needed: needsAccess)
+        // A quiet re-check keeps any message a failed move just showed.
+        if !onlyIfChanged || found.isEmpty {
+            statusLabel.stringValue = found.isEmpty
+                ? "No manageable menu bar items were found.".localized
+                : idleStatus
         }
-        updateLayoutAccessButton()
-        if found.isEmpty, !onlyIfChanged { VoiceOver.announce(statusLabel.stringValue) }
+        if found.isEmpty, !onlyIfChanged { VoiceOver.announce((needsAccess ? accessLabel : statusLabel).stringValue) }
         endScan()
     }
 
@@ -899,8 +924,6 @@ extension MenuBarItemManagerViewController: NSTableViewDataSource, NSTableViewDe
             guard let self, let current = self.allItems.first(where: { $0.id == item.id }) else { return [] }
             return self.moveActions(for: current)
         }
-        // The row may cut both short.
-        cell.toolTip = [item.primaryName, item.secondaryName].compactMap { $0 }.joined(separator: "\n")
         let imageView = NSImageView()
         imageView.image = item.icon
         imageView.imageScaling = .scaleProportionallyDown
@@ -913,6 +936,8 @@ extension MenuBarItemManagerViewController: NSTableViewDataSource, NSTableViewDe
         detail.lineBreakMode = .byTruncatingTail
         detail.setContentCompressionResistancePriority(.defaultLow - 1, for: .horizontal)
         detail.isHidden = item.secondaryName == nil
+        // Pointing at a name that's cut off shows all of it.
+        [label, detail].forEach { $0.allowsExpansionToolTips = true }
         let stack = NSStackView(views: [imageView, label, detail])
         stack.orientation = .horizontal
         stack.alignment = .centerY

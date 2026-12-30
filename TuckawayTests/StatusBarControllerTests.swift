@@ -1763,15 +1763,44 @@ final class StatusBarControllerTests: XCTestCase {
         let manager = MenuBarItemManagerViewController()
         _ = manager.view
         manager.apply(found: [], accessibilityTrusted: false)
-        XCTAssertTrue(manager.emptyLabels.values.allSatisfy(\.isHidden))
-        XCTAssertFalse(manager.permissionButton.isHidden)
-        XCTAssertTrue(manager.layoutAccessButton.isHidden)
+        XCTAssertFalse(manager.permissionButton.isHiddenOrHasHiddenAncestor)
+        XCTAssertFalse(manager.accessLabel.stringValue.isEmpty)
+        XCTAssertTrue(manager.listsView.isHidden)
         manager.apply(found: [managedItem("a", x: 0)], accessibilityTrusted: true)
-        XCTAssertTrue(manager.permissionButton.isHidden)
-        XCTAssertEqual(manager.layoutAccessButton.isHidden,
-                       !MenuBarLayoutStore.shared.isSupported || MenuBarLayoutStore.shared.hasAccess)
+        XCTAssertTrue(manager.permissionButton.isHiddenOrHasHiddenAncestor)
+        XCTAssertFalse(manager.listsView.isHidden)
         XCTAssertEqual(manager.emptyLabels[.hidden]?.isHidden, true)
         XCTAssertEqual(manager.emptyLabels[.visible]?.isHidden, false, "a place to drop it")
+        manager.apply(found: [], accessibilityTrusted: true)
+        XCTAssertFalse(manager.listsView.isHidden)
+        XCTAssertTrue(manager.emptyLabels.values.allSatisfy(\.isHidden), "nothing to drop")
+    }
+
+    func testMenuBarItemsListsTheIconsOnceAccessIsGiven() {
+        let manager = MenuBarItemManagerViewController()
+        _ = manager.view
+        manager.endItemManagement = {}
+        var trusted = false, scans = 0
+        manager.isTrusted = { trusted }
+        manager.rescan = { scans += 1 }
+        manager.viewDidAppear()
+        manager.apply(found: [], accessibilityTrusted: false)
+        let names = [.accessibilityPermissionChanged, NSApplication.didBecomeActiveNotification]
+        func post() { names.forEach { NotificationCenter.default.post(name: $0, object: nil) } }
+        post()
+        XCTAssertEqual(scans, 0, "still not allowed")
+        trusted = true
+        post()
+        XCTAssertEqual(scans, 2, "either one is enough")
+        manager.permissionPressed()
+        XCTAssertEqual(scans, 3, "no prompt for what's already allowed")
+        manager.apply(found: [managedItem("a", x: 0)], accessibilityTrusted: true)
+        post()
+        XCTAssertEqual(scans, 3, "coming back later leaves the lists alone")
+        manager.apply(found: [], accessibilityTrusted: false)
+        manager.viewWillDisappear()
+        post()
+        XCTAssertEqual(scans, 3, "not on another tab")
     }
 
     func testTheButtonsUnderTheListsStayAtTheEdge() {
@@ -1781,7 +1810,7 @@ final class StatusBarControllerTests: XCTestCase {
         window.isReleasedWhenClosed = false
         window.contentView = manager.view
         for found in [[managedItem("a", x: 0)], [], [managedItem("a", x: 0)]] {
-            manager.apply(found: found, accessibilityTrusted: !found.isEmpty)
+            manager.apply(found: found, accessibilityTrusted: true)
             manager.statusLabel.stringValue = found.isEmpty ? manager.statusLabel.stringValue : "Short"
             // The label settles its wrapping in the second pass.
             for _ in 0..<2 {
@@ -1795,19 +1824,15 @@ final class StatusBarControllerTests: XCTestCase {
     }
 
     // Rows cut long names short.
-    func testARowsFullNameIsInItsToolTip() throws {
+    func testPointingAtACutOffNameShowsAllOfIt() throws {
         let manager = MenuBarItemManagerViewController()
         _ = manager.view
-        let element = AXUIElementCreateSystemWide()
-        func item(_ title: String) -> ManagedMenuBarItem {
-            ManagedMenuBarItem(id: title, element: element, bundleIdentifier: "com.long", appName: "A Very Long Name", title: title,
-                               icon: nil, position: .zero, size: CGSize(width: 20, height: 20), section: .hidden)
-        }
+        manager.apply(found: [managedItem("a", x: 0)], accessibilityTrusted: true)
         let table = try XCTUnwrap(manager.tables[.hidden])
-        for (title, toolTip) in [("CPU usage", "A Very Long Name\nCPU usage"), ("", "A Very Long Name")] {
-            manager.apply(found: [item(title)], accessibilityTrusted: true)
-            XCTAssertEqual(manager.tableView(table, viewFor: nil, row: 0)?.toolTip, toolTip)
-        }
+        let row = try XCTUnwrap(manager.tableView(table, viewFor: nil, row: 0))
+        let labels = try XCTUnwrap(row.subviews.first as? NSStackView).arrangedSubviews.compactMap { $0 as? NSTextField }
+        XCTAssertEqual(labels.count, 2)
+        XCTAssertTrue(labels.allSatisfy(\.allowsExpansionToolTips))
     }
 
     func testMovingAnIconWithTheKeyboardKeepsItSelectedAndSaysWhere() throws {

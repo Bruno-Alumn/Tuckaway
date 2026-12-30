@@ -47,6 +47,7 @@
 "Expand by hovering over the menu bar" = "Розгортати при наведенні";
 "Click empty menu bar to show or hide icons" = "Перемикати клацанням по порожній смузі меню";
 "Scroll on empty menu bar to show or hide icons" = "Прокручування порожньої смуги меню показує або ховає значки";
+"Show or hide icons" = "Показати або приховати значки";
 "Expand when an external display is connected" = "Розгортати із зовнішнім дисплеєм";
 "Set Shortcut" = "Задати скорочення";
 "Type Shortcut…" = "Введіть скорочення…";
@@ -86,7 +87,7 @@
 "Visible" = "Видимі";
 "Refresh" = "Оновити";
 "Grant Access" = "Надати доступ";
-"Enable Tuckaway in System Settings, then return and refresh." = "Увімкніть Tuckaway у Системних параметрах, потім поверніться й оновіть.";
+"Enable Tuckaway in System Settings, then come back here." = "Увімкніть Tuckaway у Системних параметрах, потім поверніться сюди.";
 "Scanning menu bar items…" = "Пошук елементів смуги меню…";
 "Accessibility permission is required to list and move menu bar items." = "Щоб показувати й переміщати елементи смуги меню, потрібен дозвіл «Доступність».";
 "Device Control and Data Access is required to list and move menu bar items." = "Щоб показувати й переміщати елементи смуги меню, потрібен дозвіл «Керування пристроями й доступ до даних».";

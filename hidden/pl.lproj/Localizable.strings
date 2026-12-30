@@ -47,6 +47,7 @@
 "Expand by hovering over the menu bar" = "Rozwijaj po najechaniu";
 "Click empty menu bar to show or hide icons" = "Przełączaj kliknięciem w pusty pasek";
 "Scroll on empty menu bar to show or hide icons" = "Przewijanie na pustym pasku menu pokazuje lub ukrywa ikony";
+"Show or hide icons" = "Pokaż lub ukryj ikony";
 "Expand when an external display is connected" = "Rozwijaj z zewnętrznym monitorem";
 "Set Shortcut" = "Ustaw skrót";
 "Type Shortcut…" = "Wpisz skrót…";
@@ -86,7 +87,7 @@
 "Visible" = "Widoczne";
 "Refresh" = "Odśwież";
 "Grant Access" = "Przyznaj dostęp";
-"Enable Tuckaway in System Settings, then return and refresh." = "Włącz Tuckaway w Ustawieniach systemowych, a następnie wróć i odśwież.";
+"Enable Tuckaway in System Settings, then come back here." = "Włącz Tuckaway w Ustawieniach systemowych, a następnie wróć tutaj.";
 "Scanning menu bar items…" = "Wyszukiwanie rzeczy na pasku menu…";
 "Accessibility permission is required to list and move menu bar items." = "Do wyświetlania i przenoszenia rzeczy na pasku menu wymagany jest dostęp do Dostępności.";
 "Device Control and Data Access is required to list and move menu bar items." = "Do wyświetlania i przenoszenia rzeczy na pasku menu wymagany jest dostęp „Sterowanie urządzeniami i dostęp do danych”.";

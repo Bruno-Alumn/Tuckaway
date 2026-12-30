@@ -45,6 +45,7 @@
 "Expand by hovering over the menu bar" = "游標停留時展開";
 "Click empty menu bar to show or hide icons" = "按一下選單列空白處來切換";
 "Scroll on empty menu bar to show or hide icons" = "在選單列空白處捲動以顯示或隱藏圖像";
+"Show or hide icons" = "顯示或隱藏圖像";
 "Expand when an external display is connected" = "連接外接顯示器時展開";
 "Set Shortcut" = "設定快速鍵";
 "Type Shortcut…" = "輸入快速鍵…";
@@ -84,7 +85,7 @@
 "Visible" = "顯示";
 "Refresh" = "重新整理";
 "Grant Access" = "授予權限";
-"Enable Tuckaway in System Settings, then return and refresh." = "請在「系統設定」中啟用 Tuckaway，然後返回並重新整理。";
+"Enable Tuckaway in System Settings, then come back here." = "請在「系統設定」中啟用 Tuckaway，然後返回此處。";
 "Scanning menu bar items…" = "正在掃描選單列項目…";
 "Accessibility permission is required to list and move menu bar items." = "需要「輔助使用」權限才能列出和移動選單列項目。";
 "Device Control and Data Access is required to list and move menu bar items." = "需要「裝置控制和資料取用」權限才能列出和移動選單列項目。";

@@ -47,6 +47,7 @@
 "Expand by hovering over the menu bar" = "Üzerine gelince genişlet";
 "Click empty menu bar to show or hide icons" = "Boş menü çubuğuna tıklayınca aç/kapat";
 "Scroll on empty menu bar to show or hide icons" = "Boş menü çubuğunda kaydırınca simgeleri göster veya gizle";
+"Show or hide icons" = "Simgeleri göster veya gizle";
 "Expand when an external display is connected" = "Harici ekran bağlanınca genişlet";
 "Set Shortcut" = "Kısayol Ayarla";
 "Type Shortcut…" = "Kısayolu Yazın…";
@@ -86,7 +87,7 @@
 "Visible" = "Görünür";
 "Refresh" = "Yenile";
 "Grant Access" = "Erişim İzni Ver";
-"Enable Tuckaway in System Settings, then return and refresh." = "Sistem Ayarları’nda Tuckaway’i etkinleştirin, sonra geri dönüp yenileyin.";
+"Enable Tuckaway in System Settings, then come back here." = "Sistem Ayarları’nda Tuckaway’i etkinleştirin, sonra buraya dönün.";
 "Scanning menu bar items…" = "Menü çubuğu öğeleri taranıyor…";
 "Accessibility permission is required to list and move menu bar items." = "Menü çubuğu öğelerini listelemek ve taşımak için Erişilebilirlik izni gerekir.";
 "Device Control and Data Access is required to list and move menu bar items." = "Menü çubuğu öğelerini listelemek ve taşımak için “Aygıt Denetimi ve Veri Erişimi” izni gerekir.";

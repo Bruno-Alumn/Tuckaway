@@ -169,7 +169,7 @@ Open it with **Settings…** (⌘,) from the arrow's menu. It has three tabs.
 | Revealing | Show the icon of the app you're using | macOS 27 only, off by default. A hidden app's icon shows while that app is in front, and hides again when you switch away. Each switch can shift the menu bar a little. |
 | Revealing | Toggle by clicking empty menu bar | Click an empty part of the menu bar to hide or show icons. On macOS 13–26 it needs Accessibility. |
 | Revealing | Expand with an external display | Show everything while an external display is connected. |
-| Revealing | Show hidden icons | A system-wide expand/collapse hotkey. Click to record, Esc to cancel, ⓧ to clear. F-keys work on their own. |
+| Revealing | Show or hide icons | A system-wide expand/collapse hotkey. Click to record, Esc to cancel, ⓧ to clear. F-keys work on their own. |
 | Revealing | Presentation Mode | macOS 27 only. A second hotkey that turns presentation mode on and off. |
 | Revealing | Find Hidden Icon | macOS 27 only. A hotkey that opens Find Hidden Icon. |
 | Appearance | Expand icon | Standard arrow, transparent arrow, or an ellipsis. |
@@ -216,7 +216,8 @@ so every icon can be moved; both go back to normal when you close it.
   works from the keyboard and with VoiceOver.
 - Use the refresh button after you change the menu bar yourself.
 - Needs Accessibility permission (**Device Control and Data Access** on macOS 27).
-  Without it, a **Grant Access** button shows.
+  Without it, a **Grant Access** button shows instead of the lists. They appear
+  when you come back to Tuckaway after allowing it.
 
 ### About
 

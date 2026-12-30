@@ -45,6 +45,7 @@
 "Expand by hovering over the menu bar" = "Di chuột để mở rộng";
 "Click empty menu bar to show or hide icons" = "Bấm vùng trống trên thanh menu để ẩn/hiện";
 "Scroll on empty menu bar to show or hide icons" = "Cuộn trên vùng trống của thanh menu để hiện hoặc ẩn biểu tượng";
+"Show or hide icons" = "Hiện hoặc ẩn biểu tượng";
 "Expand when an external display is connected" = "Mở rộng khi có màn hình ngoài";
 "Set Shortcut" = "Đặt phím tắt";
 "Type Shortcut…" = "Nhập phím tắt…";
@@ -84,7 +85,7 @@
 "Visible" = "Hiện";
 "Refresh" = "Làm mới";
 "Grant Access" = "Cấp quyền truy cập";
-"Enable Tuckaway in System Settings, then return and refresh." = "Bật Tuckaway trong Cài đặt hệ thống, sau đó quay lại và làm mới.";
+"Enable Tuckaway in System Settings, then come back here." = "Bật Tuckaway trong Cài đặt hệ thống, sau đó quay lại đây.";
 "Scanning menu bar items…" = "Đang quét các mục thanh menu…";
 "Accessibility permission is required to list and move menu bar items." = "Cần quyền Trợ năng để liệt kê và di chuyển các mục thanh menu.";
 "Device Control and Data Access is required to list and move menu bar items." = "Cần quyền “Điều khiển thiết bị và truy cập dữ liệu” để liệt kê và di chuyển các mục thanh menu.";

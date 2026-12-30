@@ -47,6 +47,7 @@
 "Expand by hovering over the menu bar" = "Ausklappen per Mauszeiger";
 "Click empty menu bar to show or hide icons" = "Klick auf leere Menüleiste schaltet um";
 "Scroll on empty menu bar to show or hide icons" = "Scrollen auf leerer Menüleiste blendet Symbole ein oder aus";
+"Show or hide icons" = "Symbole ein- oder ausblenden";
 "Expand when an external display is connected" = "Mit externem Display ausklappen";
 "Set Shortcut" = "Kurzbefehl festlegen";
 "Type Shortcut…" = "Kurzbefehl eingeben …";
@@ -86,7 +87,7 @@
 "Visible" = "Sichtbar";
 "Refresh" = "Aktualisieren";
 "Grant Access" = "Zugriff erlauben";
-"Enable Tuckaway in System Settings, then return and refresh." = "Aktiviere Tuckaway in den Systemeinstellungen, kehre dann zurück und aktualisiere.";
+"Enable Tuckaway in System Settings, then come back here." = "Aktiviere Tuckaway in den Systemeinstellungen und kehre dann hierher zurück.";
 "Scanning menu bar items…" = "Menüleistenobjekte werden gesucht …";
 "Accessibility permission is required to list and move menu bar items." = "Zum Anzeigen und Bewegen von Menüleistenobjekten ist Zugriff auf Bedienungshilfen erforderlich.";
 "Device Control and Data Access is required to list and move menu bar items." = "Zum Anzeigen und Bewegen von Menüleistenobjekten ist „Gerätesteuerung und Datenzugriff“ erforderlich.";
