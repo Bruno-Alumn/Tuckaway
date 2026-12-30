@@ -297,9 +297,20 @@ release.
 macOS 13+ `SMAppService.mainApp`: the app registers itself, and the login item
 is visible and revocable in System Settings › General › Login Items. If
 registration fails, the preference reverts and an alert explains where to fix
-it. On first launch after upgrading, a one-time migration deauthorizes the
+it. Debug builds and copies in Xcode's `Build/Products` never register: they share
+the installed copy's settings, so one run used to add a second login item.
+On first launch after upgrading, a one-time migration deauthorizes the
 legacy `com.dwarvesv.LauncherApplication` helper registration (the BTM database
 never garbage-collects those; see Apple TN3111). The helper app itself is gone.
+
+### One running copy
+
+`SingleInstance` lets one copy per user run, from any folder. Each copy takes an
+exclusive `flock` on `~/Library/Application Support/<bundle ID>/instance.lock`
+before it creates anything; the kernel releases it when the process ends. The
+list of running apps alone can't decide between copies that start together, but
+it is still checked, because versions before the lock don't take it. The app does
+nothing at launch when it only hosts unit tests.
 
 ## Security posture
 

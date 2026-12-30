@@ -17,6 +17,10 @@ class Util {
     static func setUpAutoStart(isAutoStart: Bool) -> Bool {
         // SMAppService (macOS 13+) registers the main app itself as a login item;
         // no helper app, no distributed-notification kill dance.
+        guard AutoStart.mayRegisterThisCopy else {
+            NSLog("AutoStart: a development build leaves login items alone")
+            return false
+        }
         return AutoStart.apply(enabled: isAutoStart)
     }
     
