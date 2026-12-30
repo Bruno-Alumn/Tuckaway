@@ -202,7 +202,9 @@ Developer ID setup on a new Mac: install the certificate (and Apple's
 **Developer ID - G2** intermediate if `codesign` reports "unable to build
 chain"), then save the notarization login once with
 `xcrun notarytool store-credentials tuckaway-notary --apple-id <Apple ID> --team-id 22R95V8NA5`
-and an app-specific password from account.apple.com. Back up the Developer ID
+and an app-specific password from account.apple.com. macOS hides that login while
+the screen is locked, and `notarytool` then says it doesn't exist: unlock the Mac
+before you replace it. Back up the Developer ID
 certificate as a `.p12` too.
 
 **Back up the key now.** If it is lost, the next release has to use a new

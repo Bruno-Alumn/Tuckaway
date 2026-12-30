@@ -49,7 +49,13 @@ esac
 NOTARY_PROFILE="${NOTARY_PROFILE:-tuckaway-notary}"
 if [ -n "$DEVELOPER_ID" ] && [ "${SKIP_NOTARIZE:-}" != 1 ] \
    && ! xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1; then
-  echo "error: notarytool profile \"$NOTARY_PROFILE\" missing or rejected (see docs/RUNBOOK.md)." >&2
+  # macOS hides the saved login while the screen is locked, and notarytool then
+  # says it doesn't exist.
+  if ioreg -n Root -d1 -a | grep -A1 CGSSessionScreenIsLocked | grep -q '<true/>'; then
+    echo "error: the screen is locked, so notarytool can't read profile \"$NOTARY_PROFILE\". Unlock the Mac and try again." >&2
+  else
+    echo "error: notarytool profile \"$NOTARY_PROFILE\" missing or rejected (see docs/RUNBOOK.md)." >&2
+  fi
   exit 1
 fi
 
