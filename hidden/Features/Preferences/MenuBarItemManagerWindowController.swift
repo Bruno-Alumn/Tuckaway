@@ -831,7 +831,7 @@ final class MenuBarItemManagerViewController: NSViewController {
         case .none:
             return
         case .stopKeepingAndDrag:
-            if let bundle { controller?.stopKeepingVisible(bundle) }
+            if let bundle { controller?.stopKeepingVisible(bundle, changingProfile: !MenuBarLayoutStore.shared.hasAccess) }
         case .drag:
             break
         }
@@ -888,7 +888,7 @@ final class MenuBarItemManagerViewController: NSViewController {
         let failure = String(format: "Couldn’t place %@ exactly.".localized, item.primaryName)
         moveFailure = failure
         failedMove = item
-        movedIntoVisible.remove(item.id)
+        if item.section != .visible { movedIntoVisible.remove(item.id) }
         needsReading = true
         wasReadAgain = false
         showStatus(idleStatus)

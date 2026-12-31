@@ -2693,8 +2693,10 @@ extension StatusBarController {
         newAppReporter?.keptVisibleApps ?? []
     }
 
-    func stopKeepingVisible(_ bundle: String) {
-        stopKeepingVisible(bundle, inProfile: profilesStore.profiles.active)
+    // Keeping an app visible adds it to the active profile, so undoing that takes it
+    // out. Dragging its icon back later wouldn't add it again.
+    func stopKeepingVisible(_ bundle: String, changingProfile: Bool = true) {
+        stopKeepingVisible(bundle, inProfile: changingProfile ? profilesStore.profiles.active : nil)
     }
 
     private func stopKeepingVisible(_ bundle: String, inProfile profile: String?) {
