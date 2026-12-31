@@ -1810,9 +1810,10 @@ extension StatusBarController {
         )
     }
 
-    private func isHiddenBarStatusWindow(_ info: [String: Any], appBundleIdentifier: String?) -> Bool {
-        let title = info[kCGWindowName as String] as? String
-        return title == appBundleIdentifier || title?.hasPrefix("hiddenbar_") == true
+    // Tuckaway's arrow, separators and spacers, which aren't icons to show in the row.
+    func isHiddenBarStatusWindow(_ info: [String: Any], appBundleIdentifier: String?) -> Bool {
+        guard let title = info[kCGWindowName as String] as? String else { return false }
+        return title == appBundleIdentifier || title.hasPrefix("hiddenbar_") || title.hasPrefix("tuckaway_spacer_")
     }
 
     private func rectFromWindowBounds(_ bounds: [String: Any]) -> CGRect? {

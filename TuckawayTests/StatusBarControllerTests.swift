@@ -1195,6 +1195,15 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertNotEqual(Assets.expandImage?.tiffRepresentation, Assets.collapseImage?.tiffRepresentation)
     }
 
+    func testTuckawaysOwnItemsArentIconsOfTheSeparateBar() {
+        launch()
+        func isOwn(_ title: String?) -> Bool {
+            controller.isHiddenBarStatusWindow(title.map { [kCGWindowName as String: $0] } ?? [:], appBundleIdentifier: "app.own")
+        }
+        for title in ["app.own", "hiddenbar_separate", MenuBarSpacers.autosaveName(0)] { XCTAssertTrue(isOwn(title), title) }
+        for title in ["Item-0", "", nil] { XCTAssertFalse(isOwn(title)) }
+    }
+
     func testABarOpenedBecauseTheSeparateOneCouldntBeHidesOnTime() throws {
         Preferences.isAutoHide = true
         Preferences.showHiddenItemsInSeparateBar = true
