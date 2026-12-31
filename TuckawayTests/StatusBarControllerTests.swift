@@ -421,6 +421,17 @@ final class StatusBarControllerTests: XCTestCase {
         controller.handleCommandKeyEvent(try command([]))
         controller.handleCommandKeyEvent(try command(.command))
         XCTAssertEqual(engine.state, .expanded, "a new press")
+
+        // Pressed after presentation mode began, it ends that as always.
+        controller.togglePresentationMode()
+        controller.toggleFromShortcut()
+        XCTAssertFalse(controller.isPresenting)
+        // Let go while ⌘ still holds the bar open, which counts as well.
+        controller.handleCommandKeyEvent(try command([]))
+        controller.expandCollapseIfNeeded()
+        XCTAssertEqual(engine.state, .collapsed)
+        controller.handleCommandKeyEvent(try command(.command))
+        XCTAssertEqual(engine.state, .expanded)
     }
 
     func testUnpluggingADisplayWaitsForMenuBarItemsToClose() {
