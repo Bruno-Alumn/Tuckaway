@@ -819,7 +819,7 @@ class StatusBarController: MenuBarItemProvider {
     // bar was open.
     func toggleFromShortcut() {
         isCommandFromShortcut = environment.liveModifierFlags().contains(.command)
-        guard isExpandedForCommand, !didCommandCloseRow, !isCollapsed else { return expandCollapseIfNeeded() }
+        guard isExpandedForCommand, !didCommandCloseRow, !isCollapsed, !isPresenting else { return expandCollapseIfNeeded() }
         isExpandedForCommand = false
         autoCollapseIfNeeded()
     }
@@ -1425,7 +1425,10 @@ extension StatusBarController {
             commandPointerMonitor = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] event in
                 guard let self else { return }
                 // A missed key-up (secure input, say) must not leave this on.
-                guard event.modifierFlags.contains(.command) else { return self.watchPointer(false) }
+                guard event.modifierFlags.contains(.command) else {
+                    self.isCommandFromShortcut = false
+                    return self.watchPointer(false)
+                }
                 self.handleCommandKeyEvent(event)
             }
         } else if let commandPointerMonitor {
@@ -1436,6 +1439,7 @@ extension StatusBarController {
 
     func handleCommandKeyEvent(_ event: NSEvent) {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        if !flags.contains(.command) { isCommandFromShortcut = false }
         if isExpandedForCommand {
             guard event.type != .mouseMoved, !flags.contains(.command),
                   event.type == .leftMouseUp || !isMouseButtonDown
@@ -1444,7 +1448,6 @@ extension StatusBarController {
             if !isCollapsed && !isManagingItems { collapseSupervisor.collapseSoon(after: 1) }
             return
         }
-        if !flags.contains(.command) { isCommandFromShortcut = false }
         guard !isCommandFromShortcut, event.type != .leftMouseUp, ExpandCollapseActionResolver.isOnlyCommand(flags),
               isCollapsed, isMouseInMenuBar, !isMouseButtonDown, !isPresenting
         else { return }
