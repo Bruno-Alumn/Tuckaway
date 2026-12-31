@@ -101,6 +101,18 @@ final class StatusBarControllerTests: XCTestCase {
         override func hide() { isShown = false }
     }
 
+    private final class FakeFreeze: HiddenItemsBarFreezeController {
+        var isShown = false
+        override var isVisible: Bool { isShown }
+        override func hide() { isShown = false }
+    }
+
+    private final class FakeIconSearch: HiddenIconSearchController {
+        var isShown = false
+        override var isVisible: Bool { isShown }
+        override func hide() { isShown = false }
+    }
+
     // The lost-arrow notice without its panel, which would show on the
     // developer's screen.
     private final class FakeArrowNotice: ArrowLostNoticeController {
@@ -143,6 +155,8 @@ final class StatusBarControllerTests: XCTestCase {
     private var externalDisplays: Set<CGDirectDisplayID> = []
     private var separateBar: FakeSeparateBar!
     private var arrowNotice: FakeArrowNotice!
+    private var freeze: FakeFreeze!
+    private var iconSearch: FakeIconSearch!
     private var beeps = 0
     private var screens = [StatusBarEnvironment.ScreenLayout(id: 1, frame: CGRect(x: 0, y: 0, width: 1440, height: 900))]
     private var mouseLocation = CGPoint.zero
@@ -165,6 +179,8 @@ final class StatusBarControllerTests: XCTestCase {
         engine = FakeEngine()
         separateBar = FakeSeparateBar()
         arrowNotice = FakeArrowNotice()
+        freeze = FakeFreeze()
+        iconSearch = FakeIconSearch()
         mouseLocation = .zero
         arrowFrame = nil
         appAge = nil
@@ -222,6 +238,8 @@ final class StatusBarControllerTests: XCTestCase {
         environment.requestAccessibility = { [unowned self] in accessibilityRequests += 1 }
         environment.mouseLocation = { [unowned self] in mouseLocation }
         environment.makeSeparateBar = { [unowned self] in separateBar }
+        environment.makeFreeze = { [unowned self] in freeze }
+        environment.makeIconSearch = { [unowned self] in iconSearch }
         environment.arrowFrame = { [unowned self] _ in arrowFrame }
         environment.appAge = { [unowned self] _ in appAge }
         environment.beep = { [unowned self] in beeps += 1 }
@@ -313,6 +331,68 @@ final class StatusBarControllerTests: XCTestCase {
         displaysChange()
         XCTAssertEqual(engine.collapses, 0, "the arrow is still where the display was")
         fireLastDelay()
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
+    // Auto-collapse hid it all the same, and it stayed hidden.
+    func testAnExternalDisplayAlsoHoldsABarThatWasOpen() throws {
+        Preferences.expandWhenExternalDisplayConnected = true
+        Preferences.isAutoHide = true
+        launch()
+        controller.expandCollapseIfNeeded()
+        externalDisplays = [2]
+        displaysChange()
+        externalDisplays = [2, 3]
+        displaysChange()
+        XCTAssertFalse(try XCTUnwrap(autoCollapseTimer).isValid)
+        try XCTUnwrap(autoCollapse)()
+        XCTAssertEqual(engine.state, .expanded)
+        delays = []
+        externalDisplays = []
+        displaysChange()
+        for (_, work) in delays where !work.isCancelled { work.perform() }
+        XCTAssertEqual(engine.state, .expanded, "the user opened it")
+        XCTAssertTrue(try XCTUnwrap(autoCollapseTimer).isValid, "but not for good")
+        try XCTUnwrap(autoCollapse)()
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
+    func testTurningTheExternalDisplayOptionOnHoldsAnOpenBar() throws {
+        Preferences.isAutoHide = true
+        externalDisplays = [2]
+        launch()
+        controller.expandCollapseIfNeeded()
+        Preferences.expandWhenExternalDisplayConnected = true
+        try XCTUnwrap(autoCollapse)()
+        XCTAssertEqual(engine.state, .expanded)
+    }
+
+    // An update message left open held up hiding for as long.
+    func testTheBarAlsoHidesWhileAnAlertIsOpen() {
+        let timer = StatusBarEnvironment().autoCollapseTimer(1000) {}
+        defer { timer.invalidate() }
+        let modes: [RunLoop.Mode: Bool] = [.default: true, .modalPanel: true, .eventTracking: false]
+        for (mode, fires) in modes {
+            XCTAssertEqual(CFRunLoopContainsTimer(CFRunLoopGetMain(), timer, CFRunLoopMode(mode.rawValue as CFString)), fires, mode.rawValue)
+        }
+    }
+
+    // ⌘ goes down first and opens the bar for dragging; the shortcut then hid it.
+    func testAShortcutWithCommandOverTheMenuBarShowsTheIcons() throws {
+        func command(_ flags: NSEvent.ModifierFlags) throws -> NSEvent {
+            try XCTUnwrap(NSEvent.keyEvent(with: .flagsChanged, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0,
+                                           context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 55))
+        }
+        launch()
+        isMouseInMenuBar = true
+        controller.handleCommandKeyEvent(try command(.command))
+        XCTAssertEqual(engine.state, .expanded)
+        delays = []
+        controller.toggleFromShortcut()
+        controller.handleCommandKeyEvent(try command([]))
+        XCTAssertEqual(engine.state, .expanded)
+        XCTAssertTrue(delays.isEmpty, "letting go of ⌘ doesn't hide it either")
+        controller.toggleFromShortcut()
         XCTAssertEqual(engine.state, .collapsed)
     }
 
@@ -1088,6 +1168,67 @@ final class StatusBarControllerTests: XCTestCase {
         mouseLocation = CGPoint(x: 150, y: 400)
         try XCTUnwrap(autoCollapse)()
         XCTAssertFalse(separateBar.isShown)
+    }
+
+    // The bar counts as hidden then, so the row stayed.
+    func testSwitchingAppsOrClickingAWindowClosesTheSeparateBar() {
+        Preferences.autoCollapseOnFocusChange = true
+        launch()
+        let other = NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == "com.apple.finder" }
+        func activate() {
+            NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didActivateApplicationNotification, object: NSWorkspace.shared,
+                                                       userInfo: [NSWorkspace.applicationUserInfoKey: other as Any])
+        }
+        separateBar.isShown = true
+        appAge = 0
+        mouseLocation = CGPoint(x: 150, y: 110)
+        activate()
+        controller.handleWindowClick()
+        XCTAssertTrue(separateBar.isShown, "the pointer is in it")
+        mouseLocation = .zero
+        activate()
+        XCTAssertFalse(separateBar.isShown)
+
+        separateBar.isShown = true
+        controller.handleWindowClick()
+        fireLastDelay()
+        hitTests.removeFirst().answer(AccessibilityHit(app: 7, role: "AXWindow"))
+        XCTAssertFalse(separateBar.isShown)
+    }
+
+    // The pick took over from a row still being made, whose picture stayed.
+    func testAPickTakesAwayThePictureOverTheBar() {
+        let engine = PeekingEngine()
+        engine.canPeek = true
+        self.engine = engine
+        canClickIcons = true
+        launch()
+        freeze.isShown = true
+        controller.openHiddenIcon(at: .zero, listed: [])
+        XCTAssertFalse(freeze.isShown)
+    }
+
+    func testFindGivesWayToTheSeparateBar() {
+        Preferences.showHiddenItemsInSeparateBar = true
+        launch()
+        iconSearch.isShown = true
+        controller.expandCollapseIfNeeded()
+        XCTAssertFalse(iconSearch.isShown)
+    }
+
+    // Its names stayed on the shared screen, and a pick clicked where its icon had been.
+    func testPresentingClosesFind() {
+        let engine = PeekingEngine()
+        self.engine = engine
+        canClickIcons = true
+        launch(collapsed: false)
+        engine.state = .expanded
+        iconSearch.isShown = true
+        controller.togglePresentationMode()
+        XCTAssertFalse(iconSearch.isShown)
+        engine.hiddenItems = [MenuBarInventoryItem(bundleIdentifier: "a", frame: CGRect(x: 100, y: 0, width: 20, height: 20))]
+        controller.openHiddenIcon(at: engine.hiddenItems[0].frame, listed: engine.hiddenItems)
+        XCTAssertTrue(clicks.isEmpty)
     }
 
     // The separator engine hides without it, so the row opened and its clicks did nothing.
