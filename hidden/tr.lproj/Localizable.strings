@@ -94,6 +94,7 @@
 "No manageable menu bar items were found." = "Yönetilebilir menü çubuğu öğesi bulunamadı.";
 "Drop items here" = "Öğeleri buraya bırakın";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "%@ tam olarak yerleştirilemedi; listeler nereye yerleştiğini gösteriyor.";
+"No answer from %@, so some icons may be missing. Refresh to try again." = "Yanıt vermeyen: %@. Bazı simgeler eksik olabilir. Yeniden denemek için yenileyin.";
 "Unknown" = "Bilinmiyor";
 
 /* About tab */
@@ -149,8 +150,10 @@
 "Downloading Tuckaway %@…" = "Tuckaway %@ indiriliyor…";
 "Installing Tuckaway %@…" = "Tuckaway %@ yükleniyor…";
 "Tuckaway will relaunch when it’s done." = "Tuckaway işlem bitince yeniden başlatılacak.";
-"Export Settings…" = "Ayarları Dışa Aktar…";
-"Import Settings…" = "Ayarları İçe Aktar…";
+"Settings file" = "Ayar Dosyası";
+"Takes your options, shortcuts and profiles to another Mac." = "Seçeneklerinizi, kestirmelerinizi ve profillerinizi başka bir Mac’e taşır.";
+"Export…" = "Dışa Aktar…";
+"Import…" = "İçe Aktar…";
 "Couldn’t export settings" = "Ayarlar dışa aktarılamadı";
 "Couldn’t import settings" = "Ayarlar içe aktarılamadı";
 "This file comes from a newer version of Tuckaway. Update Tuckaway, then try again." = "Bu dosya Tuckaway'in daha yeni bir sürümünden. Tuckaway'i güncelleyip yeniden deneyin.";

@@ -132,6 +132,11 @@ Things learned on 2026-11-05 in a macOS 27.2 VM (terminal-mac):
 - **Menu Bar Items with VoiceOver**: Move Up and Move Down several times in a row
   move the same icon, which stays selected and in view, also in a long list, and
   each move is read out. Then do it with two icons of one app.
+- **Menu Bar Items with a busy app**: `kill -STOP` an app with an icon and press
+  refresh; the message names it. Move another icon past it: the pointer is back within a
+  few seconds. After `kill -CONT` and a refresh it's listed again.
+- **Settings file**: export, change a few settings, import; Tuckaway relaunches with
+  the exported ones.
 - **Login Items**: with Launch at login on, turn Tuckaway off in System Settings ›
   General › Login Items; Check Your Setup says so and its button opens that pane.
 

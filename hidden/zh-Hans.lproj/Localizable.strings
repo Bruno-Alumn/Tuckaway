@@ -92,6 +92,7 @@
 "No manageable menu bar items were found." = "未找到可管理的菜单栏项目。";
 "Drop items here" = "将项目拖到此处";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "无法将 %@ 放到确切位置；列表中显示了它的实际位置。";
+"No answer from %@, so some icons may be missing. Refresh to try again." = "%@没有响应，可能缺少部分图标。请刷新重试。";
 "Unknown" = "未知";
 
 /* About tab */
@@ -147,8 +148,10 @@
 "Downloading Tuckaway %@…" = "正在下载 Tuckaway %@…";
 "Installing Tuckaway %@…" = "正在安装 Tuckaway %@…";
 "Tuckaway will relaunch when it’s done." = "完成后 Tuckaway 将重新启动。";
-"Export Settings…" = "导出设置…";
-"Import Settings…" = "导入设置…";
+"Settings file" = "设置文件";
+"Takes your options, shortcuts and profiles to another Mac." = "将你的选项、快捷键和配置文件带到另一台 Mac。";
+"Export…" = "导出…";
+"Import…" = "导入…";
 "Couldn’t export settings" = "无法导出设置";
 "Couldn’t import settings" = "无法导入设置";
 "This file comes from a newer version of Tuckaway. Update Tuckaway, then try again." = "此文件来自较新版本的 Tuckaway。请更新 Tuckaway 后重试。";

@@ -101,8 +101,10 @@ final class MenuBarItemManagerViewController: NSViewController {
     var isTrusted: () -> Bool = { AXIsProcessTrusted() }
     var isAppActive: () -> Bool = { NSApp.isActive }
     var requestAccess: () -> Void = Util.requestAccessibilityPermission
+    var requestLayoutAccess: (NSWindow?, @escaping (Bool?) -> Void) -> Void = { MenuBarLayoutStore.shared.requestAccess(for: $0, completion: $1) }
     lazy var rescan: () -> Void = { [weak self] in self?.refresh() }
     private var itemsBySection: [MenuBarSection: [ManagedMenuBarItem]] = [:]
+    private var busyApps: [String] = []
     private var layout: MenuBarManagementLayout?
     private var isScanning = false
     // Asked for during a scan, by leaving and coming back.
@@ -164,8 +166,12 @@ final class MenuBarItemManagerViewController: NSViewController {
     }
 
     // These lists are the arrow's layout; a profile replaces it while
-    // collapsed, so say which one is in effect.
+    // collapsed, so say which one is in effect. Icons missing from them matter more.
     private var idleStatus: String {
+        if !busyApps.isEmpty {
+            return String(format: "No answer from %@, so some icons may be missing. Refresh to try again.".localized,
+                          ListFormatter.localizedString(byJoining: busyApps))
+        }
         let profile = (NSApp.delegate as? AppDelegate)?.statusBarController?.activeProfileName
         return profile.map { String(format: "Profile “%@” decides what shows while collapsed. These lists are for Use the Arrow.".localized, $0) }
             ?? ""
@@ -369,7 +375,7 @@ final class MenuBarItemManagerViewController: NSViewController {
         refresh()
     }
 
-    private func announceNothingFound() {
+    private func announceStatus() {
         VoiceOver.announce((accessView.isHidden ? statusLabel : accessLabel).stringValue)
     }
 
@@ -395,9 +401,10 @@ final class MenuBarItemManagerViewController: NSViewController {
         layoutAccessButton.isHidden = !store.isSupported || store.hasAccess
     }
 
-    @objc private func layoutAccessPressed() {
-        MenuBarLayoutStore.shared.requestAccess(for: view.window) { [weak self] granted in
-            guard let self else { return }
+    @objc func layoutAccessPressed() {
+        requestLayoutAccess(view.window) { [weak self] granted in
+            // Cancelled: nothing went wrong.
+            guard let self, let granted else { return }
             self.updateLayoutAccessButton()
             self.statusLabel.stringValue = granted
                 ? "Tuckaway can now arrange your menu bar.".localized
@@ -425,13 +432,14 @@ final class MenuBarItemManagerViewController: NSViewController {
             guard let self = self else { return }
             guard let layout else {
                 self.statusLabel.stringValue = "No manageable menu bar items were found.".localized
-                if !quiet { self.announceNothingFound() }
+                if !quiet { self.announceStatus() }
                 return self.endScan()
             }
             self.layout = layout
             let ownPID = ProcessInfo.processInfo.processIdentifier
             let apps = NSWorkspace.shared.runningApplications
-                .filter { $0.processIdentifier != ownPID }
+                // Only app bundles own icons; helpers would be asked for nothing.
+                .filter { $0.processIdentifier != ownPID && $0.bundleURL?.pathExtension == "app" }
                 .map {
                     AppSnapshot(
                         pid: $0.processIdentifier,
@@ -443,54 +451,78 @@ final class MenuBarItemManagerViewController: NSViewController {
 
             let kept = controller.keptVisibleApps
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-                let found = Self.scanItems(layout: layout, apps: apps, kept: kept)
+                let scan = Self.scanItems(layout: layout, apps: apps, kept: kept)
                 DispatchQueue.main.async {
                     guard let self else { return }
                     // A drop that landed while scanning makes this result stale.
                     if quiet && self.movesInFlight > 0 { return self.endScan() }
-                    self.apply(found: found, accessibilityTrusted: AXIsProcessTrusted(), onlyIfChanged: quiet)
+                    self.apply(found: scan.items, busyApps: scan.busyApps, accessibilityTrusted: AXIsProcessTrusted(), onlyIfChanged: quiet)
                 }
             }
         }
     }
 
-    private static func scanItems(layout: MenuBarManagementLayout, apps: [AppSnapshot], kept: Set<String>) -> [ManagedMenuBarItem] {
-        var perApp = [[ManagedMenuBarItem]](repeating: [], count: apps.count)
+    private struct Scan {
+        var items: [ManagedMenuBarItem] = []
+        // Names of apps that didn't answer, and may have icons.
+        var busyApps: [String] = []
+    }
+
+    private static func scanItems(layout: MenuBarManagementLayout, apps: [AppSnapshot], kept: Set<String>) -> Scan {
+        var perApp = [AccessibilityAnswer<[ManagedMenuBarItem]>](repeating: .nothing, count: apps.count)
         let lock = NSLock()
         DispatchQueue.concurrentPerform(iterations: apps.count) { index in
-            let found = scanItems(of: apps[index], layout: layout, kept: kept)
+            let answer = AccessibilityAnswer.asking { scanItems(of: apps[index], layout: layout, kept: kept, limit: $0) }
             lock.lock()
-            perApp[index] = found
+            perApp[index] = answer
             lock.unlock()
         }
-        return perApp.flatMap { $0 }
+        var scan = Scan()
+        for (app, answer) in zip(apps, perApp) {
+            switch answer {
+            case .value(let items): scan.items += items
+            case .busy: scan.busyApps.append(app.name)
+            case .nothing: break
+            }
+        }
+        return scan
     }
 
     // An app kept visible (see NewMenuBarAppTracker) is listed as Visible
     // wherever its icons sit.
-    private static func scanItems(of app: AppSnapshot, layout: MenuBarManagementLayout, kept: Set<String>) -> [ManagedMenuBarItem] {
+    private static func scanItems(of app: AppSnapshot, layout: MenuBarManagementLayout, kept: Set<String>,
+                                  limit: Float) -> AccessibilityAnswer<[ManagedMenuBarItem]> {
         var found: [ManagedMenuBarItem] = []
         let axApp = AXUIElementCreateApplication(app.pid)
-        AXUIElementSetMessagingTimeout(axApp, 0.25)
+        let asked = ProcessInfo.processInfo.systemUptime
         var extrasValue: AnyObject?
-        guard AXUIElementCopyAttributeValue(axApp, "AXExtrasMenuBar" as CFString, &extrasValue) == .success,
-              let extras = extrasValue,
-              CFGetTypeID(extras) == AXUIElementGetTypeID()
-        else { return found }
+        // The limit holds for one element, not for those read from it.
+        AXUIElementSetMessagingTimeout(axApp, limit)
+        let extrasError = AXUIElementCopyAttributeValue(axApp, "AXExtrasMenuBar" as CFString, &extrasValue)
+        guard extrasError == .success, let extras = extrasValue, CFGetTypeID(extras) == AXUIElementGetTypeID()
+        else { return AccessibilityAnswer(extrasError, took: ProcessInfo.processInfo.systemUptime - asked, limit: limit) }
 
+        let bar = extras as! AXUIElement
+        AXUIElementSetMessagingTimeout(bar, limit)
         var childrenValue: AnyObject?
-        guard AXUIElementCopyAttributeValue(extras as! AXUIElement, kAXChildrenAttribute as CFString, &childrenValue) == .success,
-              let children = childrenValue as? [AXUIElement]
-        else { return found }
+        let childrenError = AXUIElementCopyAttributeValue(bar, kAXChildrenAttribute as CFString, &childrenValue)
+        // It answered just now, so this isn't a helper that never does.
+        if childrenError == .cannotComplete { return .busy }
+        guard childrenError == .success, let children = childrenValue as? [AXUIElement] else { return .nothing }
 
         for (index, element) in children.enumerated() {
-            guard let position = pointAttribute(kAXPositionAttribute as CFString, of: element),
+            AXUIElementSetMessagingTimeout(element, limit)
+            var positionValue: AnyObject?
+            if AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &positionValue) == .cannotComplete { return .busy }
+            guard let position = point(from: positionValue),
                   let size = sizeAttribute(kAXSizeAttribute as CFString, of: element),
                   size.width > 2, size.height > 2
             else { continue }
             let title = stringAttribute(kAXTitleAttribute as CFString, of: element)
                 ?? stringAttribute(kAXDescriptionAttribute as CFString, of: element)
                 ?? ""
+            // Moving it reads it again, with the usual limit.
+            AXUIElementSetMessagingTimeout(element, 0)
             let isLTR = Constant.isUsingLTRLanguage
             let section = app.bundleIdentifier.map(kept.contains) == true ? .visible
                 : MenuBarSection.of(centerX: MenuBarLayoutResolver.x(of: CGRect(origin: position, size: size),
@@ -512,10 +544,10 @@ final class MenuBarItemManagerViewController: NSViewController {
                 section: section
             ))
         }
-        return found
+        return .value(found)
     }
 
-    func apply(found: [ManagedMenuBarItem], accessibilityTrusted: Bool, onlyIfChanged: Bool = false) {
+    func apply(found: [ManagedMenuBarItem], busyApps: [String] = [], accessibilityTrusted: Bool, onlyIfChanged: Bool = false) {
         let ordered = found.sorted { $0.position.x < $1.position.x }
         let rows = MenuBarEngineFactory.usesNativeVisibility ? Self.groupedByApp(ordered) : ordered
         var newItems: [MenuBarSection: [ManagedMenuBarItem]] = [:]
@@ -545,13 +577,16 @@ final class MenuBarItemManagerViewController: NSViewController {
         // below, or once the user is back.
         let allowedMeanwhile = found.isEmpty && accessibilityTrusted && !accessView.isHidden
         if !allowedMeanwhile { showAccess(needed: found.isEmpty && !accessibilityTrusted) }
-        // A quiet re-check keeps any message a failed move just showed.
-        if !onlyIfChanged || found.isEmpty {
-            statusLabel.stringValue = found.isEmpty
+        // A quiet re-check keeps any message a failed move just showed, unless
+        // which apps are missing from the lists has changed.
+        let busyChanged = busyApps != self.busyApps
+        self.busyApps = busyApps
+        if !onlyIfChanged || found.isEmpty || busyChanged {
+            statusLabel.stringValue = found.isEmpty && busyApps.isEmpty
                 ? "No manageable menu bar items were found.".localized
                 : idleStatus
         }
-        if found.isEmpty, !onlyIfChanged, !allowedMeanwhile { announceNothingFound() }
+        if found.isEmpty || !busyApps.isEmpty, !onlyIfChanged, !allowedMeanwhile { announceStatus() }
         endScan()
         if allowedMeanwhile, isShown { accessMayHaveChanged() }
     }
@@ -580,15 +615,10 @@ final class MenuBarItemManagerViewController: NSViewController {
         }
     }
 
-    private static func pointAttribute(_ attribute: CFString, of element: AXUIElement) -> CGPoint? {
-        var value: AnyObject?
-        guard AXUIElementCopyAttributeValue(element, attribute, &value) == .success,
-              let rawValue = value,
-              CFGetTypeID(rawValue) == AXValueGetTypeID()
-        else { return nil }
-        let axValue = rawValue as! AXValue
+    private static func point(from value: AnyObject?) -> CGPoint? {
+        guard let value, CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
         var point = CGPoint.zero
-        return AXValueGetValue(axValue, .cgPoint, &point) ? point : nil
+        return AXValueGetValue(value as! AXValue, .cgPoint, &point) ? point : nil
     }
 
     private static func sizeAttribute(_ attribute: CFString, of element: AXUIElement) -> CGSize? {

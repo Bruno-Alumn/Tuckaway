@@ -24,6 +24,10 @@ enum MenuBarItemDragger {
     private static let settleTimeout: TimeInterval = 0.8
     private static let commandKeyCode: CGKeyCode = 0x37
     private static let attemptsPerStep = 4
+    // The pointer is frozen and ⌘ held for as long as a drag lasts, so an app
+    // that hangs meanwhile mustn't decide how long that is.
+    static let dragLimit: TimeInterval = 2
+    private static let readLimitInDrag: Float = 0.25
 
     // Blocking: call it off the main thread. Puts the item on `side` of
     // `anchorElement`, or, with no anchor element (an empty list), of
@@ -53,7 +57,9 @@ enum MenuBarItemDragger {
                 post(.leftMouseDragged, CGPoint(x: (source.x + releaseX) / 2, y: source.y))
                 post(.leftMouseDragged, CGPoint(x: releaseX, y: source.y))
                 // Let the items it passed finish sliding before letting go.
+                AXUIElementSetMessagingTimeout(anchor.element, readLimitInDrag)
                 holdUntilStill(anchor.element)
+                AXUIElementSetMessagingTimeout(anchor.element, 0)
                 usleep(120_000)
                 return CGPoint(x: releaseX, y: source.y)
             }
@@ -84,27 +90,34 @@ enum MenuBarItemDragger {
                                 direction: MenuBarItemMovePlan.Direction) -> Bool {
         let source = CGPoint(x: itemFrame.midX, y: itemFrame.midY)
         guard isElement(element, at: source), let neighbourStart = frame(of: neighbour)?.minX else { return false }
-        let step: CGFloat = direction == .right ? 6 : -6
-        // A pass registers after about 15 steps (90pt) whatever the widths;
-        // a drag that hasn't passed the neighbour by 240pt never will.
-        let maxSteps = 40
         var passed = false
         drag(from: source) { post in
-            var point = source
-            for _ in 0..<maxSteps {
-                point.x += step
-                post(.leftMouseDragged, point)
-                // The neighbour slides the opposite way once it has been passed.
-                // Releasing before it finishes sliding can undo the swap.
-                if let x = frame(of: neighbour)?.minX, (x - neighbourStart) * step < -3 {
-                    passed = true
-                    holdUntilStill(neighbour)
-                    break
-                }
-            }
-            return point
+            AXUIElementSetMessagingTimeout(neighbour, readLimitInDrag)
+            defer { AXUIElementSetMessagingTimeout(neighbour, 0) }
+            let pass = passing(from: source, step: direction == .right ? 6 : -6, neighbourStart: neighbourStart,
+                               neighbourX: { frame(of: neighbour)?.minX }, post: { post(.leftMouseDragged, $0) })
+            passed = pass.passed
+            // Releasing before it finishes sliding can undo the swap.
+            if passed { holdUntilStill(neighbour) }
+            return pass.point
         }
         return passed
+    }
+
+    // Steps on until the neighbour slides the opposite way, which it does once it
+    // has been passed. A pass registers after about 15 steps (90pt) whatever the
+    // widths; a drag that hasn't passed the neighbour by 240pt never will.
+    static func passing(from source: CGPoint, step: CGFloat, neighbourStart: CGFloat, neighbourX: () -> CGFloat?,
+                        now: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+                        post: (CGPoint) -> Void) -> (point: CGPoint, passed: Bool) {
+        let start = now()
+        var point = source
+        for _ in 0..<40 where now() - start < dragLimit {
+            point.x += step
+            post(point)
+            if let x = neighbourX(), (x - neighbourStart) * step < -3 { return (point, true) }
+        }
+        return (point, false)
     }
 
     // Holds ⌘, presses the mouse at `source`, lets `moves` post the drag events

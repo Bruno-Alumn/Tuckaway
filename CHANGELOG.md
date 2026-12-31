@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Changed
+- **Export and import** of settings moved from About to the end of Settings › General.
 - **Menu Bar Items** without access to your icons shows only what's missing and **Grant Access**, instead of empty lists with "Drop items here" and a second permission button. Once you allow it and come back, the icons appear without a refresh. The buttons stay at the right edge, and pointing at a row that's cut off shows its full name.
 - **Settings**: the shortcut that shows or hides icons is now called that instead of just "Shortcut", and the explanation of "Expand across full menu bar" sits with its switch.
 - **What's New** starts with what was added and changed, keeps its headings and emphasis, and lists the first ten fixes of a release instead of all of them. **All Release Notes** opens the rest on GitHub.
@@ -13,6 +14,8 @@
 - **The notice about a lost arrow** has **Repair Menu Bar** at the right, where the main button belongs.
 
 ### Fixed
+- **Menu Bar Items left out an app that was busy** for a moment. It now gets a second, longer try, and an app that still doesn't answer is named. Cancelling **Allow Moving Icons…** no longer counts as choosing the wrong folder.
+- **Moving an icon past an app that hangs** could freeze the pointer for up to a minute. It now gives up after about two seconds.
 - **Restart Menu Bar Apps…** could leave an app closed: one that asked to save and quit after 10 seconds wasn't opened again, and one that failed to open wasn't mentioned. An app you quit while the question was open no longer comes back.
 
 ## v2.1.0 (2026-12-30)

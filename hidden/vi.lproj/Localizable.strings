@@ -92,6 +92,7 @@
 "No manageable menu bar items were found." = "Không tìm thấy mục thanh menu nào có thể quản lý.";
 "Drop items here" = "Thả mục vào đây";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "Không thể đặt %@ đúng vị trí; danh sách cho biết vị trí thực tế của mục đó.";
+"No answer from %@, so some icons may be missing. Refresh to try again." = "%@ không phản hồi nên có thể thiếu một số biểu tượng. Làm mới để thử lại.";
 "Unknown" = "Không xác định";
 
 /* About tab */
@@ -147,8 +148,10 @@
 "Downloading Tuckaway %@…" = "Đang tải về Tuckaway %@…";
 "Installing Tuckaway %@…" = "Đang cài đặt Tuckaway %@…";
 "Tuckaway will relaunch when it’s done." = "Tuckaway sẽ khởi động lại khi hoàn tất.";
-"Export Settings…" = "Xuất cài đặt…";
-"Import Settings…" = "Nhập cài đặt…";
+"Settings file" = "Tệp cài đặt";
+"Takes your options, shortcuts and profiles to another Mac." = "Chuyển các tùy chọn, phím tắt và hồ sơ của bạn sang máy Mac khác.";
+"Export…" = "Xuất…";
+"Import…" = "Nhập…";
 "Couldn’t export settings" = "Không thể xuất cài đặt";
 "Couldn’t import settings" = "Không thể nhập cài đặt";
 "This file comes from a newer version of Tuckaway. Update Tuckaway, then try again." = "Tệp này đến từ phiên bản Tuckaway mới hơn. Hãy cập nhật Tuckaway rồi thử lại.";

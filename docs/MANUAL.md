@@ -75,7 +75,7 @@ shows right now and switches to it; a name already in use is refused (use
 collapsed, or **Use the Arrow** to go back to your ⌘-dragged layout. Expanding
 still shows everything. New apps are still asked about, and Keep Visible adds
 them to the active profile. The active profile is remembered across restarts;
-**Delete Profile** removes one. Profiles are included in Export Settings.
+**Delete Profile** removes one. Profiles are included in the exported settings file.
 
 **When a Display Is Connected** picks a profile to switch to while a second
 display is attached, including with the MacBook closed; unplugging it switches
@@ -86,7 +86,7 @@ Each profile can have a shortcut, set under **Profiles** in Settings › General
 (the section appears once you've saved a profile). Pressing it switches to that
 profile, and pressing it again goes back to the arrow. Keys already used by
 another Tuckaway shortcut are refused with a message, deleting a profile drops its
-shortcut, and the shortcuts are included in Export Settings.
+shortcut, and the shortcuts are included in the exported settings file.
 
 The **⋯** button next to each profile in Settings edits it. **Rename…** changes
 its name (its shortcut and display switching follow), **Use Current Layout**
@@ -185,6 +185,13 @@ Open it with **Settings…** (⌘,) from the arrow's menu. It has three tabs.
 | Startup | Open settings on launch | Show this window every time Tuckaway starts, including at login and after updates. Off by default; the window always opens on the very first launch. |
 | Updates | Check for updates automatically | Direct-download build only. See [Updates](#updates). |
 
+**Settings file**, at the end of General: **Export…** saves Tuckaway's options,
+shortcuts and kept-visible apps to a `.plist`; **Import…** loads one (from this or
+another Mac), asks first, and relaunches Tuckaway to apply it. The file holds your
+profiles too, with the coordinates of any place they're used at, so mind who you
+share it with. Icon positions belong to macOS and aren't included, nor is this
+Mac's update and launch bookkeeping.
+
 Under the menu bar picture at the top of General, **Check Your Setup** runs the
 checks that explain a bar that hides nothing, or another feature that doesn't work. On macOS 27: the App Store version
 (which can't hide there), a missing Device Control and Data Access grant, Screen
@@ -215,20 +222,16 @@ so every icon can be moved; both go back to normal when you close it.
   only be reordered once you've used **Allow Moving Icons…**, and the others move
   past it. This also
   works from the keyboard and with VoiceOver.
-- Use the refresh button after you change the menu bar yourself.
+- Use the refresh button after you change the menu bar yourself, or when a message
+  says an app didn't answer: its icons are missing from the lists until it does.
 - Needs Accessibility permission (**Device Control and Data Access** on macOS 27).
   Without it, a **Grant Access** button shows instead of the lists. They appear
   when you come back to Tuckaway after allowing it.
 
 ### About
 
-Version and build number, links to the source and issue tracker, **Check for
-Updates…** (direct-download build), and **Export Settings…** / **Import
-Settings…**. Export saves Tuckaway's options, shortcuts and kept-visible apps to
-a `.plist`; Import loads one (from this or another Mac), asks first, and
-relaunches Tuckaway to apply it. The file holds your profiles too, with the
-coordinates of any place they're used at, so mind who you share it with. Icon positions belong to macOS and aren't
-included, nor is this Mac's update and launch bookkeeping.
+Version and build number, links to the source and issue tracker, and **Check for
+Updates…** (direct-download build).
 
 > **Always-hidden section, current behavior:** items in the always-hidden zone
 > are reliably pushed off-screen only when "hide separators" is also on

@@ -94,6 +94,7 @@
 "No manageable menu bar items were found." = "No manageable menu bar items were found.";
 "Drop items here" = "Drop items here";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "Couldn’t place %@ exactly; the lists show where it ended up.";
+"No answer from %@, so some icons may be missing. Refresh to try again." = "No answer from %@, so some icons may be missing. Refresh to try again.";
 "Unknown" = "Unknown";
 
 /* About tab */
@@ -149,8 +150,10 @@
 "Downloading Tuckaway %@…" = "Downloading Tuckaway %@…";
 "Installing Tuckaway %@…" = "Installing Tuckaway %@…";
 "Tuckaway will relaunch when it’s done." = "Tuckaway will relaunch when it’s done.";
-"Export Settings…" = "Export Settings…";
-"Import Settings…" = "Import Settings…";
+"Settings file" = "Settings file";
+"Takes your options, shortcuts and profiles to another Mac." = "Takes your options, shortcuts and profiles to another Mac.";
+"Export…" = "Export…";
+"Import…" = "Import…";
 "Couldn’t export settings" = "Couldn’t export settings";
 "Couldn’t import settings" = "Couldn’t import settings";
 "This file comes from a newer version of Tuckaway. Update Tuckaway, then try again." = "This file comes from a newer version of Tuckaway. Update Tuckaway, then try again.";

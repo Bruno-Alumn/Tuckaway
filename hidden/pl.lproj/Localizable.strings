@@ -94,6 +94,7 @@
 "No manageable menu bar items were found." = "Nie znaleziono rzeczy na pasku menu, którymi można zarządzać.";
 "Drop items here" = "Upuść rzeczy tutaj";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "Nie można dokładnie umieścić %@; listy pokazują, gdzie się znalazł.";
+"No answer from %@, so some icons may be missing. Refresh to try again." = "Brak odpowiedzi od: %@, więc może brakować niektórych ikon. Odśwież, aby spróbować ponownie.";
 "Unknown" = "Nieznane";
 
 /* About tab */
@@ -149,8 +150,10 @@
 "Downloading Tuckaway %@…" = "Pobieranie Tuckaway %@…";
 "Installing Tuckaway %@…" = "Instalowanie Tuckaway %@…";
 "Tuckaway will relaunch when it’s done." = "Tuckaway uruchomi się ponownie po zakończeniu.";
-"Export Settings…" = "Eksportuj ustawienia…";
-"Import Settings…" = "Importuj ustawienia…";
+"Settings file" = "Plik ustawień";
+"Takes your options, shortcuts and profiles to another Mac." = "Przenosi opcje, skróty i profile na innego Maca.";
+"Export…" = "Eksportuj…";
+"Import…" = "Importuj…";
 "Couldn’t export settings" = "Nie można wyeksportować ustawień";
 "Couldn’t import settings" = "Nie można zaimportować ustawień";
 "This file comes from a newer version of Tuckaway. Update Tuckaway, then try again." = "Ten plik pochodzi z nowszej wersji Tuckaway. Uaktualnij Tuckaway i spróbuj ponownie.";

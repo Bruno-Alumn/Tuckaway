@@ -92,6 +92,7 @@
 "No manageable menu bar items were found." = "管理できるメニューバー項目が見つかりませんでした。";
 "Drop items here" = "ここに項目をドロップ";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "%@を正確な位置に配置できませんでした。実際の位置はリストで確認できます。";
+"No answer from %@, so some icons may be missing. Refresh to try again." = "%@が応答しないため、表示されていないアイコンがあるかもしれません。更新してやり直してください。";
 "Unknown" = "不明";
 
 /* About tab */
@@ -147,8 +148,10 @@
 "Downloading Tuckaway %@…" = "Tuckaway %@をダウンロード中…";
 "Installing Tuckaway %@…" = "Tuckaway %@をインストール中…";
 "Tuckaway will relaunch when it’s done." = "完了すると Tuckaway が再起動します。";
-"Export Settings…" = "設定を書き出す…";
-"Import Settings…" = "設定を読み込む…";
+"Settings file" = "設定ファイル";
+"Takes your options, shortcuts and profiles to another Mac." = "オプション、ショートカット、プロファイルを別のMacに移せます。";
+"Export…" = "書き出す…";
+"Import…" = "読み込む…";
 "Couldn’t export settings" = "設定を書き出せませんでした";
 "Couldn’t import settings" = "設定を読み込めませんでした";
 "This file comes from a newer version of Tuckaway. Update Tuckaway, then try again." = "このファイルは新しいバージョンの Tuckaway で作成されています。Tuckaway をアップデートしてからもう一度お試しください。";
