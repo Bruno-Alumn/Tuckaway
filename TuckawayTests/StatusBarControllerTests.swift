@@ -1615,6 +1615,7 @@ final class StatusBarControllerTests: XCTestCase {
             fireOpeningSteps()
             XCTAssertEqual(engine.state, .collapsed, "\(steps)")
             XCTAssertFalse(separateBar.isShown, "\(steps)")
+            XCTAssertFalse(captureShield.isShown, "\(steps)")
         }
     }
 
