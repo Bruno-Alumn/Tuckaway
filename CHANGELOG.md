@@ -16,7 +16,9 @@
 - **The notice about a lost arrow** has **Repair Menu Bar** at the right, where the main button belongs.
 
 ### Fixed
-- **Check Your Setup** said everything looks right when it hadn't read your icons since they last changed (macOS 27). It now says so, and what to do. It also says when the menu bar couldn't be read.
+- **An app kept visible can be hidden again in Menu Bar Items** after **Allow Moving Icons…** (macOS 27): its icon moved, but the app stayed visible and its row jumped back. An icon dropped next to one you had just moved into Visible could also land on its wrong side.
+- **Check Your Setup** said everything looks right when it hadn't read your icons since they last changed (macOS 27). It now says so, and what to do. It also says when the menu bar couldn't be read, and no longer says nothing hides when your hidden icons are all in Always Hidden.
+- **Renaming a profile** while Tuckaway finds your location for it no longer loses the place.
 - **Importing a file without a single usable setting** put everything back to its default. It's now refused. An arrow style or spacer width Tuckaway doesn't have is left out.
 - **A profile's schedule or app**, saved just after that profile was deleted from the arrow's menu, was lost without a word. Tuckaway now beeps, as it does for a place.
 - **VoiceOver** no longer stops at pictures that only repeat the text next to them, in Menu Bar Items and Tuckaway's small windows, and says what **Export…**, **Import…** and the menu next to each profile are for.

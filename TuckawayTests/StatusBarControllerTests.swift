@@ -2071,6 +2071,41 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertFalse(manager.accessView.isHidden)
     }
 
+    // Taken for one kept by name, whose icon is elsewhere, it was passed over, so
+    // the next icon landed on its wrong side.
+    func testAnIconJustMovedIntoVisibleCountsAsBeingThere() throws {
+        try XCTSkipUnless(MenuBarEngineFactory.usesNativeVisibility)
+        let bar = HeldReadings(), manager = bar.manager
+        let a = managedItem("a", x: 100), v = managedItem("v", x: 500, .visible)
+        let arrow = CGRect(x: 400, y: 0, width: 20, height: 20)
+        manager.layout = MenuBarManagementLayout(separatorFrame: arrow, expandCollapseFrame: arrow, alwaysHiddenFrame: nil)
+        manager.viewDidAppear()
+        defer { manager.viewWillDisappear() }
+        func steps() -> [String] { manager.moveActions(for: v).map(\.name).filter { ["Move Up".localized, "Move Down".localized].contains($0) } }
+        bar.end([a, v])
+        XCTAssertEqual(steps(), [])
+        func moveA() throws {
+            let hidden = try XCTUnwrap(manager.tables[.hidden]), menu = try XCTUnwrap(hidden.menu)
+            hidden.selectRowIndexes([0], byExtendingSelection: false)
+            manager.currentEventType = { .keyDown }
+            manager.menuNeedsUpdate(menu)
+            let entry = try XCTUnwrap(menu.items.first { $0.title == "Visible".localized })
+            _ = manager.perform(try XCTUnwrap(entry.action), with: entry)
+        }
+        try moveA()
+        XCTAssertEqual(steps().count, 1)
+        // It didn't get there.
+        manager.moveDidFail(a)
+        XCTAssertEqual(steps(), [])
+        manager.moveDidFinish()
+        // Read there again although listed as Visible: that one is kept by name.
+        bar.end([a, v])
+        try moveA()
+        manager.moveDidFinish()
+        bar.end([a.moved(to: .visible), v])
+        XCTAssertEqual(steps(), [])
+    }
+
     // Reading the bar opens it.
     func testAFailedMoveIsNotReadAgainOnceMenuBarItemsIsLeft() {
         let bar = HeldReadings(), manager = bar.manager, a = managedItem("a", x: 0)
@@ -2289,6 +2324,9 @@ final class StatusBarControllerTests: XCTestCase {
         let model = GeneralSettingsModel()
         var answers: [(CLLocation?) -> Void] = []
         model.findLocation = { answers.append($0) }
+        var alerts: [() -> Void] = [], asked: [String] = []
+        model.afterMainQueue = { alerts.append($0) }
+        model.placeFound = { name, _ in asked.append(name) }
         model.chooseProfilePlace("Work")
         XCTAssertEqual(model.locatingProfile, "Work")
         XCTAssertTrue(model.summary(ofProfile: "Work").hasSuffix("No apps".localized), "what the row says otherwise stays")
@@ -2296,8 +2334,24 @@ final class StatusBarControllerTests: XCTestCase {
         model.chooseProfilePlace("Home")
         answers[0](nil)
         XCTAssertEqual(model.locatingProfile, "Home", "asked again for another one")
+        // Renamed before the answer, and once more in an alert still open after it.
+        model.didRenameProfile("Work", to: "Office")
+        XCTAssertEqual(model.locatingProfile, "Home")
+        model.didRenameProfile("Home", to: "House")
         answers[1](nil)
+        model.didRenameProfile("House", to: "Flat")
+        XCTAssertEqual(model.locatingProfile, "Flat")
+        XCTAssertEqual(alerts.count, 1)
+        alerts[0]()
         XCTAssertNil(model.locatingProfile)
+        XCTAssertEqual(asked, ["Flat"])
+        // Asked for another one while the alert was open.
+        model.chooseProfilePlace("Work")
+        answers[2](nil)
+        model.chooseProfilePlace("Home")
+        alerts[1]()
+        XCTAssertEqual(model.locatingProfile, "Home")
+        XCTAssertEqual(asked, ["Flat"])
     }
 
     func testChangingAProfileThatIsGoneSaysSo() {

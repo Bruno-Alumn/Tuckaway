@@ -2656,7 +2656,11 @@ extension StatusBarController {
     // For Check Your Setup: how many icons the collapsed bar would hide, and
     // whether the engine can read the layout at all right now.
     var hiddenIconCountForSetupCheck: Int {
-        (menuBarEngine as? HiddenSectionPeeking)?.hiddenItems.count ?? 0
+        #if HIDDENBAR_NATIVE_VISIBILITY
+        return (menuBarEngine as? NativeVisibilityEngine)?.hidableIconCount ?? 0
+        #else
+        return 0
+        #endif
     }
 
     // False until the engine has read the icons, and again after a change that may

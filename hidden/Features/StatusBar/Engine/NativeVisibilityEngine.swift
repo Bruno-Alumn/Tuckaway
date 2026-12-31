@@ -325,6 +325,15 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
         newApps.tracker.kept.union(newApps.tracker.pending)
     }
 
+    // Always Hidden included, and not only those hidden just now: the icon of the
+    // app in use may show for as long as it is.
+    var hidableIconCount: Int {
+        guard let effective = effectiveLayout(includingShownForNow: false) else { return 0 }
+        return inventoryItems.filter { item in
+            item.hasIcon && item.bundleIdentifier.map { [.hidden, .alwaysHidden].contains(effective.sections[$0]) } ?? false
+        }.count
+    }
+
     private func refreshHiddenItems() {
         guard let effective = effectiveLayout else { return }
         hiddenItems = inventoryItems.filter { item in
@@ -707,6 +716,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
                     layout.sections[bundle] = section == .hidden && before == .alwaysHidden ? .alwaysHidden : section
                 }
                 self.layout = layout
+                self.didLastReadFail = false
                 self.lastShownLayout = layout
                 let answered = live.filter { item in !(item.bundleIdentifier.map(unreadable.contains) ?? false) }
                 self.inventoryItems = self.inventoryItems.filter { item in
