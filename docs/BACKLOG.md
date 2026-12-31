@@ -155,6 +155,12 @@ before merging.
 - **24h memory dogfood (#361, #326, #386).** Stress cycling found no leak; a long-uptime
   `footprint` sample is still needed before calling these fixed.
 
+- **Known limits found 2026-12-31, not fixed.** *Restart Menu Bar Apps…*: after a
+  cancelled logout, an app still waited for isn't reopened, and quitting Tuckaway
+  during a restart leaves apps that aren't back yet closed. *Menu Bar Items*: a
+  program that isn't an app bundle and hangs is left out without being named, and a
+  busy app whose second try gets less far than its first is listed with fewer icons.
+
 ## Features
 
 - **#229, picture-only changes.** Activity reveal (macOS 27) notices width and
