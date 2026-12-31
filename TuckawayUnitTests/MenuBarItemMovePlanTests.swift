@@ -167,11 +167,87 @@ final class MenuBarItemMovePlanTests: XCTestCase {
         }
     }
 
+    // It stayed visible, and the row jumped back without a word.
+    func testAKeptAppCanLeaveVisibleOnceTuckawayMayArrangeTheBar() {
+        for to in [MenuBarSection.hidden, .alwaysHidden] {
+            XCTAssertEqual(MenuBarItemMovePlan.action(from: .visible, to: to, isKept: true, marksVisibleApps: false), .stopKeepingAndDrag)
+        }
+        XCTAssertEqual(MenuBarItemMovePlan.action(from: .visible, to: .visible, isKept: true, marksVisibleApps: false), .drag)
+    }
+
+    // Placed by the table already, its icons were dragged past each other and back.
+    func testAnAppsIconsInPlaceNeedNoDrag() {
+        for (side, bar) in [(MenuBarDropSide.before, ["x", "e1", "e2", "e3", "a", "y"]), (.after, ["x", "a", "e1", "e2", "e3", "y"])] {
+            let placements = MenuBarItemMovePlan.placements(of: ["e1", "e2", "e3"], side, of: "a")
+            XCTAssertEqual(placements.count, 3)
+            for step in placements {
+                XCTAssertNil(MenuBarItemMovePlan.nextStep(in: bar, item: step.element, side, of: step.anchor!))
+            }
+            // From anywhere, they end up there.
+            var order = ["e3", "a", "e1", "x", "y", "e2"]
+            for step in placements {
+                order.removeAll { $0 == step.element }
+                let index = order.firstIndex(of: step.anchor!)!
+                order.insert(step.element, at: side == .before ? index : index + 1)
+            }
+            XCTAssertEqual(order.filter { !["x", "y"].contains($0) }, bar.filter { !["x", "y"].contains($0) })
+        }
+        let empty = MenuBarItemMovePlan.placements(of: ["e1", "e2"], .after, of: nil)
+        XCTAssertEqual(empty.map(\.element), ["e1", "e2"])
+        XCTAssertEqual(empty.map(\.anchor), [nil, "e1"])
+    }
+
+    // Its left icon is in Always Hidden, and so was what landed beside that.
+    func testAnchorIsNotTheIconASplitAppHasInAnotherList() {
+        func anchor(_ ids: [String], isLTR: Bool = true, excluding: Set<String> = []) -> MenuBarDropAnchor {
+            MenuBarItemMovePlan.anchor(for: "x", in: ids, excluding: excluding, split: ["s", "x"], isLTR: isLTR)
+        }
+        XCTAssertEqual(anchor(["x", "s", "b"]), .before("b"))
+        XCTAssertEqual(anchor(["b", "x", "s"]), .after("b"))
+        XCTAssertEqual(anchor(["x", "s"]), .emptyList)
+        XCTAssertEqual(anchor(["b", "s", "x"]), .after("s"), "its right icon is in this one")
+        XCTAssertEqual(anchor(["b", "s", "x"], isLTR: false), .after("b"))
+        XCTAssertEqual(anchor(["x", "s"], isLTR: false), .before("s"))
+        XCTAssertEqual(anchor(["x", "b", "c"], excluding: ["b"]), .before("c"))
+    }
+
     func testAnchorSkipsKeptAppsWhoseIconsSitLeftOfTheArrow() {
         // Visible lists a kept app first, though its icon is on the hidden side.
         XCTAssertEqual(MenuBarItemMovePlan.anchor(for: "clock", in: ["clock", "kept", "wifi"], excluding: ["kept"]), .before("wifi"))
         XCTAssertEqual(MenuBarItemMovePlan.anchor(for: "clock", in: ["kept", "clock"], excluding: ["kept"]), .emptyList)
         XCTAssertEqual(MenuBarItemMovePlan.anchor(for: "clock", in: ["wifi", "clock"], excluding: []), .after("wifi"))
+    }
+}
+
+final class AccessibilityAnswerTests: XCTestCase {
+    // A helper without an Accessibility server refuses at once, with the same error.
+    func testOnlyAnAppThatUsedUpTheTimeIsBusy() {
+        func isBusy(_ error: AXError, _ time: TimeInterval) -> Bool {
+            if case .busy = AccessibilityAnswer<Int>(error, took: time, limit: 0.25) { return true }
+            return false
+        }
+        XCTAssertTrue(isBusy(.cannotComplete, 0.25))
+        XCTAssertFalse(isBusy(.cannotComplete, 0.004))
+        XCTAssertFalse(isBusy(.noValue, 0.3))
+        XCTAssertFalse(isBusy(.attributeUnsupported, 0.3))
+    }
+
+    func testABusyAppGetsMoreTimeAndTheOthersAreAskedOnce() {
+        var limits: [Float] = []
+        func ask(_ answers: [AccessibilityAnswer<Int>]) -> AccessibilityAnswer<Int> {
+            limits = []
+            return .asking { limits.append($0); return answers[limits.count - 1] }
+        }
+        guard case .value(1) = ask([.value(1)]) else { return XCTFail("answered") }
+        XCTAssertEqual(limits, [0.25])
+        guard case .nothing = ask([.nothing]) else { return XCTFail("has no icons") }
+        XCTAssertEqual(limits, [0.25])
+        guard case .value(2) = ask([.busy(1), .value(2)]) else { return XCTFail("answered late") }
+        XCTAssertEqual(limits, [0.25, 1])
+        guard case .busy(nil) = ask([.busy(nil), .busy(nil)]) else { return XCTFail("never answered") }
+        // What it did say is kept.
+        guard case .busy(3) = ask([.busy(3), .busy(nil)]) else { return XCTFail("said something at first") }
+        guard case .busy(4) = ask([.busy(3), .busy(4)]) else { return XCTFail("said more later") }
     }
 }
 
@@ -200,50 +276,221 @@ final class MenuBarAppRestartTests: XCTestCase {
         var running: Set<String>
         var terminated: [String] = []
         var opened: [String] = []
+        var broken: Set<String> = []
+        var isSlow = false
+        var clock: TimeInterval = 100
+        var answers: [(Bool) -> Void] = []
+        var delays: [TimeInterval] = []
         var pending: [() -> Void] = []
         init(running: Set<String>) { self.running = running }
 
         lazy var restarter = MenuBarAppRestarter(
             terminate: { [unowned self] in terminated.append($0.bundleIdentifier) },
             isRunning: { [unowned self] in running.contains($0.bundleIdentifier) },
-            open: { [unowned self] in opened.append($0.bundleIdentifier) },
-            after: { [unowned self] _, work in pending.append(work) })
+            open: { [unowned self] app, done in
+                opened.append(app.bundleIdentifier)
+                if isSlow { answers.append(done) } else { done(!broken.contains(app.bundleIdentifier)) }
+            },
+            after: { [unowned self] delay, work in
+                delays.append(delay)
+                pending.append(work)
+            },
+            now: { [unowned self] in clock })
 
         func tick() {
             let work = pending
             pending = []
+            clock += delays.last ?? 0
             work.forEach { $0() }
         }
     }
 
+    private let ticksToDeadline = Int(MenuBarAppRestarter.deadline / MenuBarAppRestarter.pollInterval)
+
     func testEachAppReopensOnceItHasQuit() {
         let harness = Harness(running: ["a", "b"])
-        var result: [RestartableApp]?
-        harness.restarter.restart([app("a"), app("b")]) { result = $0 }
+        var results: [MenuBarAppRestarter.Outcome] = []
+        harness.restarter.restart([app("a"), app("b")]) { results.append($0) }
 
         XCTAssertEqual(harness.terminated, ["a", "b"])
         XCTAssertEqual(harness.opened, [])
         harness.running.remove("a")
         harness.tick()
         XCTAssertEqual(harness.opened, ["a"])
-        XCTAssertNil(result)
+        XCTAssertEqual(results, [])
         harness.running.remove("b")
         harness.tick()
         XCTAssertEqual(harness.opened, ["a", "b"])
-        XCTAssertEqual(result, [])
+        XCTAssertEqual(results, [.init()])
+        XCTAssertTrue(harness.pending.isEmpty)
     }
 
-    func testAnAppStillRunningAtTheDeadlineIsReportedAndNotReopened() {
+    // It asked to save, and the user took longer than the deadline to answer.
+    func testAnAppThatQuitsAfterTheDeadlineIsStillReopened() {
         let harness = Harness(running: ["a"])
-        var result: [RestartableApp]?
-        harness.restarter.restart([app("a")]) { result = $0 }
+        var results: [MenuBarAppRestarter.Outcome] = []
+        harness.restarter.restart([app("a")]) { results.append($0) }
+        for _ in 0..<ticksToDeadline { harness.tick() }
+        XCTAssertEqual(results, [.init(stillOpen: [app("a")])])
+        XCTAssertEqual(harness.opened, [])
 
-        let ticks = Int(MenuBarAppRestarter.deadline / MenuBarAppRestarter.pollInterval)
-        for _ in 0..<ticks { harness.tick() }
+        harness.running = []
+        harness.tick()
+        XCTAssertEqual(harness.opened, ["a"])
+        XCTAssertEqual(results.count, 1, "said once")
+        XCTAssertTrue(harness.pending.isEmpty)
+    }
 
-        XCTAssertEqual(result?.map(\.bundleIdentifier), ["a"])
+    func testAnAppThatNeverQuitsIsLeftAloneInTheEnd() {
+        let harness = Harness(running: ["a"])
+        harness.restarter.restart([app("a")]) { _ in }
+        var ticks = 0
+        while !harness.pending.isEmpty, ticks < 1000 { harness.tick(); ticks += 1 }
+        XCTAssertEqual(ticks, ticksToDeadline + 120)
+        XCTAssertEqual(harness.delays.reduce(0, +), MenuBarAppRestarter.deadline + MenuBarAppRestarter.lateDeadline, "in real time, too")
+        harness.running = []
+        harness.restarter.handOver([])
+        XCTAssertEqual(harness.opened, [], "the user quit it long after")
+    }
+
+    func testAnAppThatWontOpenIsTriedAgainAndThenReported() {
+        let harness = Harness(running: ["a", "b"])
+        harness.broken = ["a"]
+        var results: [MenuBarAppRestarter.Outcome] = []
+        harness.restarter.restart([app("a"), app("b")]) { results.append($0) }
+        harness.running = []
+        harness.tick()
+        XCTAssertEqual(results, [], "not while it's still trying")
+        harness.tick()
+        harness.tick()
+        XCTAssertEqual(harness.opened, ["a", "b", "a", "a"])
+        XCTAssertEqual(results, [.init(notReopened: [app("a")])])
+    }
+
+    func testAnAppThatWontOpenLateIsReportedToo() {
+        let harness = Harness(running: ["a"])
+        harness.broken = ["a"]
+        var results: [MenuBarAppRestarter.Outcome] = []
+        harness.restarter.restart([app("a")]) { results.append($0) }
+        for _ in 0..<ticksToDeadline { harness.tick() }
+        harness.running = []
+        while !harness.pending.isEmpty { harness.tick() }
+        XCTAssertEqual(results, [.init(stillOpen: [app("a")]), .init(notReopened: [app("a")])])
+    }
+
+    // The question was open for a while.
+    func testAnAppTheUserQuitMeanwhileStaysClosed() {
+        let harness = Harness(running: ["b"])
+        harness.restarter.restart([app("a"), app("b")]) { _ in }
+        XCTAssertEqual(harness.terminated, ["b"])
+        XCTAssertEqual(harness.opened, [])
+    }
+
+    // macOS may be slow to say how opening went.
+    func testAnAppThatTakesLongToOpenDoesntHoldUpTheReport() {
+        let harness = Harness(running: ["a"])
+        harness.isSlow = true
+        var results: [MenuBarAppRestarter.Outcome] = []
+        harness.restarter.restart([app("a")]) { results.append($0) }
+        harness.running = []
+        for _ in 0..<ticksToDeadline { harness.tick() }
+        XCTAssertEqual(results, [.init()])
+        XCTAssertTrue(harness.pending.isEmpty)
+    }
+
+    func testAnotherRestartTakesOverOnlyItsOwnApps() {
+        let harness = Harness(running: ["a", "b", "c"])
+        harness.restarter.restart([app("a"), app("b"), app("c")]) { _ in }
+        for _ in 0..<ticksToDeadline { harness.tick() }
+        harness.running = ["a", "b"]
+        harness.restarter.handOver([app("a"), app("c")])
+        XCTAssertEqual(harness.opened, ["c"], "it quit before the other one could wait for it")
+        XCTAssertTrue(harness.restarter.isWaiting)
+        harness.running = []
+        harness.tick()
+        XCTAssertEqual(harness.opened, ["c", "b"], "the other restart opens a")
+        XCTAssertFalse(harness.restarter.isWaiting)
+    }
+
+    func testNothingReopensDuringALogout() {
+        let harness = Harness(running: ["a"])
+        harness.restarter.restart([app("a")]) { _ in }
+        NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.willPowerOffNotification, object: nil)
+        harness.running = []
+        harness.tick()
         XCTAssertEqual(harness.opened, [])
         XCTAssertTrue(harness.pending.isEmpty)
+    }
+
+    // Timers stand still while the Mac sleeps; the two minutes don't.
+    func testAnAppQuitAfterTheMacSleptStaysClosed() {
+        let harness = Harness(running: ["a"])
+        harness.restarter.restart([app("a")]) { _ in }
+        for _ in 0..<ticksToDeadline { harness.tick() }
+        harness.clock += 8 * 3600
+        harness.tick()
+        XCTAssertFalse(harness.restarter.isWaiting)
+        XCTAssertTrue(harness.pending.isEmpty)
+    }
+
+    // The report promises two minutes, however late it comes.
+    func testTheTwoMinutesStartWithTheReport() {
+        let harness = Harness(running: ["a"])
+        var results: [MenuBarAppRestarter.Outcome] = []
+        harness.restarter.restart([app("a")]) { results.append($0) }
+        harness.clock += 8 * 3600
+        harness.tick()
+        XCTAssertEqual(results, [.init(stillOpen: [app("a")])])
+        harness.tick()
+        harness.running = []
+        harness.tick()
+        XCTAssertEqual(harness.opened, ["a"])
+    }
+
+    // Its answer comes during the logout: no alert about it either.
+    func testAnOpenThatFailsDuringALogoutIsNotReported() {
+        for isLate in [false, true] {
+            let harness = Harness(running: ["a"])
+            harness.isSlow = true
+            var results: [MenuBarAppRestarter.Outcome] = []
+            harness.restarter.restart([app("a")]) { results.append($0) }
+            harness.running = []
+            for _ in 0..<(isLate ? ticksToDeadline : 1) { harness.tick() }
+            harness.restarter.stopWaiting()
+            harness.answers.forEach { $0(false) }
+            while !harness.pending.isEmpty { harness.tick() }
+            XCTAssertEqual(harness.opened, ["a"])
+            XCTAssertEqual(results, [.init()], "late: \(isLate)")
+        }
+    }
+
+    func testALastTryThatFailsDuringALogoutIsNotReported() {
+        let harness = Harness(running: ["a"])
+        harness.isSlow = true
+        var results: [MenuBarAppRestarter.Outcome] = []
+        harness.restarter.restart([app("a")]) { results.append($0) }
+        for _ in 0..<ticksToDeadline { harness.tick() }
+        harness.running = []
+        for tries in 1...MenuBarAppRestarter.openAttempts {
+            harness.tick()
+            XCTAssertEqual(harness.opened.count, tries)
+            if tries == MenuBarAppRestarter.openAttempts { harness.restarter.stopWaiting() }
+            harness.answers.removeLast()(false)
+        }
+        XCTAssertEqual(results, [.init(stillOpen: [app("a")])], "nothing after the first report")
+    }
+
+    func testAFailedOpenIsNotTriedAgainDuringALogout() {
+        let harness = Harness(running: ["a"])
+        harness.broken = ["a"]
+        var reports = 0
+        harness.restarter.restart([app("a")]) { _ in reports += 1 }
+        harness.running = []
+        harness.tick()
+        harness.restarter.stopWaiting()
+        while !harness.pending.isEmpty { harness.tick() }
+        XCTAssertEqual(harness.opened, ["a"])
+        XCTAssertEqual(reports, 1, "Settings' button waits for it")
     }
 }
 

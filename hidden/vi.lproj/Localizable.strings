@@ -43,10 +43,10 @@
 "Collapse when you click into a window" = "Thu gọn khi bấm vào một cửa sổ";
 "Revealing" = "Hiện";
 "Expand by hovering over the menu bar" = "Di chuột để mở rộng";
-"Click empty menu bar to show or hide icons" = "Bấm vùng trống trên thanh menu để ẩn/hiện";
+"Click empty menu bar to show or hide icons" = "Bấm vùng trống của thanh menu để hiện hoặc ẩn biểu tượng";
 "Scroll on empty menu bar to show or hide icons" = "Cuộn trên vùng trống của thanh menu để hiện hoặc ẩn biểu tượng";
+"Show or hide icons" = "Hiện hoặc ẩn biểu tượng";
 "Expand when an external display is connected" = "Mở rộng khi có màn hình ngoài";
-"Shortcut" = "Phím tắt";
 "Set Shortcut" = "Đặt phím tắt";
 "Type Shortcut…" = "Nhập phím tắt…";
 "Clear" = "Xóa";
@@ -74,7 +74,6 @@
 "⭐️Always Hidden" = "⭐️Luôn ẩn";
 "Always Hidden" = "Luôn ẩn";
 "Hidden" = "Ẩn";
-"Shown" = "Hiện";
 "Hold ⌘ and drag icons to the left of the arrow to hide them." = "Giữ ⌘ và kéo biểu tượng sang bên trái mũi tên để ẩn chúng.";
 "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "Trên thanh menu của máy Mac, giữ ⌘ và kéo biểu tượng\ngiữa các vùng để cấu hình Tuckaway.";
 "Tuckaway needs Device Control and Data Access to hide icons." = "Tuckaway cần quyền “Điều khiển thiết bị và truy cập dữ liệu” để ẩn biểu tượng.";
@@ -85,14 +84,16 @@
 "Visible" = "Hiện";
 "Refresh" = "Làm mới";
 "Grant Access" = "Cấp quyền truy cập";
-"Enable Tuckaway in System Settings, then return and refresh." = "Bật Tuckaway trong Cài đặt hệ thống, sau đó quay lại và làm mới.";
+"Enable Tuckaway in System Settings, then come back here." = "Bật Tuckaway trong Cài đặt hệ thống, sau đó quay lại đây.";
 "Scanning menu bar items…" = "Đang quét các mục thanh menu…";
 "Accessibility permission is required to list and move menu bar items." = "Cần quyền Trợ năng để liệt kê và di chuyển các mục thanh menu.";
 "Device Control and Data Access is required to list and move menu bar items." = "Cần quyền “Điều khiển thiết bị và truy cập dữ liệu” để liệt kê và di chuyển các mục thanh menu.";
 "No manageable menu bar items were found." = "Không tìm thấy mục thanh menu nào có thể quản lý.";
-"Drop an item to apply the real menu bar position." = "Thay đổi được áp dụng cho thanh menu ngay khi bạn thả.";
 "Drop items here" = "Thả mục vào đây";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "Không thể đặt %@ đúng vị trí; danh sách cho biết vị trí thực tế của mục đó.";
+"Couldn’t place %@ exactly." = "Không thể đặt %@ đúng vị trí.";
+"The menu bar couldn’t be read, so the lists may be wrong. Refresh to try again." = "Không đọc được thanh menu nên danh sách có thể không đúng. Làm mới để thử lại.";
+"No answer from %@, so some icons may be missing. Refresh to try again." = "%@ không phản hồi nên có thể thiếu một số biểu tượng. Làm mới để thử lại.";
 "Unknown" = "Không xác định";
 
 /* About tab */
@@ -144,8 +145,10 @@
 "No matches" = "Không có kết quả";
 "An update is being installed" = "Đang cài đặt bản cập nhật";
 "Tuckaway will relaunch when it’s done." = "Tuckaway sẽ khởi động lại khi hoàn tất.";
-"Export Settings…" = "Xuất cài đặt…";
-"Import Settings…" = "Nhập cài đặt…";
+"Settings file" = "Tệp cài đặt";
+"Takes your options, shortcuts and profiles to another Mac." = "Chuyển các tùy chọn, phím tắt và hồ sơ của bạn sang máy Mac khác.";
+"Export…" = "Xuất…";
+"Import…" = "Nhập…";
 "Couldn’t export settings" = "Không thể xuất cài đặt";
 "Couldn’t import settings" = "Không thể nhập cài đặt";
 "This file comes from a newer version of Tuckaway. Update Tuckaway, then try again." = "Tệp này đến từ phiên bản Tuckaway mới hơn. Hãy cập nhật Tuckaway rồi thử lại.";
@@ -154,7 +157,7 @@
 "Import" = "Nhập";
 "Settings imported" = "Đã nhập cài đặt";
 "Quit and reopen Tuckaway to apply them." = "Hãy thoát rồi mở lại Tuckaway để áp dụng.";
-"Tuckaway will relaunch to apply them." = "Tuckaway sẽ khởi động lại để áp dụng.";
+"To be able to go back, export your current settings first. Tuckaway will relaunch to apply the new ones." = "Để có thể quay lại, trước tiên hãy xuất cài đặt hiện tại. Tuckaway sẽ khởi động lại để áp dụng cài đặt mới.";
 "Show the icon of the app you're using" = "Hiện biểu tượng của ứng dụng bạn đang dùng";
 "Profiles" = "Hồ sơ";
 "Use the Arrow" = "Dùng mũi tên";
@@ -173,13 +176,18 @@
 "Compact" = "Gọn";
 "Tight" = "Hẹp";
 "Custom" = "Tùy chỉnh";
-"Changes the space between all menu bar icons, not only Tuckaway's. Each app uses the new spacing the next time it opens; log out and back in to apply it everywhere." = "Thay đổi khoảng cách giữa tất cả biểu tượng trên thanh menu, không chỉ của Tuckaway. Mỗi ứng dụng dùng khoảng cách mới vào lần mở tiếp theo; đăng xuất rồi đăng nhập lại để áp dụng ở mọi nơi.";
+"Changes the space between all menu bar icons, not only Tuckaway's." = "Thay đổi khoảng cách giữa tất cả biểu tượng trên thanh menu, không chỉ của Tuckaway.";
+"Each app uses the new spacing the next time it opens; log out and back in to apply it everywhere." = "Mỗi ứng dụng dùng khoảng cách mới vào lần mở tiếp theo; đăng xuất rồi đăng nhập lại để áp dụng ở mọi nơi.";
 "Restart Menu Bar Apps…" = "Khởi động lại ứng dụng thanh menu…";
 "No other apps have menu bar icons to restart." = "Không có ứng dụng nào khác có biểu tượng trên thanh menu.";
 "Restart apps with menu bar icons?" = "Khởi động lại các ứng dụng có biểu tượng trên thanh menu?";
 "These apps will quit and reopen so they use the new spacing: %@. An app with unsaved work may ask you first." = "Các ứng dụng này sẽ thoát và mở lại để dùng khoảng cách mới: %@. Ứng dụng có thay đổi chưa lưu có thể hỏi bạn trước.";
 "Restart Apps" = "Khởi động lại";
-"Some apps didn't quit: %@. Quit and reopen them yourself to use the new spacing." = "Một số ứng dụng chưa thoát: %@. Hãy tự thoát và mở lại chúng để dùng khoảng cách mới.";
+"Some apps didn’t restart" = "Một số ứng dụng chưa khởi động lại";
+"Still open: %@. If they quit in the next two minutes, Tuckaway opens them again." = "Vẫn đang mở: %@. Nếu chúng thoát trong hai phút tới, Tuckaway sẽ mở lại chúng.";
+"Couldn’t reopen: %@." = "Không thể mở lại: %@.";
+"Shortcuts" = "Phím tắt";
+"Adds “%@” to the arrow’s menu." = "Thêm “%@” vào menu của mũi tên.";
 "Press a profile's shortcut to switch to it, and press it again to go back to the arrow." = "Nhấn phím tắt của một hồ sơ để chuyển sang hồ sơ đó, và nhấn lại để quay về mũi tên.";
 
 /* Editing profiles in Settings › General */
@@ -253,6 +261,10 @@
 "Nothing hides? Check what's missing." = "Không ẩn được gì? Hãy kiểm tra xem còn thiếu gì.";
 "Check Your Setup" = "Kiểm tra thiết lập";
 "Everything looks right." = "Mọi thứ có vẻ đúng.";
+"Tuckaway hasn’t read your menu bar since it last changed, so it can’t tell whether anything hides." = "Tuckaway chưa đọc lại thanh menu của bạn từ lần thay đổi gần nhất nên không biết có gì được ẩn hay không.";
+"Show and hide your icons with the arrow, then check again." = "Hiện rồi ẩn các biểu tượng bằng mũi tên, sau đó kiểm tra lại.";
+"Tuckaway couldn’t read your menu bar the last time it tried, so your icons can’t be hidden." = "Tuckaway không đọc được thanh menu của bạn trong lần thử gần nhất nên không thể ẩn các biểu tượng.";
+"Leave full screen if an app is in it, show and hide your icons with the arrow, then check again. If that doesn’t help, reopen Tuckaway." = "Thoát chế độ toàn màn hình nếu có ứng dụng đang dùng, hiện rồi ẩn các biểu tượng bằng mũi tên, sau đó kiểm tra lại. Nếu vẫn không được, hãy mở lại Tuckaway.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway không thể thấy các biểu tượng thanh menu nếu thiếu “Điều khiển thiết bị và truy cập dữ liệu”.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Thanh biểu tượng ẩn riêng cần “Ghi màn hình”.";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "Thanh biểu tượng ẩn riêng cần quyền truy cập Trợ năng để bấm vào các biểu tượng của nó.";
@@ -290,7 +302,9 @@
 "Within %@ of a place" = "Trong phạm vi %@ quanh một nơi";
 "Profiles set to a place can't switch without Location access." = "Hồ sơ gắn với một nơi không thể chuyển nếu không có quyền truy cập vị trí.";
 "Turn Tuckaway on in Location Services, or stop using the profile at a place." = "Bật Tuckaway trong Dịch vụ định vị, hoặc ngừng dùng hồ sơ tại một nơi.";
+"Allow it when macOS asks, or stop using the profile at a place." = "Cho phép khi macOS hỏi, hoặc ngừng dùng hồ sơ tại một nơi.";
 "Switched at this place" = "Đã chuyển tại nơi này";
+"Finding your location…" = "Đang tìm vị trí của bạn…";
 "Switched while %@ is open" = "Đã chuyển khi %@ đang mở";
 "Switched by its schedule" = "Đã chuyển theo lịch";
 "Switched for the connected display" = "Đã chuyển cho màn hình được kết nối";

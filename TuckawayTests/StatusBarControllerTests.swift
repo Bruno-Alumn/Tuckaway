@@ -68,8 +68,10 @@ final class StatusBarControllerTests: XCTestCase {
         func peekHiddenSection(completion: @escaping (Bool) -> Void) { completion(canPeek) }
         func endPeek() {}
         var asked: [[MenuBarInventoryItem]] = []
+        var whileReading: () -> Void = {}
         func refreshHiddenItemFrames(listed: [MenuBarInventoryItem], completion: @escaping ([MenuBarInventoryItem]) -> Void) {
             asked.append(listed)
+            whileReading()
             completion(hiddenItems)
         }
     }
@@ -98,6 +100,18 @@ final class StatusBarControllerTests: XCTestCase {
         var isShown = false
         override var isVisible: Bool { isShown }
         override var frame: CGRect { CGRect(x: 100, y: 100, width: 200, height: 30) }
+        override func hide() { isShown = false }
+    }
+
+    private final class FakeFreeze: HiddenItemsBarFreezeController {
+        var isShown = false
+        override var isVisible: Bool { isShown }
+        override func hide() { isShown = false }
+    }
+
+    private final class FakeIconSearch: HiddenIconSearchController {
+        var isShown = false
+        override var isVisible: Bool { isShown }
         override func hide() { isShown = false }
     }
 
@@ -143,6 +157,8 @@ final class StatusBarControllerTests: XCTestCase {
     private var externalDisplays: Set<CGDirectDisplayID> = []
     private var separateBar: FakeSeparateBar!
     private var arrowNotice: FakeArrowNotice!
+    private var freeze: FakeFreeze!
+    private var iconSearch: FakeIconSearch!
     private var beeps = 0
     private var screens = [StatusBarEnvironment.ScreenLayout(id: 1, frame: CGRect(x: 0, y: 0, width: 1440, height: 900))]
     private var mouseLocation = CGPoint.zero
@@ -165,6 +181,8 @@ final class StatusBarControllerTests: XCTestCase {
         engine = FakeEngine()
         separateBar = FakeSeparateBar()
         arrowNotice = FakeArrowNotice()
+        freeze = FakeFreeze()
+        iconSearch = FakeIconSearch()
         mouseLocation = .zero
         arrowFrame = nil
         appAge = nil
@@ -222,6 +240,8 @@ final class StatusBarControllerTests: XCTestCase {
         environment.requestAccessibility = { [unowned self] in accessibilityRequests += 1 }
         environment.mouseLocation = { [unowned self] in mouseLocation }
         environment.makeSeparateBar = { [unowned self] in separateBar }
+        environment.makeFreeze = { [unowned self] in freeze }
+        environment.makeIconSearch = { [unowned self] in iconSearch }
         environment.arrowFrame = { [unowned self] _ in arrowFrame }
         environment.appAge = { [unowned self] _ in appAge }
         environment.beep = { [unowned self] in beeps += 1 }
@@ -314,6 +334,104 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(engine.collapses, 0, "the arrow is still where the display was")
         fireLastDelay()
         XCTAssertEqual(engine.state, .collapsed)
+    }
+
+    // Auto-collapse hid it all the same, and it stayed hidden.
+    func testAnExternalDisplayAlsoHoldsABarThatWasOpen() throws {
+        Preferences.expandWhenExternalDisplayConnected = true
+        Preferences.isAutoHide = true
+        launch()
+        controller.expandCollapseIfNeeded()
+        externalDisplays = [2]
+        displaysChange()
+        externalDisplays = [2, 3]
+        displaysChange()
+        XCTAssertFalse(try XCTUnwrap(autoCollapseTimer).isValid)
+        try XCTUnwrap(autoCollapse)()
+        XCTAssertEqual(engine.state, .expanded)
+        delays = []
+        externalDisplays = []
+        displaysChange()
+        for (_, work) in delays where !work.isCancelled { work.perform() }
+        XCTAssertEqual(engine.state, .expanded, "the user opened it")
+        XCTAssertTrue(try XCTUnwrap(autoCollapseTimer).isValid, "but not for good")
+        try XCTUnwrap(autoCollapse)()
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
+    func testABarOpenedForADisplayHidesOnceTheLastOneGoes() {
+        Preferences.expandWhenExternalDisplayConnected = true
+        launch()
+        for displays in [[2], [2, 3], []] as [Set<CGDirectDisplayID>] {
+            externalDisplays = displays
+            displaysChange()
+        }
+        fireLastDelay()
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
+    func testTurningTheExternalDisplayOptionOnHoldsAnOpenBar() throws {
+        Preferences.isAutoHide = true
+        externalDisplays = [2]
+        launch()
+        controller.expandCollapseIfNeeded()
+        Preferences.expandWhenExternalDisplayConnected = true
+        try XCTUnwrap(autoCollapse)()
+        XCTAssertEqual(engine.state, .expanded)
+    }
+
+    // An update message left open held up hiding for as long.
+    func testTheBarAlsoHidesWhileAnAlertIsOpen() {
+        let timer = StatusBarEnvironment().autoCollapseTimer(1000) {}
+        defer { timer.invalidate() }
+        let modes: [RunLoop.Mode: Bool] = [.default: true, .modalPanel: true, .eventTracking: false]
+        for (mode, fires) in modes {
+            XCTAssertEqual(CFRunLoopContainsTimer(CFRunLoopGetMain(), timer, CFRunLoopMode(mode.rawValue as CFString)), fires, mode.rawValue)
+        }
+    }
+
+    // ⌘ goes down first and opens the bar for dragging; the shortcut then hid it.
+    func testAShortcutWithCommandOverTheMenuBarShowsTheIcons() throws {
+        func command(_ flags: NSEvent.ModifierFlags) throws -> NSEvent {
+            try XCTUnwrap(NSEvent.keyEvent(with: .flagsChanged, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0,
+                                           context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 55))
+        }
+        launch()
+        isMouseInMenuBar = true
+        controller.handleCommandKeyEvent(try command(.command))
+        XCTAssertEqual(engine.state, .expanded)
+        delays = []
+        controller.toggleFromShortcut()
+        controller.handleCommandKeyEvent(try command([]))
+        XCTAssertEqual(engine.state, .expanded)
+        XCTAssertTrue(delays.isEmpty, "letting go of ⌘ doesn't hide it either")
+        controller.toggleFromShortcut()
+        XCTAssertEqual(engine.state, .collapsed)
+
+        // With the separate bar open, it's to close that.
+        separateBar.isShown = true
+        controller.handleCommandKeyEvent(try command(.command))
+        XCTAssertEqual(engine.state, .expanded)
+        liveFlags = [.command, .shift]
+        controller.toggleFromShortcut()
+        XCTAssertEqual(engine.state, .collapsed)
+        // ⇧ goes up first.
+        controller.handleCommandKeyEvent(try command(.command))
+        XCTAssertEqual(engine.state, .collapsed)
+        controller.handleCommandKeyEvent(try command([]))
+        controller.handleCommandKeyEvent(try command(.command))
+        XCTAssertEqual(engine.state, .expanded, "a new press")
+
+        // Pressed after presentation mode began, it ends that as always.
+        controller.togglePresentationMode()
+        controller.toggleFromShortcut()
+        XCTAssertFalse(controller.isPresenting)
+        // Let go while ⌘ still holds the bar open, which counts as well.
+        controller.handleCommandKeyEvent(try command([]))
+        controller.expandCollapseIfNeeded()
+        XCTAssertEqual(engine.state, .collapsed)
+        controller.handleCommandKeyEvent(try command(.command))
+        XCTAssertEqual(engine.state, .expanded)
     }
 
     func testUnpluggingADisplayWaitsForMenuBarItemsToClose() {
@@ -1077,6 +1195,54 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertNotEqual(Assets.expandImage?.tiffRepresentation, Assets.collapseImage?.tiffRepresentation)
     }
 
+    func testTuckawaysOwnItemsArentIconsOfTheSeparateBar() {
+        launch()
+        func isOwn(_ title: String?) -> Bool {
+            controller.isHiddenBarStatusWindow(title.map { [kCGWindowName as String: $0] } ?? [:], appBundleIdentifier: "app.own")
+        }
+        for title in ["app.own", "hiddenbar_separate", MenuBarSpacers.autosaveName(0)] { XCTAssertTrue(isOwn(title), title) }
+        for title in ["Item-0", "", nil] { XCTAssertFalse(isOwn(title)) }
+    }
+
+    func testABarOpenedBecauseTheSeparateOneCouldntBeHidesOnTime() throws {
+        Preferences.isAutoHide = true
+        Preferences.showHiddenItemsInSeparateBar = true
+        let engine = SeparatorEngine()
+        controller = StatusBarController(environment: environment(engine: engine))
+        engine.state = .collapsed
+        autoCollapse = nil
+        controller.restoreInlineMenuBarAfterInvalidSeparatePosition()
+        XCTAssertEqual(engine.state, .expanded)
+        try XCTUnwrap(autoCollapse)()
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
+    // The bar hid under the second icon.
+    func testDraggingAnotherIconRightAwayKeepsTheBarOpen() throws {
+        Preferences.areSeparatorsHidden = false
+        Preferences.showHiddenItemsInSeparateBar = true
+        let engine = SeparatorEngine()
+        controller = StatusBarController(environment: environment(engine: engine))
+        engine.state = .collapsed
+        isMouseInMenuBar = true
+        delays = []
+        func send(_ type: NSEvent.EventType) throws {
+            controller.handleConfigurationDragEvent(try XCTUnwrap(NSEvent.mouseEvent(
+                with: type, location: .zero, modifierFlags: .command, timestamp: 100, windowNumber: 0, context: nil,
+                eventNumber: 0, clickCount: 1, pressure: 0)))
+        }
+        try send(.leftMouseDragged)
+        try send(.leftMouseUp)
+        XCTAssertEqual(engine.state, .expanded)
+        let first = try XCTUnwrap(delays.last).work
+        try send(.leftMouseDragged)
+        first.perform()
+        XCTAssertEqual(engine.state, .expanded)
+        try send(.leftMouseUp)
+        try XCTUnwrap(delays.last).work.perform()
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
     func testAutoCollapseWaitsWhileThePointerIsInTheSeparateBar() throws {
         Preferences.isAutoHide = true
         launch()
@@ -1088,6 +1254,72 @@ final class StatusBarControllerTests: XCTestCase {
         mouseLocation = CGPoint(x: 150, y: 400)
         try XCTUnwrap(autoCollapse)()
         XCTAssertFalse(separateBar.isShown)
+    }
+
+    // The bar counts as hidden then, so the row stayed.
+    func testSwitchingAppsOrClickingAWindowClosesTheSeparateBar() {
+        Preferences.autoCollapseOnFocusChange = true
+        launch()
+        let other = NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == "com.apple.finder" }
+        func activate() {
+            NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didActivateApplicationNotification, object: NSWorkspace.shared,
+                                                       userInfo: [NSWorkspace.applicationUserInfoKey: other as Any])
+        }
+        separateBar.isShown = true
+        appAge = 0
+        mouseLocation = CGPoint(x: 150, y: 110)
+        activate()
+        controller.handleWindowClick()
+        XCTAssertTrue(separateBar.isShown, "the pointer is in it")
+        mouseLocation = .zero
+        activate()
+        XCTAssertFalse(separateBar.isShown)
+
+        separateBar.isShown = true
+        controller.handleWindowClick()
+        fireLastDelay()
+        hitTests.last?.answer(AccessibilityHit(app: 7, role: "AXWindow"))
+        XCTAssertFalse(separateBar.isShown)
+    }
+
+    // The pick took over from a row still being made, whose picture stayed.
+    func testAPickTakesAwayThePictureOverTheBar() {
+        let engine = PeekingEngine()
+        engine.canPeek = true
+        self.engine = engine
+        canClickIcons = true
+        launch()
+        freeze.isShown = true
+        controller.openHiddenIcon(at: .zero, listed: [])
+        XCTAssertFalse(freeze.isShown)
+    }
+
+    func testFindGivesWayToTheSeparateBar() {
+        Preferences.showHiddenItemsInSeparateBar = true
+        launch()
+        iconSearch.isShown = true
+        controller.expandCollapseIfNeeded()
+        XCTAssertFalse(iconSearch.isShown)
+    }
+
+    // Its names stayed on the shared screen, and a pick clicked where its icon had been.
+    func testPresentingClosesFind() {
+        let engine = PeekingEngine()
+        self.engine = engine
+        canClickIcons = true
+        launch(collapsed: false)
+        engine.state = .expanded
+        iconSearch.isShown = true
+        controller.togglePresentationMode()
+        XCTAssertFalse(iconSearch.isShown)
+        engine.hiddenItems = [MenuBarInventoryItem(bundleIdentifier: "a", frame: CGRect(x: 100, y: 0, width: 20, height: 20))]
+        controller.openHiddenIcon(at: engine.hiddenItems[0].frame, listed: engine.hiddenItems)
+        XCTAssertTrue(engine.asked.isEmpty)
+        controller.togglePresentationMode()
+        engine.whileReading = { [unowned self] in controller.togglePresentationMode() }
+        controller.openHiddenIcon(at: engine.hiddenItems[0].frame, listed: engine.hiddenItems)
+        XCTAssertEqual(engine.asked.count, 1)
+        XCTAssertTrue(clicks.isEmpty, "it started meanwhile")
     }
 
     // The separator engine hides without it, so the row opened and its clicks did nothing.
@@ -1755,6 +1987,791 @@ final class StatusBarControllerTests: XCTestCase {
             manager.apply(found: [managedItem("a", x: 400, .visible), managedItem("v", x: 500, .visible)], accessibilityTrusted: true)
             XCTAssertEqual(visible.selectedRow, focus == .hidden ? 0 : 1)
             XCTAssertTrue(window.firstResponder === visible)
+        }
+    }
+
+    // Without access to the icons there is nothing to drop, and one thing to do.
+    func testMenuBarItemsWithoutAccessAsksOnlyForThat() {
+        let post = VoiceOver.post
+        defer { VoiceOver.post = post }
+        var said: [String] = []
+        VoiceOver.post = { said.append($0) }
+        let manager = MenuBarItemManagerViewController()
+        _ = manager.view
+        manager.apply(found: [], accessibilityTrusted: false)
+        XCTAssertEqual(said, [manager.accessLabel.stringValue])
+        XCTAssertFalse(manager.permissionButton.isHiddenOrHasHiddenAncestor)
+        XCTAssertFalse(manager.accessLabel.stringValue.isEmpty)
+        XCTAssertTrue(manager.listsView.isHidden)
+        manager.apply(found: [managedItem("a", x: 0)], accessibilityTrusted: true)
+        XCTAssertTrue(manager.permissionButton.isHiddenOrHasHiddenAncestor)
+        XCTAssertFalse(manager.listsView.isHidden)
+        XCTAssertEqual(manager.emptyLabels[.hidden]?.isHidden, true)
+        XCTAssertEqual(manager.emptyLabels[.visible]?.isHidden, false, "a place to drop it")
+        manager.apply(found: [], accessibilityTrusted: true)
+        XCTAssertFalse(manager.listsView.isHidden)
+        XCTAssertTrue(manager.emptyLabels.values.allSatisfy(\.isHidden), "nothing to drop")
+        XCTAssertEqual(said.last, manager.statusLabel.stringValue)
+    }
+
+    // An app too busy to answer was missing from the lists without a word.
+    func testMenuBarItemsNamesAppsThatDidNotAnswer() {
+        let post = VoiceOver.post
+        defer { VoiceOver.post = post }
+        var said: [String] = []
+        VoiceOver.post = { said.append($0) }
+        let manager = MenuBarItemManagerViewController()
+        _ = manager.view
+        manager.apply(found: [managedItem("a", x: 0)], busyApps: ["Busy"], accessibilityTrusted: true)
+        XCTAssertTrue(manager.statusLabel.stringValue.contains("Busy"))
+        XCTAssertEqual(said, [manager.statusLabel.stringValue])
+        manager.endItemManagement = {}
+        manager.viewDidAppear()
+        defer { manager.viewWillDisappear() }
+        manager.statusLabel.stringValue = ""
+        NotificationCenter.default.post(name: .profileChanged, object: nil)
+        XCTAssertTrue(manager.statusLabel.stringValue.contains("Busy"))
+        // It answers when the bar is read again after a move.
+        manager.apply(found: [managedItem("a", x: 0)], accessibilityTrusted: true, onlyIfChanged: true)
+        XCTAssertFalse(manager.statusLabel.stringValue.contains("Busy"))
+        // The app it couldn't be moved past hangs: both are said.
+        manager.moveFailure = "a move failed"
+        manager.statusLabel.stringValue = "a move failed"
+        manager.apply(found: [managedItem("a", x: 0)], accessibilityTrusted: true, onlyIfChanged: true)
+        XCTAssertEqual(manager.statusLabel.stringValue, "a move failed")
+        manager.apply(found: [managedItem("a", x: 0)], busyApps: ["Busy"], accessibilityTrusted: true, onlyIfChanged: true)
+        XCTAssertTrue(manager.statusLabel.stringValue.hasPrefix("a move failed "))
+        XCTAssertTrue(manager.statusLabel.stringValue.contains("Busy"))
+        XCTAssertEqual(said.last?.contains("Busy"), true)
+        XCTAssertEqual(said.last?.contains("a move failed"), false, "read out when it failed")
+        manager.moveFailure = nil
+        manager.apply(found: [], busyApps: ["Busy"], accessibilityTrusted: true)
+        XCTAssertTrue(manager.statusLabel.stringValue.contains("Busy"), "not that there are none")
+    }
+
+    // Menu Bar Items with readings of the bar that end when the test says so.
+    private final class HeldReadings {
+        typealias Scan = MenuBarItemManagerViewController.Scan
+        private(set) var held: [(Scan?) -> Void] = []
+        private(set) var started = 0
+        let manager = MenuBarItemManagerViewController()
+
+        init() {
+            _ = manager.view
+            manager.isTrusted = { true }
+            manager.endItemManagement = {}
+            manager.moveInBar = { _ in }
+            manager.barReader = { [weak self] in
+                { self?.started += 1; self?.held.append($0) }
+            }
+        }
+
+        func endWithoutABar() { held.removeFirst()(nil) }
+
+        func end(_ items: [ManagedMenuBarItem], busyApps: [String] = []) {
+            held.removeFirst()(Scan(items: items, busyApps: busyApps))
+        }
+
+        func ids(_ section: MenuBarSection) -> Int { manager.tables[section]!.numberOfRows }
+    }
+
+    func testAFailedMoveIsStillSaidAfterARefreshAskedForBeforeIt() {
+        let bar = HeldReadings(), manager = bar.manager, a = managedItem("a", x: 0)
+        manager.viewDidAppear()
+        defer { manager.viewWillDisappear() }
+        manager.moveFailure = "failed before"
+        manager.refreshButton.target.map { _ = ($0 as! NSObject).perform(manager.refreshButton.action) }
+        XCTAssertNil(manager.moveFailure, "asking for a refresh is done with it")
+        XCTAssertEqual(bar.started, 1, "one reading at a time")
+        manager.moveFailure = "a move failed"
+        bar.end([a])
+        XCTAssertEqual(bar.started, 2, "the refresh asked for meanwhile")
+        bar.end([a])
+        XCTAssertEqual(manager.statusLabel.stringValue, "a move failed")
+        XCTAssertEqual(bar.started, 2)
+    }
+
+    // Read in the middle of a move, or before it, an icon jumped back.
+    func testAReadingThatAMoveOvertookIsNotShown() {
+        let bar = HeldReadings(), manager = bar.manager, a = managedItem("a", x: 0)
+        manager.viewDidAppear()
+        defer { manager.viewWillDisappear() }
+        bar.end([a])
+        manager.movesInFlight = 1
+        manager.moveDidFinish()
+        XCTAssertEqual(bar.started, 2)
+        manager.movesInFlight = 1
+        manager.moveDidFinish()
+        bar.end([managedItem("a", x: 900, .visible)])
+        XCTAssertEqual([bar.ids(.hidden), bar.ids(.visible)], [1, 0], "from before the second move ended")
+        XCTAssertEqual(bar.started, 3)
+        bar.end([managedItem("a", x: 900, .visible)])
+        XCTAssertEqual([bar.ids(.hidden), bar.ids(.visible)], [0, 1])
+        XCTAssertEqual(bar.started, 3)
+    }
+
+    // The re-check after a move finds no place for the arrow now and then.
+    func testAQuietReadingWithoutABarKeepsWhatIsShown() {
+        let bar = HeldReadings(), manager = bar.manager
+        manager.viewDidAppear()
+        defer { manager.viewWillDisappear() }
+        bar.end([managedItem("a", x: 0)])
+        manager.movesInFlight = 1
+        manager.moveFailure = "a move failed"
+        manager.statusLabel.stringValue = "a move failed"
+        manager.moveDidFinish()
+        bar.endWithoutABar()
+        XCTAssertEqual(manager.statusLabel.stringValue, "a move failed")
+        XCTAssertEqual(bar.ids(.hidden), 1)
+        manager.refreshButton.target.map { _ = ($0 as! NSObject).perform(manager.refreshButton.action) }
+        bar.endWithoutABar()
+        XCTAssertEqual(manager.statusLabel.stringValue, Self.unread, "the user asked")
+    }
+
+    private static let unread = "The menu bar couldn’t be read, so the lists may be wrong. Refresh to try again.".localized
+
+    // It said the lists show where the icon is, while they showed where it was dropped.
+    func testAFailedMoveSaysWhereTheIconIsOnlyOnceThatIsKnown() {
+        let post = VoiceOver.post
+        defer { VoiceOver.post = post }
+        var said: [String] = []
+        VoiceOver.post = { said.append($0) }
+        let bar = HeldReadings(), manager = bar.manager, a = managedItem("a", x: 0)
+        let failed = String(format: "Couldn’t place %@ exactly.".localized, a.primaryName)
+        let known = String(format: "Couldn’t place %@ exactly; the lists show where it ended up.".localized, a.primaryName)
+        func failAMove() {
+            manager.movesInFlight = 1
+            manager.moveDidFail(a)
+            XCTAssertTrue(manager.statusLabel.stringValue.hasPrefix(failed))
+            XCTAssertNotEqual(manager.statusLabel.stringValue, known)
+            XCTAssertEqual(said, [failed])
+            manager.moveDidFinish()
+        }
+        manager.viewDidAppear()
+        defer { manager.viewWillDisappear() }
+        bar.end([a.moved(to: .visible)])
+        failAMove()
+        bar.end([a])
+        XCTAssertEqual([bar.ids(.hidden), bar.ids(.visible)], [1, 0])
+        XCTAssertEqual(manager.statusLabel.stringValue, known)
+        XCTAssertEqual(said, [failed], "the rows say the rest")
+        XCTAssertEqual(bar.started, 2)
+
+        // Its app hangs.
+        said = []
+        failAMove()
+        bar.end([managedItem("b", x: 50)], busyApps: ["Busy"])
+        XCTAssertTrue(manager.statusLabel.stringValue.hasPrefix(failed + " "))
+        XCTAssertTrue(manager.statusLabel.stringValue.contains("Busy"))
+
+        // The bar can't be read, then it can.
+        said = []
+        failAMove()
+        bar.endWithoutABar()
+        XCTAssertEqual(manager.statusLabel.stringValue, failed + " " + String(format: "No answer from %@, so some icons may be missing. Refresh to try again.".localized, "Busy"))
+        XCTAssertEqual(bar.started, 5, "a second try")
+        bar.end([a])
+        XCTAssertEqual(manager.statusLabel.stringValue, known)
+
+        // Nor the second time.
+        said = []
+        failAMove()
+        bar.endWithoutABar()
+        bar.endWithoutABar()
+        XCTAssertEqual(bar.started, 7, "not over and over")
+        XCTAssertEqual(manager.statusLabel.stringValue, failed + " " + Self.unread)
+        XCTAssertEqual(said, [failed, Self.unread])
+
+        // After a reading, a move that works says nothing, whatever the next one.
+        manager.forgetFailedMove()
+        for hasBar in [true, false] {
+            manager.movesInFlight = 1
+            manager.moveDidFinish()
+            hasBar ? bar.end([a]) : bar.endWithoutABar()
+            XCTAssertEqual(manager.statusLabel.stringValue, "")
+        }
+        XCTAssertEqual(bar.started, 9)
+
+        // Every failure gets its second try.
+        said = []
+        failAMove()
+        bar.endWithoutABar()
+        XCTAssertEqual(bar.started, 11)
+        bar.end([a])
+    }
+
+    // Behind a full-screen app no app has icons, and the lists went empty.
+    func testAReadingWithoutAnyIconIsNotShown() {
+        let bar = HeldReadings(), manager = bar.manager, a = managedItem("a", x: 0)
+        manager.viewDidAppear()
+        defer { manager.viewWillDisappear() }
+        bar.end([a])
+        manager.movesInFlight = 1
+        manager.moveDidFail(a)
+        manager.moveDidFinish()
+        bar.end([])
+        XCTAssertEqual(bar.ids(.hidden), 1)
+        guard bar.started == 3 else { return XCTFail("no second try") }
+        bar.end([], busyApps: ["Busy"])
+        XCTAssertEqual(bar.ids(.hidden), 1)
+        XCTAssertTrue(manager.statusLabel.stringValue.hasSuffix(Self.unread))
+        XCTAssertEqual(bar.started, 3)
+        // A profile that switches meanwhile doesn't make the lists right.
+        NotificationCenter.default.post(name: .profileChanged, object: nil)
+        XCTAssertTrue(manager.statusLabel.stringValue.hasSuffix(Self.unread))
+        // Nor does a move that works, which ends the message about the other.
+        manager.forgetFailedMove()
+        manager.movesInFlight = 1
+        manager.moveDidFinish()
+        bar.end([])
+        bar.end([])
+        XCTAssertEqual(manager.statusLabel.stringValue, Self.unread)
+        XCTAssertEqual(bar.started, 5)
+        manager.movesInFlight = 1
+        manager.moveDidFinish()
+        bar.end([a])
+        XCTAssertEqual(manager.statusLabel.stringValue, "")
+        // Access taken away is something else.
+        manager.isTrusted = { false }
+        manager.movesInFlight = 1
+        manager.moveDidFinish()
+        bar.end([])
+        XCTAssertFalse(manager.accessView.isHidden)
+    }
+
+    // Taken for one kept by name, whose icon is elsewhere, it was passed over, so
+    // the next icon landed on its wrong side.
+    func testAnIconJustMovedIntoVisibleCountsAsBeingThere() throws {
+        try XCTSkipUnless(MenuBarEngineFactory.usesNativeVisibility)
+        let bar = HeldReadings(), manager = bar.manager
+        let a = managedItem("a", x: 100), v = managedItem("v", x: 500, .visible)
+        let arrow = CGRect(x: 400, y: 0, width: 20, height: 20)
+        manager.layout = MenuBarManagementLayout(separatorFrame: arrow, expandCollapseFrame: arrow, alwaysHiddenFrame: nil)
+        manager.viewDidAppear()
+        defer { manager.viewWillDisappear() }
+        func steps() -> [String] { manager.moveActions(for: v).map(\.name).filter { ["Move Up".localized, "Move Down".localized].contains($0) } }
+        bar.end([a, v])
+        XCTAssertEqual(steps(), [])
+        func moveA() throws { try move(0, of: .hidden, "Visible") }
+        func move(_ row: Int, of section: MenuBarSection, _ title: String) throws {
+            let table = try XCTUnwrap(manager.tables[section]), menu = try XCTUnwrap(table.menu)
+            table.selectRowIndexes([row], byExtendingSelection: false)
+            manager.currentEventType = { .keyDown }
+            manager.menuNeedsUpdate(menu)
+            let entry = try XCTUnwrap(menu.items.first { $0.title == title.localized })
+            _ = manager.perform(try XCTUnwrap(entry.action), with: entry)
+        }
+        try moveA()
+        XCTAssertEqual(steps().count, 1)
+        // It didn't get there.
+        manager.moveDidFail(a, wasNewlyVisible: true)
+        XCTAssertEqual(steps(), [])
+        manager.moveDidFinish()
+        // It did, and only then couldn't be put elsewhere in the list.
+        bar.end([a, v])
+        try moveA()
+        manager.moveDidFail(a.moved(to: .visible), wasNewlyVisible: false)
+        XCTAssertEqual(steps().count, 1)
+        manager.moveDidFinish()
+        // Out of it and back in, the last in vain.
+        bar.end([a, v])
+        try moveA()
+        try move(0, of: .visible, "Hidden")
+        try moveA()
+        XCTAssertEqual(steps().count, 1)
+        manager.moveDidFail(a, wasNewlyVisible: false)
+        XCTAssertEqual(steps(), [])
+        (0..<3).forEach { _ in manager.moveDidFinish() }
+        // Kept by name, so never there, and not moved past the arrow either.
+        let kept = managedItem("k", x: 100, .visible)
+        bar.end([kept, v])
+        XCTAssertEqual(steps(), [])
+        try move(0, of: .visible, "Move Down")
+        manager.moveDidFail(kept, wasNewlyVisible: true)
+        XCTAssertEqual(steps(), [])
+        manager.moveDidFinish()
+        // Read there again although listed as Visible: that one is kept by name.
+        bar.end([a, v])
+        try moveA()
+        manager.moveDidFinish()
+        bar.end([a.moved(to: .visible), v])
+        XCTAssertEqual(steps(), [])
+    }
+
+    func testAProgramWithoutAnAppBundleIsFoundWhenTheMoveIsAboutIt() {
+        let tool = URL(fileURLWithPath: "/usr/local/bin/tool"), app = URL(fileURLWithPath: "/Applications/A.app")
+        XCTAssertTrue(MenuBarItemDragger.isAsked(1, bundle: app, owners: []))
+        XCTAssertFalse(MenuBarItemDragger.isAsked(1, bundle: tool, owners: [2]))
+        XCTAssertTrue(MenuBarItemDragger.isAsked(2, bundle: tool, owners: [2]))
+        XCTAssertTrue(MenuBarItemDragger.isAsked(2, bundle: nil, owners: [2]))
+    }
+
+    // Right to left the first of an app's icons is its most visible one.
+    func testAnAppIsJudgedByItsMostHiddenIcon() {
+        var item = managedItem("a", x: 100)
+        XCTAssertEqual(item.outermostCenter(isLTR: false).x, 110)
+        item.lastCenter = CGPoint(x: 300, y: 0)
+        XCTAssertEqual(item.outermostCenter(isLTR: true).x, 110)
+        XCTAssertEqual(item.moved(to: .visible).outermostCenter(isLTR: false).x, 300)
+    }
+
+    // Right to left, with icons on both sides of the arrow: others can go before its
+    // first one, but not after its last.
+    func testAnAppAcrossTheArrowRightToLeftIsStillPassed() throws {
+        try XCTSkipUnless(MenuBarEngineFactory.usesNativeVisibility)
+        let bar = HeldReadings(), manager = bar.manager
+        manager.isLTR = false
+        let arrow = CGRect(x: 400, y: 0, width: 20, height: 20)
+        manager.layout = MenuBarManagementLayout(separatorFrame: arrow, expandCollapseFrame: arrow, alwaysHiddenFrame: nil)
+        manager.viewDidAppear()
+        defer { manager.viewWillDisappear() }
+        let a = managedItem("a", x: 50, .visible)
+        var s = managedItem("s", x: 100, .visible)
+        s.lastCenter = CGPoint(x: 500, y: 10)
+        // Its other icon, grouped with the first one.
+        let other = ManagedMenuBarItem(id: "s2", element: AXUIElementCreateSystemWide(), bundleIdentifier: "com.s", appName: "s", title: "",
+                                       icon: nil, position: CGPoint(x: 490, y: 0), size: CGSize(width: 20, height: 20), section: .visible)
+        bar.end([a, s, other])
+        XCTAssertEqual(bar.ids(.visible), 2)
+        XCTAssertTrue(manager.moveActions(for: a).map(\.name).contains("Move Down".localized))
+        XCTAssertEqual(manager.splitApps(in: [a, s]), ["s"])
+        manager.isLTR = true
+        XCTAssertEqual(manager.splitApps(in: [a, s]), ["a", "s"], "both are left of the arrow")
+    }
+
+    // Reading the bar opens it.
+    func testAFailedMoveIsNotReadAgainOnceMenuBarItemsIsLeft() {
+        let bar = HeldReadings(), manager = bar.manager, a = managedItem("a", x: 0)
+        manager.viewDidAppear()
+        bar.end([a])
+        manager.movesInFlight = 1
+        manager.moveDidFail(a)
+        manager.moveDidFinish()
+        manager.viewWillDisappear()
+        bar.endWithoutABar()
+        XCTAssertEqual(bar.started, 2)
+    }
+
+    // The refresh was asked for before the move failed.
+    func testARefreshThatCantReadTheBarAfterAFailedMoveTriesAgainOpenly() {
+        let post = VoiceOver.post
+        defer { VoiceOver.post = post }
+        var said: [String] = []
+        VoiceOver.post = { said.append($0) }
+        let bar = HeldReadings(), manager = bar.manager, a = managedItem("a", x: 0)
+        manager.viewDidAppear()
+        defer { manager.viewWillDisappear() }
+        manager.moveDidFail(a)
+        bar.endWithoutABar()
+        XCTAssertEqual(bar.started, 2)
+        XCTAssertFalse(manager.refreshButton.isEnabled)
+        bar.endWithoutABar()
+        XCTAssertTrue(manager.refreshButton.isEnabled)
+        XCTAssertTrue(manager.statusLabel.stringValue.hasSuffix(Self.unread))
+        XCTAssertEqual(bar.started, 2)
+        XCTAssertEqual(said.count, 2)
+        XCTAssertEqual(said.last, Self.unread, "the move was read out when it failed")
+    }
+
+    // One the user asked for ends with a status, so it starts again instead.
+    func testARefreshThatAMoveOvertookStartsAgainOnceItEnds() {
+        let bar = HeldReadings(), manager = bar.manager, a = managedItem("a", x: 0), moved = managedItem("a", x: 900, .visible)
+        manager.viewDidAppear()
+        defer { manager.viewWillDisappear() }
+        bar.end([a])
+        func refresh() { manager.refreshButton.target.map { _ = ($0 as! NSObject).perform(manager.refreshButton.action) } }
+        // Still moving when the reading ends.
+        refresh()
+        manager.movesInFlight = 1
+        bar.end([moved])
+        XCTAssertEqual([bar.ids(.hidden), bar.ids(.visible)], [1, 0])
+        XCTAssertEqual(bar.started, 2, "not over and over during the move")
+        XCTAssertTrue(manager.refreshButton.isEnabled)
+        manager.moveDidFinish()
+        XCTAssertEqual(bar.started, 3)
+        XCTAssertFalse(manager.refreshButton.isEnabled)
+        // Another one starts and ends during that one.
+        manager.movesInFlight = 1
+        manager.moveDidFinish()
+        bar.end([a])
+        XCTAssertEqual(bar.started, 4)
+        XCTAssertFalse(manager.refreshButton.isEnabled)
+        bar.end([moved], busyApps: ["Busy"])
+        XCTAssertEqual([bar.ids(.hidden), bar.ids(.visible)], [0, 1])
+        XCTAssertTrue(manager.statusLabel.stringValue.contains("Busy"))
+        XCTAssertTrue(manager.refreshButton.isEnabled)
+        XCTAssertEqual(bar.started, 4)
+    }
+
+    func testAnOvertakenReadingIsNotShownWhateverItFound() {
+        let bar = HeldReadings(), manager = bar.manager, a = managedItem("a", x: 0), moved = managedItem("a", x: 900, .visible)
+        manager.viewDidAppear()
+        // The arrow had no place in the bar just then.
+        manager.movesInFlight = 1
+        manager.moveDidFinish()
+        bar.endWithoutABar()
+        XCTAssertEqual(bar.started, 2)
+        bar.end([a])
+        XCTAssertEqual(manager.statusLabel.stringValue, "")
+        // The move ends while the user is on another tab.
+        manager.movesInFlight = 1
+        manager.moveDidFinish()
+        manager.movesInFlight = 1
+        manager.viewWillDisappear()
+        manager.moveDidFinish()
+        manager.viewDidAppear()
+        defer { manager.viewWillDisappear() }
+        bar.end([moved])
+        XCTAssertEqual([bar.ids(.hidden), bar.ids(.visible)], [1, 0])
+        XCTAssertEqual(bar.started, 4)
+        bar.end([moved])
+        XCTAssertEqual([bar.ids(.hidden), bar.ids(.visible)], [0, 1])
+        XCTAssertEqual(bar.started, 4)
+    }
+
+    // Keeping an app visible (macOS 27) moves nothing in the bar, so no move
+    // ending asks for another reading.
+    func testKeepingAnAppVisibleDuringAReadingReadsTheBarAgain() throws {
+        try XCTSkipUnless(MenuBarEngineFactory.usesNativeVisibility && !MenuBarLayoutStore.shared.hasAccess)
+        let bar = HeldReadings(), manager = bar.manager
+        let own = ManagedMenuBarItem(id: "own", element: AXUIElementCreateApplication(getpid()), bundleIdentifier: "com.own", appName: "own",
+                                     title: "", icon: nil, position: .zero, size: CGSize(width: 20, height: 20), section: .hidden)
+        manager.viewDidAppear()
+        defer { manager.viewWillDisappear() }
+        bar.end([own])
+        manager.movesInFlight = 1
+        manager.moveDidFinish()
+        let hidden = try XCTUnwrap(manager.tables[.hidden]), menu = try XCTUnwrap(hidden.menu)
+        hidden.selectRowIndexes([0], byExtendingSelection: false)
+        manager.currentEventType = { .keyDown }
+        manager.menuNeedsUpdate(menu)
+        let entry = try XCTUnwrap(menu.items.first { $0.title == "Visible".localized })
+        _ = manager.perform(try XCTUnwrap(entry.action), with: entry)
+        XCTAssertEqual(manager.movesInFlight, 0)
+        bar.end([own])
+        XCTAssertEqual([bar.ids(.hidden), bar.ids(.visible)], [0, 1])
+        XCTAssertEqual(bar.started, 3)
+    }
+
+    func testAProfileSwitchDuringAQuietReadingUpdatesTheStatus() {
+        let bar = HeldReadings(), manager = bar.manager, a = managedItem("a", x: 0)
+        manager.viewDidAppear()
+        defer { manager.viewWillDisappear() }
+        bar.end([a], busyApps: ["Busy"])
+        func switchProfile() -> Bool {
+            manager.statusLabel.stringValue = "old"
+            NotificationCenter.default.post(name: .profileChanged, object: nil)
+            return manager.statusLabel.stringValue != "old"
+        }
+        manager.movesInFlight = 1
+        manager.moveDidFinish()
+        XCTAssertTrue(switchProfile())
+        bar.end([a], busyApps: ["Busy"])
+        manager.refreshButton.target.map { _ = ($0 as! NSObject).perform(manager.refreshButton.action) }
+        XCTAssertFalse(switchProfile(), "it says the bar is being read")
+        bar.end([a])
+    }
+
+    // Named "hide" and "show" by macOS, the eyes were read out next to the titles.
+    func testVoiceOverHasNoPicturesToReadInMenuBarItems() throws {
+        let manager = MenuBarItemManagerViewController()
+        _ = manager.view
+        manager.apply(found: [managedItem("a", x: 0)], accessibilityTrusted: true)
+        func roles(in element: Any) -> [NSAccessibility.Role] {
+            guard let element = element as? NSAccessibilityProtocol else { return [] }
+            return [element.accessibilityRole()].compactMap { $0 } + (element.accessibilityChildren() ?? []).flatMap(roles)
+        }
+        let row = try XCTUnwrap(manager.tableView(XCTUnwrap(manager.tables[.hidden]), viewFor: nil, row: 0))
+        for view in [manager.view, row] {
+            XCTAssertTrue(roles(in: view).contains(.staticText))
+            XCTAssertFalse(roles(in: view).contains(.image))
+        }
+    }
+
+    // Settings is drawn again for every key held while recording a shortcut.
+    func testSettingsLooksUpTheAppsOfAProfileOnce() throws {
+        try XCTSkipUnless(StatusBarController.supportsPresentationMode)
+        let suite = TestDefaults("StatusBarControllerTests.names"), store = Preferences.store
+        Preferences.store = suite.defaults
+        defer { Preferences.store = store; suite.remove() }
+        UserDefaultsMenuBarProfilesStore(defaults: suite.defaults).profiles = MenuBarProfiles(profiles: ["Work": ["com.b", "com.a"]])
+        let model = GeneralSettingsModel()
+        var lookups = 0
+        model.lookUpAppName = { lookups += 1; return $0 == "com.b" ? "Alpha" : "Beta" }
+        model.refreshProfiles()
+        for _ in 0..<3 { XCTAssertEqual(model.appNamesSorted(inProfile: "Work"), ["Alpha", "Beta"]) }
+        XCTAssertEqual(model.namedApps(inProfile: "Work").map(\.bundle), ["com.b", "com.a"])
+        XCTAssertEqual(lookups, 2)
+        model.lookUpAppName = { $0 }
+        model.cameBack()
+        XCTAssertEqual(model.appNamesSorted(inProfile: "Work"), ["com.a", "com.b"], "removed while Tuckaway was in the background")
+        UserDefaultsMenuBarProfilesStore(defaults: suite.defaults).profiles = MenuBarProfiles(profiles: ["Work": ["com.a"]])
+        model.refreshProfiles()
+        XCTAssertEqual(model.appNamesSorted(inProfile: "Work"), ["com.a"])
+    }
+
+    // The app a profile follows is named in its row and its menu.
+    func testAProfilesRowNamesTheAppItFollowsOnce() throws {
+        try XCTSkipUnless(StatusBarController.supportsPresentationMode)
+        let suite = TestDefaults("StatusBarControllerTests.summary"), store = Preferences.store
+        Preferences.store = suite.defaults
+        defer { Preferences.store = store; suite.remove() }
+        var profiles = MenuBarProfiles(profiles: ["Work": ["com.a"], "Home": []], appTriggers: ["Work": "com.b", "Home": "com.c"])
+        let saved = UserDefaultsMenuBarProfilesStore(defaults: suite.defaults)
+        saved.profiles = profiles
+        let model = GeneralSettingsModel()
+        var lookups: [String] = []
+        model.lookUpAppName = { lookups.append($0); return $0.uppercased() }
+        model.refreshProfiles()
+        let followed = String(format: "While %@ is open".localized, "COM.B")
+        for _ in 0..<3 {
+            XCTAssertEqual(model.summary(ofProfile: "Work"), "\(followed)\u{00A0}· COM.A")
+            XCTAssertEqual(model.name(ofApp: "com.b"), "COM.B")
+        }
+        XCTAssertEqual(lookups.sorted(), ["com.a", "com.b"])
+        // In use because of it, which its row says next to the name.
+        profiles.appsChanged(running: ["com.b"])
+        saved.profiles = profiles
+        model.refreshProfiles()
+        XCTAssertNotNil(model.activeProfileReason)
+        XCTAssertEqual(model.summary(ofProfile: "Work"), "COM.A")
+        XCTAssertTrue(model.summary(ofProfile: "Home").contains("COM.C"))
+        // Picked by hand it says only that it's in use.
+        profiles.active = "Work"
+        saved.profiles = profiles
+        model.refreshProfiles()
+        XCTAssertNil(model.activeProfileReason)
+        XCTAssertEqual(model.summary(ofProfile: "Work"), "\(followed)\u{00A0}· COM.A")
+    }
+
+    func testOnlyTheEndOfAnAppsNameIsItsExtension() {
+        XCTAssertEqual(["Mail.app", "Mail", "My.apple Notes", "Foo.app Helper.app"].map(GeneralSettingsModel.withoutExtension),
+                       ["Mail", "Mail", "My.apple Notes", "Foo.app Helper"])
+    }
+
+    // Finding the Mac can take half a minute, and nothing showed meanwhile.
+    func testAProfilesRowSaysTheLocationIsBeingFound() {
+        let post = VoiceOver.post
+        defer { VoiceOver.post = post }
+        VoiceOver.post = { _ in }
+        let model = GeneralSettingsModel()
+        var answers: [(CLLocation?) -> Void] = []
+        model.findLocation = { answers.append($0) }
+        var alerts: [() -> Void] = [], asked: [String] = []
+        model.afterMainQueue = { alerts.append($0) }
+        model.placeFound = { name, _ in asked.append(name) }
+        model.chooseProfilePlace("Work")
+        XCTAssertEqual(model.locatingProfile, "Work")
+        XCTAssertTrue(model.summary(ofProfile: "Work").hasSuffix("No apps".localized), "what the row says otherwise stays")
+        XCTAssertNotEqual(model.summary(ofProfile: "Work"), model.summary(ofProfile: "Home"))
+        model.chooseProfilePlace("Home")
+        answers[0](nil)
+        XCTAssertEqual(model.locatingProfile, "Home", "asked again for another one")
+        // Renamed before the answer, and once more in an alert still open after it.
+        model.didRenameProfile("Work", to: "Office")
+        XCTAssertEqual(model.locatingProfile, "Home")
+        model.didRenameProfile("Home", to: "House")
+        answers[1](nil)
+        model.didRenameProfile("House", to: "Flat")
+        XCTAssertEqual(model.locatingProfile, "Flat")
+        XCTAssertEqual(alerts.count, 1)
+        alerts[0]()
+        XCTAssertNil(model.locatingProfile)
+        XCTAssertEqual(asked, ["Flat"])
+        // Asked for another one while the alert was open.
+        model.chooseProfilePlace("Work")
+        answers[2](nil)
+        model.chooseProfilePlace("Home")
+        alerts[1]()
+        XCTAssertEqual(model.locatingProfile, "Home")
+        XCTAssertEqual(asked, ["Flat"])
+    }
+
+    private final class FakeLocationManager: CLLocationManager {
+        var calls: [String] = []
+        var status = CLAuthorizationStatus.authorizedAlways
+        override var authorizationStatus: CLAuthorizationStatus { status }
+        override var location: CLLocation? { nil }
+        override func startUpdatingLocation() { calls.append("start") }
+        override func stopUpdatingLocation() { calls.append("stop") }
+        override func requestLocation() { calls.append("request") }
+        override func requestAlwaysAuthorization() { calls.append("ask") }
+    }
+
+    // Core Location takes no request while updates run, and calls one off when they
+    // start or stop; the answer never came.
+    func testFindingTheMacWhileUpdatesRunStartsThemOver() {
+        let manager = FakeLocationManager(), monitor = ProfileLocationMonitor(manager: manager)
+        let here = CLLocation(coordinate: .init(latitude: 1, longitude: 2), altitude: 0, horizontalAccuracy: 50, verticalAccuracy: 0, timestamp: Date())
+        var answers: [CLLocation?] = []
+        monitor.currentLocation { answers.append($0) }
+        XCTAssertEqual(manager.calls, ["request"])
+        monitor.setMonitoring(false)
+        XCTAssertEqual(manager.calls, ["request", "stop", "request"], "a profile deleted meanwhile")
+        monitor.setMonitoring(true)
+        monitor.locationManager(manager, didFailWithError: CLError(.locationUnknown))
+        XCTAssertEqual(answers.count, 0, "updates go on trying")
+        monitor.locationManager(manager, didUpdateLocations: [here])
+        XCTAssertEqual(answers, [here])
+        manager.calls = []
+        monitor.currentLocation { answers.append($0) }
+        XCTAssertEqual(manager.calls, ["stop", "start"])
+        monitor.locationManager(manager, didFailWithError: CLError(.denied))
+        XCTAssertEqual(answers, [here, nil])
+        manager.calls = []
+        monitor.setMonitoring(false)
+        XCTAssertEqual(manager.calls, ["stop"], "nobody is waiting")
+        monitor.currentLocation { answers.append($0) }
+        monitor.locationManager(manager, didFailWithError: CLError(.locationUnknown))
+        XCTAssertEqual(answers.count, 3, "the only try")
+    }
+
+    func testAnswersOnceMacOSMayTellWhereTheMacIs() {
+        for isMonitoring in [true, false] {
+            let manager = FakeLocationManager(), monitor = ProfileLocationMonitor(manager: manager)
+            manager.status = .notDetermined
+            monitor.setMonitoring(isMonitoring)
+            monitor.currentLocation { _ in }
+            XCTAssertEqual(manager.calls, ["stop", "ask"])
+            manager.calls = []
+            manager.status = .authorizedAlways
+            let told = expectation(forNotification: .locationPermissionChanged, object: nil)
+            monitor.locationManagerDidChangeAuthorization(manager)
+            wait(for: [told], timeout: 0)
+            XCTAssertEqual(manager.calls, isMonitoring ? ["start"] : ["stop", "request"])
+        }
+    }
+
+    // Once Tuckaway may arrange the bar, moving it back only drags its icon.
+    func testAnIconDraggedOutOfVisibleCanStayInTheProfile() {
+        launch()
+        let store = UserDefaultsMenuBarProfilesStore(defaults: Preferences.store)
+        var profiles = MenuBarProfiles(profiles: ["Work": ["com.a", "com.b"]])
+        profiles.active = "Work"
+        store.profiles = profiles
+        controller.stopKeepingVisible("com.a", changingProfile: false)
+        XCTAssertEqual(store.profiles.profiles["Work"], ["com.a", "com.b"])
+        controller.stopKeepingVisible("com.a")
+        XCTAssertEqual(store.profiles.profiles["Work"], ["com.b"])
+    }
+
+    func testChangingAProfileThatIsGoneSaysSo() {
+        launch()
+        let store = UserDefaultsMenuBarProfilesStore(defaults: Preferences.store)
+        store.profiles = MenuBarProfiles(profiles: ["Work": ["a"]])
+        XCTAssertTrue(controller.setSchedule(ProfileSchedule(start: 1, end: 2), forProfile: "Work"))
+        XCTAssertTrue(controller.setAppTrigger("com.none", forProfile: "Work"))
+        let before = store.profiles
+        XCTAssertFalse(controller.setSchedule(ProfileSchedule(start: 1, end: 2), forProfile: "Gone"))
+        XCTAssertFalse(controller.setAppTrigger("com.none", forProfile: "Gone"))
+        XCTAssertEqual(store.profiles, before)
+    }
+
+    func testCancellingAllowMovingIconsIsNotAFailure() {
+        let manager = MenuBarItemManagerViewController()
+        _ = manager.view
+        var answer: Bool?
+        manager.requestLayoutAccess = { $1(answer) }
+        manager.layoutAccessPressed()
+        XCTAssertEqual(manager.statusLabel.stringValue, "")
+        answer = false
+        manager.layoutAccessPressed()
+        XCTAssertNotEqual(manager.statusLabel.stringValue, "", "another folder")
+    }
+
+    // ⌘ is held and the pointer frozen until this ends.
+    func testADragPastAnAppThatHangsEndsSoon() {
+        var clock: TimeInterval = 0, posts = 0
+        func pass(readTakes: TimeInterval, x: @escaping () -> CGFloat?) -> (point: CGPoint, passed: Bool) {
+            (clock, posts) = (0, 0)
+            return MenuBarItemDragger.passing(from: .zero, step: 6, neighbourStart: 100,
+                                              neighbourX: { clock += readTakes; return x() }, now: { clock }, post: { _ in posts += 1 })
+        }
+        XCTAssertFalse(pass(readTakes: 0.25, x: { nil }).passed)
+        XCTAssertLessThanOrEqual(clock, MenuBarItemDragger.dragLimit + 0.25)
+        // One reading that fails doesn't end it.
+        let slid = pass(readTakes: 0.01, x: { posts == 3 ? nil : posts < 15 ? 100 : 90 })
+        XCTAssertTrue(slid.passed)
+        XCTAssertEqual(slid.point.x, 90)
+        XCTAssertFalse(pass(readTakes: 0.01, x: { 100 }).passed)
+        XCTAssertEqual(posts, 40)
+    }
+
+    func testMenuBarItemsListsTheIconsOnceAccessIsGiven() {
+        let manager = MenuBarItemManagerViewController()
+        _ = manager.view
+        manager.endItemManagement = {}
+        var trusted = false, active = true, scans = 0, requests = 0
+        manager.isTrusted = { trusted }
+        manager.isAppActive = { active }
+        manager.requestAccess = { requests += 1 }
+        manager.rescan = { scans += 1 }
+        manager.viewDidAppear()
+        manager.apply(found: [], accessibilityTrusted: false)
+        let names = [.accessibilityPermissionChanged, NSApplication.didBecomeActiveNotification]
+        func post() { names.forEach { NotificationCenter.default.post(name: $0, object: nil) } }
+        post()
+        manager.permissionPressed()
+        XCTAssertEqual(scans, 0, "still not allowed")
+        XCTAssertEqual(requests, 1)
+        (trusted, active) = (true, false)
+        post()
+        XCTAssertEqual(scans, 0, "still in System Settings")
+        active = true
+        post()
+        XCTAssertEqual(scans, 2, "either one is enough")
+        manager.permissionPressed()
+        XCTAssertEqual(scans, 3)
+        XCTAssertEqual(requests, 1, "no prompt for what's already allowed")
+        manager.apply(found: [managedItem("a", x: 0)], accessibilityTrusted: true)
+        post()
+        XCTAssertEqual(scans, 3, "coming back later leaves the lists alone")
+        manager.apply(found: [], accessibilityTrusted: false)
+        active = false
+        manager.apply(found: [], accessibilityTrusted: true)
+        XCTAssertEqual(scans, 3, "allowed during a scan, but still in System Settings")
+        active = true
+        manager.apply(found: [], accessibilityTrusted: true)
+        XCTAssertEqual(scans, 4, "allowed during a scan")
+        manager.viewWillDisappear()
+        post()
+        manager.apply(found: [], accessibilityTrusted: true)
+        XCTAssertEqual(scans, 4, "not on another tab")
+    }
+
+    func testTheButtonsUnderTheListsStayAtTheEdge() {
+        Preferences.alwaysHiddenSectionEnabled = true
+        let manager = MenuBarItemManagerViewController()
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 420), styleMask: [.borderless], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = manager.view
+        for found in [[managedItem("a", x: 0)], [], [managedItem("a", x: 0)]] {
+            manager.apply(found: found, accessibilityTrusted: true)
+            manager.statusLabel.stringValue = found.isEmpty ? manager.statusLabel.stringValue : "Short"
+            // The label settles its wrapping in the second pass.
+            for _ in 0..<2 {
+                manager.view.needsLayout = true
+                manager.view.layoutSubtreeIfNeeded()
+            }
+            let button = manager.refreshButton
+            let frame = button.convert(button.alignmentRect(forFrame: button.bounds), to: manager.view)
+            XCTAssertEqual(manager.view.userInterfaceLayoutDirection == .leftToRight ? 640 - frame.maxX : frame.minX, 20, accuracy: 1)
+        }
+    }
+
+    func testOnlyARowThatIsCutShortHasItsFullNameAsToolTip() throws {
+        let manager = MenuBarItemManagerViewController()
+        _ = manager.view
+        manager.apply(found: [ManagedMenuBarItem(id: "a", element: AXUIElementCreateSystemWide(), bundleIdentifier: "com.long", appName: "A Long Name",
+                                                 title: "CPU usage", icon: nil, position: .zero, size: CGSize(width: 20, height: 20), section: .hidden)],
+                      accessibilityTrusted: true)
+        let table = try XCTUnwrap(manager.tables[.hidden])
+        let row = try XCTUnwrap(manager.tableView(table, viewFor: nil, row: 0))
+        for (width, toolTip) in [(400, nil), (120, "A Long Name\nCPU usage"), (400, nil)] as [(CGFloat, String?)] {
+            row.frame = NSRect(x: 0, y: 0, width: width, height: 30)
+            row.needsLayout = true
+            row.layoutSubtreeIfNeeded()
+            XCTAssertEqual(row.toolTip, toolTip, "\(width)")
         }
     }
 

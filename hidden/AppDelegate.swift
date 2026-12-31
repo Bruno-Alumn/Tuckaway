@@ -46,7 +46,7 @@ class AppDelegate: NSObject, NSApplicationDelegate{
             guard let hotKey = hotKey else { return }
 
             hotKey.keyDownHandler = { [weak self] in
-                self?.statusBarController.expandCollapseIfNeeded()
+                self?.statusBarController.toggleFromShortcut()
             }
         }
     }
@@ -100,7 +100,7 @@ class AppDelegate: NSObject, NSApplicationDelegate{
 
     func applicationDidFinishLaunching(_ aNotification: Notification) {
         guard !Self.isHostingTests, ensureSingleInstance() else { return }
-        Preferences.migrateFromHiddenBar()
+        Preferences.migrateFromHiddenBar(defaults: Preferences.store)
         registerDefaultValues()
         #if HIDDENBAR_NATIVE_VISIBILITY
         Updater.resetStaleGrantsAfterSigningChange()
@@ -181,7 +181,7 @@ class AppDelegate: NSObject, NSApplicationDelegate{
     private func removeLegacyLauncherLoginItem() {
         // Builds before the SMAppService migration registered a helper app in BTM;
         // macOS never garbage-collects that record (TN3111), so deauthorize it once.
-        LegacyLoginItemMigration.migrate()
+        LegacyLoginItemMigration.migrate(defaults: Preferences.store)
     }
     
     // A plain value, separate from the side-effecting `register(defaults:)`

@@ -28,8 +28,8 @@ enum SettingsBackup {
     // What each plain setting holds; any other is on or off. A value that can't be
     // read as that turns the setting off, not to its default, so it's dropped.
     private static let shortcutKeys = ["globalKey", "presentationModeKey", "findHiddenIconKey"]
-    private static let numberKeys: Set = ["numberOfSecondForAutoHide", "menuBarSpacerCount", "menuBarSpacerWidth"]
-    private static let stringKeys: Set = ["expandIconStyle", "activeMenuBarProfile", "displayMenuBarProfile"]
+    private static let numberKeys: Set = ["numberOfSecondForAutoHide", "menuBarSpacerCount"]
+    private static let stringKeys: Set = ["activeMenuBarProfile", "displayMenuBarProfile"]
     private static let collectionKeys: Set = [
         "keptVisibleMenuBarApps", "menuBarProfiles", "profileShortcuts", "menuBarProfileSchedules",
         "menuBarProfileApps", "menuBarProfilePlaces", "menuBarProfilePlaceLabels",
@@ -72,7 +72,14 @@ enum SettingsBackup {
     static func importable(_ plist: [String: Any]) throws -> [String: Any] {
         guard let fileFormat = plist[formatKey] as? Int else { throw ImportError.notTuckawaySettings }
         guard fileFormat <= format else { throw ImportError.newerFormat }
-        return cleaned(plist.filter { keys.contains($0.key) })
+        let values = cleaned(plist.filter { keys.contains($0.key) })
+        // Importing nothing would put every setting back to its default.
+        guard values.values.contains(where: { !isEmptyList($0) }) else { throw ImportError.notTuckawaySettings }
+        return values
+    }
+
+    private static func isEmptyList(_ value: Any) -> Bool {
+        (value as? [Any])?.isEmpty ?? (value as? [String: Any])?.isEmpty ?? false
     }
 
     // The file may have been edited by hand. One wrong entry made a whole list
@@ -116,14 +123,21 @@ enum SettingsBackup {
         if let data = plist["profileShortcuts"] as? Data {
             let shortcuts = ((try? JSONDecoder().decode([String: Shortcut].self, from: data)) ?? [:]).compactMapValues(\.keys)
             let kept = MenuBarProfiles(profiles: profiles).names.filter { shortcuts[$0].map(isFree) ?? false }
-            values["profileShortcuts"] = try? JSONEncoder().encode(shortcuts.filter { kept.contains($0.key) })
+            values["profileShortcuts"] = kept.isEmpty ? nil : try? JSONEncoder().encode(shortcuts.filter { kept.contains($0.key) })
         }
         return values
     }
 
     private static func plain(_ value: Any, for key: String) -> Any? {
         if shortcutKeys.contains(key) { return value as? Data }
+        // An arrow Tuckaway doesn't have, perhaps from a later version, would only
+        // fall back to the default one.
+        if key == "expandIconStyle" { return (value as? String).flatMap(ExpandIconStyle.init)?.rawValue }
         if stringKeys.contains(key) { return value as? String }
+        if key == "menuBarSpacerWidth" {
+            let points = (value as? NSNumber)?.doubleValue ?? (value as? String).flatMap(Double.init)
+            return points.flatMap(Int.init(exactly:)).flatMap(MenuBarSpacers.Width.init)?.rawValue
+        }
         // `defaults write` without a type stores text, which UserDefaults converts.
         if let text = value as? String {
             if numberKeys.contains(key) { return Double(text).flatMap { $0.isFinite ? $0 : nil } }
@@ -165,8 +179,14 @@ enum SettingsBackup {
         try data(from: values).write(to: url, options: .atomic)
     }
 
+    // What importing the file at `url` would apply. Throws the system's error when
+    // it can't be read at all, or an ImportError.
+    static func values(at url: URL) throws -> [String: Any] {
+        try importable(values(from: Data(contentsOf: url)))
+    }
+
     static func values(from data: Data) throws -> [String: Any] {
-        guard let plist = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else {
+        guard let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else {
             throw ImportError.notTuckawaySettings
         }
         return plist

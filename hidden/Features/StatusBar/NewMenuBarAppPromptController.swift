@@ -37,6 +37,7 @@ final class NewMenuBarAppPromptController: NSObject {
         background.layer?.masksToBounds = true
 
         iconView.imageScaling = .scaleProportionallyUpOrDown
+        iconView.hideFromVoiceOver()
         titleLabel.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
         messageLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         messageLabel.textColor = .secondaryLabelColor

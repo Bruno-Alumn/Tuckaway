@@ -45,10 +45,10 @@
 "Collapse when you click into a window" = "Bir pencereye tıklayınca daralt";
 "Revealing" = "Gösterme";
 "Expand by hovering over the menu bar" = "Üzerine gelince genişlet";
-"Click empty menu bar to show or hide icons" = "Boş menü çubuğuna tıklayınca aç/kapat";
+"Click empty menu bar to show or hide icons" = "Boş menü çubuğuna tıklayınca simgeleri göster veya gizle";
 "Scroll on empty menu bar to show or hide icons" = "Boş menü çubuğunda kaydırınca simgeleri göster veya gizle";
+"Show or hide icons" = "Simgeleri göster veya gizle";
 "Expand when an external display is connected" = "Harici ekran bağlanınca genişlet";
-"Shortcut" = "Kısayol";
 "Set Shortcut" = "Kısayol Ayarla";
 "Type Shortcut…" = "Kısayolu Yazın…";
 "Clear" = "Temizle";
@@ -76,7 +76,6 @@
 "⭐️Always Hidden" = "⭐️Her Zaman Gizli";
 "Always Hidden" = "Her Zaman Gizli";
 "Hidden" = "Gizli";
-"Shown" = "Gösterilen";
 "Hold ⌘ and drag icons to the left of the arrow to hide them." = "Simgeleri gizlemek için ⌘ tuşunu basılı tutup okun soluna sürükleyin.";
 "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "Tuckaway’i yapılandırmak için Mac’inizin menü çubuğunda ⌘ tuşunu basılı tutun\nve simgeleri bölümler arasında sürükleyin.";
 "Tuckaway needs Device Control and Data Access to hide icons." = "Tuckaway’in simgeleri gizlemek için “Aygıt Denetimi ve Veri Erişimi” iznine ihtiyacı var.";
@@ -87,14 +86,16 @@
 "Visible" = "Görünür";
 "Refresh" = "Yenile";
 "Grant Access" = "Erişim İzni Ver";
-"Enable Tuckaway in System Settings, then return and refresh." = "Sistem Ayarları’nda Tuckaway’i etkinleştirin, sonra geri dönüp yenileyin.";
+"Enable Tuckaway in System Settings, then come back here." = "Sistem Ayarları’nda Tuckaway’i etkinleştirin, sonra buraya dönün.";
 "Scanning menu bar items…" = "Menü çubuğu öğeleri taranıyor…";
 "Accessibility permission is required to list and move menu bar items." = "Menü çubuğu öğelerini listelemek ve taşımak için Erişilebilirlik izni gerekir.";
 "Device Control and Data Access is required to list and move menu bar items." = "Menü çubuğu öğelerini listelemek ve taşımak için “Aygıt Denetimi ve Veri Erişimi” izni gerekir.";
 "No manageable menu bar items were found." = "Yönetilebilir menü çubuğu öğesi bulunamadı.";
-"Drop an item to apply the real menu bar position." = "Değişiklikler bıraktığınız anda menü çubuğunuza uygulanır.";
 "Drop items here" = "Öğeleri buraya bırakın";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "%@ tam olarak yerleştirilemedi; listeler nereye yerleştiğini gösteriyor.";
+"Couldn’t place %@ exactly." = "%@ tam olarak yerleştirilemedi.";
+"The menu bar couldn’t be read, so the lists may be wrong. Refresh to try again." = "Menü çubuğu okunamadı, bu yüzden listeler yanlış olabilir. Yeniden denemek için yenileyin.";
+"No answer from %@, so some icons may be missing. Refresh to try again." = "Yanıt vermeyen: %@. Bazı simgeler eksik olabilir. Yeniden denemek için yenileyin.";
 "Unknown" = "Bilinmiyor";
 
 /* About tab */
@@ -146,8 +147,10 @@
 "No matches" = "Sonuç yok";
 "An update is being installed" = "Bir güncelleme yükleniyor";
 "Tuckaway will relaunch when it’s done." = "Tuckaway işlem bitince yeniden başlatılacak.";
-"Export Settings…" = "Ayarları Dışa Aktar…";
-"Import Settings…" = "Ayarları İçe Aktar…";
+"Settings file" = "Ayar dosyası";
+"Takes your options, shortcuts and profiles to another Mac." = "Seçeneklerinizi, kısayollarınızı ve profillerinizi başka bir Mac’e taşır.";
+"Export…" = "Dışa Aktar…";
+"Import…" = "İçe Aktar…";
 "Couldn’t export settings" = "Ayarlar dışa aktarılamadı";
 "Couldn’t import settings" = "Ayarlar içe aktarılamadı";
 "This file comes from a newer version of Tuckaway. Update Tuckaway, then try again." = "Bu dosya Tuckaway'in daha yeni bir sürümünden. Tuckaway'i güncelleyip yeniden deneyin.";
@@ -156,7 +159,7 @@
 "Import" = "İçe Aktar";
 "Settings imported" = "Ayarlar içe aktarıldı";
 "Quit and reopen Tuckaway to apply them." = "Uygulamak için Tuckaway'den çıkıp yeniden açın.";
-"Tuckaway will relaunch to apply them." = "Tuckaway bunları uygulamak için yeniden başlatılacak.";
+"To be able to go back, export your current settings first. Tuckaway will relaunch to apply the new ones." = "Geri dönebilmek için önce geçerli ayarlarınızı dışa aktarın. Tuckaway yenilerini uygulamak için yeniden başlatılacak.";
 "Show the icon of the app you're using" = "Kullandığınız uygulamanın simgesini göster";
 "Profiles" = "Profiller";
 "Use the Arrow" = "Oku Kullan";
@@ -175,13 +178,18 @@
 "Compact" = "Sıkı";
 "Tight" = "Dar";
 "Custom" = "Özel";
-"Changes the space between all menu bar icons, not only Tuckaway's. Each app uses the new spacing the next time it opens; log out and back in to apply it everywhere." = "Yalnızca Tuckaway’in değil, tüm menü çubuğu simgelerinin arasındaki boşluğu değiştirir. Her uygulama yeni aralığı bir sonraki açılışında kullanır; her yerde uygulamak için oturumu kapatıp yeniden açın.";
+"Changes the space between all menu bar icons, not only Tuckaway's." = "Yalnızca Tuckaway’in değil, tüm menü çubuğu simgelerinin arasındaki boşluğu değiştirir.";
+"Each app uses the new spacing the next time it opens; log out and back in to apply it everywhere." = "Her uygulama yeni aralığı bir sonraki açılışında kullanır; her yerde uygulamak için oturumu kapatıp yeniden açın.";
 "Restart Menu Bar Apps…" = "Menü Çubuğu Uygulamalarını Yeniden Başlat…";
 "No other apps have menu bar icons to restart." = "Menü çubuğunda simgesi olan başka uygulama yok.";
 "Restart apps with menu bar icons?" = "Menü çubuğu simgesi olan uygulamalar yeniden başlatılsın mı?";
 "These apps will quit and reopen so they use the new spacing: %@. An app with unsaved work may ask you first." = "Bu uygulamalar yeni aralığı kullanmak için kapanıp yeniden açılacak: %@. Kaydedilmemiş değişiklikleri olan bir uygulama önce size sorabilir.";
 "Restart Apps" = "Yeniden Başlat";
-"Some apps didn't quit: %@. Quit and reopen them yourself to use the new spacing." = "Bazı uygulamalar kapanmadı: %@. Yeni aralığı kullanmaları için onları kendiniz kapatıp yeniden açın.";
+"Some apps didn’t restart" = "Bazı uygulamalar yeniden başlatılamadı";
+"Still open: %@. If they quit in the next two minutes, Tuckaway opens them again." = "Hâlâ açık: %@. Önümüzdeki iki dakika içinde kapanırlarsa Tuckaway onları yeniden açar.";
+"Couldn’t reopen: %@." = "Yeniden açılamadı: %@.";
+"Shortcuts" = "Kısayollar";
+"Adds “%@” to the arrow’s menu." = "Okun menüsüne “%@” öğesini ekler.";
 "Press a profile's shortcut to switch to it, and press it again to go back to the arrow." = "Bir profile geçmek için kısayoluna basın, oka geri dönmek için yeniden basın.";
 
 /* Editing profiles in Settings › General */
@@ -255,6 +263,10 @@
 "Nothing hides? Check what's missing." = "Hiçbir şey gizlenmiyor mu? Eksik olanı kontrol edin.";
 "Check Your Setup" = "Kurulumu denetle";
 "Everything looks right." = "Her şey doğru görünüyor.";
+"Tuckaway hasn’t read your menu bar since it last changed, so it can’t tell whether anything hides." = "Tuckaway menü çubuğunuzu son değişiklikten beri okumadı, bu yüzden bir şeyin gizlenip gizlenmediğini bilemiyor.";
+"Show and hide your icons with the arrow, then check again." = "Simgelerinizi okla gösterip gizleyin, ardından yeniden denetleyin.";
+"Tuckaway couldn’t read your menu bar the last time it tried, so your icons can’t be hidden." = "Tuckaway son denemesinde menü çubuğunuzu okuyamadı, bu yüzden simgeleriniz gizlenemiyor.";
+"Leave full screen if an app is in it, show and hide your icons with the arrow, then check again. If that doesn’t help, reopen Tuckaway." = "Bir uygulama tam ekrandaysa tam ekrandan çıkın, simgelerinizi okla gösterip gizleyin, ardından yeniden denetleyin. İşe yaramazsa Tuckaway’i yeniden açın.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway, “Aygıt Denetimi ve Veri Erişimi” olmadan menü çubuğu simgelerinizi göremez.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Ayrı gizli simge çubuğu simgeleri yakalamak için “Ekran Kaydı” ister.";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "Ayrı gizli simge çubuğunun simgelerine tıklayabilmesi için Erişilebilirlik iznine ihtiyacı var.";
@@ -292,7 +304,9 @@
 "Within %@ of a place" = "Bir konuma %@ mesafede";
 "Profiles set to a place can't switch without Location access." = "Bir konuma bağlı profiller konum erişimi olmadan geçiş yapamaz.";
 "Turn Tuckaway on in Location Services, or stop using the profile at a place." = "Konum Servisleri’nde Tuckaway’i açın ya da profili bir konumda kullanmayı durdurun.";
+"Allow it when macOS asks, or stop using the profile at a place." = "macOS sorduğunda izin verin ya da profili bir konumda kullanmayı durdurun.";
 "Switched at this place" = "Bu konumda geçildi";
+"Finding your location…" = "Konumunuz bulunuyor…";
 "Switched while %@ is open" = "%@ açıkken geçildi";
 "Switched by its schedule" = "Zamanlamasına göre geçildi";
 "Switched for the connected display" = "Bağlı ekran için geçildi";

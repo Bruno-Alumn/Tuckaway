@@ -15,6 +15,18 @@ final class UpdaterToolTests: XCTestCase {
             XCTAssertTrue(FileManager.default.isExecutableFile(atPath: tool), tool)
         }
     }
+
+    // Downloaded and checked in full, and only then it couldn't be moved away.
+    func testACopyAnotherAccountInstalledIsntReplaced() throws {
+        let files = FileManager.default
+        let folder = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let app = folder.appendingPathComponent("X.app")
+        try files.createDirectory(at: app, withIntermediateDirectories: true)
+        defer { try? files.removeItem(at: folder) }
+        XCTAssertTrue(Updater.isReplaceable(app))
+        try files.setAttributes([.posixPermissions: 0o555], ofItemAtPath: app.path)
+        XCTAssertFalse(Updater.isReplaceable(app))
+    }
 }
 
 final class UpdaterCheckTests: XCTestCase {

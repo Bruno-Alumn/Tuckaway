@@ -74,7 +74,7 @@ shows right now and switches to it; a name already in use is refused (use
 collapsed, or **Use the Arrow** to go back to your ⌘-dragged layout. Expanding
 still shows everything. New apps are still asked about, and Keep Visible adds
 them to the active profile. The active profile is remembered across restarts;
-**Delete Profile** removes one. Profiles are included in Export Settings.
+**Delete Profile** removes one. Profiles are included in the exported settings file.
 
 **When a Display Is Connected** picks a profile to switch to while a second
 display is attached, including with the MacBook closed; unplugging it switches
@@ -85,7 +85,7 @@ Each profile can have a shortcut, set under **Profiles** in Settings › General
 (the section appears once you've saved a profile). Pressing it switches to that
 profile, and pressing it again goes back to the arrow. Keys already used by
 another Tuckaway shortcut are refused with a message, deleting a profile drops its
-shortcut, and the shortcuts are included in Export Settings.
+shortcut, and the shortcuts are included in the exported settings file.
 
 The **⋯** button next to each profile in Settings edits it. **Rename…** changes
 its name (its shortcut and display switching follow), **Use Current Layout**
@@ -167,28 +167,37 @@ Open it with **Settings…** (⌘,) from the arrow's menu. It has three tabs.
 | Revealing | Show hidden icons briefly when they change | macOS 27 only, off by default. While collapsed, a hidden icon whose width or text changes (a timer, a count, a status in its tooltip) shows for 8 seconds. A change to the picture alone isn't noticed. Icons in Always Hidden never show. |
 | Revealing | Show an app's hidden icon for a moment after it updates | macOS 27 only, off by default. Tuckaway notes each app's version when it launches; when a hidden app launches with a different one, its icon shows for 30 seconds. Apps already running when Tuckaway starts are noted too. |
 | Revealing | Show the icon of the app you're using | macOS 27 only, off by default. A hidden app's icon shows while that app is in front, and hides again when you switch away. Each switch can shift the menu bar a little. |
-| Revealing | Toggle by clicking empty menu bar | Click an empty part of the menu bar to hide or show icons. On macOS 13–26 it needs Accessibility. |
+| Revealing | Click empty menu bar to show or hide icons | Click an empty part of the menu bar to hide or show icons. On macOS 13–26 it needs Accessibility. |
 | Revealing | Expand with an external display | Show everything while an external display is connected. |
-| Revealing | Shortcut | A system-wide expand/collapse hotkey. Click to record, Esc to cancel, ⓧ to clear. F-keys work on their own. |
-| Revealing | Presentation Mode | macOS 27 only. A second hotkey that turns presentation mode on and off. |
-| Revealing | Find Hidden Icon | macOS 27 only. A hotkey that opens Find Hidden Icon. |
+| Shortcuts | Show or hide icons | A system-wide expand/collapse hotkey. Click to record, Esc to cancel, ⓧ to clear. F-keys work on their own. |
+| Shortcuts | Presentation Mode | macOS 27 only. A second hotkey that turns presentation mode on and off. |
+| Shortcuts | Find Hidden Icon | macOS 27 only. A hotkey that opens Find Hidden Icon. |
 | Appearance | Expand icon | Standard arrow, transparent arrow, or an ellipsis. |
 | Appearance | Show hidden items in separate bar | Shows hidden icons in a floating row below the menu bar. Needs Screen Recording, plus Accessibility to forward clicks. On macOS 27 the hidden icons show in the real menu bar for a moment while they're captured (Tuckaway covers that spot with a still image), and clicking one shows it until its menu closes. Point at an icon for its app's name; right-click it for **Keep Visible** (macOS 27) or **Manage Menu Bar Items…**. With Hover to expand on, hovering opens this bar instead, and it closes shortly after the pointer leaves. |
 | Appearance | Expand across full menu bar | Activates the app's full menu bar while expanded, without a Dock icon (helps on crowded menu bars). |
 | Appearance | Show how many icons are hidden | macOS 27 only, off by default. While collapsed, the arrow shows the number of hidden icons next to it. |
 | Appearance | Spacers, Spacer width | Up to five blank items, **Narrow**, **Medium** or **Wide**, to ⌘-drag between icons and group them. macOS remembers where each one goes. Left of the arrow they hide along with the icons there (on macOS 27 they shrink to nothing while collapsed, since Tuckaway can't hide its own items). |
-| Appearance | Menu bar icon spacing | **Default**, **Compact** or **Tight** space between all apps' menu bar icons (saves 8 or 12 points per icon; useful on notched Macs). It's a system-wide setting (`NSStatusItemSpacing` in the current host's global domain), so each app picks it up the next time it opens; log out and back in to apply it everywhere, or click **Restart Menu Bar Apps…**: after asking, it quits the apps whose icons Tuckaway can read (not Tuckaway or macOS's own extras) and reopens them in the background. An app that hasn't quit within 10 seconds, say because it asks to save, is left alone and named. It needs Accessibility. **Custom** shows when you've set another value in Terminal. Not in the App Store build. |
+| Appearance | Menu bar icon spacing | **Default**, **Compact** or **Tight** space between all apps' menu bar icons (saves 8 or 12 points per icon; useful on notched Macs). It's a system-wide setting (`NSStatusItemSpacing` in the current host's global domain), so each app picks it up the next time it opens; log out and back in to apply it everywhere, or click **Restart Menu Bar Apps…**: after asking, it quits the apps whose icons Tuckaway can read (not Tuckaway or macOS's own extras) and reopens them in the background. An app that hasn't quit within 10 seconds, say because it asks to save, is named, and opened again if it quits within the next two minutes. An app that can't be reopened is named too. It needs Accessibility. **Custom** shows when you've set another value in Terminal. Not in the App Store build. |
 | Extra Sections | Always-hidden section | A second zone whose icons stay hidden even when expanded. Option-click the arrow to reveal it. |
 | Extra Sections | Icons behind the notch | Notched Macs only. Adds **Show Notch Items** to the arrow's menu, listing icons the notch covers. |
 | Startup | Launch at login | A login item (macOS 13+ `SMAppService`), revocable in System Settings › General › Login Items. |
 | Startup | Open settings on launch | Show this window every time Tuckaway starts, including at login and after updates. Off by default; the window always opens on the very first launch. |
 | Updates | Check for updates automatically | Direct-download build only. See [Updates](#updates). |
 
+**Settings file**, at the end of General: **Export…** saves Tuckaway's options,
+shortcuts and kept-visible apps to a `.plist`; **Import…** loads one (from this or
+another Mac), asks first, and relaunches Tuckaway to apply it. That replaces all of
+them, so export your current ones first if you may want them back. The file holds your
+profiles too, with the coordinates of any place they're used at, so mind who you
+share it with. Icon positions belong to macOS and aren't included, nor is this
+Mac's update and launch bookkeeping.
+
 Under the menu bar picture at the top of General, **Check Your Setup** runs the
 checks that explain a bar that hides nothing, or another feature that doesn't work. On macOS 27: the App Store version
 (which can't hide there), a missing Device Control and Data Access grant, Screen
-Recording off while the separate hidden-items bar is on, and every icon on the
-visible side. On macOS 13–26, where hiding needs no permission: the arrow off
+Recording off while the separate hidden-items bar is on, every icon on the
+visible side, a menu bar Tuckaway couldn't read, and icons it hasn't read since the
+bar last changed, so it can't tell. On macOS 13–26, where hiding needs no permission: the arrow off
 screen, and missing permissions for the separate bar, or for clicking or scrolling
 the menu bar and clicking into a window. On every version: Launch at login being on
 while Tuckaway is turned off in macOS's Login Items. Each finding says what to do, and where Tuckaway can do it itself
@@ -214,19 +223,17 @@ so every icon can be moved; both go back to normal when you close it.
   only be reordered once you've used **Allow Moving Icons…**, and the others move
   past it. This also
   works from the keyboard and with VoiceOver.
-- Use the refresh button after you change the menu bar yourself.
+- Use the refresh button after you change the menu bar yourself, or when a message
+  says an app didn't answer: its icons are missing from the lists until it does.
+  The same goes for one that says the menu bar couldn't be read.
 - Needs Accessibility permission (**Device Control and Data Access** on macOS 27).
-  Without it, a **Grant Access** button shows.
+  Without it, a **Grant Access** button shows instead of the lists. They appear
+  when you come back to Tuckaway after allowing it.
 
 ### About
 
-Version and build number, links to the source and issue tracker, **Check for
-Updates…** (direct-download build), and **Export Settings…** / **Import
-Settings…**. Export saves Tuckaway's options, shortcuts and kept-visible apps to
-a `.plist`; Import loads one (from this or another Mac), asks first, and
-relaunches Tuckaway to apply it. The file holds your profiles too, with the
-coordinates of any place they're used at, so mind who you share it with. Icon positions belong to macOS and aren't
-included, nor is this Mac's update and launch bookkeeping.
+Version and build number, links to the source and issue tracker, and **Check for
+Updates…** (direct-download build).
 
 > **Always-hidden section, current behavior:** items in the always-hidden zone
 > are reliably pushed off-screen only when "hide separators" is also on

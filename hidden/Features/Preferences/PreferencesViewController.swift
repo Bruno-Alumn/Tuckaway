@@ -57,9 +57,10 @@ class PreferencesViewController: NSViewController {
 
         NotificationCenter.default.addObserver(model, selector: #selector(GeneralSettingsModel.refresh), name: .prefsChanged, object: nil)
         NotificationCenter.default.addObserver(model, selector: #selector(GeneralSettingsModel.refresh), name: .accessibilityPermissionChanged, object: nil)
+        NotificationCenter.default.addObserver(model, selector: #selector(GeneralSettingsModel.recheckSetup), name: .locationPermissionChanged, object: nil)
         NotificationCenter.default.addObserver(model, selector: #selector(GeneralSettingsModel.refresh), name: .profileChanged, object: nil)
         // Back from System Settings, where the user may have fixed what it found.
-        NotificationCenter.default.addObserver(model, selector: #selector(GeneralSettingsModel.recheckSetup),
+        NotificationCenter.default.addObserver(model, selector: #selector(GeneralSettingsModel.cameBack),
                                                name: NSApplication.didBecomeActiveNotification, object: nil)
         // Another keyboard layout puts other letters on the shortcuts' keys.
         Self.keyboardLayoutCenter.addObserver(
@@ -197,7 +198,7 @@ class PreferencesViewController: NSViewController {
             Preferences.findHiddenIconKey = newGlobalKeybind
             appDelegate.findHotKey = HotKey(keyCombo: combo)
         case .profile(let name):
-            // Deleted or renamed from the arrow's menu while recording.
+            // Deleted from the arrow's menu while recording.
             guard UserDefaultsMenuBarProfilesStore(defaults: Preferences.store).profiles.profiles[name] != nil else { return NSSound.beep() }
             Preferences.profileShortcuts[name] = newGlobalKeybind
             appDelegate.registerProfileHotKeys()
@@ -276,6 +277,10 @@ final class GeneralSettingsModel: ObservableObject {
     @Published private(set) var activeProfile: String?
     // Why Tuckaway switched to the active profile; nil if it was picked.
     @Published private(set) var activeProfileReason: String?
+    private var isActiveBecauseOfApp = false
+    // The profile waiting to hear where the Mac is, which can take 30 seconds,
+    // and as long as macOS's question about Location isn't answered.
+    @Published private(set) var locatingProfile: String?
     @Published private(set) var isAccessibilityPermissionMissing = Util.isAccessibilityPermissionMissing
     @Published private(set) var clockDropsDate = GeneralSettingsModel.readClockDropsDate()
     // "Check Your Setup": what the check found, once the user has run it.
@@ -293,6 +298,13 @@ final class GeneralSettingsModel: ObservableObject {
         objectWillChange.send()
     }
 
+    // An app may have been installed or removed meanwhile, too.
+    @objc func cameBack() {
+        forgetAppNames()
+        objectWillChange.send()
+        recheckSetup()
+    }
+
     @objc func recheckSetup() {
         if setupIssues != nil { runSetupCheckAgain() }
     }
@@ -306,7 +318,9 @@ final class GeneralSettingsModel: ObservableObject {
     private func runSetupCheckAgain() {
         let before = lastSaidIssues, inputs = setupInputs()
         setupIssues = SetupCheck.issues(inputs)
-        guard isShown, setupIssues != before, setupIssues != [] || inputs.layoutIsReadable != false else { return }
+        guard isShown, let setupIssues, setupIssues != before else { return }
+        let known = setupIssues.filter { $0 != .layoutUnread }
+        if known != setupIssues, known.isEmpty || known == before?.filter({ $0 != .layoutUnread }) { return }
         lastSaidIssues = setupIssues
         announceSetupIssues()
     }
@@ -337,7 +351,9 @@ final class GeneralSettingsModel: ObservableObject {
             hiddenIconCount: controller?.hiddenIconCountForSetupCheck ?? 0,
             layoutIsReadable: controller?.layoutIsReadableForSetupCheck,
             isArrowOnScreen: controller?.isArrowOnScreenForSetupCheck ?? true,
-            placesNeedLocation: self?.profilePlaces.isEmpty == false && controller?.locationAccessDenied == true,
+            didLayoutReadFail: controller?.didLayoutReadFailForSetupCheck == true,
+            placesNeedLocation: self?.profilePlaces.isEmpty == false && (controller?.locationAccessDenied == true || controller?.isLocationUnasked == true),
+            isLocationUnasked: controller?.isLocationUnasked == true,
             usesMenuBarClicks: Preferences.clickEmptyMenuBarToToggle || Preferences.scrollMenuBarToToggle
                 || Preferences.collapseOnWindowClick,
             isLoginItemOff: Preferences.isAutoStart && AutoStart.mayRegisterThisCopy && AutoStart.isTurnedOffByUser()
@@ -347,6 +363,8 @@ final class GeneralSettingsModel: ObservableObject {
     // Fixes an issue where the app can do it without a detour.
     func fix(_ issue: SetupCheck.Issue) {
         switch issue {
+        case .layoutUnread, .layoutReadFailed:
+            break
         case .hidingUnavailable:
             statusBarController?.openMacOS27Notice()
         case .missingAccessibility, .separateBarCannotClick, .menuBarClicksNeedAccess:
@@ -359,6 +377,9 @@ final class GeneralSettingsModel: ObservableObject {
             statusBarController?.repairArrowPosition()
         case .missingLocation:
             Self.openLocationSettings()
+        case .locationNotAsked:
+            // The answer brings the next check.
+            statusBarController?.currentLocation { _ in }
         case .loginItemOff:
             SMAppService.openSystemSettingsLoginItems()
         }
@@ -392,14 +413,18 @@ final class GeneralSettingsModel: ObservableObject {
     }
 
     func refreshProfiles() {
-        let profiles = StatusBarController.supportsPresentationMode ? UserDefaultsMenuBarProfilesStore(defaults: Preferences.store).profiles : MenuBarProfiles()
+        let profiles = StatusBarController.supportsPresentationMode 
+            ? UserDefaultsMenuBarProfilesStore(defaults: Preferences.store).profiles : MenuBarProfiles()
+        forgetAppNames()
         profileNames = profiles.names
         profileApps = profiles.profiles
         profileSchedules = profiles.schedules
         profileAppTriggers = profiles.appTriggers
         profilePlaces = profiles.places
         activeProfile = profiles.active
-        activeProfileReason = profiles.active.flatMap(profiles.switchReason(for:)).map(StatusBarController.describe)
+        let reason = profiles.active.flatMap(profiles.switchReason(for:))
+        activeProfileReason = reason.map(StatusBarController.describe)
+        if case .app = reason { isActiveBecauseOfApp = true } else { isActiveBecauseOfApp = false }
         profileShortcutTitles = Preferences.profileShortcuts.mapValues(\.description)
     }
 
@@ -423,8 +448,13 @@ final class GeneralSettingsModel: ObservableObject {
         // Deleted meanwhile, from the arrow's menu.
         guard profileNames.contains(name) else { return NSSound.beep() }
         if statusBarController?.renameProfile(name, to: newName) != true {
-            Self.inform(String(format: "A profile named “%@” already exists.".localized, newName))
+            return Self.inform(String(format: "A profile named “%@” already exists.".localized, newName))
         }
+        didRenameProfile(name, to: newName)
+    }
+
+    func didRenameProfile(_ name: String, to newName: String) {
+        if locatingProfile == name { locatingProfile = newName }
     }
 
     func updateProfileToCurrentLayout(_ name: String) {
@@ -471,7 +501,8 @@ final class GeneralSettingsModel: ObservableObject {
                 VoiceOver.announce(refusal)
                 continue
             }
-            statusBarController?.setSchedule(enabled.state == .on ? schedule : nil, forProfile: name)
+            // Deleted meanwhile, from the arrow's menu.
+            if statusBarController?.setSchedule(enabled.state == .on ? schedule : nil, forProfile: name) != true { NSSound.beep() }
             return
         }
     }
@@ -485,7 +516,7 @@ final class GeneralSettingsModel: ObservableObject {
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         guard let bundle = Bundle(url: url)?.bundleIdentifier else { return NSSound.beep() }
-        statusBarController?.setAppTrigger(bundle, forProfile: name)
+        if statusBarController?.setAppTrigger(bundle, forProfile: name) != true { NSSound.beep() }
     }
 
     func clearTriggerApp(_ name: String) {
@@ -497,10 +528,29 @@ final class GeneralSettingsModel: ObservableObject {
     // Saves where the Mac is now as the profile's place, with a distance that
     // still counts as being there.
     func chooseProfilePlace(_ name: String) {
-        guard let statusBarController else { return }
-        statusBarController.currentLocation { [weak self] location in
-            RunLoop.afterMainQueue { self?.askForPlace(name, at: location) }
+        locatingProfile = name
+        locationRequest += 1
+        let request = locationRequest
+        VoiceOver.announce("Finding your location…".localized)
+        findLocation { [weak self] location in
+            // Asked again meanwhile, perhaps for another profile: that one answers.
+            guard let self, request == self.locationRequest else { return }
+            // Waits for an open alert, which may be the one to rename it.
+            self.afterMainQueue {
+                guard request == self.locationRequest, let name = self.locatingProfile else { return }
+                self.locatingProfile = nil
+                self.placeFound(name, location)
+            }
         }
+    }
+
+    private var locationRequest = 0
+    // Replaced by tests.
+    var afterMainQueue: (@escaping () -> Void) -> Void = RunLoop.afterMainQueue
+    lazy var placeFound: (String, CLLocation?) -> Void = { [weak self] in self?.askForPlace($0, at: $1) }
+    lazy var findLocation: (@escaping (CLLocation?) -> Void) -> Void = { [weak self] completion in
+        guard let controller = self?.statusBarController else { return completion(nil) }
+        controller.currentLocation(completion)
     }
 
     private func askForPlace(_ name: String, at location: CLLocation?) {
@@ -539,7 +589,7 @@ final class GeneralSettingsModel: ObservableObject {
                                  radius: Self.placeRadii[max(0, radius.indexOfSelectedItem)])
         let typed = label.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         place.label = typed.isEmpty ? nil : typed
-        // It may have been deleted or renamed from the arrow's menu meanwhile.
+        // It may have been deleted from the arrow's menu meanwhile.
         if !statusBarController.setPlace(place, forProfile: name) { NSSound.beep() }
     }
 
@@ -623,26 +673,78 @@ final class GeneralSettingsModel: ObservableObject {
         statusBarController?.deleteProfile(named: name)
     }
 
-    // An app's name as Finder shows it, or its bundle ID if it isn't installed.
-    // A profile stores bundle IDs; people look for an app by its name.
-    func appsByName(inProfile name: String) -> [String] {
-        namedApps(inProfile: name).map(\.bundle)
-    }
-
     func appNamesSorted(inProfile name: String) -> [String] {
         namedApps(inProfile: name).map(\.name)
     }
 
-    // Each name is looked up once (LaunchServices), not on every comparison.
-    private func namedApps(inProfile name: String) -> [(bundle: String, name: String)] {
-        (profileApps[name] ?? [])
-            .map { (bundle: $0, name: Self.appName($0)) }
-            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    // Settings asks twice per profile each time it's drawn, and every name is a
+    // LaunchServices lookup, so they're kept until the profiles are read again.
+    private var namedApps: [String: [(bundle: String, name: String)]] = [:]
+    private var appNames: [String: String] = [:]
+
+    private func forgetAppNames() {
+        namedApps = [:]
+        appNames = [:]
     }
 
+    func name(ofApp bundle: String) -> String {
+        if let known = appNames[bundle] { return known }
+        let name = lookUpAppName(bundle)
+        appNames[bundle] = name
+        return name
+    }
+
+    // Replaced by tests.
+    var lookUpAppName: (String) -> String = GeneralSettingsModel.appName
+
+    // A profile stores bundle IDs; people look for an app by its name.
+    func namedApps(inProfile name: String) -> [(bundle: String, name: String)] {
+        if let known = namedApps[name] { return known }
+        let apps = (profileApps[name] ?? [])
+            .map { (bundle: $0, name: self.name(ofApp: $0)) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        namedApps[name] = apps
+        return apps
+    }
+
+    // As Finder shows it, or the bundle ID if the app isn't installed.
     static func appName(_ bundle: String) -> String {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) else { return bundle }
-        return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+        return withoutExtension(FileManager.default.displayName(atPath: url.path))
+    }
+
+    // Finder shows it when set to show all extensions. Only at the end: the rest
+    // may be part of the name.
+    static func withoutExtension(_ name: String) -> String {
+        name.hasSuffix(".app") ? String(name.dropLast(4)) : name
+    }
+
+    // "While Zoom is open · Slack, Calendar and 2 more", or "No apps".
+    func summary(ofProfile name: String) -> String {
+        let names = appNamesSorted(inProfile: name)
+        let apps: String
+        if names.isEmpty {
+            apps = "No apps".localized
+        } else if names.count > 3 {
+            apps = String(format: "%@, %@ and %d more".localized, names[0], names[1], names.count - 2)
+        } else {
+            apps = ListFormatter.localizedString(byJoining: names)
+        }
+        var parts = locatingProfile == name ? ["Finding your location…".localized] : []
+        // Next to its name already while that app is why it's in use.
+        if let bundle = profileAppTriggers[name], !(isActiveBecauseOfApp && activeProfile == name) {
+            parts.append(String(format: "While %@ is open".localized, self.name(ofApp: bundle)))
+        }
+        if let schedule = profileSchedules[name] {
+            parts.append(Self.describe(schedule))
+        }
+        if let place = profilePlaces[name] {
+            let radius = Self.describe(radius: place.radius)
+            parts.append(place.label.map { String(format: "At %@ (within %@)".localized, $0, radius) }
+                         ?? String(format: "Within %@ of a place".localized, radius))
+        }
+        // The dot stays at the end of a line that wraps, not at the start of the next.
+        return (parts + [apps]).joined(separator: "\u{00A0}· ")
     }
 
     // A two-way binding to a preference. Every setter ends by telling SwiftUI the
@@ -774,7 +876,10 @@ final class GeneralSettingsModel: ObservableObject {
     }
 
     @Published private(set) var isRestartingApps = false
-    private var restarter: MenuBarAppRestarter?
+    // More than one while an earlier one still waits for an app.
+    private var restarters: [MenuBarAppRestarter] = []
+    // Replaced by tests, which must not quit anything.
+    var makeRestarter: () -> MenuBarAppRestarter = { MenuBarAppRestarter() }
 
     // Apps read the spacing once, at launch, so this restarts the ones with
     // menu bar icons after asking. Finding them needs Accessibility.
@@ -803,16 +908,37 @@ final class GeneralSettingsModel: ObservableObject {
             self.isRestartingApps = false
             return
         }
-        let restarter = MenuBarAppRestarter()
-        self.restarter = restarter
-        restarter.restart(apps) { [weak self] didNotQuit in
-            self?.restarter = nil
-            self?.isRestartingApps = false
-            if !didNotQuit.isEmpty {
-                Self.inform(String(format: "Some apps didn't quit: %@. Quit and reopen them yourself to use the new spacing.".localized,
-                                   Self.list(didNotQuit)))
+        restart(apps)
+    }
+
+    func restart(_ apps: [RestartableApp]) {
+        isRestartingApps = true
+        restarters.forEach { $0.handOver(apps) }
+        restarters.removeAll { !$0.isWaiting }
+        let restarter = makeRestarter()
+        restarters.append(restarter)
+        var isFirstReport = true
+        restarter.restart(apps) { [weak self] outcome in
+            // A later one may come while another restart is going on.
+            if isFirstReport { self?.isRestartingApps = false }
+            isFirstReport = false
+            if let detail = Self.explain(outcome) {
+                Self.inform("Some apps didn’t restart".localized, detail)
             }
         }
+    }
+
+    // nil when every app is back.
+    static func explain(_ outcome: MenuBarAppRestarter.Outcome) -> String? {
+        var lines: [String] = []
+        if !outcome.stillOpen.isEmpty {
+            lines.append(String(format: "Still open: %@. If they quit in the next two minutes, Tuckaway opens them again.".localized,
+                                list(outcome.stillOpen)))
+        }
+        if !outcome.notReopened.isEmpty {
+            lines.append(String(format: "Couldn’t reopen: %@.".localized, list(outcome.notReopened)))
+        }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n\n")
     }
 
     private static func list(_ apps: [RestartableApp]) -> String {
@@ -906,12 +1032,15 @@ struct GeneralSettingsView: View {
                     settingsToggle("Show hidden icons briefly when they change", isOn: model.revealIconsOnActivity)
                     settingsToggle("Show an app's hidden icon for a moment after it updates", isOn: model.revealUpdatedApps)
                 }
-                LabeledContent(Self.label("Shortcut")) { shortcutRecorder(.toggle, name: "Shortcut".localized) }
+            }
+
+            Section(Self.label("Shortcuts")) {
+                shortcutRow(.toggle, "Show or hide icons")
                 if StatusBarController.supportsPresentationMode {
-                    LabeledContent(Self.label("Presentation Mode")) { shortcutRecorder(.presentation, name: "Presentation Mode".localized) }
+                    shortcutRow(.presentation, "Presentation Mode")
                 }
                 if StatusBarController.supportsHiddenIconSearch {
-                    LabeledContent(Self.label("Find Hidden Icon")) { shortcutRecorder(.find, name: "Find Hidden Icon".localized) }
+                    shortcutRow(.find, "Find Hidden Icon")
                 }
             }
 
@@ -935,7 +1064,8 @@ struct GeneralSettingsView: View {
                                         .foregroundStyle(.secondary)
                                 }
                             }
-                            Text(verbatim: profileAppsSummary(name))
+                            Text(verbatim: model.summary(ofProfile: name))
+                            refusal(.profile(name))
                         }
                     }
                 } header: {
@@ -958,11 +1088,9 @@ struct GeneralSettingsView: View {
                 if StatusBarController.supportsPresentationMode {
                     settingsToggle("Show how many icons are hidden", isOn: model.showHiddenIconCount)
                 }
-                settingsToggle("Use the full MenuBar on expanding", isOn: model.useFullMenuBar)
-                Text(verbatim: "While expanded, Tuckaway comes to the front, so the current app's menus leave the menu bar and icons get its whole width. They come back when it collapses.".localized)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                settingsToggle("Use the full MenuBar on expanding",
+                               caption: "While expanded, Tuckaway comes to the front, so the current app's menus leave the menu bar and icons get its whole width. They come back when it collapses.",
+                               isOn: model.useFullMenuBar)
                 Picker(Self.label("Spacers"), selection: model.spacerCount) {
                     Text(verbatim: "None".localized).tag(0)
                     ForEach(1...MenuBarSpacers.maxCount, id: \.self) { count in
@@ -970,53 +1098,48 @@ struct GeneralSettingsView: View {
                     }
                 }
                 if model.spacerCount.wrappedValue > 0 {
-                    Picker(Self.label("Spacer width"), selection: model.spacerWidth) {
+                    Picker(selection: model.spacerWidth) {
                         Text(verbatim: "Narrow".localized).tag(MenuBarSpacers.Width.narrow)
                         Text(verbatim: "Medium".localized).tag(MenuBarSpacers.Width.medium)
                         Text(verbatim: "Wide".localized).tag(MenuBarSpacers.Width.wide)
+                    } label: {
+                        Text(verbatim: Self.label("Spacer width"))
+                        caption("Hold ⌘ and drag a spacer between icons to group them.".localized)
                     }
-                    Text(verbatim: "Hold ⌘ and drag a spacer between icons to group them.".localized)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 
             if MenuBarItemSpacing.isSupported {
                 Section {
-                    Picker(Self.label("Menu bar icon spacing"), selection: model.iconSpacing) {
+                    Picker(selection: model.iconSpacing) {
                         ForEach(model.iconSpacingChoices, id: \.self) { level in
                             Text(verbatim: Self.title(of: level)).tag(level)
                         }
+                    } label: {
+                        Text(verbatim: Self.label("Menu bar icon spacing"))
+                        caption("Changes the space between all menu bar icons, not only Tuckaway's.".localized)
                     }
-                    HStack {
-                        Spacer()
+                    LabeledContent {
                         Button("Restart Menu Bar Apps…".localized) { model.restartMenuBarApps() }
                             .controlSize(.small)
                             .disabled(model.isAccessibilityPermissionMissing || model.isRestartingApps)
+                    } label: {
+                        caption("Each app uses the new spacing the next time it opens; log out and back in to apply it everywhere.".localized)
                     }
-                } footer: {
-                    Text(verbatim: "Changes the space between all menu bar icons, not only Tuckaway's. Each app uses the new spacing the next time it opens; log out and back in to apply it everywhere.".localized)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 
-            Section {
-                settingsToggle("Enable always hidden section", isOn: model.alwaysHiddenSection)
+            Section(Self.label("Extra Sections")) {
+                settingsToggle("Enable always hidden section",
+                               caption: MenuBarEngineFactory.usesNativeVisibility
+                                   ? "Place the always-hidden separator to the left of the arrow, then ⌘-drag icons to its left. Option-click the arrow to hide or reveal that section."
+                                   : "Place the always-hidden separator to the left of the regular separator, then ⌘-drag icons to its left. Option-click the arrow to hide or reveal that section.",
+                               isOn: model.alwaysHiddenSection)
                 if NotchOverflowController.hasNotch {
-                    settingsToggle("Enable Notch Overflow (right-click ‹ to access hidden icons)", isOn: model.notchOverflow)
+                    settingsToggle("Enable Notch Overflow (right-click ‹ to access hidden icons)",
+                                   caption: String(format: "Adds “%@” to the arrow’s menu.".localized, "Show Notch Items".localized),
+                                   isOn: model.notchOverflow)
                 }
-            } header: {
-                Text(verbatim: Self.label("Extra Sections"))
-            } footer: {
-                Text(verbatim: MenuBarEngineFactory.usesNativeVisibility
-                     ? "Place the always-hidden separator to the left of the arrow, then ⌘-drag icons to its left. Option-click the arrow to hide or reveal that section.".localized
-                     : "Place the always-hidden separator to the left of the regular separator, then ⌘-drag icons to its left. Option-click the arrow to hide or reveal that section.".localized)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
 
             Section(Self.label("Startup")) {
@@ -1037,6 +1160,23 @@ struct GeneralSettingsView: View {
                 }
             }
             #endif
+
+            Section {
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: "Settings file".localized)
+                        caption("Takes your options, shortcuts and profiles to another Mac.".localized)
+                    }
+                    Spacer()
+                    Group {
+                        Button("Export…".localized) { SettingsBackupFlow().export() }
+                            .accessibilityLabel(Text(verbatim: "\("Settings file".localized): \("Export…".localized)"))
+                        Button("Import…".localized) { SettingsBackupFlow().importSettings() }
+                            .accessibilityLabel(Text(verbatim: "\("Settings file".localized): \("Import…".localized)"))
+                    }
+                    .controlSize(.small)
+                }
+            }
         }
         .formStyle(.grouped)
     }
@@ -1050,9 +1190,17 @@ struct GeneralSettingsView: View {
         }
     }
 
-    private func settingsToggle(_ key: String, isOn: Binding<Bool>) -> some View {
+    private func caption(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func settingsToggle(_ key: String, caption: String? = nil, isOn: Binding<Bool>) -> some View {
         Toggle(isOn: isOn) {
             Text(verbatim: Self.label(key))
+            if let caption { self.caption(caption.localized) }
         }
         .toggleStyle(.switch)
         .controlSize(.small)
@@ -1078,9 +1226,6 @@ struct GeneralSettingsView: View {
     private var setupCheck: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                Image(systemName: "stethoscope")
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
                 Text(verbatim: "Nothing hides? Check what's missing.".localized)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
@@ -1098,15 +1243,16 @@ struct GeneralSettingsView: View {
                 }
                 ForEach(issues, id: \.self) { issue in
                     HStack(spacing: 8) {
-                        Image(systemName: "exclamationmark.circle")
-                            .foregroundStyle(.orange)
+                        // Not a fault: any app that opens makes the last reading too old.
+                        Image(systemName: issue == .layoutUnread ? "info.circle" : "exclamationmark.circle")
+                            .foregroundStyle(issue == .layoutUnread ? Color.secondary : .orange)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(verbatim: issue.explanation)
                                 .font(.caption)
                                 .fixedSize(horizontal: false, vertical: true)
                             if let hint = Self.hint(of: issue) {
                                 Text(verbatim: hint)
-                                    .font(.caption2)
+                                    .font(.caption)
                                     .foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -1133,10 +1279,16 @@ struct GeneralSettingsView: View {
             return "Allow it in System Settings, or turn the separate bar off.".localized
         case .nothingToHide:
             return "Hold ⌘ and drag an icon to the left of the arrow.".localized
+        case .layoutUnread:
+            return "Show and hide your icons with the arrow, then check again.".localized
+        case .layoutReadFailed:
+            return "Leave full screen if an app is in it, show and hide your icons with the arrow, then check again. If that doesn’t help, reopen Tuckaway.".localized
         case .arrowOffScreen:
             return "Repair puts the arrow back near the right side of the bar.".localized
         case .missingLocation:
             return "Turn Tuckaway on in Location Services, or stop using the profile at a place.".localized
+        case .locationNotAsked:
+            return "Allow it when macOS asks, or stop using the profile at a place.".localized
         case .loginItemOff:
             return "Turn Tuckaway on in System Settings, or turn Launch at login off here.".localized
         }
@@ -1147,10 +1299,11 @@ struct GeneralSettingsView: View {
     private static func fixTitle(of issue: SetupCheck.Issue) -> String? {
         switch issue {
         case .hidingUnavailable: return "Learn More".localized
-        case .missingAccessibility: return nil
+        case .missingAccessibility, .layoutUnread, .layoutReadFailed: return nil
         case .missingScreenRecording, .separateBarCannotClick, .menuBarClicksNeedAccess: return "Open Settings…".localized
         case .nothingToHide: return "Menu Bar Items…".localized
         case .arrowOffScreen: return "Repair".localized
+        case .locationNotAsked: return "Grant Access".localized
         case .missingLocation, .loginItemOff: return "Open Settings…".localized
         }
     }
@@ -1191,7 +1344,7 @@ struct GeneralSettingsView: View {
             Button("Schedule…".localized) { model.scheduleProfile(name) }
             Button("Use While an App Is Open…".localized) { model.chooseTriggerApp(name) }
             if let bundle = model.profileAppTriggers[name] {
-                Button(String(format: "Stop Following %@".localized, GeneralSettingsModel.appName(bundle))) {
+                Button(String(format: "Stop Following %@".localized, model.name(ofApp: bundle))) {
                     model.clearTriggerApp(name)
                 }
             }
@@ -1202,47 +1355,23 @@ struct GeneralSettingsView: View {
                 Button("Stop Using at a Place".localized) { model.clearProfilePlace(name) }
             }
             Menu("Remove App".localized) {
-                ForEach(model.appsByName(inProfile: name), id: \.self) { bundle in
-                    Button(GeneralSettingsModel.appName(bundle)) { model.removeApp(bundle, fromProfile: name) }
+                ForEach(model.namedApps(inProfile: name), id: \.bundle) { app in
+                    Button(app.name) { model.removeApp(app.bundle, fromProfile: name) }
                 }
             }
             .disabled((model.profileApps[name] ?? []).isEmpty)
             Divider()
             Button("Delete Profile…".localized) { model.deleteProfile(name) }
         } label: {
-            Image(systemName: "ellipsis.circle")
+            // The menu takes its label from the picture, which macOS calls "More".
+            Image(nsImage: NSImage(systemSymbolName: "ellipsis.circle",
+                                   accessibilityDescription: String(format: "Edit %@".localized, name)) ?? NSImage())
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
         .accessibilityLabel(String(format: "Edit %@".localized, name))
         .help("Edit Profile".localized)
-    }
-
-    // "Slack, Calendar and 2 more", or "No apps", after the schedule if any.
-    private func profileAppsSummary(_ name: String) -> String {
-        let names = model.appNamesSorted(inProfile: name)
-        let apps: String
-        if names.isEmpty {
-            apps = "No apps".localized
-        } else if names.count > 3 {
-            apps = String(format: "%@, %@ and %d more".localized, names[0], names[1], names.count - 2)
-        } else {
-            apps = ListFormatter.localizedString(byJoining: names)
-        }
-        var parts: [String] = []
-        if let bundle = model.profileAppTriggers[name] {
-            parts.append(String(format: "While %@ is open".localized, GeneralSettingsModel.appName(bundle)))
-        }
-        if let schedule = model.profileSchedules[name] {
-            parts.append(GeneralSettingsModel.describe(schedule))
-        }
-        if let place = model.profilePlaces[name] {
-            let radius = GeneralSettingsModel.describe(radius: place.radius)
-            parts.append(place.label.map { String(format: "At %@ (within %@)".localized, $0, radius) }
-                         ?? String(format: "Within %@ of a place".localized, radius))
-        }
-        return (parts + [apps]).joined(separator: " · ")
     }
 
     // `name` is the row's, so VoiceOver tells the rows' buttons apart.
@@ -1256,14 +1385,25 @@ struct GeneralSettingsView: View {
             }
         }()
         let isRecording = model.isRecordingShortcut && model.recordingKind == kind
-        return VStack(alignment: .trailing, spacing: 4) {
-            shortcutButtons(kind, name: name, title: title, isRecording: isRecording)
-            if model.refusedShortcut == kind {
-                Text(verbatim: GeneralSettingsModel.refusedShortcutMessage)
-                    .font(.caption)
-                    .foregroundStyle(.red)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+        return shortcutButtons(kind, name: name, title: title, isRecording: isRecording)
+    }
+
+    private func shortcutRow(_ kind: ShortcutKind, _ key: String) -> some View {
+        LabeledContent {
+            shortcutRecorder(kind, name: key.localized)
+        } label: {
+            Text(verbatim: key.localized)
+            refusal(kind)
+        }
+    }
+
+    // Under the row's name: next to the button it's wider than what's left there.
+    @ViewBuilder private func refusal(_ kind: ShortcutKind) -> some View {
+        if model.refusedShortcut == kind {
+            Text(verbatim: GeneralSettingsModel.refusedShortcutMessage)
+                .font(.caption)
+                .foregroundStyle(.red)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -1320,7 +1460,7 @@ private struct MenuBarPreview: View {
                 .flipsForRightToLeftLayoutDirection(true)
                 .frame(width: 20, height: 20)
                 .background(Color.accentColor.opacity(0.2), in: RoundedRectangle(cornerRadius: 5)))
-            section(["wifi", "magnifyingglass", "switch.2"], title: "Shown".localized, style: .primary)
+            section(["wifi", "magnifyingglass", "switch.2"], title: "Visible".localized, style: .primary)
         }
         .padding(.horizontal, 12)
         .padding(.top, 6)
@@ -1380,9 +1520,13 @@ private extension SetupCheck.Issue {
             return "Showing and hiding icons by clicking or scrolling the menu bar, or by clicking into a window, needs Accessibility access.".localized
         case .nothingToHide:
             return "Every icon is on the visible side, so collapsing hides nothing.".localized
+        case .layoutUnread:
+            return "Tuckaway hasn’t read your menu bar since it last changed, so it can’t tell whether anything hides.".localized
+        case .layoutReadFailed:
+            return "Tuckaway couldn’t read your menu bar the last time it tried, so your icons can’t be hidden.".localized
         case .arrowOffScreen:
             return "The arrow is off screen, so there is no way to open Tuckaway's menu.".localized
-        case .missingLocation:
+        case .missingLocation, .locationNotAsked:
             return "Profiles set to a place can't switch without Location access.".localized
         case .loginItemOff:
             return "Tuckaway won't open at login: it's turned off in Login Items.".localized

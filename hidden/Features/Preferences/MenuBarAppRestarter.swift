@@ -32,46 +32,129 @@ enum MenuBarAppRestartPlan {
 }
 
 // Quits each app politely, waits for it to exit, and opens it again in the
-// background. An app that hasn't quit by the deadline (one asking to save, say)
-// is left as it is and reported. The clock is injected, so tests drive it by
-// hand instead of spinning the run loop.
+// background. One that is still running at the deadline, say because it asks to
+// save, is reported, and opened again if it quits soon after: its answer to
+// Tuckaway's request may come late, and it would stay closed. The clock is
+// injected, so tests drive it by hand instead of spinning the run loop.
 final class MenuBarAppRestarter {
+    struct Outcome: Equatable {
+        var stillOpen: [RestartableApp] = []
+        var notReopened: [RestartableApp] = []
+    }
+
     static let pollInterval: TimeInterval = 0.25
     static let deadline: TimeInterval = 10
+    static let lateInterval: TimeInterval = 1
+    // From the report, which says so.
+    static let lateDeadline: TimeInterval = 120
+    static let openAttempts = 3
 
     private let terminate: (RestartableApp) -> Void
     private let isRunning: (RestartableApp) -> Bool
-    private let open: (RestartableApp) -> Void
+    private let open: (RestartableApp, @escaping (Bool) -> Void) -> Void
     private let after: (TimeInterval, @escaping () -> Void) -> Void
+    private let now: () -> TimeInterval
+
+    private var waiting: [RestartableApp] = []
+    private var opening = 0
+    private var notReopened: [RestartableApp] = []
+    private var started: TimeInterval = 0
+    private var reportedAt: TimeInterval?
+    private var isStopped = false
+    private var report: (Outcome) -> Void = { _ in }
 
     init(terminate: @escaping (RestartableApp) -> Void = MenuBarAppRestarter.terminateRunning,
          isRunning: @escaping (RestartableApp) -> Bool = MenuBarAppRestarter.isRunning,
-         open: @escaping (RestartableApp) -> Void = MenuBarAppRestarter.openInBackground,
+         open: @escaping (RestartableApp, @escaping (Bool) -> Void) -> Void = MenuBarAppRestarter.openInBackground,
          after: @escaping (TimeInterval, @escaping () -> Void) -> Void = { delay, work in
              DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
-         }) {
+         },
+         now: @escaping () -> TimeInterval = MenuBarAppRestarter.secondsWithSleep) {
         self.terminate = terminate
         self.isRunning = isRunning
         self.open = open
         self.after = after
+        self.now = now
     }
 
-    func restart(_ apps: [RestartableApp], completion: @escaping (_ didNotQuit: [RestartableApp]) -> Void) {
-        apps.forEach(terminate)
-        poll(waiting: apps, elapsed: 0, completion: completion)
+    // Reports once, by the deadline; again only if an app can't be opened later.
+    func restart(_ apps: [RestartableApp], report: @escaping (Outcome) -> Void) {
+        self.report = report
+        // Logging out quits apps too, and none should come back then.
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(stopWaiting),
+                                                          name: NSWorkspace.willPowerOffNotification, object: nil)
+        // One the user has quit meanwhile isn't wanted back.
+        waiting = apps.filter(isRunning)
+        waiting.forEach(terminate)
+        started = now()
+        poll()
     }
 
-    private func poll(waiting: [RestartableApp], elapsed: TimeInterval,
-                      completion: @escaping ([RestartableApp]) -> Void) {
-        let stillRunning = waiting.filter(isRunning)
-        waiting.filter { !stillRunning.contains($0) }.forEach(open)
-        guard !stillRunning.isEmpty, elapsed < Self.deadline else {
-            completion(stillRunning)
+    var isWaiting: Bool { !waiting.isEmpty }
+
+    // Before another restart, which waits for these apps itself. This one keeps
+    // waiting for the others, and opens those that quit just now.
+    func handOver(_ apps: [RestartableApp]) {
+        reopenExited()
+        waiting.removeAll { app in apps.contains { $0.bundleIdentifier == app.bundleIdentifier } }
+    }
+
+    @objc func stopWaiting() {
+        isStopped = true
+        waiting = []
+    }
+
+    private func reopenExited() {
+        let exited = waiting.filter { !isRunning($0) }
+        waiting.removeAll(where: exited.contains)
+        opening += exited.count
+        exited.forEach { reopen($0, attempts: Self.openAttempts) }
+    }
+
+    private func poll() {
+        reopenExited()
+        reportIfDone(now() - started >= Self.deadline)
+        let isOver = reportedAt.map { now() - $0 >= Self.lateDeadline } ?? false
+        // An app that takes long to open doesn't hold up the report either.
+        guard !waiting.isEmpty || reportedAt == nil, !isOver else {
+            // Or a restart hours later would open one the user has quit since.
+            waiting = []
             return
         }
-        after(Self.pollInterval) { [self] in
-            poll(waiting: stillRunning, elapsed: elapsed + Self.pollInterval, completion: completion)
+        after(reportedAt == nil ? Self.pollInterval : Self.lateInterval) { [self] in poll() }
+    }
+
+    private func reopen(_ app: RestartableApp, attempts: Int) {
+        guard !isStopped else {
+            opening -= 1
+            return reportIfDone(false)
         }
+        open(app) { [self] opened in
+            // During a logout nothing opens, and there's nobody to tell.
+            let failed = !opened && !isStopped
+            if failed, attempts > 1 {
+                return after(Self.lateInterval) { [self] in reopen(app, attempts: attempts - 1) }
+            }
+            opening -= 1
+            if reportedAt != nil {
+                if failed { report(Outcome(notReopened: [app])) }
+            } else {
+                if failed { notReopened.append(app) }
+                reportIfDone(false)
+            }
+        }
+    }
+
+    private func reportIfDone(_ isLate: Bool) {
+        guard reportedAt == nil, isLate || (waiting.isEmpty && opening == 0) else { return }
+        reportedAt = now()
+        report(isStopped ? Outcome() : Outcome(stillOpen: waiting, notReopened: notReopened))
+    }
+
+    // Unlike the timers and `systemUptime`, this goes on while the Mac sleeps:
+    // an app quit on purpose the next morning must stay closed.
+    static func secondsWithSleep() -> TimeInterval {
+        TimeInterval(clock_gettime_nsec_np(CLOCK_MONOTONIC)) / TimeInterval(NSEC_PER_SEC)
     }
 
     // One entry per bundle, holding all of its processes.
@@ -93,7 +176,8 @@ final class MenuBarAppRestarter {
 
     private static func instances(of app: RestartableApp) -> [NSRunningApplication] {
         app.processIdentifiers.compactMap(NSRunningApplication.init(processIdentifier:))
-            .filter { !$0.isTerminated }
+            // An ID can be handed to another app once this one is gone.
+            .filter { !$0.isTerminated && $0.bundleIdentifier == app.bundleIdentifier }
     }
 
     static func terminateRunning(_ app: RestartableApp) {
@@ -104,12 +188,15 @@ final class MenuBarAppRestarter {
         !instances(of: app).isEmpty
     }
 
-    static func openInBackground(_ app: RestartableApp) {
+    static func openInBackground(_ app: RestartableApp, completion: @escaping (Bool) -> Void) {
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = false
         configuration.addsToRecentItems = false
+        // An error is reported here, once, instead of by macOS on every attempt.
+        configuration.promptsUserIfNeeded = false
         NSWorkspace.shared.openApplication(at: app.bundleURL, configuration: configuration) { _, error in
             if let error { NSLog("Restart: couldn't reopen \(app.bundleIdentifier): \(error.localizedDescription)") }
+            DispatchQueue.main.async { completion(error == nil) }
         }
     }
 }

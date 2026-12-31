@@ -28,11 +28,19 @@ struct SetupCheck {
         case menuBarClicksNeedAccess
         // Icons are all on the visible side, so collapsing would hide nothing.
         case nothingToHide
+        // macOS 27: the icons haven't been read since Tuckaway opened, or since
+        // an app opened or the displays changed, so whether anything hides isn't known.
+        case layoutUnread
+        // macOS 27: the last try at reading them found no place for the arrow or
+        // an icon, so nothing hides.
+        case layoutReadFailed
         // The arrow was left off screen (macOS 13–26); repairing it puts it back.
         case arrowOffScreen
         // A profile has a place, but Location access is denied, so it never
         // switches.
         case missingLocation
+        // The same, but macOS hasn't asked yet: the profile came from another Mac.
+        case locationNotAsked
         // Launch at login is on, but switched off in macOS's Login Items.
         case loginItemOff
     }
@@ -44,10 +52,12 @@ struct SetupCheck {
         let usesSeparateBar: Bool
         let isScreenRecordingGranted: Bool
         let hiddenIconCount: Int
-        // Nil when the layout can't be read yet, which is not an issue by itself.
+        // Nil where the sections aren't read at all.
         let layoutIsReadable: Bool?
         let isArrowOnScreen: Bool
+        var didLayoutReadFail = false
         var placesNeedLocation = false
+        var isLocationUnasked = false
         var usesMenuBarClicks = false
         var isLoginItemOff = false
     }
@@ -75,11 +85,16 @@ struct SetupCheck {
         if inputs.usesSeparateBar && !inputs.isScreenRecordingGranted {
             issues.append(.missingScreenRecording)
         }
-        if inputs.layoutIsReadable == true && inputs.hiddenIconCount == 0 {
+        // An earlier reading may still be there, but nothing hides by it.
+        if inputs.didLayoutReadFail {
+            issues.append(.layoutReadFailed)
+        } else if inputs.layoutIsReadable == false {
+            issues.append(.layoutUnread)
+        } else if inputs.layoutIsReadable == true && inputs.hiddenIconCount == 0 {
             issues.append(.nothingToHide)
         }
         if inputs.placesNeedLocation {
-            issues.append(.missingLocation)
+            issues.append(inputs.isLocationUnasked ? .locationNotAsked : .missingLocation)
         }
         return issues
     }

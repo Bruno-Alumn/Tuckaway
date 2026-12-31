@@ -35,6 +35,32 @@ enum MenuBarDisplayInventory {
     }
 }
 
+// What an app says about its icons. An app that hangs uses up the time limit,
+// while a helper without an Accessibility server refuses at once with the same
+// error (measured on 27.2), so only the time tells them apart.
+enum AccessibilityAnswer<Value> {
+    case value(Value)
+    case nothing
+    // With what it said before it stopped answering.
+    case busy(Value?)
+
+    init(_ error: AXError, took time: TimeInterval, limit: Float) {
+        self = error == .cannotComplete && time >= TimeInterval(limit) * 0.8 ? .busy(nil) : .nothing
+    }
+
+    // Short first, so one slow app doesn't hold up the rest, then once more with
+    // time to answer: under load, an app with an icon misses the first limit.
+    static func asking(limits: [Float] = [0.25, 1], _ read: (Float) -> AccessibilityAnswer) -> AccessibilityAnswer {
+        var partial: Value?
+        for limit in limits {
+            let answer = read(limit)
+            guard case .busy(let said) = answer else { return answer }
+            partial = said ?? partial
+        }
+        return .busy(partial)
+    }
+}
+
 // Lists other apps' status items through public Accessibility API: every running
 // app's AXExtrasMenuBar children, with the owning bundle from the process.
 // Needs the Accessibility permission, and does not work inside the App Sandbox

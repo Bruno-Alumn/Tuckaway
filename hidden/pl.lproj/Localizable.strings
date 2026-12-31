@@ -45,10 +45,10 @@
 "Collapse when you click into a window" = "Zwijaj po kliknięciu w okno";
 "Revealing" = "Pokazywanie";
 "Expand by hovering over the menu bar" = "Rozwijaj po najechaniu";
-"Click empty menu bar to show or hide icons" = "Przełączaj kliknięciem w pusty pasek";
+"Click empty menu bar to show or hide icons" = "Kliknięcie pustego paska menu pokazuje lub ukrywa ikony";
 "Scroll on empty menu bar to show or hide icons" = "Przewijanie na pustym pasku menu pokazuje lub ukrywa ikony";
+"Show or hide icons" = "Pokaż lub ukryj ikony";
 "Expand when an external display is connected" = "Rozwijaj z zewnętrznym monitorem";
-"Shortcut" = "Skrót";
 "Set Shortcut" = "Ustaw skrót";
 "Type Shortcut…" = "Wpisz skrót…";
 "Clear" = "Wymaż";
@@ -76,7 +76,6 @@
 "⭐️Always Hidden" = "⭐️Zawsze ukryte";
 "Always Hidden" = "Zawsze ukryte";
 "Hidden" = "Ukryte";
-"Shown" = "Widoczne";
 "Hold ⌘ and drag icons to the left of the arrow to hide them." = "Przytrzymaj ⌘ i przeciągnij ikony na lewo od strzałki, aby je ukryć.";
 "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "Na pasku menu Maca przytrzymaj ⌘ i przeciągaj ikony\nmiędzy sekcjami, aby skonfigurować Tuckaway.";
 "Tuckaway needs Device Control and Data Access to hide icons." = "Tuckaway wymaga dostępu „Sterowanie urządzeniami i dostęp do danych”, aby ukrywać ikony.";
@@ -87,14 +86,16 @@
 "Visible" = "Widoczne";
 "Refresh" = "Odśwież";
 "Grant Access" = "Przyznaj dostęp";
-"Enable Tuckaway in System Settings, then return and refresh." = "Włącz Tuckaway w Ustawieniach systemowych, a następnie wróć i odśwież.";
+"Enable Tuckaway in System Settings, then come back here." = "Włącz Tuckaway w Ustawieniach systemowych, a następnie wróć tutaj.";
 "Scanning menu bar items…" = "Wyszukiwanie rzeczy na pasku menu…";
 "Accessibility permission is required to list and move menu bar items." = "Do wyświetlania i przenoszenia rzeczy na pasku menu wymagany jest dostęp do Dostępności.";
 "Device Control and Data Access is required to list and move menu bar items." = "Do wyświetlania i przenoszenia rzeczy na pasku menu wymagany jest dostęp „Sterowanie urządzeniami i dostęp do danych”.";
 "No manageable menu bar items were found." = "Nie znaleziono rzeczy na pasku menu, którymi można zarządzać.";
-"Drop an item to apply the real menu bar position." = "Zmiany są stosowane na pasku menu od razu po upuszczeniu.";
 "Drop items here" = "Upuść rzeczy tutaj";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "Nie można dokładnie umieścić %@; listy pokazują, gdzie się znalazł.";
+"Couldn’t place %@ exactly." = "Nie można dokładnie umieścić %@.";
+"The menu bar couldn’t be read, so the lists may be wrong. Refresh to try again." = "Nie udało się odczytać paska menu, więc listy mogą być błędne. Odśwież, aby spróbować ponownie.";
+"No answer from %@, so some icons may be missing. Refresh to try again." = "Brak odpowiedzi od: %@, więc może brakować niektórych ikon. Odśwież, aby spróbować ponownie.";
 "Unknown" = "Nieznane";
 
 /* About tab */
@@ -146,8 +147,10 @@
 "No matches" = "Brak wyników";
 "An update is being installed" = "Trwa instalowanie uaktualnienia";
 "Tuckaway will relaunch when it’s done." = "Tuckaway uruchomi się ponownie po zakończeniu.";
-"Export Settings…" = "Eksportuj ustawienia…";
-"Import Settings…" = "Importuj ustawienia…";
+"Settings file" = "Plik ustawień";
+"Takes your options, shortcuts and profiles to another Mac." = "Przenosi opcje, skróty i profile na innego Maca.";
+"Export…" = "Eksportuj…";
+"Import…" = "Importuj…";
 "Couldn’t export settings" = "Nie można wyeksportować ustawień";
 "Couldn’t import settings" = "Nie można zaimportować ustawień";
 "This file comes from a newer version of Tuckaway. Update Tuckaway, then try again." = "Ten plik pochodzi z nowszej wersji Tuckaway. Uaktualnij Tuckaway i spróbuj ponownie.";
@@ -156,7 +159,7 @@
 "Import" = "Importuj";
 "Settings imported" = "Zaimportowano ustawienia";
 "Quit and reopen Tuckaway to apply them." = "Zamknij i otwórz ponownie Tuckaway, aby je zastosować.";
-"Tuckaway will relaunch to apply them." = "Tuckaway uruchomi się ponownie, aby je zastosować.";
+"To be able to go back, export your current settings first. Tuckaway will relaunch to apply the new ones." = "Aby móc wrócić do obecnych ustawień, najpierw je wyeksportuj. Tuckaway uruchomi się ponownie, aby zastosować nowe.";
 "Show the icon of the app you're using" = "Pokazuj ikonę używanej aplikacji";
 "Profiles" = "Profile";
 "Use the Arrow" = "Używaj strzałki";
@@ -175,13 +178,18 @@
 "Compact" = "Kompaktowe";
 "Tight" = "Wąskie";
 "Custom" = "Własne";
-"Changes the space between all menu bar icons, not only Tuckaway's. Each app uses the new spacing the next time it opens; log out and back in to apply it everywhere." = "Zmienia odstęp między wszystkimi ikonami na pasku menu, nie tylko ikonami Tuckaway. Każda aplikacja użyje nowego odstępu przy następnym otwarciu; wyloguj się i zaloguj ponownie, aby zastosować go wszędzie.";
+"Changes the space between all menu bar icons, not only Tuckaway's." = "Zmienia odstęp między wszystkimi ikonami na pasku menu, nie tylko ikonami Tuckaway.";
+"Each app uses the new spacing the next time it opens; log out and back in to apply it everywhere." = "Każda aplikacja użyje nowego odstępu przy następnym otwarciu; wyloguj się i zaloguj ponownie, aby zastosować go wszędzie.";
 "Restart Menu Bar Apps…" = "Uruchom ponownie aplikacje paska menu…";
 "No other apps have menu bar icons to restart." = "Żadne inne aplikacje nie mają ikon na pasku menu.";
 "Restart apps with menu bar icons?" = "Uruchomić ponownie aplikacje z ikonami na pasku menu?";
 "These apps will quit and reopen so they use the new spacing: %@. An app with unsaved work may ask you first." = "Te aplikacje zostaną zamknięte i otwarte ponownie, aby używać nowego odstępu: %@. Aplikacja z niezachowanymi zmianami może najpierw zapytać.";
 "Restart Apps" = "Uruchom ponownie";
-"Some apps didn't quit: %@. Quit and reopen them yourself to use the new spacing." = "Niektóre aplikacje się nie zamknęły: %@. Zamknij je i otwórz ponownie samodzielnie, aby używały nowego odstępu.";
+"Some apps didn’t restart" = "Niektóre aplikacje nie uruchomiły się ponownie";
+"Still open: %@. If they quit in the next two minutes, Tuckaway opens them again." = "Nadal otwarte: %@. Jeśli zamkną się w ciągu dwóch minut, Tuckaway otworzy je ponownie.";
+"Couldn’t reopen: %@." = "Nie można ponownie otworzyć: %@.";
+"Shortcuts" = "Skróty";
+"Adds “%@” to the arrow’s menu." = "Dodaje „%@” do menu strzałki.";
 "Press a profile's shortcut to switch to it, and press it again to go back to the arrow." = "Naciśnij skrót profilu, aby się na niego przełączyć, i naciśnij go ponownie, aby wrócić do strzałki.";
 
 /* Editing profiles in Settings › General */
@@ -255,6 +263,10 @@
 "Nothing hides? Check what's missing." = "Nic się nie ukrywa? Sprawdź, czego brakuje.";
 "Check Your Setup" = "Sprawdź konfigurację";
 "Everything looks right." = "Wszystko wygląda dobrze.";
+"Tuckaway hasn’t read your menu bar since it last changed, so it can’t tell whether anything hides." = "Tuckaway nie odczytał paska menu od jego ostatniej zmiany, więc nie wie, czy cokolwiek jest ukrywane.";
+"Show and hide your icons with the arrow, then check again." = "Pokaż i ukryj ikony strzałką, a potem sprawdź ponownie.";
+"Tuckaway couldn’t read your menu bar the last time it tried, so your icons can’t be hidden." = "Tuckaway nie mógł odczytać paska menu przy ostatniej próbie, więc nie można ukryć ikon.";
+"Leave full screen if an app is in it, show and hide your icons with the arrow, then check again. If that doesn’t help, reopen Tuckaway." = "Zamknij tryb pełnoekranowy, jeśli używa go jakaś aplikacja, pokaż i ukryj ikony strzałką, a potem sprawdź ponownie. Jeśli to nie pomoże, otwórz Tuckaway ponownie.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway nie widzi ikon paska menu bez dostępu „Sterowanie urządzeniami i dostęp do danych”.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Osobny pasek ukrytych ikon wymaga „Nagrywania ekranu”.";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "Osobny pasek ukrytych ikon wymaga dostępu do Dostępności, aby klikać swoje ikony.";
@@ -292,7 +304,9 @@
 "Within %@ of a place" = "W promieniu %@ od miejsca";
 "Profiles set to a place can't switch without Location access." = "Profile przypisane do miejsca nie przełączą się bez dostępu do lokalizacji.";
 "Turn Tuckaway on in Location Services, or stop using the profile at a place." = "Włącz Tuckaway w Usługach lokalizacji albo przestań używać profilu w miejscu.";
+"Allow it when macOS asks, or stop using the profile at a place." = "Zezwól, gdy macOS o to zapyta, albo przestań używać profilu w miejscu.";
 "Switched at this place" = "Włączony w tym miejscu";
+"Finding your location…" = "Ustalanie lokalizacji…";
 "Switched while %@ is open" = "Włączony, gdy %@ jest otwarta";
 "Switched by its schedule" = "Włączony według harmonogramu";
 "Switched for the connected display" = "Włączony dla podłączonego monitora";

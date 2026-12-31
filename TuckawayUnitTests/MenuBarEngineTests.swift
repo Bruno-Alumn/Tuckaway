@@ -350,6 +350,7 @@ final class NativeVisibilityEngineTests: XCTestCase {
         engine.collapse { _ in }
 
         XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.visible"])
+        XCTAssertFalse(engine.didLastReadFail)
     }
 
     func testAReadWhileTheMenuBarIsntShowingWithNoEarlierLayoutHidesNothing() {
@@ -361,6 +362,74 @@ final class NativeVisibilityEngineTests: XCTestCase {
 
         XCTAssertEqual(results, [.unavailable])
         XCTAssertTrue(visibility.requests.isEmpty)
+    }
+
+    // Check Your Setup tells a bar that can't be read from one that has changed.
+    func testAReadThatFailsIsRememberedUntilOneWorks() {
+        let engine = makeEngine(), all = inventory.items
+        XCTAssertFalse(engine.didLastReadFail, "not tried yet")
+        inventory.items = []
+        inventory.lastSnapshotMissedMenuBar = true
+        engine.collapse { _ in }
+        XCTAssertTrue(engine.didLastReadFail)
+        engine.invalidateLayout()
+        XCTAssertTrue(engine.didLastReadFail, "an app opening fixes nothing")
+        inventory.items = all
+        inventory.lastSnapshotMissedMenuBar = false
+        engine.collapse { _ in }
+        XCTAssertFalse(engine.didLastReadFail)
+        visibility.succeed(0)
+        engine.invalidateLayout()
+        XCTAssertNil(engine.layout)
+        XCTAssertFalse(engine.didLastReadFail)
+        // An icon on no display, with an earlier reading still there.
+        engine.collapse { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+        engine.expand()
+        XCTAssertNotNil(engine.layout)
+        inventory.items = all.map { MenuBarInventoryItem(bundleIdentifier: $0.bundleIdentifier, frame: $0.frame.offsetBy(dx: 0, dy: 50_000)) }
+        engine.collapse { _ in }
+        XCTAssertTrue(engine.didLastReadFail)
+        XCTAssertTrue(engine.isStuckOpen)
+        // Presentation mode hides without a reading, and then by the earlier one.
+        engine.setPresenting(true)
+        XCTAssertFalse(engine.isStuckOpen)
+        engine.collapse { _ in }
+        engine.setPresenting(false)
+        XCTAssertEqual(engine.state, .collapsed)
+        XCTAssertFalse(engine.isStuckOpen)
+        visibility.succeed(visibility.requests.count - 1)
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        engine.expand()
+        visibility.succeed(visibility.requests.count - 1)
+        XCTAssertEqual(engine.state, .expanded)
+        XCTAssertTrue(engine.didLastReadFail)
+        XCTAssertFalse(engine.isStuckOpen)
+        // Read with those still hidden.
+        inventory.items = all
+        engine.collapse { _ in }
+        XCTAssertFalse(engine.didLastReadFail)
+    }
+
+    // Check Your Setup said hiding does nothing.
+    func testAlwaysHiddenIconsAndTheAppInUseCountAsHidable() {
+        let engine = makeEngine()
+        XCTAssertEqual(engine.hidableIconCount, 0, "not read yet")
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: false)
+        inventory.items = [item("com.always", x: 900), item("com.hidden", x: 1400)]
+        engine.collapse { _ in }
+        XCTAssertEqual(engine.hiddenItems.count, 0)
+        XCTAssertEqual(engine.hidableIconCount, 1)
+        visibility.succeed(visibility.requests.count - 1)
+        engine.expand()
+        inventory.items[1] = item("com.hidden", x: 1100)
+        engine.invalidateLayout()
+        engine.setActiveApp("com.hidden")
+        engine.collapse { _ in }
+        XCTAssertEqual(engine.hiddenItems.count, 0)
+        XCTAssertEqual(engine.hidableIconCount, 2)
+        engine.resolveNewApp("com.always", keepVisible: true)
+        XCTAssertEqual(engine.hidableIconCount, 1)
     }
 
     func testAlwaysHiddenSeparatorFollowsTheSectionSetting() {
@@ -1682,8 +1751,14 @@ final class FreshHiddenFramesTests: XCTestCase {
         XCTAssertEqual(engine.hiddenItems, [item("com.busy", x: 1060), item("com.hidden", x: 1130)])
         // Behind a full-screen app nothing has an icon.
         inventory.items = []
-        engine.refreshHiddenItemFrames { _ in }
+        var fresh = engine.hiddenItems
+        engine.refreshHiddenItemFrames { fresh = $0 }
         XCTAssertEqual(engine.hiddenItems, [item("com.busy", x: 1060), item("com.hidden", x: 1130)])
+        XCTAssertEqual(fresh, [], "nothing to click")
+        inventory.items = [MenuBarInventoryItem(bundleIdentifier: "com.busy", frame: .zero, isUnreadable: true)]
+        engine.refreshHiddenItemFrames { fresh = $0 }
+        XCTAssertEqual(fresh, [item("com.busy", x: 1060)], "busy, not gone like the other")
+        XCTAssertEqual(engine.hiddenItems.count, 2)
     }
 
     // Everything shifted left by one icon: the busy app's old place is the other's
@@ -2940,7 +3015,8 @@ final class EngineInteractionTests: XCTestCase {
         XCTAssertEqual(fresh.map(\.frame.minX), [1000, 1060], "an app that doesn't answer keeps its place")
         inventory.items = []
         engine.refreshHiddenItemFrames { fresh = $0 }
-        XCTAssertEqual(fresh.map(\.frame.minX), [1000, 1060], "so do all of them behind a full-screen app")
+        XCTAssertEqual(fresh, [], "behind a full-screen app a click would go to that")
+        XCTAssertEqual(engine.hiddenItems.map(\.frame.minX), [1000, 1060])
 
         engine.setPresenting(true)
         inventory.items = [item("com.new", x: 1), item("com.hidden", x: 2), item("com.visible", x: 1400)]

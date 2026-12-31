@@ -2,6 +2,36 @@
 
 ## Unreleased
 
+### Changed
+- **Profiles in Settings**: while Tuckaway finds your location for **Use at This Place…**, which can take half a minute, the profile says so. The app a profile follows is no longer named twice while it's open, and the message about a shortcut that's taken sits under the name instead of pushing the buttons out of line.
+- **Export and import** of settings moved from About to the end of Settings › General. Import now says to export your current settings first if you may want them back.
+- **"Toggle by clicking empty menu bar"** in Settings is now called "Click empty menu bar to show or hide icons", like the switch for scrolling.
+- **Menu Bar Items** without access to your icons shows only what's missing and **Grant Access**, instead of empty lists with "Drop items here" and a second permission button. Once you allow it and come back, the icons appear without a refresh. The buttons stay at the right edge, and pointing at a row that's cut off shows its full name.
+- **Settings**: the shortcut that shows or hides icons is now called that instead of just "Shortcut", and the explanation of "Expand across full menu bar" sits with its switch. The picture at the top says "Visible", as Menu Bar Items does, instead of "Shown".
+- **Settings**: the shortcuts have a section of their own, and explanations sit with the switch they're about. "Icons behind the notch" now says what it adds.
+
+### Fixed
+- **Picking an icon that's gone**, from **Find Hidden Icon** or the separate bar, clicked whatever was in its place when no other hidden icon was left, or behind a full-screen app (macOS 27). Tuckaway now beeps instead.
+- **"Collapse on app switch" and "Collapse when you click into a window"** also close the separate bar.
+- **Separate bar before macOS 27**: when it couldn't be shown, the hidden icons appeared in the menu bar instead and stayed. They hide after the usual delay now. ⌘-dragging a second icon right after the first no longer hides the bar under it. Spacers among the hidden icons no longer take up empty places in the separate bar.
+- **The bar hides on time again while a message from Tuckaway is open**, such as one about an update. It stayed open until you answered. With **Expand across full menu bar** it still waits, as hiding would take the message away.
+- **"Expand with an external display"** also keeps a bar open that was open already when you connected the display. It hid after the usual delay.
+- **A show/hide shortcut with ⌘**, pressed with the pointer in the menu bar, showed the icons and hid them again at once (macOS 27).
+- **Find Hidden Icon** closes when presentation mode starts or the separate bar opens. Picking an icon while that bar was still opening left an old picture over the menu bar.
+- **Updating a copy that another account installed** offers the download right away, instead of failing after downloading it all.
+- **An app kept visible can be hidden again in Menu Bar Items** after **Allow Moving Icons…** (macOS 27): its icon moved, but the app stayed visible and its row jumped back. An icon dropped next to one you had just moved into Visible could also land on its wrong side.
+- **Moving an icon into Visible next to one of macOS's own**, such as Wi-Fi, works after **Allow Moving Icons…** (macOS 27); it always failed. An app with several icons no longer has them dragged about once they're in place, icons of programs that aren't apps can be moved, and dropping an icon next to an app that also has one in Always Hidden no longer puts it there.
+- **A profile used at a place never switched after importing settings on another Mac**, as macOS hadn't asked for Location access. **Check Your Setup** now says so and asks. Finding your location for a second place no longer fails on a Mac that hasn't moved.
+- **Check Your Setup** said everything looks right when it hadn't read your icons since they last changed (macOS 27). It now says so, and what to do. It also says when the menu bar couldn't be read, and no longer says nothing hides when your hidden icons are all in Always Hidden.
+- **Renaming a profile** while Tuckaway finds your location for it no longer loses the place.
+- **Importing a file without a single usable setting** put everything back to its default. It's now refused. An arrow style or spacer width Tuckaway doesn't have is left out.
+- **A profile's schedule or app**, saved just after that profile was deleted from the arrow's menu, was lost without a word. Tuckaway now beeps, as it does for a place.
+- **VoiceOver** no longer stops at pictures that only repeat the text next to them, in Menu Bar Items and Tuckaway's small windows, and says what **Export…**, **Import…** and the menu next to each profile are for.
+- **Menu Bar Items left out an app that was busy** for a moment. It now gets a second, longer try, and an app that still doesn't answer is named. Cancelling **Allow Moving Icons…** no longer counts as choosing the wrong folder.
+- **An icon you had just moved in Menu Bar Items could jump back** for a moment, and an app you had just made visible could stay listed under Hidden. The message about a move that failed could also disappear at once, or give way to one that no icons were found. It said the lists show where the icon ended up even when they didn't; it now says when they may be wrong. Behind a full-screen app the lists no longer go empty.
+- **Moving an icon past an app that hangs** could freeze the pointer for up to a minute. It now gives up after about two seconds.
+- **Restart Menu Bar Apps…** could leave an app closed: one that asked to save and quit after 10 seconds wasn't opened again, and one that failed to open wasn't mentioned. An app you quit while the question was open no longer comes back.
+
 ## v2.1.0 (2026-12-31)
 
 ### Fixed

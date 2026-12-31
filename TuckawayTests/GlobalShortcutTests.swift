@@ -175,6 +175,15 @@ final class GlobalShortcutTests: XCTestCase {
         layoutIsReadable = true
         model.recheckSetup()
         XCTAssertEqual(said.dropFirst(2), ["Everything looks right.".localized], "now they are")
+        // Asked while they aren't, the answer is that, and what they show is news.
+        layoutIsReadable = false
+        model.runSetupCheck()
+        XCTAssertEqual(model.setupIssues, [.layoutUnread])
+        model.recheckSetup()
+        XCTAssertEqual(said.count, 3)
+        layoutIsReadable = true
+        model.recheckSetup()
+        XCTAssertEqual(said.dropFirst(3), ["Everything looks right.".localized])
     }
 
     // It stopped listening without a word.
@@ -311,5 +320,70 @@ final class GlobalShortcutTests: XCTestCase {
 
         XCTAssertEqual(Array(Preferences.profileShortcuts.keys), ["Work"])
         XCTAssertTrue(Preferences.profileShortcuts["Work"]?.isSameCombo(as: commandJ) == true)
+    }
+}
+
+final class RestartAppsTests: XCTestCase {
+    // A late failure of the first restart, during the second.
+    func testOnlyTheRestartGoingOnHoldsTheButton() {
+        let present = GeneralSettingsModel.presentAlert
+        defer { GeneralSettingsModel.presentAlert = present }
+        var details: [String] = []
+        GeneralSettingsModel.presentAlert = { details.append($1) }
+        func app(_ id: String) -> RestartableApp {
+            RestartableApp(name: id, bundleIdentifier: id, bundleURL: URL(fileURLWithPath: "/nowhere"), processIdentifiers: [])
+        }
+        var running: Set<String> = ["a", "b"], pending: [() -> Void] = [], clock: TimeInterval = 0, delay: TimeInterval = 0
+        let model = GeneralSettingsModel()
+        model.makeRestarter = {
+            MenuBarAppRestarter(terminate: { _ in }, isRunning: { running.contains($0.bundleIdentifier) },
+                                open: { $1($0.bundleIdentifier != "a") }, after: { delay = $0; pending.append($1) }, now: { clock })
+        }
+        func tick() {
+            let work = pending
+            pending = []
+            clock += delay
+            work.forEach { $0() }
+        }
+        model.restart([app("a")])
+        XCTAssertTrue(model.isRestartingApps)
+        for _ in 0..<40 { tick() }
+        XCTAssertFalse(model.isRestartingApps)
+        XCTAssertEqual(details, [GeneralSettingsModel.explain(.init(stillOpen: [app("a")]))])
+
+        model.restart([app("b")])
+        running = ["b"]
+        for _ in 0..<5 { tick() }
+        XCTAssertEqual(details.last, String(format: "Couldn’t reopen: %@.".localized, "a"))
+        XCTAssertTrue(model.isRestartingApps, "still waiting for b")
+        running = []
+        tick()
+        XCTAssertFalse(model.isRestartingApps)
+        XCTAssertEqual(details.count, 2)
+        XCTAssertNil(GeneralSettingsModel.explain(.init()))
+    }
+
+    func testTwoRestartsOfOneAppOpenItOnce() {
+        let present = GeneralSettingsModel.presentAlert
+        defer { GeneralSettingsModel.presentAlert = present }
+        GeneralSettingsModel.presentAlert = { _, _ in }
+        let app = RestartableApp(name: "a", bundleIdentifier: "a", bundleURL: URL(fileURLWithPath: "/nowhere"), processIdentifiers: [])
+        var isRunning = true, opened = 0, pending: [() -> Void] = [], clock: TimeInterval = 0, delay: TimeInterval = 0
+        let model = GeneralSettingsModel()
+        model.makeRestarter = {
+            MenuBarAppRestarter(terminate: { _ in }, isRunning: { _ in isRunning },
+                                open: { opened += 1; $1(true) }, after: { delay = $0; pending.append($1) }, now: { clock })
+        }
+        model.restart([app])
+        for _ in 0..<45 {
+            let work = pending
+            pending = []
+            clock += delay
+            work.forEach { $0() }
+        }
+        model.restart([app])
+        isRunning = false
+        while !pending.isEmpty { pending.removeFirst()() }
+        XCTAssertEqual(opened, 1)
     }
 }

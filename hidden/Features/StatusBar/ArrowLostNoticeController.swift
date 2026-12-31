@@ -45,6 +45,7 @@ class ArrowLostNoticeController: NSObject {
         let icon = NSImageView(image: NSImage(systemSymbolName: "exclamationmark.triangle.fill",
                                               accessibilityDescription: nil) ?? NSImage())
         icon.contentTintColor = .systemOrange
+        icon.hideFromVoiceOver()
         let title = titleLabel
         title.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
         let message = messageLabel

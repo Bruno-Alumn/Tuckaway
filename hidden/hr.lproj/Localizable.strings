@@ -45,10 +45,10 @@
 "Collapse when you click into a window" = "Sklopi pri kliku u prozor";
 "Revealing" = "Prikazivanje";
 "Expand by hovering over the menu bar" = "Rasklopi prelaskom pokazivača";
-"Click empty menu bar to show or hide icons" = "Uklj./isklj. klikom na praznu traku";
+"Click empty menu bar to show or hide icons" = "Klik na praznu traku izbornika prikazuje ili skriva ikone";
 "Scroll on empty menu bar to show or hide icons" = "Pomicanje na praznoj traci izbornika prikazuje ili skriva ikone";
+"Show or hide icons" = "Prikaži ili sakrij ikone";
 "Expand when an external display is connected" = "Rasklopi uz vanjski zaslon";
-"Shortcut" = "Prečac";
 "Set Shortcut" = "Postavi prečac";
 "Type Shortcut…" = "Unesite prečac…";
 "Clear" = "Očisti";
@@ -76,7 +76,6 @@
 "⭐️Always Hidden" = "⭐️Uvijek skriveno";
 "Always Hidden" = "Uvijek skriveno";
 "Hidden" = "Skriveno";
-"Shown" = "Prikazano";
 "Hold ⌘ and drag icons to the left of the arrow to hide them." = "Držite ⌘ i povucite ikone lijevo od strelice da biste ih sakrili.";
 "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "U traci s izbornicima Maca držite ⌘ i povlačite ikone\nizmeđu odjeljaka da biste konfigurirali Tuckaway.";
 "Tuckaway needs Device Control and Data Access to hide icons." = "Za skrivanje ikona Tuckaway treba dopuštenje „Upravljanje uređajem i pristup podacima“.";
@@ -87,14 +86,16 @@
 "Visible" = "Vidljivo";
 "Refresh" = "Osvježi";
 "Grant Access" = "Dodijeli pristup";
-"Enable Tuckaway in System Settings, then return and refresh." = "Uključite Tuckaway u Postavkama sustava, a zatim se vratite i osvježite.";
+"Enable Tuckaway in System Settings, then come back here." = "Uključite Tuckaway u Postavkama sustava, a zatim se vratite ovamo.";
 "Scanning menu bar items…" = "Pretraživanje stavki trake s izbornicima…";
 "Accessibility permission is required to list and move menu bar items." = "Za prikaz i premještanje stavki trake s izbornicima potrebno je dopuštenje za Pristupačnost.";
 "Device Control and Data Access is required to list and move menu bar items." = "Za prikaz i premještanje stavki trake s izbornicima potrebno je dopuštenje „Upravljanje uređajem i pristup podacima“.";
 "No manageable menu bar items were found." = "Nisu pronađene stavke trake s izbornicima kojima se može upravljati.";
-"Drop an item to apply the real menu bar position." = "Promjene se primjenjuju na traku s izbornicima čim ispustite stavku.";
 "Drop items here" = "Ispustite stavke ovdje";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "Stavku %@ nije bilo moguće točno postaviti; popisi prikazuju gdje se nalazi.";
+"Couldn’t place %@ exactly." = "Stavku %@ nije bilo moguće točno postaviti.";
+"The menu bar couldn’t be read, so the lists may be wrong. Refresh to try again." = "Traku izbornika nije bilo moguće pročitati, pa popisi možda nisu točni. Osvježite za novi pokušaj.";
+"No answer from %@, so some icons may be missing. Refresh to try again." = "Nema odgovora od: %@, pa neke ikone možda nedostaju. Osvježite za novi pokušaj.";
 "Unknown" = "Nepoznato";
 
 /* About tab */
@@ -146,17 +147,19 @@
 "No matches" = "Nema rezultata";
 "An update is being installed" = "Instalira se ažuriranje";
 "Tuckaway will relaunch when it’s done." = "Tuckaway će se ponovno pokrenuti kad završi.";
-"Export Settings…" = "Izvezi postavke…";
-"Import Settings…" = "Uvezi postavke…";
+"Settings file" = "Datoteka postavki";
+"Takes your options, shortcuts and profiles to another Mac." = "Prenosi vaše opcije, prečace i profile na drugi Mac.";
+"Export…" = "Izvezi…";
+"Import…" = "Uvezi…";
 "Couldn’t export settings" = "Postavke nije moguće izvesti";
 "Couldn’t import settings" = "Postavke nije moguće uvesti";
 "This file comes from a newer version of Tuckaway. Update Tuckaway, then try again." = "Ova datoteka potječe iz novije verzije Tuckawaya. Ažuriraj Tuckaway i pokušaj ponovno.";
 "This file isn’t a Tuckaway settings file." = "Ova datoteka nije datoteka postavki Tuckawaya.";
-"Replace your settings with the imported ones?" = "Zamijeniti tvoje postavke uvezenima?";
+"Replace your settings with the imported ones?" = "Zamijeniti vaše postavke uvezenima?";
 "Import" = "Uvezi";
 "Settings imported" = "Postavke su uvezene";
 "Quit and reopen Tuckaway to apply them." = "Zatvori i ponovno otvori Tuckaway da se primijene.";
-"Tuckaway will relaunch to apply them." = "Tuckaway će se ponovno pokrenuti da ih primijeni.";
+"To be able to go back, export your current settings first. Tuckaway will relaunch to apply the new ones." = "Da biste se mogli vratiti, najprije izvezite trenutačne postavke. Tuckaway će se ponovno pokrenuti da primijeni nove.";
 "Show the icon of the app you're using" = "Prikaži ikonu aplikacije koju koristiš";
 "Profiles" = "Profili";
 "Use the Arrow" = "Koristi strelicu";
@@ -175,13 +178,18 @@
 "Compact" = "Zbijeno";
 "Tight" = "Usko";
 "Custom" = "Prilagođeno";
-"Changes the space between all menu bar icons, not only Tuckaway's. Each app uses the new spacing the next time it opens; log out and back in to apply it everywhere." = "Mijenja razmak između svih ikona trake izbornika, ne samo Tuckawayjevih. Svaka aplikacija koristi novi razmak kad se sljedeći put otvori; odjavite se i ponovno prijavite da biste ga primijenili svugdje.";
+"Changes the space between all menu bar icons, not only Tuckaway's." = "Mijenja razmak između svih ikona trake izbornika, ne samo Tuckawayjevih.";
+"Each app uses the new spacing the next time it opens; log out and back in to apply it everywhere." = "Svaka aplikacija koristi novi razmak kad se sljedeći put otvori; odjavite se i ponovno prijavite da biste ga primijenili svugdje.";
 "Restart Menu Bar Apps…" = "Ponovno pokreni aplikacije trake izbornika…";
 "No other apps have menu bar icons to restart." = "Nijedna druga aplikacija nema ikone u traci izbornika.";
 "Restart apps with menu bar icons?" = "Ponovno pokrenuti aplikacije s ikonama u traci izbornika?";
 "These apps will quit and reopen so they use the new spacing: %@. An app with unsaved work may ask you first." = "Ove će se aplikacije zatvoriti i ponovno otvoriti kako bi koristile novi razmak: %@. Aplikacija s nespremljenim promjenama možda će prvo pitati.";
 "Restart Apps" = "Ponovno pokreni";
-"Some apps didn't quit: %@. Quit and reopen them yourself to use the new spacing." = "Neke se aplikacije nisu zatvorile: %@. Zatvorite ih i ponovno otvorite sami da biste koristili novi razmak.";
+"Some apps didn’t restart" = "Neke se aplikacije nisu ponovno pokrenule";
+"Still open: %@. If they quit in the next two minutes, Tuckaway opens them again." = "Još otvoreno: %@. Ako se zatvore u sljedeće dvije minute, Tuckaway će ih ponovno otvoriti.";
+"Couldn’t reopen: %@." = "Nije moguće ponovno otvoriti: %@.";
+"Shortcuts" = "Prečaci";
+"Adds “%@” to the arrow’s menu." = "Dodaje „%@” u izbornik strelice.";
 "Press a profile's shortcut to switch to it, and press it again to go back to the arrow." = "Pritisnite prečac profila da biste se prebacili na njega, a ponovno ga pritisnite za povratak na strelicu.";
 
 /* Editing profiles in Settings › General */
@@ -255,6 +263,10 @@
 "Nothing hides? Check what's missing." = "Ništa se ne skriva? Provjeri što nedostaje.";
 "Check Your Setup" = "Provjeri postavke";
 "Everything looks right." = "Sve izgleda ispravno.";
+"Tuckaway hasn’t read your menu bar since it last changed, so it can’t tell whether anything hides." = "Tuckaway nije pročitao vašu traku izbornika od njezine zadnje promjene pa ne može znati skriva li se išta.";
+"Show and hide your icons with the arrow, then check again." = "Prikažite i sakrijte ikone strelicom, a zatim provjerite ponovno.";
+"Tuckaway couldn’t read your menu bar the last time it tried, so your icons can’t be hidden." = "Tuckaway pri zadnjem pokušaju nije mogao pročitati vašu traku izbornika, pa se ikone ne mogu sakriti.";
+"Leave full screen if an app is in it, show and hide your icons with the arrow, then check again. If that doesn’t help, reopen Tuckaway." = "Izađite iz cijelog zaslona ako ga neka aplikacija koristi, prikažite i sakrijte ikone strelicom, a zatim provjerite ponovno. Ako to ne pomogne, ponovno otvorite Tuckaway.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway ne može vidjeti ikone trake izbornika bez „Upravljanja uređajem i pristupa podacima“.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Odvojena traka skrivenih ikona treba „Snimanje zaslona“.";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "Odvojena traka skrivenih ikona treba dopuštenje za Pristupačnost kako bi kliknula svoje ikone.";
@@ -292,7 +304,9 @@
 "Within %@ of a place" = "Unutar %@ od mjesta";
 "Profiles set to a place can't switch without Location access." = "Profili vezani uz mjesto ne mogu se mijenjati bez pristupa lokaciji.";
 "Turn Tuckaway on in Location Services, or stop using the profile at a place." = "Uključite Tuckaway u Lokacijskim uslugama ili prestanite koristiti profil na mjestu.";
+"Allow it when macOS asks, or stop using the profile at a place." = "Dopustite ga kada macOS pita ili prestanite koristiti profil na mjestu.";
 "Switched at this place" = "Uključeno na ovom mjestu";
+"Finding your location…" = "Traženje vaše lokacije…";
 "Switched while %@ is open" = "Uključeno dok je %@ otvoren";
 "Switched by its schedule" = "Uključeno prema rasporedu";
 "Switched for the connected display" = "Uključeno za spojeni zaslon";

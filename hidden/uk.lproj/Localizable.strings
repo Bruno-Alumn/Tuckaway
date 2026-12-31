@@ -45,10 +45,10 @@
 "Collapse when you click into a window" = "Згортати після клацання у вікні";
 "Revealing" = "Показ";
 "Expand by hovering over the menu bar" = "Розгортати при наведенні";
-"Click empty menu bar to show or hide icons" = "Перемикати клацанням по порожній смузі меню";
+"Click empty menu bar to show or hide icons" = "Клацання по порожній смузі меню показує або ховає значки";
 "Scroll on empty menu bar to show or hide icons" = "Прокручування порожньої смуги меню показує або ховає значки";
+"Show or hide icons" = "Показати або приховати значки";
 "Expand when an external display is connected" = "Розгортати із зовнішнім дисплеєм";
-"Shortcut" = "Скорочення";
 "Set Shortcut" = "Задати скорочення";
 "Type Shortcut…" = "Введіть скорочення…";
 "Clear" = "Очистити";
@@ -76,7 +76,6 @@
 "⭐️Always Hidden" = "⭐️Завжди сховані";
 "Always Hidden" = "Завжди сховані";
 "Hidden" = "Сховані";
-"Shown" = "Показані";
 "Hold ⌘ and drag icons to the left of the arrow to hide them." = "Утримуйте ⌘ і перетягніть значки ліворуч від стрілки, щоб сховати їх.";
 "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "Щоб налаштувати Tuckaway, утримуйте ⌘ у смузі меню Mac\nі перетягуйте значки між розділами.";
 "Tuckaway needs Device Control and Data Access to hide icons." = "Tuckaway потребує дозволу «Керування пристроями й доступ до даних», щоб ховати значки.";
@@ -87,14 +86,16 @@
 "Visible" = "Видимі";
 "Refresh" = "Оновити";
 "Grant Access" = "Надати доступ";
-"Enable Tuckaway in System Settings, then return and refresh." = "Увімкніть Tuckaway у Системних параметрах, потім поверніться й оновіть.";
+"Enable Tuckaway in System Settings, then come back here." = "Увімкніть Tuckaway у Системних параметрах, потім поверніться сюди.";
 "Scanning menu bar items…" = "Пошук елементів смуги меню…";
 "Accessibility permission is required to list and move menu bar items." = "Щоб показувати й переміщати елементи смуги меню, потрібен дозвіл «Доступність».";
 "Device Control and Data Access is required to list and move menu bar items." = "Щоб показувати й переміщати елементи смуги меню, потрібен дозвіл «Керування пристроями й доступ до даних».";
 "No manageable menu bar items were found." = "Не знайдено елементів смуги меню, якими можна керувати.";
-"Drop an item to apply the real menu bar position." = "Зміни застосовуються до смуги меню, щойно ви відпустите елемент.";
 "Drop items here" = "Перетягніть елементи сюди";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "Не вдалося точно розмістити %@; списки показують, де опинився елемент.";
+"Couldn’t place %@ exactly." = "Не вдалося точно розмістити %@.";
+"The menu bar couldn’t be read, so the lists may be wrong. Refresh to try again." = "Не вдалося прочитати смугу меню, тож списки можуть бути неправильними. Оновіть, щоб спробувати ще раз.";
+"No answer from %@, so some icons may be missing. Refresh to try again." = "Немає відповіді від: %@, тож деяких значків може бракувати. Оновіть, щоб спробувати ще раз.";
 "Unknown" = "Невідомо";
 
 /* About tab */
@@ -146,8 +147,10 @@
 "No matches" = "Нічого не знайдено";
 "An update is being installed" = "Встановлюється оновлення";
 "Tuckaway will relaunch when it’s done." = "Tuckaway перезапуститься, коли все буде готово.";
-"Export Settings…" = "Експортувати параметри…";
-"Import Settings…" = "Імпортувати параметри…";
+"Settings file" = "Файл параметрів";
+"Takes your options, shortcuts and profiles to another Mac." = "Переносить ваші параметри, скорочення й профілі на інший Mac.";
+"Export…" = "Експортувати…";
+"Import…" = "Імпортувати…";
 "Couldn’t export settings" = "Не вдалося експортувати параметри";
 "Couldn’t import settings" = "Не вдалося імпортувати параметри";
 "This file comes from a newer version of Tuckaway. Update Tuckaway, then try again." = "Цей файл створено новішою версією Tuckaway. Оновіть Tuckaway і спробуйте ще раз.";
@@ -156,7 +159,7 @@
 "Import" = "Імпортувати";
 "Settings imported" = "Параметри імпортовано";
 "Quit and reopen Tuckaway to apply them." = "Закрийте та знову відкрийте Tuckaway, щоб застосувати їх.";
-"Tuckaway will relaunch to apply them." = "Tuckaway перезапуститься, щоб застосувати їх.";
+"To be able to go back, export your current settings first. Tuckaway will relaunch to apply the new ones." = "Щоб мати змогу повернутися, спершу експортуйте поточні параметри. Tuckaway перезапуститься, щоб застосувати нові.";
 "Show the icon of the app you're using" = "Показувати значок програми, якою ви користуєтеся";
 "Profiles" = "Профілі";
 "Use the Arrow" = "Використовувати стрілку";
@@ -175,13 +178,18 @@
 "Compact" = "Компактна";
 "Tight" = "Вузька";
 "Custom" = "Власна";
-"Changes the space between all menu bar icons, not only Tuckaway's. Each app uses the new spacing the next time it opens; log out and back in to apply it everywhere." = "Змінює відстань між усіма значками смуги меню, а не лише Tuckaway. Кожна програма використає нову відстань під час наступного запуску; вийдіть і знову ввійдіть, щоб застосувати її всюди.";
+"Changes the space between all menu bar icons, not only Tuckaway's." = "Змінює відстань між усіма значками смуги меню, а не лише Tuckaway.";
+"Each app uses the new spacing the next time it opens; log out and back in to apply it everywhere." = "Кожна програма використає нову відстань під час наступного запуску; вийдіть і знову ввійдіть, щоб застосувати її всюди.";
 "Restart Menu Bar Apps…" = "Перезапустити програми смуги меню…";
 "No other apps have menu bar icons to restart." = "Немає інших програм зі значками у смузі меню.";
 "Restart apps with menu bar icons?" = "Перезапустити програми зі значками у смузі меню?";
 "These apps will quit and reopen so they use the new spacing: %@. An app with unsaved work may ask you first." = "Ці програми закриються й відкриються знову, щоб використати нову відстань: %@. Програма з незбереженими змінами може спершу запитати.";
 "Restart Apps" = "Перезапустити";
-"Some apps didn't quit: %@. Quit and reopen them yourself to use the new spacing." = "Деякі програми не закрилися: %@. Закрийте й відкрийте їх самостійно, щоб використати нову відстань.";
+"Some apps didn’t restart" = "Деякі програми не перезапустилися";
+"Still open: %@. If they quit in the next two minutes, Tuckaway opens them again." = "Досі відкриті: %@. Якщо вони закриються протягом двох хвилин, Tuckaway відкриє їх знову.";
+"Couldn’t reopen: %@." = "Не вдалося знову відкрити: %@.";
+"Shortcuts" = "Скорочення";
+"Adds “%@” to the arrow’s menu." = "Додає «%@» до меню стрілки.";
 "Press a profile's shortcut to switch to it, and press it again to go back to the arrow." = "Натисніть скорочення профілю, щоб перейти до нього, і натисніть його знову, щоб повернутися до стрілки.";
 
 /* Editing profiles in Settings › General */
@@ -255,6 +263,10 @@
 "Nothing hides? Check what's missing." = "Нічого не ховається? Перевірте, чого бракує.";
 "Check Your Setup" = "Перевірити налаштування";
 "Everything looks right." = "Усе виглядає правильно.";
+"Tuckaway hasn’t read your menu bar since it last changed, so it can’t tell whether anything hides." = "Tuckaway не читав вашу смугу меню з моменту останньої зміни, тому не знає, чи щось ховається.";
+"Show and hide your icons with the arrow, then check again." = "Покажіть і сховайте значки стрілкою, а потім перевірте ще раз.";
+"Tuckaway couldn’t read your menu bar the last time it tried, so your icons can’t be hidden." = "Під час останньої спроби Tuckaway не зміг прочитати вашу смугу меню, тому значки не можна сховати.";
+"Leave full screen if an app is in it, show and hide your icons with the arrow, then check again. If that doesn’t help, reopen Tuckaway." = "Вийдіть із повноекранного режиму, якщо його використовує програма, покажіть і сховайте значки стрілкою, а потім перевірте ще раз. Якщо це не допоможе, відкрийте Tuckaway знову.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway не бачить значків смуги меню без дозволу «Керування пристроями й доступ до даних».";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Окремій смузі прихованих значків потрібен «Запис екрана».";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "Окремій смузі прихованих значків потрібен доступ до функції «Доступність», щоб натискати її значки.";
@@ -292,7 +304,9 @@
 "Within %@ of a place" = "У межах %@ від місця";
 "Profiles set to a place can't switch without Location access." = "Профілі, прив’язані до місця, не можуть перемикатися без доступу до розташування.";
 "Turn Tuckaway on in Location Services, or stop using the profile at a place." = "Увімкніть Tuckaway у Службах локації або припиніть використовувати профіль у місці.";
+"Allow it when macOS asks, or stop using the profile at a place." = "Дозвольте, коли macOS запитає, або припиніть використовувати профіль у місці.";
 "Switched at this place" = "Увімкнено в цьому місці";
+"Finding your location…" = "Визначення вашого розташування…";
 "Switched while %@ is open" = "Увімкнено, поки відкрито %@";
 "Switched by its schedule" = "Увімкнено за розкладом";
 "Switched for the connected display" = "Увімкнено для під’єднаного дисплея";

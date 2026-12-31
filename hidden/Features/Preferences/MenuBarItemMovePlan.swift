@@ -60,7 +60,9 @@ enum MenuBarItemMovePlan {
     // (measured on 27.2), so a move into Visible marks the app instead, as
     // Keep Visible does. `marksVisibleApps` is true there.
     static func action(from: MenuBarSection, to: MenuBarSection, isKept: Bool, marksVisibleApps: Bool) -> MenuBarMoveAction {
-        guard marksVisibleApps else { return .drag }
+        // Marked before the user let Tuckaway arrange the bar, or as a new app: it
+        // would stay visible wherever its icon goes.
+        guard marksVisibleApps else { return isKept && to != .visible ? .stopKeepingAndDrag : .drag }
         if to == .visible {
             // A kept app's icon sits on the hidden side, so reordering it
             // within Visible would have to pass the arrow too.
@@ -133,6 +135,26 @@ enum MenuBarItemMovePlan {
         anchor(for: id, in: ordered.filter { $0 == id || !excluded.contains($0) })
     }
 
+    // The same, but not beside an icon in another list: a `split` app is listed by
+    // its most visible icon, and its outermost one is in a more hidden section.
+    static func anchor(for id: String, in ordered: [String], excluding excluded: Set<String>, split: Set<String>,
+                       isLTR: Bool) -> MenuBarDropAnchor {
+        let isOutside: (String) -> Bool = { $0 != id && split.contains($0) }
+        let usable = ordered.filter { $0 == id || !excluded.contains($0) }
+        guard let index = usable.firstIndex(of: id) else { return .emptyList }
+        if let next = usable[(index + 1)...].first(where: { !isLTR || !isOutside($0) }) { return .before(next) }
+        if let previous = usable[..<index].last(where: { isLTR || !isOutside($0) }) { return .after(previous) }
+        return .emptyList
+    }
+
+    // Puts an app's icons beside the anchor one by one, in their order: the nearest
+    // goes first and the next one beside it, so icons that are there already pass
+    // without a drag. Nil stands for the anchor of an empty list.
+    static func placements<Element>(of elements: [Element], _ side: MenuBarDropSide, of anchor: Element?) -> [(element: Element, anchor: Element?)] {
+        let nearestFirst = side == .before ? elements.reversed() : elements
+        return Array(zip(nearestFirst, [anchor] + nearestFirst.dropLast().map { $0 }))
+    }
+
     // Where to release the first, quick ⌘-drag: just inside the anchor's near
     // edge. That usually lands the item next to the anchor in one go, however
     // far it travels; `nextStep` fixes the rest.
@@ -173,6 +195,16 @@ enum MenuBarPositionPlan {
     static func keys(in table: [String: Double], forAppsNamed names: [String]) -> [String] {
         let prefixes = Set(names).map { "status:\($0)::" }
         return table.keys.filter { key in prefixes.contains { key.hasPrefix($0) } }.sorted()
+    }
+
+    // The same, or else beside Tuckaway's own item at the edge of the list: macOS's
+    // own icons can't be told apart in the table, and no drag passes the arrow. Drags
+    // then do the rest on that side.
+    static func weights(moving: [String], _ side: MenuBarDropSide, of anchor: [String],
+                        orBeside edge: (side: MenuBarDropSide, keys: [String])?, in table: [String: Double]) -> [String: Double]? {
+        // Icons of one app that are listed apart share their keys.
+        weights(moving: moving, side, of: Set(moving).isDisjoint(with: anchor) ? anchor : [], in: table)
+            ?? edge.flatMap { weights(moving: moving, $0.side, of: $0.keys, in: table) }
     }
 
     static func weights(moving: [String], _ side: MenuBarDropSide, of anchor: [String],

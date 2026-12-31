@@ -28,6 +28,10 @@ final class SetupCheckTests: XCTestCase {
         var withPlaces = inputs()
         withPlaces.placesNeedLocation = true
         XCTAssertEqual(SetupCheck.issues(withPlaces), [.missingLocation])
+        withPlaces.isLocationUnasked = true
+        XCTAssertEqual(SetupCheck.issues(withPlaces), [.locationNotAsked], "a profile from another Mac")
+        withPlaces.placesNeedLocation = false
+        XCTAssertEqual(SetupCheck.issues(withPlaces), [])
         // Without Accessibility nothing hides at all; that comes first, alone.
         var noAccess = inputs(accessibility: false)
         noAccess.placesNeedLocation = true
@@ -104,8 +108,23 @@ final class SetupCheckTests: XCTestCase {
     func testNoHiddenIconsIsReportedOnlyOnceTheLayoutCanBeRead() {
         XCTAssertEqual(SetupCheck.issues(inputs(hiddenIcons: 0)), [.nothingToHide])
         XCTAssertEqual(SetupCheck.issues(inputs(hiddenIcons: 0, layoutReadable: nil)), [],
-                       "no layout read yet isn't a problem")
-        XCTAssertEqual(SetupCheck.issues(inputs(hiddenIcons: 0, layoutReadable: false)), [])
+                       "the sections aren't read there")
+    }
+
+    // It said everything looked right.
+    func testIconsThatHaventBeenReadAreNotCalledRight() {
+        XCTAssertEqual(SetupCheck.issues(inputs(hiddenIcons: 0, layoutReadable: false)), [.layoutUnread])
+        XCTAssertEqual(SetupCheck.issues(inputs(accessibility: false, layoutReadable: false)), [.missingAccessibility])
+        // Trying in vain is a fault, whatever an earlier reading found.
+        var failed = inputs(hiddenIcons: 0, layoutReadable: false)
+        failed.didLayoutReadFail = true
+        XCTAssertEqual(SetupCheck.issues(failed), [.layoutReadFailed])
+        for hiddenIcons in [0, 2] {
+            failed = inputs(hiddenIcons: hiddenIcons)
+            failed.didLayoutReadFail = true
+            XCTAssertEqual(SetupCheck.issues(failed), [.layoutReadFailed])
+        }
+        XCTAssertEqual(SetupCheck.issues(inputs(runsNativeHiding: false, layoutReadable: false)), [])
     }
 
     func testBothSectionProblemsAreReportedTogether() {

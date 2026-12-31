@@ -43,10 +43,10 @@
 "Collapse when you click into a window" = "ウインドウ内をクリックしたときに折りたたむ";
 "Revealing" = "表示";
 "Expand by hovering over the menu bar" = "ポインタを置いて展開";
-"Click empty menu bar to show or hide icons" = "メニューバーの空き領域をクリックで切り替え";
+"Click empty menu bar to show or hide icons" = "メニューバーの空き領域をクリックしてアイコンを表示/非表示";
 "Scroll on empty menu bar to show or hide icons" = "メニューバーの空き領域をスクロールしてアイコンを表示/非表示";
+"Show or hide icons" = "アイコンを表示/非表示";
 "Expand when an external display is connected" = "外部ディスプレイ接続時に展開";
-"Shortcut" = "ショートカット";
 "Set Shortcut" = "ショートカットを設定";
 "Type Shortcut…" = "ショートカットを入力…";
 "Clear" = "消去";
@@ -74,7 +74,6 @@
 "⭐️Always Hidden" = "⭐️常に非表示";
 "Always Hidden" = "常に非表示";
 "Hidden" = "非表示";
-"Shown" = "表示";
 "Hold ⌘ and drag icons to the left of the arrow to hide them." = "⌘キーを押しながらアイコンを矢印の左側にドラッグすると非表示になります。";
 "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "Macのメニューバーで⌘キーを押しながら、アイコンを\nセクション間でドラッグしてTuckawayを設定します。";
 "Tuckaway needs Device Control and Data Access to hide icons." = "アイコンを非表示にするには、Tuckaway に「デバイスの制御とデータへのアクセス」を許可する必要があります。";
@@ -85,14 +84,16 @@
 "Visible" = "表示";
 "Refresh" = "更新";
 "Grant Access" = "アクセスを許可";
-"Enable Tuckaway in System Settings, then return and refresh." = "システム設定でTuckawayを有効にしてから、戻って更新してください。";
+"Enable Tuckaway in System Settings, then come back here." = "システム設定でTuckawayを有効にしてから、ここに戻ってください。";
 "Scanning menu bar items…" = "メニューバー項目をスキャン中…";
 "Accessibility permission is required to list and move menu bar items." = "メニューバー項目の一覧表示と移動には、アクセシビリティの許可が必要です。";
 "Device Control and Data Access is required to list and move menu bar items." = "メニューバー項目の一覧表示と移動には、「デバイスの制御とデータへのアクセス」の許可が必要です。";
 "No manageable menu bar items were found." = "管理できるメニューバー項目が見つかりませんでした。";
-"Drop an item to apply the real menu bar position." = "ドロップするとすぐにメニューバーに反映されます。";
 "Drop items here" = "ここに項目をドロップ";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "%@を正確な位置に配置できませんでした。実際の位置はリストで確認できます。";
+"Couldn’t place %@ exactly." = "%@を正確な位置に配置できませんでした。";
+"The menu bar couldn’t be read, so the lists may be wrong. Refresh to try again." = "メニューバーを読み取れなかったため、リストが正しくない可能性があります。更新してやり直してください。";
+"No answer from %@, so some icons may be missing. Refresh to try again." = "%@が応答しないため、表示されていないアイコンがあるかもしれません。更新してやり直してください。";
 "Unknown" = "不明";
 
 /* About tab */
@@ -144,8 +145,10 @@
 "No matches" = "一致する項目はありません";
 "An update is being installed" = "アップデートをインストール中です";
 "Tuckaway will relaunch when it’s done." = "完了すると Tuckaway が再起動します。";
-"Export Settings…" = "設定を書き出す…";
-"Import Settings…" = "設定を読み込む…";
+"Settings file" = "設定ファイル";
+"Takes your options, shortcuts and profiles to another Mac." = "オプション、ショートカット、プロファイルを別のMacに移せます。";
+"Export…" = "書き出す…";
+"Import…" = "読み込む…";
 "Couldn’t export settings" = "設定を書き出せませんでした";
 "Couldn’t import settings" = "設定を読み込めませんでした";
 "This file comes from a newer version of Tuckaway. Update Tuckaway, then try again." = "このファイルは新しいバージョンの Tuckaway で作成されています。Tuckaway をアップデートしてからもう一度お試しください。";
@@ -154,7 +157,7 @@
 "Import" = "読み込む";
 "Settings imported" = "設定を読み込みました";
 "Quit and reopen Tuckaway to apply them." = "適用するには Tuckaway を終了して再度開いてください。";
-"Tuckaway will relaunch to apply them." = "適用するために Tuckaway が再起動します。";
+"To be able to go back, export your current settings first. Tuckaway will relaunch to apply the new ones." = "元に戻せるように、先に現在の設定を書き出してください。新しい設定を適用するために Tuckaway が再起動します。";
 "Show the icon of the app you're using" = "使用中のアプリのアイコンを表示";
 "Profiles" = "プロファイル";
 "Use the Arrow" = "矢印を使用";
@@ -173,13 +176,18 @@
 "Compact" = "狭め";
 "Tight" = "最小";
 "Custom" = "カスタム";
-"Changes the space between all menu bar icons, not only Tuckaway's. Each app uses the new spacing the next time it opens; log out and back in to apply it everywhere." = "Tuckawayだけでなく、メニューバーのすべてのアイコンの間隔を変更します。各アプリは次に開いたときに新しい間隔を使います。すべてに適用するには、ログアウトしてもう一度ログインしてください。";
+"Changes the space between all menu bar icons, not only Tuckaway's." = "Tuckawayだけでなく、メニューバーのすべてのアイコンの間隔を変更します。";
+"Each app uses the new spacing the next time it opens; log out and back in to apply it everywhere." = "各アプリは次に開いたときに新しい間隔を使います。すべてに適用するには、ログアウトしてもう一度ログインしてください。";
 "Restart Menu Bar Apps…" = "メニューバーのアプリを再起動…";
 "No other apps have menu bar icons to restart." = "メニューバーにアイコンがあるほかのアプリはありません。";
 "Restart apps with menu bar icons?" = "メニューバーにアイコンがあるアプリを再起動しますか？";
 "These apps will quit and reopen so they use the new spacing: %@. An app with unsaved work may ask you first." = "新しい間隔を使うため、次のアプリを終了してもう一度開きます: %@。保存されていない変更があるアプリは、先に確認を求めることがあります。";
 "Restart Apps" = "アプリを再起動";
-"Some apps didn't quit: %@. Quit and reopen them yourself to use the new spacing." = "終了しなかったアプリがあります: %@。新しい間隔を使うには、手動で終了してもう一度開いてください。";
+"Some apps didn’t restart" = "再起動しなかったアプリがあります";
+"Still open: %@. If they quit in the next two minutes, Tuckaway opens them again." = "まだ開いています: %@。2分以内に終了すると、Tuckawayがもう一度開きます。";
+"Couldn’t reopen: %@." = "もう一度開けませんでした: %@。";
+"Shortcuts" = "ショートカット";
+"Adds “%@” to the arrow’s menu." = "矢印のメニューに「%@」を追加します。";
 "Press a profile's shortcut to switch to it, and press it again to go back to the arrow." = "プロファイルのショートカットを押すとそのプロファイルに切り替わり、もう一度押すと矢印に戻ります。";
 
 /* Editing profiles in Settings › General */
@@ -253,6 +261,10 @@
 "Nothing hides? Check what's missing." = "何も隠れませんか？不足しているものを確認しましょう。";
 "Check Your Setup" = "設定を診断";
 "Everything looks right." = "問題は見つかりませんでした。";
+"Tuckaway hasn’t read your menu bar since it last changed, so it can’t tell whether anything hides." = "メニューバーが最後に変わってからまだ読み取っていないため、アイコンが隠れるかどうかを確認できません。";
+"Show and hide your icons with the arrow, then check again." = "矢印でアイコンを表示してから隠し、もう一度確認してください。";
+"Tuckaway couldn’t read your menu bar the last time it tried, so your icons can’t be hidden." = "前回メニューバーを読み取れなかったため、アイコンを隠せません。";
+"Leave full screen if an app is in it, show and hide your icons with the arrow, then check again. If that doesn’t help, reopen Tuckaway." = "フルスクリーンのアプリがあればフルスクリーンを解除し、矢印でアイコンを表示してから隠し、もう一度確認してください。解決しない場合は、Tuckaway を開き直してください。";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "「デバイスの制御とデータへのアクセス」がないと、Tuckaway はメニューバーのアイコンを読み取れません。";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "別表示のバーには「画面収録」の許可が必要です。";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "別表示のバーでアイコンをクリックするには、アクセシビリティへのアクセスを許可する必要があります。";
@@ -290,7 +302,9 @@
 "Within %@ of a place" = "場所から%@以内";
 "Profiles set to a place can't switch without Location access." = "場所に設定したプロファイルは、位置情報へのアクセスがないと切り替わりません。";
 "Turn Tuckaway on in Location Services, or stop using the profile at a place." = "位置情報サービスでTuckawayをオンにするか、場所でのプロファイルの使用を停止してください。";
+"Allow it when macOS asks, or stop using the profile at a place." = "macOSに確認されたら許可するか、場所でのプロファイルの使用を停止してください。";
 "Switched at this place" = "この場所で切り替え済み";
+"Finding your location…" = "現在地を確認中…";
 "Switched while %@ is open" = "%@が開いている間切り替え済み";
 "Switched by its schedule" = "スケジュールで切り替え済み";
 "Switched for the connected display" = "接続したディスプレイで切り替え済み";

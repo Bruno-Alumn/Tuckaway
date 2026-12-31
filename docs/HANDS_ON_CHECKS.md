@@ -40,6 +40,18 @@ Things learned on 2026-11-05 in a macOS 27.2 VM (terminal-mac):
   a spacer shifted the installed app's arrow one place to the right
   afterwards.
 
+## After 2.1.0
+
+- **Menu Bar Items without access:** turn on **Expand across full menu bar**,
+  remove Tuckaway from Accessibility and open the tab: only **Grant Access**
+  shows. Press it twice; System Settings opens both times. Allow Tuckaway and
+  come back: the icons appear without a refresh, and Tuckaway doesn't cover
+  System Settings before that.
+- Point at a row whose name is cut off: its full name shows.
+- **Restart Menu Bar Apps…** with an unsaved document open in an app with a menu bar
+  icon: Tuckaway names the app after 10 seconds. Answer its question within two
+  minutes: it quits and opens again.
+
 ## From 1.8.0
 
 - **Menu bar icon spacing:** pick Compact, then **Restart Menu Bar Apps…**:
@@ -65,7 +77,26 @@ Things learned on 2026-11-05 in a macOS 27.2 VM (terminal-mac):
   no hidden icons, "Everything looks right." with one, the picture and caption
   still above it). Still to check: revoke Accessibility and it lists only that
   (no button); separate bar on with Screen Recording off; **Menu Bar Items…**
-  and the App Store build on 27.
+  and the App Store build on 27. Before the first release that includes it: with
+  the bar open, Auto-collapse off and separators shown, open an app and check: it
+  says the menu bar hasn't been read since it changed, and has the answer when you
+  show and hide the icons and press **Check Your Setup** again, also during a call.
+- **Moves with Allow Moving Icons… granted**, before the first release that includes
+  them: a hidden icon into Visible right beside Wi-Fi; an app marked Keep Visible back
+  to Hidden, where it hides; an app with two icons, which shouldn't be seen swapping.
+- **Find Hidden Icon behind a full-screen app**, opened with its shortcut: Return
+  beeps and nothing in that app is clicked. The same for the only hidden app after
+  it quits.
+- **With an update message left open**: the bar hides after its delay, and hovering
+  opens it.
+- **A show/hide shortcut with ⌘**, pointer in the menu bar: it opens a hidden bar, and
+  closes an open one and the separate bar, also while ⌘ is held a little longer.
+- **A place from another Mac**: with Location access never asked for, import a file
+  with one. Check Your Setup offers **Grant Access** and macOS asks. Then wait three
+  minutes and use a second profile at this place: it's found.
+- **A move in Menu Bar Items that fails**: the message says the lists show where
+  the icon ended up only once they do. Not seen on a real bar yet: that the bar
+  can't be read then, or that the icon's app doesn't answer.
 - **What's New** (checked 2026-11-03: 1.8.0's notes shown once, version
   recorded, **Done** closes it; 2026-11-05 in the VM: with `hasLaunchedBefore`
   deleted, Settings opens and What's New doesn't).
@@ -111,6 +142,11 @@ Things learned on 2026-11-05 in a macOS 27.2 VM (terminal-mac):
 - **Menu Bar Items with VoiceOver**: Move Up and Move Down several times in a row
   move the same icon, which stays selected and in view, also in a long list, and
   each move is read out. Then do it with two icons of one app.
+- **Menu Bar Items with a busy app**: `kill -STOP` an app with an icon and press
+  refresh; the message names it. Move another icon past it: the pointer is back within a
+  few seconds. After `kill -CONT` and a refresh it's listed again.
+- **Settings file**: export, change a few settings, import; Tuckaway relaunches with
+  the exported ones.
 - **Login Items**: with Launch at login on, turn Tuckaway off in System Settings ›
   General › Login Items; Check Your Setup says so and its button opens that pane.
 

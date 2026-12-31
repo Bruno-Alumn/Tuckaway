@@ -345,7 +345,7 @@ enum Preferences {
         }
     }
 
-    static func migrateFromHiddenBar(defaults: UserDefaults = .standard,
+    static func migrateFromHiddenBar(defaults: UserDefaults,
                                      legacyDomain: String = "com.dwarvesv.minimalbar",
                                      currentDomain: String = Bundle.main.bundleIdentifier ?? "") {
         let marker = "didMigrateFromHiddenBar"

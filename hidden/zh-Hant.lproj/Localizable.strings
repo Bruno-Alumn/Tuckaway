@@ -43,10 +43,10 @@
 "Collapse when you click into a window" = "按一下視窗時收合";
 "Revealing" = "顯示";
 "Expand by hovering over the menu bar" = "游標停留時展開";
-"Click empty menu bar to show or hide icons" = "按一下選單列空白處來切換";
+"Click empty menu bar to show or hide icons" = "按一下選單列空白處以顯示或隱藏圖像";
 "Scroll on empty menu bar to show or hide icons" = "在選單列空白處捲動以顯示或隱藏圖像";
+"Show or hide icons" = "顯示或隱藏圖像";
 "Expand when an external display is connected" = "連接外接顯示器時展開";
-"Shortcut" = "快速鍵";
 "Set Shortcut" = "設定快速鍵";
 "Type Shortcut…" = "輸入快速鍵…";
 "Clear" = "清除";
@@ -74,7 +74,6 @@
 "⭐️Always Hidden" = "⭐️永遠隱藏";
 "Always Hidden" = "永遠隱藏";
 "Hidden" = "隱藏";
-"Shown" = "顯示";
 "Hold ⌘ and drag icons to the left of the arrow to hide them." = "按住 ⌘ 並將圖像拖移到箭頭左側即可隱藏。";
 "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "在 Mac 的選單列中，按住 ⌘ 並在區域之間\n拖移圖像來設定 Tuckaway。";
 "Tuckaway needs Device Control and Data Access to hide icons." = "Tuckaway 需要「裝置控制和資料取用」權限才能隱藏圖像。";
@@ -85,14 +84,16 @@
 "Visible" = "顯示";
 "Refresh" = "重新整理";
 "Grant Access" = "授予權限";
-"Enable Tuckaway in System Settings, then return and refresh." = "請在「系統設定」中啟用 Tuckaway，然後返回並重新整理。";
+"Enable Tuckaway in System Settings, then come back here." = "請在「系統設定」中啟用 Tuckaway，然後返回此處。";
 "Scanning menu bar items…" = "正在掃描選單列項目…";
 "Accessibility permission is required to list and move menu bar items." = "需要「輔助使用」權限才能列出和移動選單列項目。";
 "Device Control and Data Access is required to list and move menu bar items." = "需要「裝置控制和資料取用」權限才能列出和移動選單列項目。";
 "No manageable menu bar items were found." = "找不到可管理的選單列項目。";
-"Drop an item to apply the real menu bar position." = "放開後變更會立即套用到選單列。";
 "Drop items here" = "將項目拖移到這裡";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "無法將 %@ 放到確切位置；列表會顯示它的實際位置。";
+"Couldn’t place %@ exactly." = "無法將 %@ 放到確切位置。";
+"The menu bar couldn’t be read, so the lists may be wrong. Refresh to try again." = "無法讀取選單列，列表可能不正確。請重新整理再試一次。";
+"No answer from %@, so some icons may be missing. Refresh to try again." = "%@沒有回應，可能缺少部分圖像。請重新整理再試一次。";
 "Unknown" = "未知";
 
 /* About tab */
@@ -144,8 +145,10 @@
 "No matches" = "沒有符合的項目";
 "An update is being installed" = "正在安裝更新";
 "Tuckaway will relaunch when it’s done." = "完成後 Tuckaway 將重新啟動。";
-"Export Settings…" = "輸出設定…";
-"Import Settings…" = "輸入設定…";
+"Settings file" = "設定備份檔案";
+"Takes your options, shortcuts and profiles to another Mac." = "將你的選項、快速鍵和設定檔帶到另一台 Mac。";
+"Export…" = "輸出…";
+"Import…" = "輸入…";
 "Couldn’t export settings" = "無法輸出設定";
 "Couldn’t import settings" = "無法輸入設定";
 "This file comes from a newer version of Tuckaway. Update Tuckaway, then try again." = "此檔案來自較新版本的 Tuckaway。請更新 Tuckaway 後再試一次。";
@@ -154,7 +157,7 @@
 "Import" = "輸入";
 "Settings imported" = "已輸入設定";
 "Quit and reopen Tuckaway to apply them." = "請結束並重新打開 Tuckaway 以套用這些設定。";
-"Tuckaway will relaunch to apply them." = "Tuckaway 將重新啟動以套用這些設定。";
+"To be able to go back, export your current settings first. Tuckaway will relaunch to apply the new ones." = "若想之後能還原，請先輸出目前的設定。Tuckaway 將重新啟動以套用新設定。";
 "Show the icon of the app you're using" = "顯示正在使用的 App 的圖像";
 "Profiles" = "設定檔";
 "Use the Arrow" = "使用箭頭";
@@ -173,13 +176,18 @@
 "Compact" = "緊湊";
 "Tight" = "最窄";
 "Custom" = "自訂";
-"Changes the space between all menu bar icons, not only Tuckaway's. Each app uses the new spacing the next time it opens; log out and back in to apply it everywhere." = "更改選單列中所有圖像之間的間距，而不只是 Tuckaway 的。每個 App 會在下次打開時使用新間距；登出後再登入即可全部套用。";
+"Changes the space between all menu bar icons, not only Tuckaway's." = "更改選單列中所有圖像之間的間距，而不只是 Tuckaway 的。";
+"Each app uses the new spacing the next time it opens; log out and back in to apply it everywhere." = "每個 App 會在下次打開時使用新間距；登出後再登入即可全部套用。";
 "Restart Menu Bar Apps…" = "重新啟動選單列 App…";
 "No other apps have menu bar icons to restart." = "沒有其他 App 在選單列中有圖像。";
 "Restart apps with menu bar icons?" = "要重新啟動在選單列中有圖像的 App 嗎？";
 "These apps will quit and reopen so they use the new spacing: %@. An app with unsaved work may ask you first." = "這些 App 將結束並重新打開，以使用新間距：%@。有未儲存變更的 App 可能會先詢問你。";
 "Restart Apps" = "重新啟動 App";
-"Some apps didn't quit: %@. Quit and reopen them yourself to use the new spacing." = "部分 App 未結束：%@。請自行結束並重新打開它們以使用新間距。";
+"Some apps didn’t restart" = "部分 App 未重新啟動";
+"Still open: %@. If they quit in the next two minutes, Tuckaway opens them again." = "仍在執行：%@。如果它們在兩分鐘內結束，Tuckaway 會重新打開它們。";
+"Couldn’t reopen: %@." = "無法重新打開：%@。";
+"Shortcuts" = "快速鍵";
+"Adds “%@” to the arrow’s menu." = "在箭頭的選單中加入「%@」。";
 "Press a profile's shortcut to switch to it, and press it again to go back to the arrow." = "按下設定檔的快速鍵可切換到該設定檔，再按一次可返回到箭頭。";
 
 /* Editing profiles in Settings › General */
@@ -253,6 +261,10 @@
 "Nothing hides? Check what's missing." = "什麼都沒隱藏？檢查缺少了什麼。";
 "Check Your Setup" = "檢查設定";
 "Everything looks right." = "一切看起來都正常。";
+"Tuckaway hasn’t read your menu bar since it last changed, so it can’t tell whether anything hides." = "自選單列上次變更以來，Tuckaway 尚未讀取它，因此無法判斷是否有圖像會被隱藏。";
+"Show and hide your icons with the arrow, then check again." = "用箭頭顯示再隱藏圖像，然後重新檢查。";
+"Tuckaway couldn’t read your menu bar the last time it tried, so your icons can’t be hidden." = "Tuckaway 上次嘗試時無法讀取選單列，因此無法隱藏圖像。";
+"Leave full screen if an app is in it, show and hide your icons with the arrow, then check again. If that doesn’t help, reopen Tuckaway." = "如果有 App 處於全螢幕模式，請先離開全螢幕，用箭頭顯示再隱藏圖像，然後重新檢查。如果仍然無效，請重新打開 Tuckaway。";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "沒有「裝置控制和資料取用」，Tuckaway 無法讀取選單列圖像。";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "獨立圖像列需要「螢幕錄影」才能擷取圖像。";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "獨立圖像列需要「輔助使用」權限才能點按其中的圖像。";
@@ -290,7 +302,9 @@
 "Within %@ of a place" = "距離地點 %@ 以內";
 "Profiles set to a place can't switch without Location access." = "沒有位置取用權限，設為地點的設定檔無法切換。";
 "Turn Tuckaway on in Location Services, or stop using the profile at a place." = "在定位服務中開啟 Tuckaway，或停止在地點使用該設定檔。";
+"Allow it when macOS asks, or stop using the profile at a place." = "在 macOS 詢問時允許，或停止在地點使用該設定檔。";
 "Switched at this place" = "已在此地點切換";
+"Finding your location…" = "正在尋找你的位置…";
 "Switched while %@ is open" = "已在 %@ 開啟時切換";
 "Switched by its schedule" = "已依排程切換";
 "Switched for the connected display" = "已因連接顯示器切換";

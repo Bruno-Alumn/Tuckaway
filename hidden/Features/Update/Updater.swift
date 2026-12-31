@@ -199,11 +199,15 @@ final class Updater {
     // The running bundle, when it can be replaced in place. A translocated or
     // read-only copy cannot, so the release page is opened instead.
     private var installDestination: URL? {
-        let bundleURL = Bundle.main.bundleURL
-        guard !bundleURL.path.contains("/AppTranslocation/"),
-              FileManager.default.isWritableFile(atPath: bundleURL.deletingLastPathComponent().path)
-        else { return nil }
-        return bundleURL
+        Self.isReplaceable(Bundle.main.bundleURL) ? Bundle.main.bundleURL : nil
+    }
+
+    // Moving a folder elsewhere takes access to that folder too, which a copy that
+    // another account installed doesn't give.
+    static func isReplaceable(_ bundleURL: URL) -> Bool {
+        !bundleURL.path.contains("/AppTranslocation/")
+            && FileManager.default.isWritableFile(atPath: bundleURL.deletingLastPathComponent().path)
+            && FileManager.default.isWritableFile(atPath: bundleURL.path)
     }
 
     private func install(_ asset: GitHubRelease.Asset, version: ReleaseVersion, fallback: URL) {
