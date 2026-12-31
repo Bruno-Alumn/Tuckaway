@@ -118,9 +118,10 @@ final class Updater {
         timer?.tolerance = 10 * 60
     }
 
-    private func checkIfDue() {
+    func checkIfDue() {
         guard Preferences.automaticallyChecksForUpdates else { return }
-        guard UpdateCheckSchedule.isDue(lastCheck: Preferences.lastUpdateCheck, now: Date(), interval: Self.checkInterval) else { return }
+        // One that failed is tried again even if the day's check worked before it.
+        guard lastFailure != nil || UpdateCheckSchedule.isDue(lastCheck: Preferences.lastUpdateCheck, now: Date(), interval: Self.checkInterval) else { return }
         check(userInitiated: false)
     }
 

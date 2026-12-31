@@ -21,7 +21,7 @@ class PreferencesViewController: NSViewController {
     // Replaced by tests: a post to the real one reaches every app.
     static var keyboardLayoutCenter = DistributedNotificationCenter.default()
 
-    private let model = GeneralSettingsModel()
+    let model = GeneralSettingsModel()
     private var shortcutMonitor: Any?
 
     public var listening = false {
@@ -1312,14 +1312,14 @@ struct UpdateStatusRow: View {
     let isChecking: Bool
     let check: () -> Void
 
+    // Not while the next answer is on its way.
+    private var problem: Updater.CheckFailure? { isChecking ? nil : failure }
+
     var details: [String] {
         var lines: [String] = []
+        if let problem { lines = ["Couldn’t check for updates".localized, problem.message] }
         if let lastCheck {
             lines.append(String(format: "Last checked: %@".localized, lastCheck.formatted(date: .abbreviated, time: .shortened)))
-        }
-        // An answer is on its way.
-        if let failure, !isChecking {
-            lines += ["Couldn’t check for updates".localized, failure.message]
         }
         return lines
     }
@@ -1332,10 +1332,12 @@ struct UpdateStatusRow: View {
         } label: {
             Text(verbatim: String(format: "Version %@".localized, version))
             VStack(alignment: .leading, spacing: 2) {
-                ForEach(details, id: \.self) { Text(verbatim: $0) }
+                ForEach(details, id: \.self) {
+                    Text(verbatim: $0)
+                        .foregroundStyle(problem != nil && $0 == details.first ? .primary : .secondary)
+                }
             }
             .font(.caption)
-            .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
         }
     }

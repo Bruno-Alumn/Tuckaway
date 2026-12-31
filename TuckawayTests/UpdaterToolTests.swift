@@ -21,6 +21,7 @@ final class UpdaterCheckTests: XCTestCase {
     private var answers: [(Data?, URLResponse?, Error?) -> Void] = []
     private var delivered: [() -> Void] = []
     private var alerts: [String] = []
+    private var messages: [String] = []
     private var whileAlertIsOpen: () -> Void = {}
     private var timesBroughtForward = 0
     private var updater: Updater!
@@ -33,6 +34,7 @@ final class UpdaterCheckTests: XCTestCase {
         updater = Updater(fetch: { [unowned self] in answers.append($1) }, deliver: { [unowned self] in delivered.append($0) },
                           present: { [unowned self] in
                               alerts.append($0.messageText)
+                              messages.append($0.informativeText)
                               whileAlertIsOpen()
                               return .alertSecondButtonReturn
                           }, bringForward: { [unowned self] in timesBroughtForward += 1 })
@@ -148,6 +150,46 @@ final class UpdaterCheckTests: XCTestCase {
         XCTAssertEqual(alerts, [], "nobody asked")
     }
 
+    func testAFailedManualCheckIsTriedAgainThatDay() {
+        Preferences.automaticallyChecksForUpdates = true
+        Preferences.lastUpdateCheck = Date()
+        updater.checkIfDue()
+        XCTAssertEqual(answers.count, 0, "checked today")
+        updater.checkForUpdates()
+        answers[0](nil, nil, URLError(.notConnectedToInternet))
+        delivered.removeFirst()()
+        updater.checkIfDue()
+        XCTAssertEqual(answers.count, 2)
+        Preferences.automaticallyChecksForUpdates = false
+        answers[1](nil, nil, URLError(.notConnectedToInternet))
+        delivered.removeFirst()()
+        updater.checkIfDue()
+        XCTAssertEqual(answers.count, 2, "turned off")
+    }
+
+    func testTheAlertSaysWhatWentWrong() {
+        updater.checkForUpdates()
+        answers[0](nil, HTTPURLResponse(url: Updater.latestReleaseURL, statusCode: 429, httpVersion: nil, headerFields: nil), nil)
+        delivered.removeFirst()()
+        updater.checkForUpdates()
+        answers[1](nil, nil, URLError(.timedOut))
+        delivered.removeFirst()()
+        XCTAssertEqual(messages, [Updater.CheckFailure.badAnswer.message, Updater.CheckFailure.noConnection.message])
+    }
+
+    func testSettingsFollowsAnUpdateCheck() {
+        let settings = PreferencesViewController.initWithStoryboard()
+        _ = settings.view
+        var redraws = 0
+        let watching = settings.model.objectWillChange.sink { redraws += 1 }
+        defer { watching.cancel() }
+        updater.check(userInitiated: false)
+        XCTAssertEqual(redraws, 1)
+        answers[0](nil, nil, nil)
+        delivered.removeFirst()()
+        XCTAssertEqual(redraws, 2)
+    }
+
     func testTheUpdatesRowSaysWhatIsKnown() {
         func details(_ lastCheck: Date?, _ failure: Updater.CheckFailure?, isChecking: Bool = false) -> [String] {
             UpdateStatusRow(version: "1.0", lastCheck: lastCheck, failure: failure, isChecking: isChecking) {}.details
@@ -157,7 +199,7 @@ final class UpdaterCheckTests: XCTestCase {
         let failed = "Couldn’t check for updates".localized
         XCTAssertEqual(details(nil, nil), [])
         XCTAssertEqual(details(date, nil), [checked])
-        XCTAssertEqual(details(date, .badAnswer), [checked, failed, Updater.CheckFailure.badAnswer.message])
+        XCTAssertEqual(details(date, .badAnswer), [failed, Updater.CheckFailure.badAnswer.message, checked])
         XCTAssertEqual(details(nil, .noConnection), [failed, Updater.CheckFailure.noConnection.message])
         XCTAssertEqual(details(date, .noConnection, isChecking: true), [checked])
     }
