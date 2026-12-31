@@ -1033,7 +1033,118 @@ final class ActivitySignatureReadingTests: XCTestCase {
     }
 }
 
+// Keeps the listeners as the services do: a second one for the same thing isn't
+// added, and a restart loses them all.
+private final class FakeCaptureHardware: CaptureHardware {
+    struct Listener: Hashable {
+        let selector, object: UInt32
+        let kind: CaptureKind
+    }
+
+    var onChange: (([UInt32]) -> Void)?
+    var lists: [CaptureKind: [UInt32]] = [:]
+    var capturing: [CaptureKind: Set<UInt32>] = [:]
+    var listeners: Set<Listener> = []
+    var doubled = 0
+
+    func objects(_ kind: CaptureKind) -> [UInt32] { lists[kind] ?? [] }
+    func isCapturing(_ object: UInt32, _ kind: CaptureKind) -> Bool { capturing[kind]?.contains(object) == true }
+    func setListening(_ listening: Bool, to selector: UInt32, of object: UInt32, _ kind: CaptureKind) {
+        let listener = Listener(selector: selector, object: object, kind: kind)
+        if !listening { listeners.remove(listener) } else if !listeners.insert(listener).inserted { doubled += 1 }
+    }
+
+    // Tells only who listens, as the services do.
+    func change(_ selector: UInt32, of object: UInt32, _ kind: CaptureKind) {
+        if listeners.contains(Listener(selector: selector, object: object, kind: kind)) { onChange?([selector]) }
+    }
+
+    func watched(_ kind: CaptureKind) -> Set<UInt32> {
+        Set(listeners.filter { $0.kind == kind && $0.selector == kind.running }.map(\.object))
+    }
+}
+
 final class CaptureActivityMonitorTests: XCTestCase {
+    private func monitor(_ hardware: FakeCaptureHardware) -> CaptureActivityMonitor {
+        CaptureActivityMonitor(hardware: hardware, onMain: { $0() })
+    }
+
+    func testAMicrophoneOrCameraInUseIsReported() {
+        for kind in CaptureKind.allCases {
+            let hardware = FakeCaptureHardware()
+            hardware.lists = [kind: [7]]
+            let monitor = monitor(hardware)
+            var states: [Bool] = []
+            monitor.onChange = { [unowned monitor] in states.append(monitor.isActive) }
+            hardware.capturing[kind] = [7]
+            hardware.change(kind.running, of: 7, kind)
+            hardware.capturing[kind] = []
+            hardware.change(kind.running, of: 7, kind)
+            XCTAssertEqual(states, [true, false], "\(kind)")
+        }
+    }
+
+    func testAnAppThatStartsUsingSoundIsWatched() {
+        let hardware = FakeCaptureHardware()
+        hardware.lists = [.microphone: [7, 8], .camera: [7]]
+        let monitor = monitor(hardware)
+        hardware.lists[.microphone] = [8, 9]
+        hardware.capturing[.microphone] = [9]
+        hardware.change(CaptureKind.microphone.list, of: CaptureKind.microphone.systemObject, .microphone)
+        XCTAssertTrue(monitor.isActive)
+        XCTAssertEqual(hardware.watched(.microphone), [8, 9])
+        XCTAssertEqual(hardware.watched(.camera), [7])
+        XCTAssertEqual(hardware.doubled, 0)
+    }
+
+    // A call after the sound service restarted went unnoticed, and the bar hid
+    // its recording indicator.
+    func testACallIsStillNoticedAfterTheSoundServiceRestarts() throws {
+        let hardware = FakeCaptureHardware()
+        hardware.lists = [.microphone: [7, 8], .camera: [5]]
+        hardware.capturing[.microphone] = [7]
+        let monitor = monitor(hardware)
+        var states: [Bool] = []
+        monitor.onChange = { [unowned monitor] in states.append(monitor.isActive) }
+        let restart = try XCTUnwrap(CaptureKind.microphone.restart), system = CaptureKind.microphone.systemObject
+        for _ in 0..<2 {
+            // The call ended with the old service, and 8 is another app's number now.
+            hardware.capturing[.microphone] = []
+            hardware.lists[.microphone] = [8, 9]
+            hardware.listeners = hardware.listeners.filter { $0.kind == .camera }
+            states = []
+            hardware.onChange?([restart])
+            XCTAssertEqual(states, [false])
+            XCTAssertEqual(hardware.watched(.microphone), [8, 9])
+            XCTAssertEqual(hardware.watched(.camera), [5])
+            for (selector, object) in [(CaptureKind.microphone.running, UInt32(8)), (CaptureKind.microphone.list, system)] {
+                hardware.capturing[.microphone] = [8]
+                hardware.change(selector, of: object, .microphone)
+                XCTAssertEqual(states.last, true)
+            }
+            XCTAssertEqual(states.count, 3)
+        }
+        XCTAssertEqual(hardware.doubled, 0)
+        // Told again, it still knows: a service can restart more than once.
+        states = []
+        hardware.change(restart, of: system, .microphone)
+        XCTAssertEqual(states.count, 1)
+        XCTAssertEqual(hardware.doubled, 0, "ones that survived aren't added twice")
+    }
+
+    func testNothingListensOnceTheMonitorIsGone() {
+        let hardware = FakeCaptureHardware()
+        hardware.lists = [.microphone: [7], .camera: [5]]
+        weak var gone: CaptureActivityMonitor?
+        autoreleasepool {
+            let monitor = monitor(hardware)
+            gone = monitor
+            XCTAssertEqual(hardware.listeners.count, 5)
+        }
+        XCTAssertNil(gone)
+        XCTAssertTrue(hardware.listeners.isEmpty)
+    }
+
     func testListSelectorsReRegister() {
         XCTAssertEqual(CaptureActivityMonitor.route([kAudioHardwarePropertyProcessObjectList]), .listChanged)
         XCTAssertEqual(CaptureActivityMonitor.route([UInt32(kCMIOHardwarePropertyDevices)]), .listChanged)

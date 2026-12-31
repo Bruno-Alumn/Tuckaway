@@ -11,6 +11,8 @@
 - **Settings**: the shortcuts have a section of their own, and explanations sit with the switch they're about. "Icons behind the notch" now says what it adds.
 
 ### Fixed
+- **Calls stay visible after macOS's sound service restarts** (macOS 27), as it does when it crashes or you install an audio driver. Tuckaway stopped noticing the microphone then, and hid the recording indicator with your icons until you reopened it.
+- **Clicking the clock, or opening Show Notch Items**, could freeze Tuckaway for longer than meant when macOS or an app stopped answering halfway (macOS 27 for the clock).
 - **Picking an icon that's gone**, from **Find Hidden Icon** or the separate bar, clicked whatever was in its place when no other hidden icon was left, or behind a full-screen app (macOS 27). Tuckaway now beeps instead.
 - **"Collapse on app switch" and "Collapse when you click into a window"** also close the separate bar.
 - **Separate bar before macOS 27**: when it couldn't be shown, the hidden icons appeared in the menu bar instead and stayed. They hide after the usual delay now. ⌘-dragging a second icon right after the first no longer hides the bar under it. Spacers among the hidden icons no longer take up empty places in the separate bar.
