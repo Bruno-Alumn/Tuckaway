@@ -2147,6 +2147,26 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(item.moved(to: .visible).outermostCenter(isLTR: false).x, 300)
     }
 
+    // Right to left, with icons on both sides of the arrow: others can go before its
+    // first one, but not after its last.
+    func testAnAppAcrossTheArrowRightToLeftIsStillPassed() throws {
+        try XCTSkipUnless(MenuBarEngineFactory.usesNativeVisibility)
+        let bar = HeldReadings(), manager = bar.manager
+        manager.isLTR = false
+        let arrow = CGRect(x: 400, y: 0, width: 20, height: 20)
+        manager.layout = MenuBarManagementLayout(separatorFrame: arrow, expandCollapseFrame: arrow, alwaysHiddenFrame: nil)
+        manager.viewDidAppear()
+        defer { manager.viewWillDisappear() }
+        let a = managedItem("a", x: 50, .visible)
+        var s = managedItem("s", x: 100, .visible)
+        s.lastCenter = CGPoint(x: 500, y: 10)
+        bar.end([a, s])
+        XCTAssertTrue(manager.moveActions(for: a).map(\.name).contains("Move Down".localized))
+        XCTAssertEqual(manager.splitApps(in: [a, s]), ["s"])
+        manager.isLTR = true
+        XCTAssertEqual(manager.splitApps(in: [a, s]), ["a", "s"], "both are left of the arrow")
+    }
+
     // Reading the bar opens it.
     func testAFailedMoveIsNotReadAgainOnceMenuBarItemsIsLeft() {
         let bar = HeldReadings(), manager = bar.manager, a = managedItem("a", x: 0)

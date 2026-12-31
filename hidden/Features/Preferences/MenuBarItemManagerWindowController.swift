@@ -110,6 +110,7 @@ final class MenuBarItemManagerViewController: NSViewController {
     // Replaced by tests.
     var isTrusted: () -> Bool = { AXIsProcessTrusted() }
     var isAppActive: () -> Bool = { NSApp.isActive }
+    var isLTR = Constant.isUsingLTRLanguage
     var requestAccess: () -> Void = Util.requestAccessibilityPermission
     var requestLayoutAccess: (NSWindow?, @escaping (Bool?) -> Void) -> Void = { MenuBarLayoutStore.shared.requestAccess(for: $0, completion: $1) }
     lazy var rescan: () -> Void = { [weak self] in self?.refresh() }
@@ -799,10 +800,10 @@ final class MenuBarItemManagerViewController: NSViewController {
         let destination = destinationIDs.compactMap { $0 == item.id ? movedItem : lookup[$0] }
         let onHiddenSideOfArrow = visibleByName(in: destination.filter { $0.id != item.id })
         let anchor = MenuBarItemMovePlan.anchor(for: item.id, in: destinationIDs, excluding: onHiddenSideOfArrow,
-                                                split: Set(destination.filter(\.isSplit).map(\.id)), isLTR: Constant.isUsingLTRLanguage)
+                                                split: splitApps(in: destination), isLTR: isLTR)
         // Of the arrow or the separator: into another list, or, kept by name or split,
         // from the hidden side.
-        let changesSide = item.section != toSection || item.isSplit || !visibleByName(in: [item]).isEmpty
+        let changesSide = item.section != toSection || item.isSplit || !visibleByName(in: [item], anyIcon: true).isEmpty
         let anchorElement: AXUIElement? = {
             switch anchor {
             case .before(let id): return lookup[id]?.element
@@ -854,7 +855,7 @@ final class MenuBarItemManagerViewController: NSViewController {
         // An empty list has no neighbour; aim at Tuckaway's own boundary item
         // instead: the always-hidden separator for Always Hidden, the separator
         // (or, on macOS 27, the arrow) for Hidden, the arrow for Visible.
-        let edge = (side: toSection.emptyListSide(isLTR: Constant.isUsingLTRLanguage),
+        let edge = (side: toSection.emptyListSide(isLTR: isLTR),
                     autosaveName: toSection == .alwaysHidden ? "hiddenbar_terminate" : "hiddenbar_expandcollapse")
         let side: MenuBarDropSide
         let anchorNames: [String]
@@ -979,15 +980,22 @@ final class MenuBarItemManagerViewController: NSViewController {
     }
 
     // Listed as Visible while their icons sit on the hidden side of the arrow.
-    private func visibleByName(in items: [ManagedMenuBarItem]) -> Set<String> {
+    // Judged by the icon a row stands for, or with `anyIcon` by the most hidden one:
+    // right to left an app's first icon may be past the arrow and others not.
+    private func visibleByName(in items: [ManagedMenuBarItem], anyIcon: Bool = false) -> Set<String> {
         guard let arrowFrame = layout?.expandCollapseFrame else { return [] }
-        let isLTR = Constant.isUsingLTRLanguage
+        let isLTR = isLTR
         let centers = items.filter { $0.section == .visible && !movedIntoVisible.contains($0.id) }.map { item in
-            (item.id, MenuBarLayoutResolver.x(of: CGRect(origin: item.outermostCenter(isLTR: isLTR), size: .zero), alignedWith: arrowFrame,
+            (item.id, MenuBarLayoutResolver.x(of: CGRect(origin: anyIcon ? item.outermostCenter(isLTR: isLTR) : item.center, size: .zero), alignedWith: arrowFrame,
                                               displays: layout?.displays ?? [], isLTR: isLTR))
         }
         return MenuBarItemMovePlan.visibleByName(Dictionary(centers, uniquingKeysWith: { first, _ in first }), arrow: arrowFrame,
                                                  marksVisibleApps: MenuBarEngineFactory.usesNativeVisibility, isLTR: isLTR)
+    }
+
+    // Also those kept by name, whose icons all count as visible.
+    func splitApps(in items: [ManagedMenuBarItem]) -> Set<String> {
+        Set(items.filter(\.isSplit).map(\.id)).union(visibleByName(in: items, anyIcon: true))
     }
 
     private func row(moving step: MenuBarItemMovePlan.Step, _ item: ManagedMenuBarItem) -> Int? {
