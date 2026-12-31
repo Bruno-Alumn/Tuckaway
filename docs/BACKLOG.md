@@ -94,9 +94,7 @@ before merging.
   runs in English) and on an Arabic one with Tuckaway set to another language;
   there the hidden and visible sides would be swapped. Confirm on such a system
   first: a wrong guess would break Arabic, which works now.
-- **Small gaps found 2026-12-26, not fixed.** With a hidden icon's menu open
-  from the separate bar, a call that ends with a bar that can't be read hides
-  the icon under its menu (macOS 27). A click on the arrow handled
+- **Small gaps found 2026-12-26, not fixed.** A click on the arrow handled
   2 s late or more loses Option and Control, and VoiceOver's press within 2 s
   of a click in one of Tuckaway's panels without a title bar, such as the
   separate bar, still counts as an Option-click. With

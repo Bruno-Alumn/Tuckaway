@@ -1983,6 +1983,41 @@ final class FreshHiddenFramesTests: XCTestCase {
         }
     }
 
+    // Only one of its two icons had moved since the list, and the other alone was
+    // forgotten.
+    func testABusyAppWithTwoIconsKeepsBothPlacesOrNeither() {
+        func icon(_ bundle: String, _ x: CGFloat, _ width: CGFloat = 24) -> MenuBarInventoryItem {
+            MenuBarInventoryItem(bundleIdentifier: bundle, frame: CGRect(x: x, y: 0, width: width, height: 24))
+        }
+        var displayReads = 0
+        let inventory = FakeInventory()
+        let listed = [icon("busy", 1000), icon("other", 1040), icon("busy", 1080), icon("right", 1120)]
+        inventory.items = listed
+        let engine = NativeVisibilityEngine(items: items, inventory: inventory, visibility: FakeVisibility(),
+                                            captureActivity: FakeCaptureActivity(), clock: FakeClock(),
+                                            ownBundleIdentifier: "com.brunoalumn.tuckaway",
+                                            itemFrame: { _ in separator }, displays: { displayReads += 1; return [mainDisplay] }, isLTR: { true })
+        engine.readVisibleApps { _ in }
+        let newer = [icon("busy", 990), icon("other", 1030, 34), icon("busy", 1080), icon("right", 1120)]
+        inventory.items = newer
+        displayReads = 0
+        engine.refreshHiddenItemFrames(listed: listed) { _ in }
+        XCTAssertEqual(engine.hiddenItems, newer)
+        XCTAssertEqual(displayReads, 0, "every app answered")
+        inventory.items = [busy("busy"), newer[1], newer[3]]
+        var fresh: [MenuBarInventoryItem] = []
+        engine.refreshHiddenItemFrames(listed: listed) { fresh = $0 }
+        XCTAssertEqual(fresh, [newer[1], newer[3]])
+        XCTAssertEqual(engine.hiddenItems, fresh)
+        // Both are back once it answers, and with a list as new as the last read both stay.
+        inventory.items = newer
+        engine.refreshHiddenItemFrames(listed: listed) { _ in }
+        XCTAssertEqual(engine.hiddenItems, newer)
+        inventory.items = [busy("busy"), newer[1], newer[3]]
+        engine.refreshHiddenItemFrames(listed: newer) { fresh = $0 }
+        XCTAssertEqual(fresh, newer)
+    }
+
     func testAnIconOnAnotherDisplayDoesntTellWhetherTheBarShifted() {
         func display(_ y: CGFloat) -> MenuBarDisplay {
             let frame = CGRect(x: 0, y: y, width: 1800, height: 1000)

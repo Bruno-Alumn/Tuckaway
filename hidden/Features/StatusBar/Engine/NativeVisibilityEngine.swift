@@ -265,10 +265,12 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
                 return completion(self.isHiddenSectionShowing ? [] : self.hiddenItems + listed.filter(isShownSince))
             }
             // Each beside the icons of the same list: the other one is older or newer.
-            // An icon both have in the same place must hold in both.
+            // An icon both have in the same place must hold in both, or none of its
+            // app's does: one of two can't be told from the other.
             let listedPlaces = self.places(of: unreadable, in: listed, asked: bundles, besides: answered)
+            let doubtful = Set(before.filter { listed.contains($0) && !listedPlaces.contains($0) }.map(\.bundleIdentifier))
             let places = self.places(of: unreadable, in: before, asked: bundles, besides: answered)
-                .filter { !listed.contains($0) || listedPlaces.contains($0) } + listedPlaces.filter(isShownSince)
+                .filter { !doubtful.contains($0.bundleIdentifier) } + listedPlaces.filter(isShownSince)
             guard !answered.isEmpty else { return completion(places) }
             let fresh = (places
                          + answered.filter { item in !(item.bundleIdentifier.map(unreadable.contains) ?? false) })
@@ -657,6 +659,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     // asked can tell: any other would look gone.
     private func places(of busy: Set<String>, in old: [MenuBarInventoryItem], asked: Set<String>,
                         besides answered: [MenuBarInventoryItem]) -> [MenuBarInventoryItem] {
+        guard !busy.isEmpty else { return [] }
         func isBusy(_ item: MenuBarInventoryItem) -> Bool { item.bundleIdentifier.map(busy.contains) ?? false }
         let icons = old.filter { item in item.hasIcon && item.bundleIdentifier.map(asked.contains) ?? false }
         let others = icons.filter { !isBusy($0) }
