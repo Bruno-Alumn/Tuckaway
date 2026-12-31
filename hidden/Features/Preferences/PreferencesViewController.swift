@@ -198,7 +198,7 @@ class PreferencesViewController: NSViewController {
             Preferences.findHiddenIconKey = newGlobalKeybind
             appDelegate.findHotKey = HotKey(keyCombo: combo)
         case .profile(let name):
-            // Deleted or renamed from the arrow's menu while recording.
+            // Deleted from the arrow's menu while recording.
             guard UserDefaultsMenuBarProfilesStore().profiles.profiles[name] != nil else { return NSSound.beep() }
             Preferences.profileShortcuts[name] = newGlobalKeybind
             appDelegate.registerProfileHotKeys()
@@ -535,7 +535,7 @@ final class GeneralSettingsModel: ObservableObject {
     }
 
     private var locationRequest = 0
-    // Replaced by tests, as askForPlace is.
+    // Replaced by tests.
     lazy var findLocation: (@escaping (CLLocation?) -> Void) -> Void = { [weak self] completion in
         guard let controller = self?.statusBarController else { return completion(nil) }
         controller.currentLocation(completion)
@@ -577,7 +577,7 @@ final class GeneralSettingsModel: ObservableObject {
                                  radius: Self.placeRadii[max(0, radius.indexOfSelectedItem)])
         let typed = label.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         place.label = typed.isEmpty ? nil : typed
-        // It may have been deleted or renamed from the arrow's menu meanwhile.
+        // It may have been deleted from the arrow's menu meanwhile.
         if !statusBarController.setPlace(place, forProfile: name) { NSSound.beep() }
     }
 
@@ -1228,8 +1228,9 @@ struct GeneralSettingsView: View {
                 }
                 ForEach(issues, id: \.self) { issue in
                     HStack(spacing: 8) {
-                        Image(systemName: "exclamationmark.circle")
-                            .foregroundStyle(.orange)
+                        // Not a fault: any app that opens makes the last reading too old.
+                        Image(systemName: issue == .layoutUnread ? "info.circle" : "exclamationmark.circle")
+                            .foregroundStyle(issue == .layoutUnread ? Color.secondary : .orange)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(verbatim: issue.explanation)
                                 .font(.caption)

@@ -7,7 +7,7 @@
 - **Export and import** of settings moved from About to the end of Settings › General. Import now says to export your current settings first if you may want them back.
 - **"Toggle by clicking empty menu bar"** in Settings is now called "Click empty menu bar to show or hide icons", like the switch for scrolling.
 - **Menu Bar Items** without access to your icons shows only what's missing and **Grant Access**, instead of empty lists with "Drop items here" and a second permission button. Once you allow it and come back, the icons appear without a refresh. The buttons stay at the right edge, and pointing at a row that's cut off shows its full name.
-- **Settings**: the shortcut that shows or hides icons is now called that instead of just "Shortcut", and the explanation of "Expand across full menu bar" sits with its switch.
+- **Settings**: the shortcut that shows or hides icons is now called that instead of just "Shortcut", and the explanation of "Expand across full menu bar" sits with its switch. The picture at the top says "Visible", as Menu Bar Items does, instead of "Shown".
 - **What's New** starts with what was added and changed, keeps its headings and emphasis, and lists the first ten fixes of a release instead of all of them. **All Release Notes** opens the rest on GitHub.
 - **Settings**: the shortcuts have a section of their own, and explanations sit with the switch they're about. "Icons behind the notch" now says what it adds.
 - **Settings shows when Tuckaway last checked for updates**, and why if it couldn't. Automatic checks failed without a word before, for example behind a firewall. They're now tried again after an hour instead of six, and **Check Now** shows that it's checking.

@@ -86,7 +86,10 @@ Things learned on 2026-11-05 in a macOS 27.2 VM (terminal-mac):
   no hidden icons, "Everything looks right." with one, the picture and caption
   still above it). Still to check: revoke Accessibility and it lists only that
   (no button); separate bar on with Screen Recording off; **Menu Bar Items…**
-  and the App Store build on 27.
+  and the App Store build on 27. Before the first release that includes it: with
+  the bar open and Auto-collapse off, open an app and check: it says the menu bar
+  hasn't been read since it changed, and the answer is there after showing and
+  hiding the icons, also during a call.
 - **What's New** (checked 2026-11-03: 1.8.0's notes shown once, version
   recorded, **Done** closes it; 2026-11-05 in the VM: with `hasLaunchedBefore`
   deleted, Settings opens and What's New doesn't).
