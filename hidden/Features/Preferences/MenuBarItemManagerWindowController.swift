@@ -108,12 +108,14 @@ final class MenuBarItemManagerViewController: NSViewController {
     lazy var rescan: () -> Void = { [weak self] in self?.refresh() }
     private var itemsBySection: [MenuBarSection: [ManagedMenuBarItem]] = [:]
     private var busyApps: [String] = []
-    // Said until the next move or refresh. Set by tests.
+    // Shown until the next move or refresh. Set by tests.
     var moveFailure: String?
     private var layout: MenuBarManagementLayout?
     private var isScanning = false
     // Asked for during a scan, by leaving and coming back.
     private var needsRefresh = false
+    // A move ended during a scan, which may have read the bar in the middle of it.
+    private var needsQuietRefresh = false
     // Real menu-bar moves run one at a time, in drop order, off the main thread.
     private let moveQueue = DispatchQueue(label: "com.brunoalumn.tuckaway.item-moves")
     // Moves the real icon. Replaced by tests.
@@ -167,7 +169,7 @@ final class MenuBarItemManagerViewController: NSViewController {
 
     @objc private func profileChanged() {
         guard !isScanning, !allItems.isEmpty else { return }
-        statusLabel.stringValue = idleStatus
+        showStatus(idleStatus)
     }
 
     // These lists are the arrow's layout; a profile replaces it while
@@ -186,6 +188,7 @@ final class MenuBarItemManagerViewController: NSViewController {
         super.viewWillDisappear()
         isShown = false
         needsRefresh = false
+        needsQuietRefresh = false
         for name in [.profileChanged, .accessibilityPermissionChanged, NSApplication.didBecomeActiveNotification] {
             NotificationCenter.default.removeObserver(self, name: name, object: nil)
         }
@@ -380,6 +383,10 @@ final class MenuBarItemManagerViewController: NSViewController {
         refresh()
     }
 
+    private func showStatus(_ status: String) {
+        statusLabel.stringValue = [moveFailure, status].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
     private func announceStatus() {
         VoiceOver.announce((accessView.isHidden ? statusLabel : accessLabel).stringValue)
     }
@@ -423,12 +430,13 @@ final class MenuBarItemManagerViewController: NSViewController {
     private func refresh(quiet: Bool = false) {
         guard !isScanning else {
             // Leaving ended item management, so the bar needs readying again.
-            if !quiet { needsRefresh = true }
+            if quiet { needsQuietRefresh = true } else { needsRefresh = true }
             return
         }
         guard let controller = (NSApp.delegate as? AppDelegate)?.statusBarController else { return }
         isScanning = true
         if !quiet {
+            moveFailure = nil
             showAccess(needed: !isTrusted())
             refreshButton.isEnabled = false
             statusLabel.stringValue = "Scanning menu bar items…".localized
@@ -553,7 +561,7 @@ final class MenuBarItemManagerViewController: NSViewController {
                 section: section
             ))
         }
-        return isBusy ? .busy(found) : .value(found)
+        return isBusy ? .busy(found.isEmpty ? nil : found) : .value(found)
     }
 
     func apply(found: [ManagedMenuBarItem], busyApps: [String] = [], accessibilityTrusted: Bool, onlyIfChanged: Bool = false) {
@@ -593,12 +601,11 @@ final class MenuBarItemManagerViewController: NSViewController {
             let status = found.isEmpty && busyApps.isEmpty
                 ? "No manageable menu bar items were found.".localized
                 : idleStatus
-            if !onlyIfChanged { moveFailure = nil }
-            statusLabel.stringValue = [moveFailure, status].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
+            showStatus(status)
         }
-        if onlyIfChanged ? busyChanged && !busyApps.isEmpty : (found.isEmpty || !busyApps.isEmpty) && !allowedMeanwhile {
-            announceStatus()
-        }
+        if !onlyIfChanged, found.isEmpty || !busyApps.isEmpty, !allowedMeanwhile { announceStatus() }
+        // The failed move has been read out already.
+        if onlyIfChanged, busyChanged, !busyApps.isEmpty { VoiceOver.announce(idleStatus) }
         endScan()
         if allowedMeanwhile, isShown { accessMayHaveChanged() }
     }
@@ -606,9 +613,11 @@ final class MenuBarItemManagerViewController: NSViewController {
     private func endScan() {
         isScanning = false
         refreshButton.isEnabled = true
-        guard needsRefresh else { return }
+        guard needsRefresh || needsQuietRefresh else { return }
+        let quiet = !needsRefresh
         needsRefresh = false
-        refresh()
+        needsQuietRefresh = false
+        refresh(quiet: quiet)
     }
 
     // One row per app, standing for its leftmost icon. macOS's own items are
@@ -781,8 +790,8 @@ final class MenuBarItemManagerViewController: NSViewController {
                 if !settled {
                     let failure = String(format: "Couldn’t place %@ exactly; the lists show where it ended up.".localized, item.primaryName)
                     self.moveFailure = failure
-                    self.statusLabel.stringValue = failure
-                    VoiceOver.announce(self.statusLabel.stringValue)
+                    self.showStatus(self.idleStatus)
+                    VoiceOver.announce(failure)
                 }
                 self.moveDidFinish()
             }
