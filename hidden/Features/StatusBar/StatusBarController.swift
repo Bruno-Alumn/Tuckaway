@@ -183,9 +183,9 @@ class StatusBarController: MenuBarItemProvider {
         nativeMenuWatchTimer?.isValid == true
     }
 
-    // Not while a picked icon is in use: its app may be the one coming forward.
+    // Not while an icon of the separate bar is: its app may be the one coming forward.
     private var hasOpenBar: Bool {
-        !isCollapsed && !isPickedIconInUse || isSeparateHiddenItemsBarVisible || isOpeningSeparateBar
+        !isCollapsed || isSeparateHiddenItemsBarVisible || isOpeningSeparateBar
     }
 
     private var isMenuBarGeometryReady: Bool {
