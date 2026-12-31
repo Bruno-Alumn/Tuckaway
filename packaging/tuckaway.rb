@@ -2,8 +2,8 @@
 # Bruno-Alumn/homebrew-tuckaway (Casks/tuckaway.rb); this copy is the source.
 # scripts/update-cask.sh sets the version and sha256 from the latest release.
 cask "tuckaway" do
-  version "2.0.2"
-  sha256 "a44fcb39eca45b164b4354bb1cfadad3720eac8eaa64237c198c470453ae0cf9"
+  version "2.1.0"
+  sha256 "719f23b3db97f3ba58f631e9d23c6f2128ae4eedf491a67e35e157e5dcf88abf"
 
   url "https://github.com/Bruno-Alumn/Tuckaway/releases/download/v#{version}/Tuckaway.dmg"
   name "Tuckaway"
