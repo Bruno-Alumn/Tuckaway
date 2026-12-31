@@ -126,10 +126,9 @@ before merging.
   - *A first launch signed with a Developer ID* counts as a changed certificate,
     so on macOS 27 it may open System Settings by itself (`StaleGrantReset`).
   - *Picking the busy app itself* (macOS 27). An app that doesn't answer keeps its
-    old place in the hidden list unless a hidden icon that answered is there now.
-    If a visible or another busy app's icon took the place, or the bar shifted
-    past it, that click goes to the wrong spot. Picks could carry the app instead
-    of a place, and give up when it doesn't answer.
+    old place in the hidden list unless the next hidden icon that answered moved
+    or is gone, or an icon is there now. If no hidden app answers, or the icons
+    that shifted it are between the two, a click can still go to the wrong spot.
 - **Open findings (2026-12-26, third round), needing hardware or a decision.**
   - *A mirrored projector* may not count as an external display: `NSScreen.screens`
     lists only the main one of a mirrored set, so nothing that waits for an external

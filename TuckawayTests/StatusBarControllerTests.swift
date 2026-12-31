@@ -1450,7 +1450,7 @@ final class StatusBarControllerTests: XCTestCase {
         delays = []
         try pressArrow()
         XCTAssertTrue(captureShield.isShown)
-        for _ in 0..<steps { fireLastDelay() }
+        for _ in 0..<steps { fireOpeningStep() }
         return engine
     }
 
@@ -1458,12 +1458,15 @@ final class StatusBarControllerTests: XCTestCase {
         controller.btnExpandCollapsePressed(sender: try XCTUnwrap(controller.toggleItem.button))
     }
 
+    // Each only once, as the real delays do.
+    private func fireOpeningStep() {
+        let due = delays.filter { $0.delay < 0.2 }
+        delays.removeAll { $0.delay < 0.2 }
+        for (_, work) in due where !work.isCancelled { work.perform() }
+    }
+
     private func fireOpeningSteps() {
-        for _ in 0..<5 {
-            let pending = delays
-            delays = []
-            for (delay, work) in pending where delay < 0.2 && !work.isCancelled { work.perform() }
-        }
+        for _ in 0..<5 { fireOpeningStep() }
     }
 
     func testTheSeparatorEnginesBarOpens() throws {
@@ -1493,6 +1496,7 @@ final class StatusBarControllerTests: XCTestCase {
             fireOpeningSteps()
             XCTAssertEqual(engine.state, .collapsed, "\(steps)")
             XCTAssertFalse(separateBar.isShown, "\(steps)")
+            XCTAssertFalse(captureShield.isShown, "\(steps)")
         }
     }
 
@@ -1553,6 +1557,67 @@ final class StatusBarControllerTests: XCTestCase {
         }
     }
 
+    // Only for the picture, it counted as open already.
+    func testTurningTheExternalDisplayOptionOnWhileTheSeparatorEnginesBarOpens() throws {
+        externalDisplays = [2]
+        for steps in 0...2 {
+            Preferences.expandWhenExternalDisplayConnected = false
+            let engine = try openSeparatorEnginesBar(steps: steps)
+            Preferences.expandWhenExternalDisplayConnected = true
+            controller.updateAutoHide()
+            fireOpeningSteps()
+            XCTAssertEqual(engine.state, .expanded, "\(steps)")
+            XCTAssertFalse(separateBar.isShown, "\(steps)")
+            XCTAssertFalse(captureShield.isShown, "\(steps)")
+            Preferences.expandWhenExternalDisplayConnected = false
+            controller.updateAutoHide()
+            for (_, work) in delays where !work.isCancelled { work.perform() }
+            XCTAssertEqual(engine.state, .collapsed, "hidden as before: \(steps)")
+        }
+    }
+
+    func testAnOptionClickWhileTheSeparatorEnginesBarOpensShowsTheMenuBar() throws {
+        for steps in 0...2 {
+            for hidden in [false, true] {
+                Preferences.areSeparatorsHidden = hidden
+                let engine = try openSeparatorEnginesBar(steps: steps)
+                controller.showHideSeparatorsAndAlwayHideArea()
+                fireOpeningSteps()
+                XCTAssertEqual(engine.state, .expanded, "\(steps)")
+                XCTAssertFalse(separateBar.isShown, "\(steps)")
+                XCTAssertFalse(captureShield.isShown, "\(steps)")
+                XCTAssertEqual(Preferences.areSeparatorsHidden, !hidden)
+            }
+        }
+    }
+
+    func testSwitchingAppsOrClickingAWindowTakesTheOpeningSeparatorEnginesBarBack() throws {
+        Preferences.autoCollapseOnFocusChange = true
+        let other = NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == "com.apple.finder" }
+        // An app that just opened, too.
+        for age in [0, 100] as [TimeInterval] {
+            appAge = age
+            for steps in 0...2 {
+                let engine = try openSeparatorEnginesBar(steps: steps)
+                NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didActivateApplicationNotification, object: NSWorkspace.shared,
+                                                           userInfo: [NSWorkspace.applicationUserInfoKey: other as Any])
+                fireOpeningSteps()
+                XCTAssertEqual(engine.state, .collapsed, "\(steps)")
+                XCTAssertFalse(separateBar.isShown, "\(steps)")
+                XCTAssertFalse(captureShield.isShown, "\(steps)")
+            }
+        }
+        for steps in 0...2 {
+            let engine = try openSeparatorEnginesBar(steps: steps)
+            controller.handleWindowClick()
+            try XCTUnwrap(delays.last { $0.delay == 0.25 }).work.perform()
+            hitTests.last?.answer(AccessibilityHit(app: 7, role: "AXWindow"))
+            fireOpeningSteps()
+            XCTAssertEqual(engine.state, .collapsed, "\(steps)")
+            XCTAssertFalse(separateBar.isShown, "\(steps)")
+        }
+    }
+
     func testDraggingAnIconWhileTheSeparatorEnginesBarOpens() throws {
         Preferences.areSeparatorsHidden = false
         for steps in 0...2 {
@@ -1564,6 +1629,7 @@ final class StatusBarControllerTests: XCTestCase {
             fireOpeningSteps()
             XCTAssertEqual(engine.state, .expanded, "\(steps)")
             XCTAssertFalse(separateBar.isShown, "\(steps)")
+            XCTAssertFalse(captureShield.isShown, "\(steps)")
         }
     }
 

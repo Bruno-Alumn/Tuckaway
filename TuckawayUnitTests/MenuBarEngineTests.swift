@@ -1857,19 +1857,80 @@ final class FreshHiddenFramesTests: XCTestCase {
     func testABusyHiddenAppDoesntHoldBackTheOthers() {
         let (engine, inventory) = makePeekableEngine()
         inventory.items = [MenuBarInventoryItem(bundleIdentifier: "com.busy", frame: .zero, isUnreadable: true),
-                           item("com.hidden", x: 1130), item("com.visible", x: 1400)]
+                           item("com.hidden", x: 1101, width: 40), item("com.visible", x: 1400)]
         engine.refreshHiddenItemFrames { _ in }
-        XCTAssertEqual(engine.hiddenItems, [item("com.busy", x: 1060), item("com.hidden", x: 1130)])
+        XCTAssertEqual(engine.hiddenItems, [item("com.busy", x: 1060), item("com.hidden", x: 1101, width: 40)])
         // Behind a full-screen app nothing has an icon.
         inventory.items = []
         var fresh = engine.hiddenItems
         engine.refreshHiddenItemFrames { fresh = $0 }
-        XCTAssertEqual(engine.hiddenItems, [item("com.busy", x: 1060), item("com.hidden", x: 1130)])
+        XCTAssertEqual(engine.hiddenItems, [item("com.busy", x: 1060), item("com.hidden", x: 1101, width: 40)])
         XCTAssertEqual(fresh, [], "nothing to click")
-        inventory.items = [MenuBarInventoryItem(bundleIdentifier: "com.busy", frame: .zero, isUnreadable: true)]
+        inventory.items = [item("com.busy", x: 1060), MenuBarInventoryItem(bundleIdentifier: "com.hidden", frame: .zero, isUnreadable: true)]
         engine.refreshHiddenItemFrames { fresh = $0 }
-        XCTAssertEqual(fresh, [item("com.busy", x: 1060)], "busy, not gone like the other")
+        XCTAssertEqual(fresh.map(\.bundleIdentifier), ["com.busy", "com.hidden"])
+        inventory.items = [MenuBarInventoryItem(bundleIdentifier: "com.hidden", frame: .zero, isUnreadable: true)]
+        engine.refreshHiddenItemFrames { fresh = $0 }
+        XCTAssertEqual(fresh.map(\.bundleIdentifier), ["com.hidden"], "busy, not gone like the other, which held nothing in place")
         XCTAssertEqual(engine.hiddenItems.count, 2)
+    }
+
+    // A pick clicked whatever was at the busy app's old place, often an icon of
+    // another app or the empty bar.
+    func testABusyAppsPlaceIsUnknownOnceTheBarShifted() {
+        func icon(_ bundle: String, _ x: CGFloat, _ width: CGFloat = 24) -> MenuBarInventoryItem {
+            MenuBarInventoryItem(bundleIdentifier: bundle, frame: CGRect(x: x, y: 0, width: width, height: 24))
+        }
+        let old = [icon("left", 1000), icon("busy", 1040), icon("right", 1080)]
+        // In a left-to-right bar the arrow is on the right.
+        let cases: [(name: String, now: [MenuBarInventoryItem], known: [Bool])] = [
+            ("nothing moved", [old[0], old[2]], [true, true]),
+            ("the next icon moved", [old[0], icon("right", 1110)], [false, true]),
+            ("it grew away from the busy one", [old[0], icon("right", 1080, 60)], [true, true]),
+            ("it is gone", [old[0]], [false, true]),
+            ("the one further out is gone", [old[2]], [true, false]),
+            ("the one further out moved", [icon("left", 960), old[2]], [true, false]),
+            ("a point is rounding", [icon("left", 999), icon("right", 1081)], [true, true]),
+        ]
+        for (name, now, known) in cases {
+            for (isLTR, isKnown) in zip([true, false], known) {
+                // Hidden icons are left of the arrow, or right of it right-to-left.
+                let arrow = CGRect(x: isLTR ? 1200 : 900, y: 0, width: 24, height: 24)
+                let inventory = FakeInventory()
+                inventory.items = old
+                let engine = NativeVisibilityEngine(items: items, inventory: inventory, visibility: FakeVisibility(),
+                                                    captureActivity: FakeCaptureActivity(), clock: FakeClock(),
+                                                    ownBundleIdentifier: "com.brunoalumn.tuckaway",
+                                                    itemFrame: { _ in arrow }, displays: { [mainDisplay] }, isLTR: { isLTR })
+                engine.readVisibleApps { _ in }
+                XCTAssertEqual(engine.hiddenItems, old)
+                inventory.items = now + [MenuBarInventoryItem(bundleIdentifier: "busy", frame: .zero, isUnreadable: true)]
+                var fresh: [MenuBarInventoryItem] = []
+                engine.refreshHiddenItemFrames(listed: old) { fresh = $0 }
+                XCTAssertEqual(fresh.contains(old[1]), isKnown, "\(name), LTR \(isLTR)")
+                XCTAssertEqual(MenuBarStripGeometry.currentFrame(ofItemAt: old[1].frame, in: old, among: fresh), isKnown ? old[1].frame : nil)
+                XCTAssertEqual(fresh.filter { $0.bundleIdentifier != "busy" }, now)
+                // Without the place it had then, the shift isn't forgotten.
+                engine.refreshHiddenItemFrames(listed: old) { fresh = $0 }
+                XCTAssertEqual(fresh.contains(old[1]), isKnown, "again: \(name), LTR \(isLTR)")
+                inventory.items = now + [icon("busy", 1050)]
+                engine.refreshHiddenItemFrames(listed: old) { fresh = $0 }
+                XCTAssertTrue(fresh.contains(icon("busy", 1050)), "back once it answers")
+            }
+        }
+    }
+
+    // With no icon on the arrow's side to tell, the one further out does.
+    func testABusyIconNextToTheArrowIsJudgedByItsOtherNeighbour() {
+        let (engine, inventory) = makePeekableEngine()
+        for (x, isKnown) in [(1060, true), (1030, false)] as [(CGFloat, Bool)] {
+            inventory.items = [item("com.busy", x: 1060), item("com.hidden", x: 1100)]
+            engine.refreshHiddenItemFrames { _ in }
+            inventory.items = [item("com.busy", x: x), MenuBarInventoryItem(bundleIdentifier: "com.hidden", frame: .zero, isUnreadable: true)]
+            var fresh: [MenuBarInventoryItem] = []
+            engine.refreshHiddenItemFrames { fresh = $0 }
+            XCTAssertEqual(fresh.contains(item("com.hidden", x: 1100)), isKnown)
+        }
     }
 
     // Everything shifted left by one icon: the busy app's old place is the other's
@@ -1934,6 +1995,10 @@ final class FreshHiddenFramesTests: XCTestCase {
         engine.refreshHiddenItemFrames(listed: listed) { fresh = $0 }
         XCTAssertEqual(fresh, listed)
         XCTAssertEqual(engine.hiddenItems, [item("com.hidden", x: 1100)])
+        // Unless the bar shifted since that list.
+        inventory.items[1] = item("com.hidden", x: 1130)
+        engine.refreshHiddenItemFrames(listed: listed) { fresh = $0 }
+        XCTAssertEqual(fresh, [item("com.hidden", x: 1130)])
     }
 
     func testAPickOfAnIconInAlwaysHiddenFindsNothing() {

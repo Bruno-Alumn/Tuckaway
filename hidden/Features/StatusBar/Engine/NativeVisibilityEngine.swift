@@ -251,7 +251,6 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
         let shownSince = Set(listed.compactMap(\.bundleIdentifier)).subtracting(hidden)
             .subtracting(effectiveLayout?.bundles(in: [.alwaysHidden]) ?? [])
         func isShownSince(_ item: MenuBarInventoryItem) -> Bool { item.bundleIdentifier.map(shownSince.contains) ?? false }
-        let before = hiddenItems + listed.filter(isShownSince)
         let bundles = hidden.union(shownSince)
         guard isHiddenSectionShowing, !bundles.isEmpty else { return completion(hiddenItems) }
         inventory.snapshot(of: bundles) { [weak self] items in
@@ -263,8 +262,11 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
                 // list stays, but there is nothing to click.
                 return completion(self.isHiddenSectionShowing ? [] : self.hiddenItems + listed.filter(isShownSince))
             }
-            guard !answered.isEmpty else { return completion(Self.places(of: unreadable, in: before, besides: [])) }
-            let fresh = (Self.places(of: unreadable, in: before, besides: answered)
+            // Each beside the icons of the same list: the other one is older or newer.
+            let places = Self.places(of: unreadable, in: self.hiddenItems, besides: answered, isLTR: self.isLTR())
+                + Self.places(of: unreadable, in: listed, besides: answered, isLTR: self.isLTR()).filter(isShownSince)
+            guard !answered.isEmpty else { return completion(places) }
+            let fresh = (places
                          + answered.filter { item in !(item.bundleIdentifier.map(unreadable.contains) ?? false) })
                 .sorted { $0.frame.minX < $1.frame.minX }
             // A list made meanwhile (another profile, an app shown for now) stays, but a
@@ -646,15 +648,32 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
         Set(inventory.filter(\.isUnreadable).compactMap(\.bundleIdentifier))
     }
 
-    // A busy app's icons are where they were, unless another icon is there now: a
-    // click would go to that one.
+    // A busy app's icons are where they were, unless another icon is there now or
+    // the bar shifted: a click would go to something else.
     private static func places(of busy: Set<String>, in old: [MenuBarInventoryItem],
-                               besides answered: [MenuBarInventoryItem]) -> [MenuBarInventoryItem] {
-        let kept = old.filter { item in item.hasIcon && item.bundleIdentifier.map(busy.contains) ?? false }
-        let moved = Set(kept.filter { item in
-            answered.contains { $0.hasIcon && ($0.covers(item) || item.covers($0)) }
+                               besides answered: [MenuBarInventoryItem], isLTR: Bool) -> [MenuBarInventoryItem] {
+        func isBusy(_ item: MenuBarInventoryItem) -> Bool { item.bundleIdentifier.map(busy.contains) ?? false }
+        let icons = old.filter(\.hasIcon)
+        let moved = Set(icons.filter { item in
+            isBusy(item) && (answered.contains { $0.hasIcon && ($0.covers(item) || item.covers($0)) }
+                || hasShifted(item, besides: icons.filter { !isBusy($0) }, now: answered, isLTR: isLTR))
         }.map(\.bundleIdentifier))
-        return kept.filter { !moved.contains($0.bundleIdentifier) }
+        return icons.filter { isBusy($0) && !moved.contains($0.bundleIdentifier) }
+    }
+
+    // The bar is anchored on the arrow's side, so the next icon that way tells: if
+    // the edge facing `item` moved, or that icon is gone, so did `item`. Without one
+    // there, the next icon on the other side, unless it's gone.
+    private static func hasShifted(_ item: MenuBarInventoryItem, besides others: [MenuBarInventoryItem],
+                                   now: [MenuBarInventoryItem], isLTR: Bool) -> Bool {
+        let right = others.filter { $0.frame.midX > item.frame.midX }.min { $0.frame.minX < $1.frame.minX }
+        let left = others.filter { $0.frame.midX <= item.frame.midX }.max { $0.frame.maxX < $1.frame.maxX }
+        guard let neighbour = (isLTR ? right : left) ?? right ?? left else { return false }
+        guard let current = MenuBarStripGeometry.counterpart(of: neighbour, among: now, in: others) else {
+            return neighbour == (isLTR ? right : left)
+        }
+        let shift = neighbour == right ? current.frame.minX - neighbour.frame.minX : current.frame.maxX - neighbour.frame.maxX
+        return abs(shift) > 1
     }
 
     // Reads the bar. Anything that changes it meanwhile supersedes the read, and
@@ -723,7 +742,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
                 let answered = live.filter { item in !(item.bundleIdentifier.map(unreadable.contains) ?? false) }
                 self.inventoryItems = self.inventoryItems.filter { item in
                     !(item.bundleIdentifier.map(shown.contains) ?? false)
-                } + Self.places(of: unreadable, in: self.inventoryItems, besides: answered) + answered
+                } + Self.places(of: unreadable, in: self.inventoryItems, besides: answered, isLTR: isLTR) + answered
                 let found = self.newApps.tracker.observe(fresh, unreadable: unreadable)
                 self.unreadNewApps.subtract(self.newApps.tracker.known ?? [])
                 answered.compactMap(\.bundleIdentifier).forEach { self.hangingHiddenApps[$0] = nil }

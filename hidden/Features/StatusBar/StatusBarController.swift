@@ -177,6 +177,11 @@ class StatusBarController: MenuBarItemProvider {
         isSeparateHiddenItemsBarVisible || isOpeningSeparateBar || hiddenSectionPeeker?.isPeeking == true
     }
 
+    // Not while an icon of the separate bar is: its app may be the one coming forward.
+    private var hasOpenBar: Bool {
+        !isCollapsed || isSeparateHiddenItemsBarVisible || isOpeningSeparateBar
+    }
+
     private var isMenuBarGeometryReady: Bool {
         guard let arrowOrigin = btnExpandCollapse.button?.window?.frame.origin else { return false }
         guard arrowOrigin != .zero else { return false }
@@ -435,7 +440,7 @@ class StatusBarController: MenuBarItemProvider {
     }
 
     private var mayCollapseAfterWindowClick: Bool {
-        (!isCollapsed || isSeparateHiddenItemsBarVisible) && !isMouseInMenuBar && !isMouseInSeparateBar
+        hasOpenBar && !isMouseInMenuBar && !isMouseInSeparateBar
             && !isManagingItems && !isPresenting
             && !didExpandForExternalDisplay && !isArrowLost && !collapseSupervisor.isCollapsePending
     }
@@ -548,14 +553,14 @@ class StatusBarController: MenuBarItemProvider {
         // Many menu-bar apps activate themselves when their icon is clicked; the
         // pointer is still in the menu bar then, and collapsing would hide the
         // icon whose menu or popover just opened.
-        guard Preferences.autoCollapseOnFocusChange, !isCollapsed || isSeparateHiddenItemsBarVisible,
+        guard Preferences.autoCollapseOnFocusChange, hasOpenBar,
               !isMouseButtonDown, !isMouseInMenuBar, !isMouseInSeparateBar, !isManagingItems,
               !didExpandForExternalDisplay, !isArrowLost,
               let app = activated,
               app.bundleIdentifier != Bundle.main.bundleIdentifier else { return }
         // An app that just opened has no icon to read yet.
         guard !collapseSupervisor.isCollapsePending else { return }
-        if !isCollapsed, let age = environment.appAge(app), age < CollapseSupervisor.settleDelay {
+        if !isCollapsed, !isOpeningSeparateBar, let age = environment.appAge(app), age < CollapseSupervisor.settleDelay {
             return collapseSupervisor.collapseSoon()
         }
         collapseMenuBar()
@@ -647,7 +652,7 @@ class StatusBarController: MenuBarItemProvider {
     private func applyExternalDisplayPreference(force: Bool = false, displaysChanged: Bool = false) {
         if Preferences.expandWhenExternalDisplayConnected && !environment.externalDisplays().isEmpty {
             // Due to hide once Menu Bar Items closes counts as hidden.
-            guard isCollapsed || force || hidesAfterManaging else {
+            guard isCollapsed || isOpeningSeparateBar || force || hidesAfterManaging else {
                 if !didExpandForExternalDisplay { wasOpenBeforeExternalDisplay = !collapseSupervisor.isCollapsePending }
                 didExpandForExternalDisplay = true
                 timer?.invalidate()
@@ -810,10 +815,11 @@ class StatusBarController: MenuBarItemProvider {
     @objc func showHideSeparatorsAndAlwayHideArea() {
         // The always-hidden separator isn't where it can hide anything. A hidden bar
         // opens below, which is an answer already.
-        if !Preferences.areSeparatorsHidden, !isBtnAlwaysHiddenValidPosition, !isCollapsed { environment.beep() }
+        let isHidden = isCollapsed || isOpeningSeparateBar
+        if !Preferences.areSeparatorsHidden, !isBtnAlwaysHiddenValidPosition, !isHidden { environment.beep() }
         Preferences.areSeparatorsHidden ? self.showSeparators() : self.hideSeparators()
         
-        if self.isCollapsed {self.expandMenubar()}
+        if isHidden { expandMenubar(force: true) }
     }
     
     private func showSeparators() {
@@ -2648,7 +2654,7 @@ extension StatusBarController {
             guard let self else { return timer.invalidate() }
             let isInside = self.isMouseInMenuBar || self.isMouseInSeparateBar
             switch watch.step(at: Date(), isRowVisible: self.isSeparateHiddenItemsBarVisible,
-                              isOpening: self.hiddenItemsFreezeController.isVisible || self.hiddenSectionPeeker?.isPeeking == true,
+                              isOpening: self.isOpeningSeparateBar || self.hiddenItemsFreezeController.isVisible || self.hiddenSectionPeeker?.isPeeking == true,
                               isInside: isInside) {
             case .keepWatching: break
             case .stop: timer.invalidate()
