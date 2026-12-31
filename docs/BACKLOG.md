@@ -102,7 +102,8 @@ before merging.
   separate bar, still counts as an Option-click. With
   Auto-collapse off, the bar stays open after Menu Bar Items if ⌘ was held over
   it there after hiding it, or if its lists were read again just as the user
-  hid a bar an external display held open.
+  hid a bar an external display held open. Esc doesn't answer **Later** in the
+  question about an update.
 - **Open findings (2026-12-26, second round), for the owner or needing hardware.**
   - *Approving the login item later is undone.* Start at Login with Tuckaway
     switched off in Login Items saves "off" and says to allow it there. Once

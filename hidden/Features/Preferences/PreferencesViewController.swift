@@ -254,6 +254,27 @@ enum ShortcutKind: Equatable {
     }
 }
 
+// Takes no room; in an alert's window only so that it sees the keys. As its
+// accessory, it would move the text aside.
+private final class EscapeKeyView: NSView {
+    private weak var button: NSButton?
+
+    init(pressing button: NSButton) {
+        self.button = button
+        super.init(frame: .zero)
+    }
+
+    required init?(coder: NSCoder) {
+        nil
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard event.keyCode == 53, let button else { return super.performKeyEquivalent(with: event) }
+        button.performClick(nil)
+        return true
+    }
+}
+
 final class GeneralSettingsModel: ObservableObject {
     @Published var isRecordingShortcut = false {
         didSet { if !isRecordingShortcut { recordingPreview = "" } }
@@ -437,24 +458,49 @@ final class GeneralSettingsModel: ObservableObject {
     }
 
     func renameProfile(_ name: String) {
-        let alert = NSAlert()
-        alert.messageText = "Rename this profile".localized
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
-        field.stringValue = name
-        field.setAccessibilityLabel(alert.messageText)
-        alert.accessoryView = field
-        alert.addButton(withTitle: "Rename".localized)
-        alert.addButton(withTitle: "Cancel".localized)
-        alert.window.initialFirstResponder = field
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        let newName = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !newName.isEmpty, newName != name else { return }
+        guard let newName = Self.askForProfileName("Rename this profile".localized, button: "Rename".localized, current: name,
+                                                   isTaken: { [weak self] in self?.profileNames.contains($0) == true }),
+              newName != name else { return }
         // Deleted meanwhile, from the arrow's menu.
         guard profileNames.contains(name) else { return NSSound.beep() }
         if statusBarController?.renameProfile(name, to: newName) != true {
             return Self.inform(String(format: "A profile named “%@” already exists.".localized, newName))
         }
         didRenameProfile(name, to: newName)
+    }
+
+    // Asks again for a name that is empty or taken, instead of losing it. Nil when cancelled.
+    static func askForProfileName(_ title: String, detail: String = "", button: String, current: String = "",
+                                  isTaken: (String) -> Bool) -> String? {
+        var detail = detail, typed = current
+        while let answer = requestName(title, detail, button, typed) {
+            typed = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+            if typed.isEmpty {
+                NSSound.beep()
+            } else if typed != current, isTaken(typed) {
+                detail = String(format: "A profile named “%@” already exists.".localized, typed)
+            } else {
+                return typed
+            }
+        }
+        return nil
+    }
+
+    // Replaced by tests, as presentAlert is.
+    static var requestName: (_ title: String, _ detail: String, _ button: String, _ typed: String) -> String? = { title, detail, button, typed in
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = detail
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
+        field.stringValue = typed
+        field.setAccessibilityLabel(title)
+        alert.accessoryView = field
+        alert.addButton(withTitle: button)
+        alert.addButton(withTitle: "Cancel".localized)
+        alert.window.initialFirstResponder = field
+        // From the arrow's menu, another app is in front.
+        NSApp.activate(ignoringOtherApps: true)
+        return alert.runModal() == .alertFirstButtonReturn ? field.stringValue : nil
     }
 
     func didRenameProfile(_ name: String, to newName: String) {
@@ -688,13 +734,24 @@ final class GeneralSettingsModel: ObservableObject {
 
     // Replaced by tests, as presentAlert is.
     static var confirmDeletingProfile: (_ name: String) -> Bool = { name in
-        let confirm = NSAlert()
-        confirm.messageText = String(format: "Delete the profile “%@”?".localized, name)
-        confirm.addButton(withTitle: "Delete".localized)
-        confirm.addButton(withTitle: "Cancel".localized)
         // From the arrow's menu, another app is in front.
         NSApp.activate(ignoringOtherApps: true)
-        return confirm.runModal() == .alertFirstButtonReturn
+        return deletionAlert(name).runModal() == .alertFirstButtonReturn
+    }
+
+    // Return cancels: a second one, after picking the profile in the menu with
+    // the keyboard, would delete it.
+    static func deletionAlert(_ name: String) -> NSAlert {
+        let confirm = NSAlert()
+        confirm.messageText = String(format: "Delete the profile “%@”?".localized, name)
+        let delete = confirm.addButton(withTitle: "Delete".localized)
+        let cancel = confirm.addButton(withTitle: "Cancel".localized)
+        delete.hasDestructiveAction = true
+        delete.keyEquivalent = ""
+        cancel.keyEquivalent = "\r"
+        // A button has one key, so Esc needs something else to press it.
+        confirm.window.contentView?.addSubview(EscapeKeyView(pressing: cancel))
+        return confirm
     }
 
     func deleteProfile(_ name: String) {

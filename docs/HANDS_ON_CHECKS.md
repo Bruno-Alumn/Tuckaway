@@ -108,7 +108,9 @@ Things learned on 2026-11-05 in a macOS 27.2 VM (terminal-mac):
   still works under the new name, and a taken name shows "A profile named
   “Late” already exists.").
 - **Delete Profile in the arrow's menu**: the question comes to the front, also with
-  another app active, and **Cancel** keeps the profile.
+  another app active, and **Cancel**, Return and Esc keep the profile.
+- **Naming a profile** from the arrow's menu with a name that's taken: the question
+  comes back with the name and says so.
 - **Control-click in the separate bar**, also letting go of Control before the
   button, shows the icon's menu; a plain click right after opens the icon.
 - **Schedule…** (checked 2026-11-05 in the VM: a 00:52–00:54 window switched
