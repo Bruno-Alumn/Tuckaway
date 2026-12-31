@@ -76,7 +76,6 @@
 "⭐️Always Hidden" = "⭐️Sempre nascosti";
 "Always Hidden" = "Sempre nascosti";
 "Hidden" = "Nascosti";
-"Shown" = "Visibili";
 "Hold ⌘ and drag icons to the left of the arrow to hide them." = "Tieni premuto ⌘ e trascina le icone a sinistra della freccia per nasconderle.";
 "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "Nella barra dei menu del Mac, tieni premuto ⌘ e trascina le icone\ntra le sezioni per configurare Tuckaway.";
 "Tuckaway needs Device Control and Data Access to hide icons." = "Tuckaway ha bisogno di «Controllo del dispositivo e accesso ai dati» per nascondere le icone.";
@@ -266,6 +265,8 @@
 "Nothing hides? Check what's missing." = "Niente si nasconde? Controlla cosa manca.";
 "Check Your Setup" = "Controlla la configurazione";
 "Everything looks right." = "Sembra tutto a posto.";
+"Tuckaway hasn’t read your menu bar yet, so it can’t tell whether anything hides." = "Tuckaway non ha ancora letto la barra dei menu, quindi non può sapere se qualcosa viene nascosto.";
+"Click the arrow to hide your icons, then check again." = "Fai clic sulla freccia per nascondere le icone, poi controlla di nuovo.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway non può vedere le icone della barra dei menu senza «Controllo del dispositivo e accesso ai dati».";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "La barra separata delle icone nascoste richiede «Registrazione schermo».";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "La barra separata delle icone nascoste ha bisogno dell’accesso ad Accessibilità per fare clic sulle sue icone.";
@@ -306,6 +307,7 @@
 "Profiles set to a place can't switch without Location access." = "I profili legati a un luogo non possono cambiare senza accesso alla posizione.";
 "Turn Tuckaway on in Location Services, or stop using the profile at a place." = "Attiva Tuckaway in Localizzazione, oppure smetti di usare il profilo in un luogo.";
 "Switched at this place" = "Attivato in questo luogo";
+"Finding your location…" = "Ricerca della tua posizione…";
 "Switched while %@ is open" = "Attivato mentre %@ è aperta";
 "Switched by its schedule" = "Attivato dalla sua pianificazione";
 "Switched for the connected display" = "Attivato per il monitor collegato";

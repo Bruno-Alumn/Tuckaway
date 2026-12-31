@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Changed
+- **Profiles in Settings**: while Tuckaway finds your location for **Use at This Place…**, which can take half a minute, the profile says so. The app a profile follows is no longer named twice while it's open, and the message about a shortcut that's taken sits under the name instead of pushing the buttons out of line.
 - **Export and import** of settings moved from About to the end of Settings › General. Import now says to export your current settings first if you may want them back.
 - **"Toggle by clicking empty menu bar"** in Settings is now called "Click empty menu bar to show or hide icons", like the switch for scrolling.
 - **Menu Bar Items** without access to your icons shows only what's missing and **Grant Access**, instead of empty lists with "Drop items here" and a second permission button. Once you allow it and come back, the icons appear without a refresh. The buttons stay at the right edge, and pointing at a row that's cut off shows its full name.
@@ -15,10 +16,12 @@
 - **The notice about a lost arrow** has **Repair Menu Bar** at the right, where the main button belongs.
 
 ### Fixed
-- **Importing a file without a single usable setting** put everything back to its default. It's now refused.
-- **VoiceOver** no longer stops at pictures that only repeat the text next to them, in Menu Bar Items and Tuckaway's small windows, and says what **Export…** and **Import…** are for.
+- **Check Your Setup** said everything looks right when it hadn't read your icons yet (macOS 27). It now says so, and what to do.
+- **Importing a file without a single usable setting** put everything back to its default. It's now refused. An arrow style or spacer width Tuckaway doesn't have is left out.
+- **A profile's schedule or app**, saved just after that profile was deleted or renamed from the arrow's menu, was lost without a word. Tuckaway now beeps, as it does for a place.
+- **VoiceOver** no longer stops at pictures that only repeat the text next to them, in Menu Bar Items and Tuckaway's small windows, and says what **Export…**, **Import…** and the menu next to each profile are for.
 - **Menu Bar Items left out an app that was busy** for a moment. It now gets a second, longer try, and an app that still doesn't answer is named. Cancelling **Allow Moving Icons…** no longer counts as choosing the wrong folder.
-- **An icon you had just moved in Menu Bar Items could jump back** for a moment, and an app you had just made visible could stay listed under Hidden. The message about a move that failed could also disappear at once.
+- **An icon you had just moved in Menu Bar Items could jump back** for a moment, and an app you had just made visible could stay listed under Hidden. The message about a move that failed could also disappear at once, or give way to one that no icons were found.
 - **Moving an icon past an app that hangs** could freeze the pointer for up to a minute. It now gives up after about two seconds.
 - **Restart Menu Bar Apps…** could leave an app closed: one that asked to save and quit after 10 seconds wasn't opened again, and one that failed to open wasn't mentioned. An app you quit while the question was open no longer comes back.
 

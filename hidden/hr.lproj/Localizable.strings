@@ -76,7 +76,6 @@
 "⭐️Always Hidden" = "⭐️Uvijek skriveno";
 "Always Hidden" = "Uvijek skriveno";
 "Hidden" = "Skriveno";
-"Shown" = "Prikazano";
 "Hold ⌘ and drag icons to the left of the arrow to hide them." = "Držite ⌘ i povucite ikone lijevo od strelice da biste ih sakrili.";
 "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "U traci s izbornicima Maca držite ⌘ i povlačite ikone\nizmeđu odjeljaka da biste konfigurirali Tuckaway.";
 "Tuckaway needs Device Control and Data Access to hide icons." = "Za skrivanje ikona Tuckaway treba dopuštenje „Upravljanje uređajem i pristup podacima“.";
@@ -266,6 +265,8 @@
 "Nothing hides? Check what's missing." = "Ništa se ne skriva? Provjeri što nedostaje.";
 "Check Your Setup" = "Provjeri postavke";
 "Everything looks right." = "Sve izgleda ispravno.";
+"Tuckaway hasn’t read your menu bar yet, so it can’t tell whether anything hides." = "Tuckaway još nije pročitao vašu traku izbornika pa ne može znati skriva li se išta.";
+"Click the arrow to hide your icons, then check again." = "Kliknite strelicu da sakrijete ikone, a zatim provjerite ponovno.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway ne može vidjeti ikone trake izbornika bez „Upravljanja uređajem i pristupa podacima“.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Odvojena traka skrivenih ikona treba „Snimanje zaslona“.";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "Odvojena traka skrivenih ikona treba dopuštenje za Pristupačnost kako bi kliknula svoje ikone.";
@@ -306,6 +307,7 @@
 "Profiles set to a place can't switch without Location access." = "Profili vezani uz mjesto ne mogu se mijenjati bez pristupa lokaciji.";
 "Turn Tuckaway on in Location Services, or stop using the profile at a place." = "Uključite Tuckaway u Lokacijskim uslugama ili prestanite koristiti profil na mjestu.";
 "Switched at this place" = "Uključeno na ovom mjestu";
+"Finding your location…" = "Traženje vaše lokacije…";
 "Switched while %@ is open" = "Uključeno dok je %@ otvoren";
 "Switched by its schedule" = "Uključeno prema rasporedu";
 "Switched for the connected display" = "Uključeno za spojeni zaslon";

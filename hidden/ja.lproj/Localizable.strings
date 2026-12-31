@@ -74,7 +74,6 @@
 "⭐️Always Hidden" = "⭐️常に非表示";
 "Always Hidden" = "常に非表示";
 "Hidden" = "非表示";
-"Shown" = "表示";
 "Hold ⌘ and drag icons to the left of the arrow to hide them." = "⌘キーを押しながらアイコンを矢印の左側にドラッグすると非表示になります。";
 "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "Macのメニューバーで⌘キーを押しながら、アイコンを\nセクション間でドラッグしてTuckawayを設定します。";
 "Tuckaway needs Device Control and Data Access to hide icons." = "アイコンを非表示にするには、Tuckaway に「デバイスの制御とデータへのアクセス」を許可する必要があります。";
@@ -264,6 +263,8 @@
 "Nothing hides? Check what's missing." = "何も隠れませんか？不足しているものを確認しましょう。";
 "Check Your Setup" = "設定を診断";
 "Everything looks right." = "問題は見つかりませんでした。";
+"Tuckaway hasn’t read your menu bar yet, so it can’t tell whether anything hides." = "メニューバーをまだ読み取っていないため、アイコンが隠れるかどうかを確認できません。";
+"Click the arrow to hide your icons, then check again." = "矢印をクリックしてアイコンを隠してから、もう一度確認してください。";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "「デバイスの制御とデータへのアクセス」がないと、Tuckaway はメニューバーのアイコンを読み取れません。";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "別表示のバーには「画面収録」の許可が必要です。";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "別表示のバーでアイコンをクリックするには、アクセシビリティへのアクセスを許可する必要があります。";
@@ -304,6 +305,7 @@
 "Profiles set to a place can't switch without Location access." = "場所に設定したプロファイルは、位置情報へのアクセスがないと切り替わりません。";
 "Turn Tuckaway on in Location Services, or stop using the profile at a place." = "位置情報サービスでTuckawayをオンにするか、場所でのプロファイルの使用を停止してください。";
 "Switched at this place" = "この場所で切り替え済み";
+"Finding your location…" = "現在地を確認中…";
 "Switched while %@ is open" = "%@が開いている間切り替え済み";
 "Switched by its schedule" = "スケジュールで切り替え済み";
 "Switched for the connected display" = "接続したディスプレイで切り替え済み";

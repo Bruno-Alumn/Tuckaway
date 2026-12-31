@@ -28,6 +28,9 @@ struct SetupCheck {
         case menuBarClicksNeedAccess
         // Icons are all on the visible side, so collapsing would hide nothing.
         case nothingToHide
+        // macOS 27: the icons haven't been read since Tuckaway opened or the
+        // displays changed, so whether anything hides isn't known.
+        case layoutUnread
         // The arrow was left off screen (macOS 13–26); repairing it puts it back.
         case arrowOffScreen
         // A profile has a place, but Location access is denied, so it never
@@ -44,7 +47,7 @@ struct SetupCheck {
         let usesSeparateBar: Bool
         let isScreenRecordingGranted: Bool
         let hiddenIconCount: Int
-        // Nil when the layout can't be read yet, which is not an issue by itself.
+        // Nil where the sections aren't read at all.
         let layoutIsReadable: Bool?
         let isArrowOnScreen: Bool
         var placesNeedLocation = false
@@ -77,6 +80,9 @@ struct SetupCheck {
         }
         if inputs.layoutIsReadable == true && inputs.hiddenIconCount == 0 {
             issues.append(.nothingToHide)
+        }
+        if inputs.layoutIsReadable == false {
+            issues.append(.layoutUnread)
         }
         if inputs.placesNeedLocation {
             issues.append(.missingLocation)

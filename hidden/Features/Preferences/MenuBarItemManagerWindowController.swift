@@ -465,8 +465,11 @@ final class MenuBarItemManagerViewController: NSViewController {
                 return self.endScan()
             }
             guard let scan else {
-                self.statusLabel.stringValue = "No manageable menu bar items were found.".localized
-                if !quiet { self.announceStatus() }
+                // After a move the lists and what became of it still stand.
+                if !quiet {
+                    self.showStatus("No manageable menu bar items were found.".localized)
+                    self.announceStatus()
+                }
                 return self.endScan()
             }
             self.apply(found: scan.items, busyApps: scan.busyApps, accessibilityTrusted: self.isTrusted(), onlyIfChanged: quiet)

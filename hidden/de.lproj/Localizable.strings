@@ -76,7 +76,6 @@
 "⭐️Always Hidden" = "⭐️Immer ausgeblendet";
 "Always Hidden" = "Immer ausgeblendet";
 "Hidden" = "Ausgeblendet";
-"Shown" = "Sichtbar";
 "Hold ⌘ and drag icons to the left of the arrow to hide them." = "Halte ⌘ gedrückt und ziehe Symbole links neben den Pfeil, um sie auszublenden.";
 "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "Halte in der Menüleiste deines Mac ⌘ gedrückt und ziehe Symbole\nzwischen die Bereiche, um Tuckaway zu konfigurieren.";
 "Tuckaway needs Device Control and Data Access to hide icons." = "Tuckaway benötigt „Gerätesteuerung und Datenzugriff“, um Symbole auszublenden.";
@@ -266,6 +265,8 @@
 "Nothing hides? Check what's missing." = "Nichts wird ausgeblendet? Prüfe, was fehlt.";
 "Check Your Setup" = "Einrichtung prüfen";
 "Everything looks right." = "Alles sieht richtig aus.";
+"Tuckaway hasn’t read your menu bar yet, so it can’t tell whether anything hides." = "Tuckaway hat deine Menüleiste noch nicht gelesen und weiß daher nicht, ob etwas ausgeblendet wird.";
+"Click the arrow to hide your icons, then check again." = "Klicke auf den Pfeil, um deine Symbole auszublenden, und prüfe dann erneut.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway kann deine Menüleistensymbole ohne „Gerätesteuerung und Datenzugriff“ nicht sehen.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Für die separate Leiste mit ausgeblendeten Symbolen ist „Bildschirmaufnahme“ nötig.";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "Die separate Leiste mit ausgeblendeten Symbolen benötigt Zugriff auf Bedienungshilfen, um ihre Symbole anzuklicken.";
@@ -306,6 +307,7 @@
 "Profiles set to a place can't switch without Location access." = "Profile für einen Ort können ohne Zugriff auf den Standort nicht wechseln.";
 "Turn Tuckaway on in Location Services, or stop using the profile at a place." = "Schalte Tuckaway in den Ortungsdiensten ein oder verwende das Profil nicht mehr an einem Ort.";
 "Switched at this place" = "An diesem Ort gewechselt";
+"Finding your location…" = "Dein Standort wird ermittelt …";
 "Switched while %@ is open" = "Gewechselt, solange %@ geöffnet ist";
 "Switched by its schedule" = "Nach Zeitplan gewechselt";
 "Switched for the connected display" = "Für den angeschlossenen Bildschirm gewechselt";

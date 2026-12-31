@@ -76,7 +76,6 @@
 "⭐️Always Hidden" = "⭐️Always Hidden";
 "Always Hidden" = "Always Hidden";
 "Hidden" = "Hidden";
-"Shown" = "Shown";
 "Hold ⌘ and drag icons to the left of the arrow to hide them." = "Hold ⌘ and drag icons to the left of the arrow to hide them.";
 "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "In your Mac’s menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway.";
 "Tuckaway needs Device Control and Data Access to hide icons." = "Tuckaway needs Device Control and Data Access to hide icons.";
@@ -266,6 +265,8 @@
 "Nothing hides? Check what's missing." = "Nothing hides? Check what’s missing.";
 "Check Your Setup" = "Check Your Setup";
 "Everything looks right." = "Everything looks right.";
+"Tuckaway hasn’t read your menu bar yet, so it can’t tell whether anything hides." = "Tuckaway hasn’t read your menu bar yet, so it can’t tell whether anything hides.";
+"Click the arrow to hide your icons, then check again." = "Click the arrow to hide your icons, then check again.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway can’t see your menu bar icons without Device Control and Data Access.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "The separate hidden-items bar needs Screen Recording to capture the icons.";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "The separate hidden-items bar needs Accessibility access to click its icons.";
@@ -306,6 +307,7 @@
 "Profiles set to a place can't switch without Location access." = "Profiles set to a place can’t switch without Location access.";
 "Turn Tuckaway on in Location Services, or stop using the profile at a place." = "Turn Tuckaway on in Location Services, or stop using the profile at a place.";
 "Switched at this place" = "Switched at this place";
+"Finding your location…" = "Finding your location…";
 "Switched while %@ is open" = "Switched while %@ is open";
 "Switched by its schedule" = "Switched by its schedule";
 "Switched for the connected display" = "Switched for the connected display";

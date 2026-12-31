@@ -277,6 +277,9 @@ final class GeneralSettingsModel: ObservableObject {
     @Published private(set) var activeProfile: String?
     // Why Tuckaway switched to the active profile; nil if it was picked.
     @Published private(set) var activeProfileReason: String?
+    private var isActiveBecauseOfApp = false
+    // The profile waiting to hear where the Mac is, which can take 30 seconds.
+    @Published private(set) var locatingProfile: String?
     @Published private(set) var isAccessibilityPermissionMissing = Util.isAccessibilityPermissionMissing
     @Published private(set) var clockDropsDate = GeneralSettingsModel.readClockDropsDate()
     // "Check Your Setup": what the check found, once the user has run it.
@@ -300,7 +303,7 @@ final class GeneralSettingsModel: ObservableObject {
 
     // An app may have been installed or removed meanwhile, too.
     @objc func cameBack() {
-        namedApps = [:]
+        forgetAppNames()
         objectWillChange.send()
         recheckSetup()
     }
@@ -318,7 +321,9 @@ final class GeneralSettingsModel: ObservableObject {
     private func runSetupCheckAgain() {
         let before = lastSaidIssues, inputs = setupInputs()
         setupIssues = SetupCheck.issues(inputs)
-        guard isShown, setupIssues != before, setupIssues != [] || inputs.layoutIsReadable != false else { return }
+        guard isShown, let setupIssues, setupIssues != before else { return }
+        let known = setupIssues.filter { $0 != .layoutUnread }
+        if known != setupIssues, known.isEmpty || known == before?.filter({ $0 != .layoutUnread }) { return }
         lastSaidIssues = setupIssues
         announceSetupIssues()
     }
@@ -359,6 +364,8 @@ final class GeneralSettingsModel: ObservableObject {
     // Fixes an issue where the app can do it without a detour.
     func fix(_ issue: SetupCheck.Issue) {
         switch issue {
+        case .layoutUnread:
+            break
         case .hidingUnavailable:
             statusBarController?.openMacOS27Notice()
         case .missingAccessibility, .separateBarCannotClick, .menuBarClicksNeedAccess:
@@ -406,14 +413,16 @@ final class GeneralSettingsModel: ObservableObject {
     func refreshProfiles() {
         let profiles = StatusBarController.supportsPresentationMode 
             ? UserDefaultsMenuBarProfilesStore(defaults: Preferences.store).profiles : MenuBarProfiles()
-        namedApps = [:]
+        forgetAppNames()
         profileNames = profiles.names
         profileApps = profiles.profiles
         profileSchedules = profiles.schedules
         profileAppTriggers = profiles.appTriggers
         profilePlaces = profiles.places
         activeProfile = profiles.active
-        activeProfileReason = profiles.active.flatMap(profiles.switchReason(for:)).map(StatusBarController.describe)
+        let reason = profiles.active.flatMap(profiles.switchReason(for:))
+        activeProfileReason = reason.map(StatusBarController.describe)
+        if case .app = reason { isActiveBecauseOfApp = true } else { isActiveBecauseOfApp = false }
         profileShortcutTitles = Preferences.profileShortcuts.mapValues(\.description)
     }
 
@@ -485,7 +494,8 @@ final class GeneralSettingsModel: ObservableObject {
                 VoiceOver.announce(refusal)
                 continue
             }
-            statusBarController?.setSchedule(enabled.state == .on ? schedule : nil, forProfile: name)
+            // Deleted or renamed meanwhile, from the arrow's menu.
+            if statusBarController?.setSchedule(enabled.state == .on ? schedule : nil, forProfile: name) != true { NSSound.beep() }
             return
         }
     }
@@ -499,7 +509,7 @@ final class GeneralSettingsModel: ObservableObject {
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         guard let bundle = Bundle(url: url)?.bundleIdentifier else { return NSSound.beep() }
-        statusBarController?.setAppTrigger(bundle, forProfile: name)
+        if statusBarController?.setAppTrigger(bundle, forProfile: name) != true { NSSound.beep() }
     }
 
     func clearTriggerApp(_ name: String) {
@@ -511,10 +521,23 @@ final class GeneralSettingsModel: ObservableObject {
     // Saves where the Mac is now as the profile's place, with a distance that
     // still counts as being there.
     func chooseProfilePlace(_ name: String) {
-        guard let statusBarController else { return }
-        statusBarController.currentLocation { [weak self] location in
-            RunLoop.afterMainQueue { self?.askForPlace(name, at: location) }
+        locatingProfile = name
+        locationRequest += 1
+        let request = locationRequest
+        VoiceOver.announce("Finding your location…".localized)
+        findLocation { [weak self] location in
+            // Asked again meanwhile, perhaps for another profile: that one answers.
+            guard let self, request == self.locationRequest else { return }
+            self.locatingProfile = nil
+            RunLoop.afterMainQueue { self.askForPlace(name, at: location) }
         }
+    }
+
+    private var locationRequest = 0
+    // Replaced by tests, as askForPlace is.
+    lazy var findLocation: (@escaping (CLLocation?) -> Void) -> Void = { [weak self] completion in
+        guard let controller = self?.statusBarController else { return completion(nil) }
+        controller.currentLocation(completion)
     }
 
     private func askForPlace(_ name: String, at location: CLLocation?) {
@@ -644,6 +667,20 @@ final class GeneralSettingsModel: ObservableObject {
     // Settings asks twice per profile each time it's drawn, and every name is a
     // LaunchServices lookup, so they're kept until the profiles are read again.
     private var namedApps: [String: [(bundle: String, name: String)]] = [:]
+    private var appNames: [String: String] = [:]
+
+    private func forgetAppNames() {
+        namedApps = [:]
+        appNames = [:]
+    }
+
+    func name(ofApp bundle: String) -> String {
+        if let known = appNames[bundle] { return known }
+        let name = lookUpAppName(bundle)
+        appNames[bundle] = name
+        return name
+    }
+
     // Replaced by tests.
     var lookUpAppName: (String) -> String = GeneralSettingsModel.appName
 
@@ -651,7 +688,7 @@ final class GeneralSettingsModel: ObservableObject {
     func namedApps(inProfile name: String) -> [(bundle: String, name: String)] {
         if let known = namedApps[name] { return known }
         let apps = (profileApps[name] ?? [])
-            .map { (bundle: $0, name: lookUpAppName($0)) }
+            .map { (bundle: $0, name: self.name(ofApp: $0)) }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         namedApps[name] = apps
         return apps
@@ -660,7 +697,40 @@ final class GeneralSettingsModel: ObservableObject {
     // As Finder shows it, or the bundle ID if the app isn't installed.
     static func appName(_ bundle: String) -> String {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) else { return bundle }
-        return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+        return withoutExtension(FileManager.default.displayName(atPath: url.path))
+    }
+
+    // Finder shows it when set to show all extensions. Only at the end: the rest
+    // may be part of the name.
+    static func withoutExtension(_ name: String) -> String {
+        name.hasSuffix(".app") ? String(name.dropLast(4)) : name
+    }
+
+    // "While Zoom is open · Slack, Calendar and 2 more", or "No apps".
+    func summary(ofProfile name: String) -> String {
+        let names = appNamesSorted(inProfile: name)
+        let apps: String
+        if names.isEmpty {
+            apps = "No apps".localized
+        } else if names.count > 3 {
+            apps = String(format: "%@, %@ and %d more".localized, names[0], names[1], names.count - 2)
+        } else {
+            apps = ListFormatter.localizedString(byJoining: names)
+        }
+        var parts: [String] = []
+        // Next to its name already while that app is why it's in use.
+        if let bundle = profileAppTriggers[name], !(isActiveBecauseOfApp && activeProfile == name) {
+            parts.append(String(format: "While %@ is open".localized, self.name(ofApp: bundle)))
+        }
+        if let schedule = profileSchedules[name] {
+            parts.append(Self.describe(schedule))
+        }
+        if let place = profilePlaces[name] {
+            let radius = Self.describe(radius: place.radius)
+            parts.append(place.label.map { String(format: "At %@ (within %@)".localized, $0, radius) }
+                         ?? String(format: "Within %@ of a place".localized, radius))
+        }
+        return (parts + [apps]).joined(separator: " · ")
     }
 
     // A two-way binding to a preference. Every setter ends by telling SwiftUI the
@@ -951,12 +1021,12 @@ struct GeneralSettingsView: View {
             }
 
             Section(Self.label("Shortcuts")) {
-                LabeledContent(Self.label("Show or hide icons")) { shortcutRecorder(.toggle, name: "Show or hide icons".localized) }
+                shortcutRow(.toggle, "Show or hide icons")
                 if StatusBarController.supportsPresentationMode {
-                    LabeledContent(Self.label("Presentation Mode")) { shortcutRecorder(.presentation, name: "Presentation Mode".localized) }
+                    shortcutRow(.presentation, "Presentation Mode")
                 }
                 if StatusBarController.supportsHiddenIconSearch {
-                    LabeledContent(Self.label("Find Hidden Icon")) { shortcutRecorder(.find, name: "Find Hidden Icon".localized) }
+                    shortcutRow(.find, "Find Hidden Icon")
                 }
             }
 
@@ -980,7 +1050,8 @@ struct GeneralSettingsView: View {
                                         .foregroundStyle(.secondary)
                                 }
                             }
-                            Text(verbatim: profileAppsSummary(name))
+                            Text(verbatim: model.locatingProfile == name ? "Finding your location…".localized : model.summary(ofProfile: name))
+                            refusal(.profile(name))
                         }
                     }
                 } header: {
@@ -1164,7 +1235,7 @@ struct GeneralSettingsView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                             if let hint = Self.hint(of: issue) {
                                 Text(verbatim: hint)
-                                    .font(.caption2)
+                                    .font(.caption)
                                     .foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -1191,6 +1262,8 @@ struct GeneralSettingsView: View {
             return "Allow it in System Settings, or turn the separate bar off.".localized
         case .nothingToHide:
             return "Hold ⌘ and drag an icon to the left of the arrow.".localized
+        case .layoutUnread:
+            return "Click the arrow to hide your icons, then check again.".localized
         case .arrowOffScreen:
             return "Repair puts the arrow back near the right side of the bar.".localized
         case .missingLocation:
@@ -1205,7 +1278,7 @@ struct GeneralSettingsView: View {
     private static func fixTitle(of issue: SetupCheck.Issue) -> String? {
         switch issue {
         case .hidingUnavailable: return "Learn More".localized
-        case .missingAccessibility: return nil
+        case .missingAccessibility, .layoutUnread: return nil
         case .missingScreenRecording, .separateBarCannotClick, .menuBarClicksNeedAccess: return "Open Settings…".localized
         case .nothingToHide: return "Menu Bar Items…".localized
         case .arrowOffScreen: return "Repair".localized
@@ -1249,7 +1322,7 @@ struct GeneralSettingsView: View {
             Button("Schedule…".localized) { model.scheduleProfile(name) }
             Button("Use While an App Is Open…".localized) { model.chooseTriggerApp(name) }
             if let bundle = model.profileAppTriggers[name] {
-                Button(String(format: "Stop Following %@".localized, GeneralSettingsModel.appName(bundle))) {
+                Button(String(format: "Stop Following %@".localized, model.name(ofApp: bundle))) {
                     model.clearTriggerApp(name)
                 }
             }
@@ -1268,39 +1341,15 @@ struct GeneralSettingsView: View {
             Divider()
             Button("Delete Profile…".localized) { model.deleteProfile(name) }
         } label: {
-            Image(systemName: "ellipsis.circle")
+            // The menu takes its label from the picture, which macOS calls "More".
+            Image(nsImage: NSImage(systemSymbolName: "ellipsis.circle",
+                                   accessibilityDescription: String(format: "Edit %@".localized, name)) ?? NSImage())
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
         .accessibilityLabel(String(format: "Edit %@".localized, name))
         .help("Edit Profile".localized)
-    }
-
-    // "Slack, Calendar and 2 more", or "No apps", after the schedule if any.
-    private func profileAppsSummary(_ name: String) -> String {
-        let names = model.appNamesSorted(inProfile: name)
-        let apps: String
-        if names.isEmpty {
-            apps = "No apps".localized
-        } else if names.count > 3 {
-            apps = String(format: "%@, %@ and %d more".localized, names[0], names[1], names.count - 2)
-        } else {
-            apps = ListFormatter.localizedString(byJoining: names)
-        }
-        var parts: [String] = []
-        if let bundle = model.profileAppTriggers[name] {
-            parts.append(String(format: "While %@ is open".localized, GeneralSettingsModel.appName(bundle)))
-        }
-        if let schedule = model.profileSchedules[name] {
-            parts.append(GeneralSettingsModel.describe(schedule))
-        }
-        if let place = model.profilePlaces[name] {
-            let radius = GeneralSettingsModel.describe(radius: place.radius)
-            parts.append(place.label.map { String(format: "At %@ (within %@)".localized, $0, radius) }
-                         ?? String(format: "Within %@ of a place".localized, radius))
-        }
-        return (parts + [apps]).joined(separator: " · ")
     }
 
     // `name` is the row's, so VoiceOver tells the rows' buttons apart.
@@ -1314,14 +1363,25 @@ struct GeneralSettingsView: View {
             }
         }()
         let isRecording = model.isRecordingShortcut && model.recordingKind == kind
-        return VStack(alignment: .trailing, spacing: 4) {
-            shortcutButtons(kind, name: name, title: title, isRecording: isRecording)
-            if model.refusedShortcut == kind {
-                Text(verbatim: GeneralSettingsModel.refusedShortcutMessage)
-                    .font(.caption)
-                    .foregroundStyle(.red)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+        return shortcutButtons(kind, name: name, title: title, isRecording: isRecording)
+    }
+
+    private func shortcutRow(_ kind: ShortcutKind, _ key: String) -> some View {
+        LabeledContent {
+            shortcutRecorder(kind, name: key.localized)
+        } label: {
+            Text(verbatim: key.localized)
+            refusal(kind)
+        }
+    }
+
+    // Under the row's name: next to the button it's wider than what's left there.
+    @ViewBuilder private func refusal(_ kind: ShortcutKind) -> some View {
+        if model.refusedShortcut == kind {
+            Text(verbatim: GeneralSettingsModel.refusedShortcutMessage)
+                .font(.caption)
+                .foregroundStyle(.red)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -1419,7 +1479,7 @@ private struct MenuBarPreview: View {
                 .flipsForRightToLeftLayoutDirection(true)
                 .frame(width: 20, height: 20)
                 .background(Color.accentColor.opacity(0.2), in: RoundedRectangle(cornerRadius: 5)))
-            section(["wifi", "magnifyingglass", "switch.2"], title: "Shown".localized, style: .primary)
+            section(["wifi", "magnifyingglass", "switch.2"], title: "Visible".localized, style: .primary)
         }
         .padding(.horizontal, 12)
         .padding(.top, 6)
@@ -1479,6 +1539,8 @@ private extension SetupCheck.Issue {
             return "Showing and hiding icons by clicking or scrolling the menu bar, or by clicking into a window, needs Accessibility access.".localized
         case .nothingToHide:
             return "Every icon is on the visible side, so collapsing hides nothing.".localized
+        case .layoutUnread:
+            return "Tuckaway hasn’t read your menu bar yet, so it can’t tell whether anything hides.".localized
         case .arrowOffScreen:
             return "The arrow is off screen, so there is no way to open Tuckaway's menu.".localized
         case .missingLocation:
