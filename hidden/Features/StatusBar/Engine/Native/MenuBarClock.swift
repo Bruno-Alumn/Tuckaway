@@ -33,6 +33,9 @@ final class SystemMenuBarClock: MenuBarClockProviding {
     private static let notificationCenterBundleIdentifier = "com.apple.notificationcenterui"
     // Well above how long MenuBarAgent takes to answer right after a lift.
     private static let messagingTimeout: Float = 0.5
+    // For the whole search: a click waits for it on the main thread, and an agent
+    // that hangs would otherwise use up the limit again for every item.
+    private static let searchLimit: TimeInterval = 1
 
     // MenuBarAgent ignores a press that reaches it before it has applied a lifted
     // restriction, and answers Accessibility only once it has (40-90ms on 27.0.1).
@@ -115,13 +118,16 @@ final class SystemMenuBarClock: MenuBarClockProviding {
 
     // Each item sits in a hosting group: bar > group > menu extra.
     private static func clocks() -> [(element: AXUIElement, frame: CGRect)] {
+        let deadline = ProcessInfo.processInfo.systemUptime + searchLimit
         guard let agent = NSRunningApplication.runningApplications(withBundleIdentifier: ownerBundleIdentifier).first else { return [] }
         let app = AXUIElementCreateApplication(agent.processIdentifier)
         AXUIElementSetMessagingTimeout(app, messagingTimeout)
         guard let bar = value(of: app, "AXExtrasMenuBar"),
               CFGetTypeID(bar) == AXUIElementGetTypeID() else { return [] }
+        AXUIElementSetMessagingTimeout(bar as! AXUIElement, messagingTimeout)
         var clocks: [(element: AXUIElement, frame: CGRect)] = []
         for group in children(of: bar as! AXUIElement) {
+            guard ProcessInfo.processInfo.systemUptime < deadline else { break }
             for item in [group] + children(of: group)
             where value(of: item, "AXIdentifier") as? String == clockIdentifier {
                 if let frame = AccessibilityMenuBarInventory.frame(of: item) {
@@ -154,8 +160,12 @@ final class SystemMenuBarClock: MenuBarClockProviding {
         return AXUIElementCopyAttributeValue(element, attribute as CFString, &value) == .success ? value : nil
     }
 
+    // The time limit isn't inherited: without one of its own an element waits for
+    // the default, 1.5 s on 27.2.
     private static func children(of element: AXUIElement) -> [AXUIElement] {
-        return value(of: element, kAXChildrenAttribute) as? [AXUIElement] ?? []
+        let children = value(of: element, kAXChildrenAttribute) as? [AXUIElement] ?? []
+        children.forEach { AXUIElementSetMessagingTimeout($0, messagingTimeout) }
+        return children
     }
 }
 #endif

@@ -278,11 +278,15 @@ class NotchOverflowController: NSObject {
 
   private static func menuBarExtras(of app: NSRunningApplication) -> [MenuBarExtraInfo] {
     let axApp = AXUIElementCreateApplication(app.processIdentifier)
-    AXUIElementSetMessagingTimeout(axApp, 0.25)
+    // Elements don't inherit the limit, so an app that hangs halfway would still
+    // hold up the menu.
+    let limit: Float = 0.25
+    AXUIElementSetMessagingTimeout(axApp, limit)
     var extrasRef: AnyObject?
     guard AXUIElementCopyAttributeValue(axApp, "AXExtrasMenuBar" as CFString, &extrasRef) == .success,
       let extrasRef, CFGetTypeID(extrasRef) == AXUIElementGetTypeID()
     else { return [] }
+    AXUIElementSetMessagingTimeout(extrasRef as! AXUIElement, limit)
 
     var childrenRef: AnyObject?
     guard AXUIElementCopyAttributeValue(
@@ -291,6 +295,7 @@ class NotchOverflowController: NSObject {
     else { return [] }
 
     return children.compactMap { child in
+      AXUIElementSetMessagingTimeout(child, limit)
       guard let itemFrame = AccessibilityMenuBarInventory.frame(of: child) else { return nil }
       var titleRef: AnyObject?
       AXUIElementCopyAttributeValue(child, kAXTitleAttribute as CFString, &titleRef)
