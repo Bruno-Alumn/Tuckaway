@@ -1898,6 +1898,8 @@ final class StatusBarControllerTests: XCTestCase {
             }
         }
 
+        func endWithoutABar() { held.removeFirst()(nil) }
+
         func end(_ items: [ManagedMenuBarItem], busyApps: [String] = []) {
             held.removeFirst()(Scan(items: items, busyApps: busyApps))
         }
@@ -1967,6 +1969,32 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual([bar.ids(.hidden), bar.ids(.visible)], [0, 1])
         XCTAssertTrue(manager.statusLabel.stringValue.contains("Busy"))
         XCTAssertTrue(manager.refreshButton.isEnabled)
+        XCTAssertEqual(bar.started, 4)
+    }
+
+    func testAnOvertakenReadingIsNotShownWhateverItFound() {
+        let bar = HeldReadings(), manager = bar.manager, a = managedItem("a", x: 0), moved = managedItem("a", x: 900, .visible)
+        manager.viewDidAppear()
+        // The arrow had no place in the bar just then.
+        manager.movesInFlight = 1
+        manager.moveDidFinish()
+        bar.endWithoutABar()
+        XCTAssertEqual(bar.started, 2)
+        bar.end([a])
+        XCTAssertEqual(manager.statusLabel.stringValue, "")
+        // The move ends while the user is on another tab.
+        manager.movesInFlight = 1
+        manager.moveDidFinish()
+        manager.movesInFlight = 1
+        manager.viewWillDisappear()
+        manager.moveDidFinish()
+        manager.viewDidAppear()
+        defer { manager.viewWillDisappear() }
+        bar.end([moved])
+        XCTAssertEqual([bar.ids(.hidden), bar.ids(.visible)], [1, 0])
+        XCTAssertEqual(bar.started, 4)
+        bar.end([moved])
+        XCTAssertEqual([bar.ids(.hidden), bar.ids(.visible)], [0, 1])
         XCTAssertEqual(bar.started, 4)
     }
 
