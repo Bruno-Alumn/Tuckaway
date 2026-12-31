@@ -178,13 +178,18 @@
 "Compact" = "مضغوط";
 "Tight" = "ضيق";
 "Custom" = "مخصص";
-"Changes the space between all menu bar icons, not only Tuckaway's. Each app uses the new spacing the next time it opens; log out and back in to apply it everywhere." = "يغيّر المسافة بين جميع أيقونات شريط القوائم، وليس أيقونات Tuckaway فقط. يستخدم كل تطبيق التباعد الجديد عند فتحه في المرة التالية؛ سجّل الخروج ثم الدخول لتطبيقه في كل مكان.";
+"Changes the space between all menu bar icons, not only Tuckaway's." = "يغيّر المسافة بين جميع أيقونات شريط القوائم، وليس أيقونات Tuckaway فقط.";
+"Each app uses the new spacing the next time it opens; log out and back in to apply it everywhere." = "يستخدم كل تطبيق التباعد الجديد عند فتحه في المرة التالية؛ سجّل الخروج ثم الدخول لتطبيقه في كل مكان.";
 "Restart Menu Bar Apps…" = "إعادة تشغيل تطبيقات شريط القوائم…";
 "No other apps have menu bar icons to restart." = "لا توجد تطبيقات أخرى لها أيقونات في شريط القوائم.";
 "Restart apps with menu bar icons?" = "هل تريد إعادة تشغيل التطبيقات التي لها أيقونات في شريط القوائم؟";
 "These apps will quit and reopen so they use the new spacing: %@. An app with unsaved work may ask you first." = "سيتم إنهاء هذه التطبيقات وإعادة فتحها لتستخدم التباعد الجديد: %@. قد يسألك تطبيق به تغييرات غير محفوظة أولاً.";
 "Restart Apps" = "إعادة تشغيل التطبيقات";
-"Some apps didn't quit: %@. Quit and reopen them yourself to use the new spacing." = "لم يتم إنهاء بعض التطبيقات: %@. أنهِها وأعد فتحها بنفسك لتستخدم التباعد الجديد.";
+"Some apps didn’t restart" = "لم تتم إعادة تشغيل بعض التطبيقات";
+"Still open: %@. If they quit in the next two minutes, Tuckaway opens them again." = "ما زالت مفتوحة: %@. إذا أُنهيت خلال الدقيقتين القادمتين، فسيعيد Tuckaway فتحها.";
+"Couldn’t reopen: %@. Open them yourself." = "تعذرت إعادة فتح: %@. افتحها بنفسك.";
+"Shortcuts" = "الاختصارات";
+"Adds “%@” to the arrow’s menu." = "يضيف «%@» إلى قائمة السهم.";
 "Press a profile's shortcut to switch to it, and press it again to go back to the arrow." = "اضغط اختصار الملف الشخصي للانتقال إليه، ثم اضغطه مرة أخرى للعودة إلى السهم.";
 
 /* Editing profiles in Settings › General */

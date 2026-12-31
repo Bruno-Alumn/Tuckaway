@@ -50,6 +50,9 @@ Things learned on 2026-11-05 in a macOS 27.2 VM (terminal-mac):
 - Point at a row whose name is cut off: its full name shows.
 - **Find Hidden Icon** (macOS 27) with more than eight hidden icons: the arrows
   above and below the list scroll it and don't close the panel.
+- **Restart Menu Bar Apps…** with an unsaved document open in an app with a menu bar
+  icon: Tuckaway names the app after 10 seconds. Answer its question within two
+  minutes: it quits and opens again.
 - **Update checks:** with Tuckaway blocked in a firewall or the network off, **Check
   Now** in Settings › General says why it failed, and the Updates row keeps saying
   so until a check works.

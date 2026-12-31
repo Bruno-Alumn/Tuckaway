@@ -6,10 +6,14 @@
 - **Menu Bar Items** without access to your icons shows only what's missing and **Grant Access**, instead of empty lists with "Drop items here" and a second permission button. Once you allow it and come back, the icons appear without a refresh. The buttons stay at the right edge, and pointing at a row that's cut off shows its full name.
 - **Settings**: the shortcut that shows or hides icons is now called that instead of just "Shortcut", and the explanation of "Expand across full menu bar" sits with its switch.
 - **What's New** starts with what was added and changed, keeps its headings and emphasis, and lists the first ten fixes of a release instead of all of them. **All Release Notes** opens the rest on GitHub.
+- **Settings**: the shortcuts have a section of their own, and explanations sit with the switch they're about. "Icons behind the notch" now says what it adds.
 - **Settings shows when Tuckaway last checked for updates**, and why if it couldn't. Automatic checks failed without a word before, for example behind a firewall. They're now tried again after an hour instead of six, and **Check Now** shows that it's checking.
 - **Installing an update** shows how far it is and can be cancelled. Before, nothing showed until Tuckaway relaunched, however long the download took. The update message lists what's new before the fixes, with headings, instead of cutting the notes off.
 - **Find Hidden Icon**: names are no longer grey as if they couldn't be picked, and small arrows show when there are more than eight. Click one to see the next ones.
 - **The notice about a lost arrow** has **Repair Menu Bar** at the right, where the main button belongs.
+
+### Fixed
+- **Restart Menu Bar Apps…** could leave an app closed: one that asked to save and quit after 10 seconds wasn't opened again, and one that failed to open wasn't mentioned. An app you quit while the question was open no longer comes back.
 
 ## v2.1.0 (2026-12-30)
 

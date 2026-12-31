@@ -808,16 +808,28 @@ final class GeneralSettingsModel: ObservableObject {
             self.isRestartingApps = false
             return
         }
+        self.restarter?.stopWaiting()
         let restarter = MenuBarAppRestarter()
         self.restarter = restarter
-        restarter.restart(apps) { [weak self] didNotQuit in
-            self?.restarter = nil
+        restarter.restart(apps) { [weak self] outcome in
             self?.isRestartingApps = false
-            if !didNotQuit.isEmpty {
-                Self.inform(String(format: "Some apps didn't quit: %@. Quit and reopen them yourself to use the new spacing.".localized,
-                                   Self.list(didNotQuit)))
+            if let detail = Self.explain(outcome) {
+                Self.inform("Some apps didn’t restart".localized, detail)
             }
         }
+    }
+
+    // nil when every app is back.
+    static func explain(_ outcome: MenuBarAppRestarter.Outcome) -> String? {
+        var lines: [String] = []
+        if !outcome.stillOpen.isEmpty {
+            lines.append(String(format: "Still open: %@. If they quit in the next two minutes, Tuckaway opens them again.".localized,
+                                list(outcome.stillOpen)))
+        }
+        if !outcome.notReopened.isEmpty {
+            lines.append(String(format: "Couldn’t reopen: %@. Open them yourself.".localized, list(outcome.notReopened)))
+        }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n\n")
     }
 
     private static func list(_ apps: [RestartableApp]) -> String {
@@ -911,6 +923,9 @@ struct GeneralSettingsView: View {
                     settingsToggle("Show hidden icons briefly when they change", isOn: model.revealIconsOnActivity)
                     settingsToggle("Show an app's hidden icon for a moment after it updates", isOn: model.revealUpdatedApps)
                 }
+            }
+
+            Section(Self.label("Shortcuts")) {
                 LabeledContent(Self.label("Show or hide icons")) { shortcutRecorder(.toggle, name: "Show or hide icons".localized) }
                 if StatusBarController.supportsPresentationMode {
                     LabeledContent(Self.label("Presentation Mode")) { shortcutRecorder(.presentation, name: "Presentation Mode".localized) }
@@ -973,15 +988,14 @@ struct GeneralSettingsView: View {
                     }
                 }
                 if model.spacerCount.wrappedValue > 0 {
-                    Picker(Self.label("Spacer width"), selection: model.spacerWidth) {
+                    Picker(selection: model.spacerWidth) {
                         Text(verbatim: "Narrow".localized).tag(MenuBarSpacers.Width.narrow)
                         Text(verbatim: "Medium".localized).tag(MenuBarSpacers.Width.medium)
                         Text(verbatim: "Wide".localized).tag(MenuBarSpacers.Width.wide)
+                    } label: {
+                        Text(verbatim: Self.label("Spacer width"))
+                        caption("Hold ⌘ and drag a spacer between icons to group them.".localized)
                     }
-                    Text(verbatim: "Hold ⌘ and drag a spacer between icons to group them.".localized)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 
@@ -992,34 +1006,29 @@ struct GeneralSettingsView: View {
                             Text(verbatim: Self.title(of: level)).tag(level)
                         }
                     }
-                    HStack {
-                        Spacer()
+                    LabeledContent {
                         Button("Restart Menu Bar Apps…".localized) { model.restartMenuBarApps() }
                             .controlSize(.small)
                             .disabled(model.isAccessibilityPermissionMissing || model.isRestartingApps)
+                    } label: {
+                        caption("Each app uses the new spacing the next time it opens; log out and back in to apply it everywhere.".localized)
                     }
                 } footer: {
-                    Text(verbatim: "Changes the space between all menu bar icons, not only Tuckaway's. Each app uses the new spacing the next time it opens; log out and back in to apply it everywhere.".localized)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    caption("Changes the space between all menu bar icons, not only Tuckaway's.".localized)
                 }
             }
 
-            Section {
-                settingsToggle("Enable always hidden section", isOn: model.alwaysHiddenSection)
+            Section(Self.label("Extra Sections")) {
+                settingsToggle("Enable always hidden section",
+                               caption: MenuBarEngineFactory.usesNativeVisibility
+                                   ? "Place the always-hidden separator to the left of the arrow, then ⌘-drag icons to its left. Option-click the arrow to hide or reveal that section."
+                                   : "Place the always-hidden separator to the left of the regular separator, then ⌘-drag icons to its left. Option-click the arrow to hide or reveal that section.",
+                               isOn: model.alwaysHiddenSection)
                 if NotchOverflowController.hasNotch {
-                    settingsToggle("Enable Notch Overflow (right-click ‹ to access hidden icons)", isOn: model.notchOverflow)
+                    settingsToggle("Enable Notch Overflow (right-click ‹ to access hidden icons)",
+                                   caption: String(format: "Adds “%@” to the arrow’s menu.".localized, "Show Notch Items".localized),
+                                   isOn: model.notchOverflow)
                 }
-            } header: {
-                Text(verbatim: Self.label("Extra Sections"))
-            } footer: {
-                Text(verbatim: MenuBarEngineFactory.usesNativeVisibility
-                     ? "Place the always-hidden separator to the left of the arrow, then ⌘-drag icons to its left. Option-click the arrow to hide or reveal that section.".localized
-                     : "Place the always-hidden separator to the left of the regular separator, then ⌘-drag icons to its left. Option-click the arrow to hide or reveal that section.".localized)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
 
             Section(Self.label("Startup")) {
@@ -1051,15 +1060,17 @@ struct GeneralSettingsView: View {
         }
     }
 
+    private func caption(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
     private func settingsToggle(_ key: String, caption: String? = nil, isOn: Binding<Bool>) -> some View {
         Toggle(isOn: isOn) {
             Text(verbatim: Self.label(key))
-            if let caption {
-                Text(verbatim: caption.localized)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            if let caption { self.caption(caption.localized) }
         }
         .toggleStyle(.switch)
         .controlSize(.small)

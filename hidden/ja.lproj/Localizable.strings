@@ -176,13 +176,18 @@
 "Compact" = "狭め";
 "Tight" = "最小";
 "Custom" = "カスタム";
-"Changes the space between all menu bar icons, not only Tuckaway's. Each app uses the new spacing the next time it opens; log out and back in to apply it everywhere." = "Tuckawayだけでなく、メニューバーのすべてのアイコンの間隔を変更します。各アプリは次に開いたときに新しい間隔を使います。すべてに適用するには、ログアウトしてもう一度ログインしてください。";
+"Changes the space between all menu bar icons, not only Tuckaway's." = "Tuckawayだけでなく、メニューバーのすべてのアイコンの間隔を変更します。";
+"Each app uses the new spacing the next time it opens; log out and back in to apply it everywhere." = "各アプリは次に開いたときに新しい間隔を使います。すべてに適用するには、ログアウトしてもう一度ログインしてください。";
 "Restart Menu Bar Apps…" = "メニューバーのアプリを再起動…";
 "No other apps have menu bar icons to restart." = "メニューバーにアイコンがあるほかのアプリはありません。";
 "Restart apps with menu bar icons?" = "メニューバーにアイコンがあるアプリを再起動しますか？";
 "These apps will quit and reopen so they use the new spacing: %@. An app with unsaved work may ask you first." = "新しい間隔を使うため、次のアプリを終了してもう一度開きます: %@。保存されていない変更があるアプリは、先に確認を求めることがあります。";
 "Restart Apps" = "アプリを再起動";
-"Some apps didn't quit: %@. Quit and reopen them yourself to use the new spacing." = "終了しなかったアプリがあります: %@。新しい間隔を使うには、手動で終了してもう一度開いてください。";
+"Some apps didn’t restart" = "再起動しなかったアプリがあります";
+"Still open: %@. If they quit in the next two minutes, Tuckaway opens them again." = "まだ開いています: %@。2分以内に終了すると、Tuckawayがもう一度開きます。";
+"Couldn’t reopen: %@. Open them yourself." = "もう一度開けませんでした: %@。手動で開いてください。";
+"Shortcuts" = "ショートカット";
+"Adds “%@” to the arrow’s menu." = "矢印のメニューに「%@」を追加します。";
 "Press a profile's shortcut to switch to it, and press it again to go back to the arrow." = "プロファイルのショートカットを押すとそのプロファイルに切り替わり、もう一度押すと矢印に戻ります。";
 
 /* Editing profiles in Settings › General */
