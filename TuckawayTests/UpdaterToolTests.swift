@@ -148,6 +148,7 @@ final class UpdaterInstallTests: XCTestCase {
     override func setUp() {
         super.setUp()
         defaults = TestDefaults("UpdaterInstall")
+        UpdateProgressWindowController.onMain = { $0() }
         Preferences.store = defaults.defaults
         release = Data(##"{"tag_name": "v999.0", "html_url": "https://example.com", "draft": false, "prerelease": false, "body": "\n### Fixed\n- Less.\n### Added\n- More.", "assets": [{"name": "Tuckaway.dmg", "size": 1, "browser_download_url": "https://example.com/Tuckaway.dmg"}]}"##.utf8)
         updater = Updater(fetch: { [unowned self] in $1(release, ok, nil) }, deliver: { $0() },
@@ -164,6 +165,7 @@ final class UpdaterInstallTests: XCTestCase {
     }
 
     override func tearDown() {
+        UpdateProgressWindowController.onMain = { DispatchQueue.main.async(execute: $0) }
         Preferences.store = .standard
         defaults.remove()
         super.tearDown()
@@ -198,17 +200,45 @@ final class UpdaterInstallTests: XCTestCase {
         XCTAssertTrue(shown[0] === shown[1])
         XCTAssertEqual(alerts.count, 1)
         XCTAssertNil(shown[0].fraction)
-        shown[0].show(fraction: 0.6)
+        progress.completedUnitCount = 60
         XCTAssertEqual(shown[0].fraction, 0.6)
-        shown[0].showInstalling()
-        shown[0].show(fraction: 0.9)
-        XCTAssertNil(shown[0].fraction, "a late report about the download")
-        XCTAssertEqual(shown[0].title, String(format: "Installing Tuckaway %@…".localized, "999.0"))
         let app = URL(fileURLWithPath: "/nowhere/extracted/Tuckaway.app")
-        prepared = { app }
+        prepared = { [unowned self] in
+            XCTAssertEqual(shown[0].title, String(format: "Installing Tuckaway %@…".localized, "999.0"))
+            shown[0].show(fraction: 0.9)
+            XCTAssertNil(shown[0].fraction, "a late report about the download")
+            return app
+        }
         finish?(app, ok, nil)
         XCTAssertEqual(swapped, [app])
         XCTAssertNil(updater.installing)
+    }
+
+    func testLongNotesScroll() throws {
+        let body = "### Added\\n" + String(repeating: "- Something new.\\n", count: 60)
+        release = Data(String(decoding: release, as: UTF8.self).replacingOccurrences(of: "- More.", with: body).utf8)
+        updater.checkForUpdates()
+        let scroll = try XCTUnwrap(alerts.first?.accessoryView as? NSScrollView)
+        XCTAssertEqual(scroll.frame.height, 200)
+        XCTAssertGreaterThan(try XCTUnwrap(scroll.documentView).frame.height, 900)
+    }
+
+    // The first one is still unpacking when the second starts.
+    func testACancelledInstallLeavesTheNextOneAlone() throws {
+        let (folder, app) = try workFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        updater.checkForUpdates()
+        let finishFirst = finish
+        try XCTUnwrap(cancelButton(shown[0].window?.contentView)).performClick(nil)
+        alerts = []
+        updater.checkForUpdates()
+        let second = try XCTUnwrap(updater.installing)
+        prepared = { app }
+        finishFirst?(app, ok, nil)
+        XCTAssertEqual(swapped, [])
+        XCTAssertTrue(updater.installing === second)
+        XCTAssertEqual(second.title, String(format: "Downloading Tuckaway %@…".localized, "999.0"))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
     }
 
     func testAFailedInstallSaysSoAndCanBeTriedAgain() {

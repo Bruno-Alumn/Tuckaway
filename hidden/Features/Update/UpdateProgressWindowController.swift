@@ -15,6 +15,9 @@ final class UpdateProgressWindowController: NSWindowController {
     private let version: String
     private let onCancel: () -> Void
 
+    // Replaced by tests, which can't wait for the main queue.
+    static var onMain: (@escaping () -> Void) -> Void = { DispatchQueue.main.async(execute: $0) }
+
     var title: String { titleLabel.stringValue }
     // nil while it can't be told.
     var fraction: Double? { bar.isIndeterminate ? nil : bar.doubleValue }
@@ -89,7 +92,7 @@ final class UpdateProgressWindowController: NSWindowController {
     func follow(_ progress: Progress) {
         observation = progress.observe(\.fractionCompleted) { [weak self] progress, _ in
             let fraction = progress.isIndeterminate ? nil : progress.fractionCompleted
-            DispatchQueue.main.async { self?.show(fraction: fraction) }
+            Self.onMain { self?.show(fraction: fraction) }
         }
     }
 

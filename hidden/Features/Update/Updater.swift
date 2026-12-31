@@ -59,8 +59,12 @@ final class Updater {
          },
          bringForward: @escaping () -> Void = { NSApp.activate(ignoringOtherApps: true) },
          download: @escaping (URL, @escaping (URL?, URLResponse?, Error?) -> Void) -> Progress = {
-             let task = URLSession.shared.downloadTask(with: $0, completionHandler: $1)
+             // Its own session: a cancelled update may still be unpacking in the
+             // answer to this one, and would hold up the next check.
+             let session = URLSession(configuration: .default)
+             let task = session.downloadTask(with: $0, completionHandler: $1)
              task.resume()
+             session.finishTasksAndInvalidate()
              return task.progress
          },
          prepare: @escaping (URL, GitHubRelease.Asset, ReleaseVersion) throws -> URL = {
@@ -266,7 +270,9 @@ final class Updater {
         let started = download(asset.browserDownloadURL) { [weak self, prepare] location, response, error in
             let result: Result<URL, UpdateError>
             if let location, error == nil, (response as? HTTPURLResponse)?.statusCode == 200 {
-                DispatchQueue.main.async { window.showInstalling() }
+                UpdateProgressWindowController.onMain {
+                    if self?.installing === window { window.showInstalling() }
+                }
                 result = Result { try prepare(location, asset, version) }
                     .mapError { $0 as? UpdateError ?? .invalidArchive }
             } else {

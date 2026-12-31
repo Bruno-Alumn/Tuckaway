@@ -65,6 +65,8 @@ final class WhatsNewWindowController: NSWindowController {
         text.isSelectable = true
         text.drawsBackground = false
         text.autoresizingMask = .width
+        text.isVerticallyResizable = true
+        text.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
         text.textContainerInset = NSSize(width: 12, height: 10)
         scroll.documentView = text
         scroll.hasVerticalScroller = true

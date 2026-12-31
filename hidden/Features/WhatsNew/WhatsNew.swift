@@ -106,7 +106,7 @@ enum WhatsNew {
     static let maxFixes = 10
 
     // What's new comes before what was fixed, whichever way the changelog has it.
-    private static let sectionOrder = ["Security", "Added", "Changed", "Fixed"]
+    private static let sectionOrder = ["Security", "What's new", "Added", "Changed", "Fixed"]
 
     static func lines(_ notes: [ReleaseNotes]) -> [Line] {
         notes.flatMap { note in

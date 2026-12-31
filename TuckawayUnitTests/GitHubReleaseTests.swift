@@ -177,6 +177,11 @@ final class GitHubReleaseTests: XCTestCase {
         XCTAssertEqual(GitHubRelease.notes(fromMarkdown: "### Fixed\n\(fixes)\n\nSigned.").suffix(2), [.moreFixes(20), .text("Signed.")])
     }
 
+    // 1.7.0 was written this way.
+    func testWhatsNewSectionComesBeforeFixes() {
+        XCTAssertEqual(GitHubRelease.notes(fromMarkdown: "## Fixed\n- A\n## What's new\n- B").first, .section("What's new"))
+    }
+
     func testUpdateNotesAreEmptyWhenNothingIsLeft() {
         XCTAssertEqual(GitHubRelease.notes(fromMarkdown: ""), [])
         XCTAssertEqual(GitHubRelease.notes(fromMarkdown: "## Download\n\nGet the DMG."), [])
