@@ -174,13 +174,18 @@
 "Compact" = "Kompakt";
 "Tight" = "Eng";
 "Custom" = "Eigener Wert";
-"Changes the space between all menu bar icons, not only Tuckaway's. Each app uses the new spacing the next time it opens; log out and back in to apply it everywhere." = "Ändert den Abstand zwischen allen Symbolen der Menüleiste, nicht nur bei Tuckaway. Jede App übernimmt den neuen Abstand beim nächsten Öffnen; melde dich ab und wieder an, um ihn überall anzuwenden.";
+"Changes the space between all menu bar icons, not only Tuckaway's." = "Ändert den Abstand zwischen allen Symbolen der Menüleiste, nicht nur bei Tuckaway.";
+"Each app uses the new spacing the next time it opens; log out and back in to apply it everywhere." = "Jede App übernimmt den neuen Abstand beim nächsten Öffnen; melde dich ab und wieder an, um ihn überall anzuwenden.";
 "Restart Menu Bar Apps…" = "Menüleisten-Apps neu starten …";
 "No other apps have menu bar icons to restart." = "Keine anderen Apps haben Symbole in der Menüleiste.";
 "Restart apps with menu bar icons?" = "Apps mit Menüleistensymbolen neu starten?";
 "These apps will quit and reopen so they use the new spacing: %@. An app with unsaved work may ask you first." = "Diese Apps werden beendet und wieder geöffnet, damit sie den neuen Abstand verwenden: %@. Eine App mit ungesicherten Änderungen fragt eventuell zuerst nach.";
 "Restart Apps" = "Apps neu starten";
-"Some apps didn't quit: %@. Quit and reopen them yourself to use the new spacing." = "Einige Apps wurden nicht beendet: %@. Beende sie und öffne sie erneut, um den neuen Abstand zu verwenden.";
+"Some apps didn’t restart" = "Einige Apps wurden nicht neu gestartet";
+"Still open: %@. If they quit in the next two minutes, Tuckaway opens them again." = "Noch geöffnet: %@. Wenn sie in den nächsten zwei Minuten beendet werden, öffnet Tuckaway sie wieder.";
+"Couldn’t reopen: %@. Open them yourself." = "Konnte nicht wieder geöffnet werden: %@. Öffne sie selbst.";
+"Shortcuts" = "Kurzbefehle";
+"Adds “%@” to the arrow’s menu." = "Fügt dem Menü des Pfeils „%@“ hinzu.";
 "Press a profile's shortcut to switch to it, and press it again to go back to the arrow." = "Drücke den Kurzbefehl eines Profils, um zu ihm zu wechseln, und drücke ihn erneut, um zum Pfeil zurückzukehren.";
 
 /* Editing profiles in Settings › General */

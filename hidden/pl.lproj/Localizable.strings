@@ -174,13 +174,18 @@
 "Compact" = "Kompaktowe";
 "Tight" = "Wąskie";
 "Custom" = "Własne";
-"Changes the space between all menu bar icons, not only Tuckaway's. Each app uses the new spacing the next time it opens; log out and back in to apply it everywhere." = "Zmienia odstęp między wszystkimi ikonami na pasku menu, nie tylko ikonami Tuckaway. Każda aplikacja użyje nowego odstępu przy następnym otwarciu; wyloguj się i zaloguj ponownie, aby zastosować go wszędzie.";
+"Changes the space between all menu bar icons, not only Tuckaway's." = "Zmienia odstęp między wszystkimi ikonami na pasku menu, nie tylko ikonami Tuckaway.";
+"Each app uses the new spacing the next time it opens; log out and back in to apply it everywhere." = "Każda aplikacja użyje nowego odstępu przy następnym otwarciu; wyloguj się i zaloguj ponownie, aby zastosować go wszędzie.";
 "Restart Menu Bar Apps…" = "Uruchom ponownie aplikacje paska menu…";
 "No other apps have menu bar icons to restart." = "Żadne inne aplikacje nie mają ikon na pasku menu.";
 "Restart apps with menu bar icons?" = "Uruchomić ponownie aplikacje z ikonami na pasku menu?";
 "These apps will quit and reopen so they use the new spacing: %@. An app with unsaved work may ask you first." = "Te aplikacje zostaną zamknięte i otwarte ponownie, aby używać nowego odstępu: %@. Aplikacja z niezachowanymi zmianami może najpierw zapytać.";
 "Restart Apps" = "Uruchom ponownie";
-"Some apps didn't quit: %@. Quit and reopen them yourself to use the new spacing." = "Niektóre aplikacje się nie zamknęły: %@. Zamknij je i otwórz ponownie samodzielnie, aby używały nowego odstępu.";
+"Some apps didn’t restart" = "Niektóre aplikacje nie uruchomiły się ponownie";
+"Still open: %@. If they quit in the next two minutes, Tuckaway opens them again." = "Nadal otwarte: %@. Jeśli zamkną się w ciągu dwóch minut, Tuckaway otworzy je ponownie.";
+"Couldn’t reopen: %@. Open them yourself." = "Nie można ponownie otworzyć: %@. Otwórz je samodzielnie.";
+"Shortcuts" = "Skróty";
+"Adds “%@” to the arrow’s menu." = "Dodaje „%@” do menu strzałki.";
 "Press a profile's shortcut to switch to it, and press it again to go back to the arrow." = "Naciśnij skrót profilu, aby się na niego przełączyć, i naciśnij go ponownie, aby wrócić do strzałki.";
 
 /* Editing profiles in Settings › General */

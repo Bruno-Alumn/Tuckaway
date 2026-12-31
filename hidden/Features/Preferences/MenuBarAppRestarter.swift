@@ -32,21 +32,36 @@ enum MenuBarAppRestartPlan {
 }
 
 // Quits each app politely, waits for it to exit, and opens it again in the
-// background. An app that hasn't quit by the deadline (one asking to save, say)
-// is left as it is and reported. The clock is injected, so tests drive it by
-// hand instead of spinning the run loop.
+// background. One that is still running at the deadline, say because it asks to
+// save, is reported, and opened again if it quits soon after: its answer to
+// Tuckaway's request may come late, and it would stay closed. The clock is
+// injected, so tests drive it by hand instead of spinning the run loop.
 final class MenuBarAppRestarter {
+    struct Outcome: Equatable {
+        var stillOpen: [RestartableApp] = []
+        var notReopened: [RestartableApp] = []
+    }
+
     static let pollInterval: TimeInterval = 0.25
     static let deadline: TimeInterval = 10
+    static let lateInterval: TimeInterval = 1
+    static let lateDeadline: TimeInterval = deadline + 120
+    static let openAttempts = 3
 
     private let terminate: (RestartableApp) -> Void
     private let isRunning: (RestartableApp) -> Bool
-    private let open: (RestartableApp) -> Void
+    private let open: (RestartableApp, @escaping (Bool) -> Void) -> Void
     private let after: (TimeInterval, @escaping () -> Void) -> Void
+
+    private var waiting: [RestartableApp] = []
+    private var opening = 0
+    private var notReopened: [RestartableApp] = []
+    private var hasReported = false
+    private var report: (Outcome) -> Void = { _ in }
 
     init(terminate: @escaping (RestartableApp) -> Void = MenuBarAppRestarter.terminateRunning,
          isRunning: @escaping (RestartableApp) -> Bool = MenuBarAppRestarter.isRunning,
-         open: @escaping (RestartableApp) -> Void = MenuBarAppRestarter.openInBackground,
+         open: @escaping (RestartableApp, @escaping (Bool) -> Void) -> Void = MenuBarAppRestarter.openInBackground,
          after: @escaping (TimeInterval, @escaping () -> Void) -> Void = { delay, work in
              DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
          }) {
@@ -56,22 +71,50 @@ final class MenuBarAppRestarter {
         self.after = after
     }
 
-    func restart(_ apps: [RestartableApp], completion: @escaping (_ didNotQuit: [RestartableApp]) -> Void) {
-        apps.forEach(terminate)
-        poll(waiting: apps, elapsed: 0, completion: completion)
+    // Reports once, by the deadline; again only if an app can't be opened later.
+    func restart(_ apps: [RestartableApp], report: @escaping (Outcome) -> Void) {
+        self.report = report
+        // One the user has quit meanwhile isn't wanted back.
+        waiting = apps.filter(isRunning)
+        waiting.forEach(terminate)
+        poll(elapsed: 0)
     }
 
-    private func poll(waiting: [RestartableApp], elapsed: TimeInterval,
-                      completion: @escaping ([RestartableApp]) -> Void) {
-        let stillRunning = waiting.filter(isRunning)
-        waiting.filter { !stillRunning.contains($0) }.forEach(open)
-        guard !stillRunning.isEmpty, elapsed < Self.deadline else {
-            completion(stillRunning)
-            return
+    // For another restart, which waits for the same apps itself.
+    func stopWaiting() {
+        waiting = []
+    }
+
+    private func poll(elapsed: TimeInterval) {
+        let exited = waiting.filter { !isRunning($0) }
+        waiting.removeAll(where: exited.contains)
+        opening += exited.count
+        exited.forEach { reopen($0, attempts: Self.openAttempts) }
+        reportIfDone(elapsed >= Self.deadline)
+        guard !waiting.isEmpty, elapsed < Self.lateDeadline else { return }
+        let interval = hasReported ? Self.lateInterval : Self.pollInterval
+        after(interval) { [self] in poll(elapsed: elapsed + interval) }
+    }
+
+    private func reopen(_ app: RestartableApp, attempts: Int) {
+        open(app) { [self] opened in
+            if !opened, attempts > 1 {
+                return after(Self.lateInterval) { [self] in reopen(app, attempts: attempts - 1) }
+            }
+            opening -= 1
+            if hasReported {
+                if !opened { report(Outcome(notReopened: [app])) }
+            } else {
+                if !opened { notReopened.append(app) }
+                reportIfDone(false)
+            }
         }
-        after(Self.pollInterval) { [self] in
-            poll(waiting: stillRunning, elapsed: elapsed + Self.pollInterval, completion: completion)
-        }
+    }
+
+    private func reportIfDone(_ isLate: Bool) {
+        guard !hasReported, isLate || (waiting.isEmpty && opening == 0) else { return }
+        hasReported = true
+        report(Outcome(stillOpen: waiting, notReopened: notReopened))
     }
 
     // One entry per bundle, holding all of its processes.
@@ -93,7 +136,8 @@ final class MenuBarAppRestarter {
 
     private static func instances(of app: RestartableApp) -> [NSRunningApplication] {
         app.processIdentifiers.compactMap(NSRunningApplication.init(processIdentifier:))
-            .filter { !$0.isTerminated }
+            // An ID can be handed to another app once this one is gone.
+            .filter { !$0.isTerminated && $0.bundleIdentifier == app.bundleIdentifier }
     }
 
     static func terminateRunning(_ app: RestartableApp) {
@@ -104,12 +148,13 @@ final class MenuBarAppRestarter {
         !instances(of: app).isEmpty
     }
 
-    static func openInBackground(_ app: RestartableApp) {
+    static func openInBackground(_ app: RestartableApp, completion: @escaping (Bool) -> Void) {
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = false
         configuration.addsToRecentItems = false
         NSWorkspace.shared.openApplication(at: app.bundleURL, configuration: configuration) { _, error in
             if let error { NSLog("Restart: couldn't reopen \(app.bundleIdentifier): \(error.localizedDescription)") }
+            DispatchQueue.main.async { completion(error == nil) }
         }
     }
 }

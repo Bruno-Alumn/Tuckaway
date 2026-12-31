@@ -200,13 +200,17 @@ final class MenuBarAppRestartTests: XCTestCase {
         var running: Set<String>
         var terminated: [String] = []
         var opened: [String] = []
+        var broken: Set<String> = []
         var pending: [() -> Void] = []
         init(running: Set<String>) { self.running = running }
 
         lazy var restarter = MenuBarAppRestarter(
             terminate: { [unowned self] in terminated.append($0.bundleIdentifier) },
             isRunning: { [unowned self] in running.contains($0.bundleIdentifier) },
-            open: { [unowned self] in opened.append($0.bundleIdentifier) },
+            open: { [unowned self] app, done in
+                opened.append(app.bundleIdentifier)
+                done(!broken.contains(app.bundleIdentifier))
+            },
             after: { [unowned self] _, work in pending.append(work) })
 
         func tick() {
@@ -216,33 +220,92 @@ final class MenuBarAppRestartTests: XCTestCase {
         }
     }
 
+    private let ticksToDeadline = Int(MenuBarAppRestarter.deadline / MenuBarAppRestarter.pollInterval)
+
     func testEachAppReopensOnceItHasQuit() {
         let harness = Harness(running: ["a", "b"])
-        var result: [RestartableApp]?
-        harness.restarter.restart([app("a"), app("b")]) { result = $0 }
+        var results: [MenuBarAppRestarter.Outcome] = []
+        harness.restarter.restart([app("a"), app("b")]) { results.append($0) }
 
         XCTAssertEqual(harness.terminated, ["a", "b"])
         XCTAssertEqual(harness.opened, [])
         harness.running.remove("a")
         harness.tick()
         XCTAssertEqual(harness.opened, ["a"])
-        XCTAssertNil(result)
+        XCTAssertEqual(results, [])
         harness.running.remove("b")
         harness.tick()
         XCTAssertEqual(harness.opened, ["a", "b"])
-        XCTAssertEqual(result, [])
+        XCTAssertEqual(results, [.init()])
+        XCTAssertTrue(harness.pending.isEmpty)
     }
 
-    func testAnAppStillRunningAtTheDeadlineIsReportedAndNotReopened() {
+    // It asked to save, and the user took longer than the deadline to answer.
+    func testAnAppThatQuitsAfterTheDeadlineIsStillReopened() {
         let harness = Harness(running: ["a"])
-        var result: [RestartableApp]?
-        harness.restarter.restart([app("a")]) { result = $0 }
-
-        let ticks = Int(MenuBarAppRestarter.deadline / MenuBarAppRestarter.pollInterval)
-        for _ in 0..<ticks { harness.tick() }
-
-        XCTAssertEqual(result?.map(\.bundleIdentifier), ["a"])
+        var results: [MenuBarAppRestarter.Outcome] = []
+        harness.restarter.restart([app("a")]) { results.append($0) }
+        for _ in 0..<ticksToDeadline { harness.tick() }
+        XCTAssertEqual(results, [.init(stillOpen: [app("a")])])
         XCTAssertEqual(harness.opened, [])
+
+        harness.running = []
+        harness.tick()
+        XCTAssertEqual(harness.opened, ["a"])
+        XCTAssertEqual(results.count, 1, "said once")
+        XCTAssertTrue(harness.pending.isEmpty)
+    }
+
+    func testAnAppThatNeverQuitsIsLeftAloneInTheEnd() {
+        let harness = Harness(running: ["a"])
+        harness.restarter.restart([app("a")]) { _ in }
+        var ticks = 0
+        while !harness.pending.isEmpty, ticks < 1000 { harness.tick(); ticks += 1 }
+        XCTAssertEqual(ticks, ticksToDeadline + 120)
+        XCTAssertEqual(harness.opened, [])
+    }
+
+    func testAnAppThatWontOpenIsTriedAgainAndThenReported() {
+        let harness = Harness(running: ["a", "b"])
+        harness.broken = ["a"]
+        var results: [MenuBarAppRestarter.Outcome] = []
+        harness.restarter.restart([app("a"), app("b")]) { results.append($0) }
+        harness.running = []
+        harness.tick()
+        XCTAssertEqual(results, [], "not while it's still trying")
+        harness.tick()
+        harness.tick()
+        XCTAssertEqual(harness.opened, ["a", "b", "a", "a"])
+        XCTAssertEqual(results, [.init(notReopened: [app("a")])])
+    }
+
+    func testAnAppThatWontOpenLateIsReportedToo() {
+        let harness = Harness(running: ["a"])
+        harness.broken = ["a"]
+        var results: [MenuBarAppRestarter.Outcome] = []
+        harness.restarter.restart([app("a")]) { results.append($0) }
+        for _ in 0..<ticksToDeadline { harness.tick() }
+        harness.running = []
+        while !harness.pending.isEmpty { harness.tick() }
+        XCTAssertEqual(results, [.init(stillOpen: [app("a")]), .init(notReopened: [app("a")])])
+    }
+
+    // The question was open for a while.
+    func testAnAppTheUserQuitMeanwhileStaysClosed() {
+        let harness = Harness(running: ["b"])
+        harness.restarter.restart([app("a"), app("b")]) { _ in }
+        XCTAssertEqual(harness.terminated, ["b"])
+        XCTAssertEqual(harness.opened, [])
+    }
+
+    func testAnotherRestartTakesOverTheWaiting() {
+        let harness = Harness(running: ["a"])
+        harness.restarter.restart([app("a")]) { _ in }
+        for _ in 0..<ticksToDeadline { harness.tick() }
+        harness.restarter.stopWaiting()
+        harness.running = []
+        harness.tick()
+        XCTAssertEqual(harness.opened, [], "or both would open it")
         XCTAssertTrue(harness.pending.isEmpty)
     }
 }
