@@ -51,6 +51,8 @@ Things learned on 2026-11-05 in a macOS 27.2 VM (terminal-mac):
 - **Restart Menu Bar Apps…** with an unsaved document open in an app with a menu bar
   icon: Tuckaway names the app after 10 seconds. Answer its question within two
   minutes: it quits and opens again.
+- **Restart Menu Bar Apps…**, then quit Tuckaway at once: the apps come back, then
+  Tuckaway quits. Log out during another restart: nothing holds it up.
 
 ## From 1.8.0
 

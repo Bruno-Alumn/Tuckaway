@@ -186,6 +186,37 @@ final class GlobalShortcutTests: XCTestCase {
         XCTAssertEqual(said.dropFirst(3), ["Everything looks right.".localized])
     }
 
+    // It said all was well before macOS had placed the new arrow.
+    func testRepairIsCheckedOnceTheArrowIsBack() {
+        let post = VoiceOver.post
+        defer { VoiceOver.post = post }
+        var said: [String] = []
+        VoiceOver.post = { said.append($0) }
+        for issue in [SetupCheck.Issue.arrowOffScreen, .separatorMisplaced] {
+            said = []
+            let model = GeneralSettingsModel()
+            var isWrong = true, checks: [() -> Void] = []
+            model.afterRepair = { checks.append($0) }
+            model.setupInputs = {
+                var inputs = SetupCheck.Inputs(hidingUnavailable: false, runsNativeHiding: false, isAccessibilityGranted: true,
+                                               usesSeparateBar: false, isScreenRecordingGranted: true, hiddenIconCount: 0,
+                                               layoutIsReadable: nil, isArrowOnScreen: !(isWrong && issue == .arrowOffScreen))
+                inputs.isSeparatorMisplaced = isWrong && issue == .separatorMisplaced
+                return inputs
+            }
+            model.runSetupCheck()
+            XCTAssertEqual(model.setupIssues, [issue])
+            isWrong = false
+            model.fix(issue)
+            XCTAssertEqual(model.setupIssues, [issue], "not yet")
+            XCTAssertEqual(said, [])
+            XCTAssertEqual(checks.count, 1)
+            checks.forEach { $0() }
+            XCTAssertEqual(model.setupIssues, [])
+            XCTAssertEqual(said, ["Everything looks right.".localized])
+        }
+    }
+
     // It stopped listening without a word.
     func testAKeyThatCantBeAShortcutBeeps() throws {
         let beep = PreferencesViewController.beep

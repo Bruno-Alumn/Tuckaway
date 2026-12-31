@@ -415,6 +415,55 @@ final class MenuBarAppRestartTests: XCTestCase {
         XCTAssertFalse(harness.restarter.isWaiting)
     }
 
+    // They would stay closed.
+    func testQuittingWaitsForTheAppsBeingRestarted() {
+        var quits = 0
+        let quit = { quits += 1 }
+        XCTAssertFalse(MenuBarAppRestarter.finishAll(then: quit), "nothing to wait for")
+        let harnesses = [Harness(running: ["a"]), Harness(running: ["b", "c"])]
+        var reports = 0
+        harnesses[0].restarter.restart([app("a")]) { _ in reports += 1 }
+        harnesses[1].restarter.restart([app("b"), app("c")]) { _ in reports += 1 }
+        XCTAssertTrue(MenuBarAppRestarter.finishAll(then: quit))
+        harnesses[0].running = []
+        harnesses[0].tick()
+        XCTAssertEqual(harnesses[0].opened, ["a"])
+        XCTAssertEqual(quits, 0, "the other one isn't done")
+        // C asks to save.
+        harnesses[1].running = ["c"]
+        for _ in 0..<ticksToDeadline {
+            XCTAssertEqual(quits, 0)
+            harnesses[1].tick()
+        }
+        XCTAssertEqual(harnesses[1].opened, ["b"])
+        XCTAssertEqual(quits, 1, "no longer than the deadline")
+        XCTAssertEqual(reports, 0, "no message while quitting")
+        XCTAssertFalse(MenuBarAppRestarter.finishAll(then: quit), "it quits now")
+    }
+
+    func testQuittingTwiceDoesntWait() {
+        let harness = Harness(running: ["a"])
+        harness.restarter.restart([app("a")]) { _ in }
+        XCTAssertTrue(MenuBarAppRestarter.finishAll(then: {}))
+        XCTAssertFalse(MenuBarAppRestarter.finishAll(then: {}))
+    }
+
+    func testQuittingDuringALogoutDoesntWait() {
+        let harness = Harness(running: ["a"])
+        harness.restarter.restart([app("a")]) { _ in }
+        harness.restarter.stopWaiting()
+        XCTAssertFalse(MenuBarAppRestarter.finishAll(then: {}))
+    }
+
+    // Also with an app that still hasn't quit, which was reported.
+    func testQuittingAfterARestartDoesntWait() {
+        let harness = Harness(running: ["a"])
+        harness.restarter.restart([app("a")]) { _ in }
+        for _ in 0..<ticksToDeadline { harness.tick() }
+        XCTAssertTrue(harness.restarter.isWaiting)
+        XCTAssertFalse(MenuBarAppRestarter.finishAll(then: {}))
+    }
+
     func testNothingReopensDuringALogout() {
         let harness = Harness(running: ["a"])
         harness.restarter.restart([app("a")]) { _ in }
