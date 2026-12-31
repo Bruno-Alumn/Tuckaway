@@ -139,10 +139,19 @@ enum MenuBarOrder {
     // left-to-right layout, to its right otherwise. False when either is not on
     // screen, since nothing can be judged then.
     static func isItem(_ item: NSStatusItem?, onHiddenSideOf boundary: NSStatusItem?) -> Bool {
-        guard let itemOrigin = item?.button?.window?.frame.origin,
-              let boundaryOrigin = boundary?.button?.window?.frame.origin,
-              itemOrigin != .zero, boundaryOrigin != .zero else { return false }
-        return Constant.isUsingLTRLanguage ? boundaryOrigin.x >= itemOrigin.x : boundaryOrigin.x <= itemOrigin.x
+        isPlaced(item?.button?.window?.frame.origin, onHiddenSideOf: boundary?.button?.window?.frame.origin) == true
+    }
+
+    // Seen on the wrong side, as opposed to not on screen.
+    static func isMisplaced(_ item: CGPoint?, onHiddenSideOf boundary: CGPoint?,
+                            isLTR: Bool = Constant.isUsingLTRLanguage) -> Bool {
+        isPlaced(item, onHiddenSideOf: boundary, isLTR: isLTR) == false
+    }
+
+    private static func isPlaced(_ item: CGPoint?, onHiddenSideOf boundary: CGPoint?,
+                                 isLTR: Bool = Constant.isUsingLTRLanguage) -> Bool? {
+        guard let item, let boundary, item != .zero, boundary != .zero else { return nil }
+        return isLTR ? boundary.x >= item.x : boundary.x <= item.x
     }
 }
 

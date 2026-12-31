@@ -198,7 +198,7 @@ checks that explain a bar that hides nothing, or another feature that doesn't wo
 Recording off while the separate hidden-items bar is on, every icon on the
 visible side, a menu bar Tuckaway couldn't read, and icons it hasn't read since the
 bar last changed, so it can't tell. On macOS 13–26, where hiding needs no permission: the arrow off
-screen, and missing permissions for the separate bar, or for clicking or scrolling
+screen, the separator dragged to the wrong side of the arrow, and missing permissions for the separate bar, or for clicking or scrolling
 the menu bar and clicking into a window. On every version: Launch at login being on
 while Tuckaway is turned off in macOS's Login Items. Each finding says what to do, and where Tuckaway can do it itself
 (**Get Direct Download**, **Open Settings…**, **Repair**, **Menu Bar Items…**)

@@ -271,10 +271,12 @@
 "Showing and hiding icons by clicking or scrolling the menu bar, or by clicking into a window, needs Accessibility access." = "通过点按或滚动菜单栏，或点按窗口来显示和隐藏图标，需要辅助功能权限。";
 "Every icon is on the visible side, so collapsing hides nothing." = "所有图标都在可见一侧，折叠时不会隐藏任何东西。";
 "The arrow is off screen, so there is no way to open Tuckaway's menu." = "箭头在屏幕外，无法打开 Tuckaway 的菜单。";
+"The separator is on the wrong side of the arrow, so your icons can’t be hidden." = "分隔符在箭头的另一侧，因此无法隐藏图标。";
 "Turn Tuckaway on in System Settings, then come back here." = "在系统设置中开启 Tuckaway，然后回到这里。";
 "Allow it in System Settings, or turn the separate bar off." = "在系统设置中允许，或关闭独立图标条。";
 "Hold ⌘ and drag an icon to the left of the arrow." = "按住 ⌘ 把图标拖到箭头左侧。";
 "Repair puts the arrow back near the right side of the bar." = "修复会把箭头放回菜单栏靠右的位置。";
+"Hold ⌘ and drag the separator to the left of the arrow. Repair moves the arrow instead, and hides the icons between them." = "按住 ⌘ 把分隔符拖到箭头左侧。修复则会移动箭头，并隐藏两者之间的图标。";
 "Menu Bar Items…" = "菜单栏项目…";
 "Repair" = "修复";
 

@@ -248,6 +248,9 @@ final class AccessibilityAnswerTests: XCTestCase {
         // What it did say is kept.
         guard case .busy(3) = ask([.busy(3), .busy(nil)]) else { return XCTFail("said something at first") }
         guard case .busy(4) = ask([.busy(3), .busy(4)]) else { return XCTFail("said more later") }
+        guard case .busy([1, 2]) = AccessibilityAnswer.asking(fuller: { $0.count > $1.count ? $0 : $1 }, {
+            $0 == 0.25 ? .busy([1, 2]) : .busy([1])
+        }) else { return XCTFail("said more at first") }
     }
 }
 

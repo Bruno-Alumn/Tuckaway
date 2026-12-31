@@ -574,7 +574,12 @@ class StatusBarController: MenuBarItemProvider {
             requestCollapse: { [weak self] in self?.collapseMenuBar() },
             startAutoCollapse: { [weak self] in self?.autoCollapseIfNeeded() },
             isAutoCollapseOn: { Preferences.isAutoHide },
-            updateArrow: { [weak self] in self?.updateExpandIcon() },
+            updateArrow: { [weak self] in
+                guard let self else { return }
+                // Opened before it finished hiding, so a later hide isn't the shortcut's.
+                if self.menuBarEngine.state == .expanded { self.announcesCollapse = false }
+                self.updateExpandIcon()
+            },
             didCollapse: { [weak self] in self?.didCollapseMenuBar() },
             didFailToCollapse: { [weak self] in self?.didFailToCollapseMenuBar() })
     }
@@ -791,6 +796,9 @@ class StatusBarController: MenuBarItemProvider {
     }
     
     @objc func showHideSeparatorsAndAlwayHideArea() {
+        // The always-hidden separator isn't where it can hide anything. A hidden bar
+        // opens below, which is an answer already.
+        if !Preferences.areSeparatorsHidden, !isBtnAlwaysHiddenValidPosition, !isCollapsed { environment.beep() }
         Preferences.areSeparatorsHidden ? self.showSeparators() : self.hideSeparators()
         
         if self.isCollapsed {self.expandMenubar()}
@@ -864,6 +872,9 @@ class StatusBarController: MenuBarItemProvider {
         } else if isCollapsed && usesSeparateHiddenItemsBar {
             showHiddenItemsBar()
         } else {
+            // The separator is on the arrow's other side, so nothing can hide.
+            // Check Your Setup says so.
+            if !isCollapsed, !menuBarEngine.isArrangementValid { environment.beep() }
             isCollapsed ? expandMenubar() : collapseMenuBar()
         }
         environment.after(Self.rapidClickDelay, DispatchWorkItem { [weak self] in
@@ -929,6 +940,7 @@ class StatusBarController: MenuBarItemProvider {
         hiddenItemsSeparatorOverlayController.hide()
         endNativeHiddenItemsRequest()
         guard menuBarEngine.isArrangementValid && !self.isCollapsed else {
+            announcesCollapse = false
             // The separate bar shows the expanded arrow while it is open.
             updateExpandIcon()
             autoCollapseIfNeeded()
@@ -2764,6 +2776,14 @@ extension StatusBarController {
     var isArrowOnScreenForSetupCheck: Bool {
         MenuBarRescue.isReachable(arrowFrame: btnExpandCollapse.button?.window?.frame,
                                   screenFrames: NSScreen.screens.map(\.frame))
+    }
+
+    // macOS 13–26, and only in an open bar: a hidden one got there with the
+    // separator where it belongs.
+    var isSeparatorMisplacedForSetupCheck: Bool {
+        guard !MenuBarEngineFactory.usesNativeVisibility, !isCollapsed else { return false }
+        return MenuBarOrder.isMisplaced(btnSeparate.button?.window?.frame.origin,
+                                        onHiddenSideOf: btnExpandCollapse.button?.window?.frame.origin)
     }
 
     // Apps kept visible by bundle; Menu Bar Items lists them as Visible.

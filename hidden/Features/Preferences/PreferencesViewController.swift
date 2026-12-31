@@ -351,6 +351,7 @@ final class GeneralSettingsModel: ObservableObject {
             hiddenIconCount: controller?.hiddenIconCountForSetupCheck ?? 0,
             layoutIsReadable: controller?.layoutIsReadableForSetupCheck,
             isArrowOnScreen: controller?.isArrowOnScreenForSetupCheck ?? true,
+            isSeparatorMisplaced: controller?.isSeparatorMisplacedForSetupCheck == true,
             didLayoutReadFail: controller?.didLayoutReadFailForSetupCheck == true,
             placesNeedLocation: self?.profilePlaces.isEmpty == false && (controller?.locationAccessDenied == true || controller?.isLocationUnasked == true),
             isLocationUnasked: controller?.isLocationUnasked == true,
@@ -373,7 +374,7 @@ final class GeneralSettingsModel: ObservableObject {
             Self.requestScreenRecording()
         case .nothingToHide:
             PreferencesWindowController.shared.show(tab: .items)
-        case .arrowOffScreen:
+        case .arrowOffScreen, .separatorMisplaced:
             statusBarController?.repairArrowPosition()
         case .missingLocation:
             Self.openLocationSettings()
@@ -1308,6 +1309,8 @@ struct GeneralSettingsView: View {
             return "Leave full screen if an app is in it, show and hide your icons with the arrow, then check again. If that doesn’t help, reopen Tuckaway.".localized
         case .arrowOffScreen:
             return "Repair puts the arrow back near the right side of the bar.".localized
+        case .separatorMisplaced:
+            return "Hold ⌘ and drag the separator to the left of the arrow. Repair moves the arrow instead, and hides the icons between them.".localized
         case .missingLocation:
             return "Turn Tuckaway on in Location Services, or stop using the profile at a place.".localized
         case .locationNotAsked:
@@ -1325,7 +1328,7 @@ struct GeneralSettingsView: View {
         case .missingAccessibility, .layoutUnread, .layoutReadFailed: return nil
         case .missingScreenRecording, .separateBarCannotClick, .menuBarClicksNeedAccess: return "Open Settings…".localized
         case .nothingToHide: return "Menu Bar Items…".localized
-        case .arrowOffScreen: return "Repair".localized
+        case .arrowOffScreen, .separatorMisplaced: return "Repair".localized
         case .locationNotAsked: return "Grant Access".localized
         case .missingLocation, .loginItemOff: return "Open Settings…".localized
         }
@@ -1549,6 +1552,8 @@ private extension SetupCheck.Issue {
             return "Tuckaway couldn’t read your menu bar the last time it tried, so your icons can’t be hidden.".localized
         case .arrowOffScreen:
             return "The arrow is off screen, so there is no way to open Tuckaway's menu.".localized
+        case .separatorMisplaced:
+            return "The separator is on the wrong side of the arrow, so your icons can’t be hidden.".localized
         case .missingLocation, .locationNotAsked:
             return "Profiles set to a place can't switch without Location access.".localized
         case .loginItemOff:

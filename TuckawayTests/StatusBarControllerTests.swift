@@ -29,11 +29,14 @@ final class StatusBarControllerTests: XCTestCase {
         var opensAfterPresenting = false
 
         let isArrangementValid = true
-        let isAlwaysHiddenSeparatorPlaced = true
+        var isAlwaysHiddenSeparatorPlaced = true
+        // Still reading the icons, until the bar opens again.
+        var isReadingIcons = false
 
         func collapse(completion: @escaping (CollapseResult) -> Void) {
             collapses += 1
             state = .calibrating
+            guard !isReadingIcons else { return }
             state = canCollapse ? .collapsed : .expanded
             completion(canCollapse ? .collapsed : .unavailable)
         }
@@ -83,7 +86,7 @@ final class StatusBarControllerTests: XCTestCase {
         var collapses = 0
         var expands = 0
         var canCollapse = true
-        let isArrangementValid = true
+        var isArrangementValid = true
         let isAlwaysHiddenSeparatorPlaced = true
         func collapse(completion: @escaping (CollapseResult) -> Void) {
             collapses += 1
@@ -1119,6 +1122,79 @@ final class StatusBarControllerTests: XCTestCase {
         controller.expandCollapseIfNeeded()
         controller.expandCollapseIfNeeded()
         XCTAssertEqual(said, [])
+    }
+
+    // The separators' menu item opens the bar the shortcut was still hiding.
+    func testAHideCutShortByTheSeparatorsIsntAnnouncedLater() {
+        let post = VoiceOver.post
+        defer { VoiceOver.post = post }
+        var said: [String] = []
+        VoiceOver.post = { said.append($0) }
+        for separatorsHidden in [false, true] {
+            engine = FakeEngine()
+            Preferences.areSeparatorsHidden = separatorsHidden
+            launch()
+            controller.expandCollapseIfNeeded()
+            engine.isReadingIcons = true
+            controller.toggleFromShortcut()
+            XCTAssertEqual(engine.state, .calibrating)
+            controller.showHideSeparatorsAndAlwayHideArea()
+            XCTAssertEqual(engine.state, .expanded)
+            engine.isReadingIcons = false
+            controller.expandCollapseIfNeeded()
+            XCTAssertEqual(engine.state, .collapsed)
+            XCTAssertEqual(said, [], "the arrow hid them")
+            controller.expandCollapseIfNeeded()
+            controller.toggleFromShortcut()
+            XCTAssertEqual(said, ["Icons are hidden".localized], "and the shortcut still says so")
+            said = []
+        }
+    }
+
+    // macOS 13–26, with the separator dragged past the arrow.
+    func testABarThatCantHideBeepsAndIsntAnnouncedLater() {
+        let post = VoiceOver.post
+        defer { VoiceOver.post = post }
+        var said: [String] = []
+        VoiceOver.post = { said.append($0) }
+        Preferences.isAutoHide = true
+        let engine = SeparatorEngine()
+        engine.isArrangementValid = false
+        controller = StatusBarController(environment: environment(engine: engine))
+        beeps = 0
+        controller.toggleFromShortcut()
+        XCTAssertEqual(engine.state, .expanded)
+        XCTAssertEqual(beeps, 1)
+        autoCollapse?()
+        XCTAssertEqual(beeps, 1, "only when asked")
+        engine.isArrangementValid = true
+        controller.expandCollapseIfNeeded()
+        XCTAssertEqual(engine.state, .collapsed)
+        XCTAssertEqual(said, [], "the arrow hid them")
+        controller.toggleFromShortcut()
+        controller.toggleFromShortcut()
+        XCTAssertEqual(said, ["Icons are shown".localized, "Icons are hidden".localized])
+        XCTAssertEqual(beeps, 1)
+    }
+
+    func testSeparatorsThatCantHideBeep() {
+        Preferences.store.set(true, forKey: UserDefaults.Key.alwaysHiddenSectionEnabled)
+        Preferences.areSeparatorsHidden = false
+        launch()
+        engine.isAlwaysHiddenSeparatorPlaced = false
+        beeps = 0
+        controller.showHideSeparatorsAndAlwayHideArea()
+        XCTAssertEqual(engine.state, .expanded)
+        XCTAssertEqual(beeps, 0, "the bar opened")
+        controller.showHideSeparatorsAndAlwayHideArea()
+        XCTAssertFalse(Preferences.areSeparatorsHidden)
+        XCTAssertEqual(beeps, 1)
+        engine.isAlwaysHiddenSeparatorPlaced = true
+        controller.showHideSeparatorsAndAlwayHideArea()
+        XCTAssertTrue(Preferences.areSeparatorsHidden)
+        controller.showHideSeparatorsAndAlwayHideArea()
+        XCTAssertFalse(Preferences.areSeparatorsHidden)
+        XCTAssertEqual(beeps, 1)
     }
 
     // Both showed only as a button without a name.
