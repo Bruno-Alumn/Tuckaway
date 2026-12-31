@@ -2477,7 +2477,7 @@ final class StatusBarControllerTests: XCTestCase {
         model.refreshProfiles()
         let followed = String(format: "While %@ is open".localized, "COM.B")
         for _ in 0..<3 {
-            XCTAssertEqual(model.summary(ofProfile: "Work"), "\(followed) · COM.A")
+            XCTAssertEqual(model.summary(ofProfile: "Work"), "\(followed)\u{00A0}· COM.A")
             XCTAssertEqual(model.name(ofApp: "com.b"), "COM.B")
         }
         XCTAssertEqual(lookups.sorted(), ["com.a", "com.b"])
@@ -2493,7 +2493,7 @@ final class StatusBarControllerTests: XCTestCase {
         saved.profiles = profiles
         model.refreshProfiles()
         XCTAssertNil(model.activeProfileReason)
-        XCTAssertEqual(model.summary(ofProfile: "Work"), "\(followed) · COM.A")
+        XCTAssertEqual(model.summary(ofProfile: "Work"), "\(followed)\u{00A0}· COM.A")
     }
 
     func testOnlyTheEndOfAnAppsNameIsItsExtension() {

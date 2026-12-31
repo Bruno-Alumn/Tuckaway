@@ -743,7 +743,8 @@ final class GeneralSettingsModel: ObservableObject {
             parts.append(place.label.map { String(format: "At %@ (within %@)".localized, $0, radius) }
                          ?? String(format: "Within %@ of a place".localized, radius))
         }
-        return (parts + [apps]).joined(separator: " · ")
+        // The dot stays at the end of a line that wraps, not at the start of the next.
+        return (parts + [apps]).joined(separator: "\u{00A0}· ")
     }
 
     // A two-way binding to a preference. Every setter ends by telling SwiftUI the
