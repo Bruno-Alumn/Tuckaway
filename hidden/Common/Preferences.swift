@@ -377,7 +377,7 @@ enum Preferences {
         }
     }
 
-    // Bookkeeping for the updater; nothing observes these.
+    // Bookkeeping for the updater, which posts updateCheckChanged itself.
     static var lastUpdateCheck: Date? {
         get { store.object(forKey: UserDefaults.Key.lastUpdateCheck) as? Date }
         set { store.set(newValue, forKey: UserDefaults.Key.lastUpdateCheck) }

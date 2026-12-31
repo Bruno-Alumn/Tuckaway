@@ -114,7 +114,10 @@
 /* Updater */
 "Version %@" = "Sürüm %@";
 "Couldn’t check for updates" = "Güncellemeler denetlenemedi";
-"Make sure you’re connected to the internet, then try again." = "İnternete bağlı olduğunuzdan emin olun ve yeniden deneyin.";
+"Last checked: %@" = "Son denetim: %@";
+"Checking…" = "Denetleniyor…";
+"Make sure you’re connected to the internet and no firewall is blocking Tuckaway, then try again." = "İnternete bağlı olduğunuzdan ve bir güvenlik duvarının Tuckaway’i engellemediğinden emin olun ve yeniden deneyin.";
+"GitHub didn’t answer as expected. Try again later." = "GitHub beklendiği gibi yanıt vermedi. Daha sonra yeniden deneyin.";
 "You’re up to date" = "En son sürümü kullanıyorsunuz";
 "Tuckaway %@ is the latest version." = "Tuckaway %@ en son sürümdür.";
 "Tuckaway %@ is available" = "Tuckaway %@ kullanılabilir";

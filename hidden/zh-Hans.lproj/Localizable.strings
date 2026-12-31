@@ -112,7 +112,10 @@
 /* Updater */
 "Version %@" = "版本 %@";
 "Couldn’t check for updates" = "无法检查更新";
-"Make sure you’re connected to the internet, then try again." = "请确保已连接到互联网，然后重试。";
+"Last checked: %@" = "上次检查：%@";
+"Checking…" = "正在检查…";
+"Make sure you’re connected to the internet and no firewall is blocking Tuckaway, then try again." = "请确保已连接到互联网，且防火墙没有阻止 Tuckaway，然后重试。";
+"GitHub didn’t answer as expected. Try again later." = "GitHub 的响应不符合预期。请稍后重试。";
 "You’re up to date" = "已是最新版本";
 "Tuckaway %@ is the latest version." = "Tuckaway %@ 是最新版本。";
 "Tuckaway %@ is available" = "Tuckaway %@ 现已推出";

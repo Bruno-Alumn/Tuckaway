@@ -114,7 +114,10 @@
 /* Updater */
 "Version %@" = "Verzija %@";
 "Couldn’t check for updates" = "Nije moguće provjeriti ažuriranja";
-"Make sure you’re connected to the internet, then try again." = "Provjerite jeste li povezani s internetom, a zatim pokušajte ponovno.";
+"Last checked: %@" = "Zadnja provjera: %@";
+"Checking…" = "Provjera…";
+"Make sure you’re connected to the internet and no firewall is blocking Tuckaway, then try again." = "Provjerite jeste li povezani s internetom i ne blokira li vatrozid Tuckaway, a zatim pokušajte ponovno.";
+"GitHub didn’t answer as expected. Try again later." = "GitHub nije odgovorio prema očekivanju. Pokušajte ponovno kasnije.";
 "You’re up to date" = "Imate najnoviju verziju";
 "Tuckaway %@ is the latest version." = "Tuckaway %@ najnovija je verzija.";
 "Tuckaway %@ is available" = "Dostupan je Tuckaway %@";

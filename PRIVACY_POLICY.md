@@ -25,7 +25,7 @@ data are not uploaded.
 
 The direct-download version checks GitHub for new releases, at most once a day
 if "Check for updates automatically" is on, or whenever you choose Check for
-Updates. Each check is a single request to `api.github.com` for the latest
+Updates. A check that fails is tried again about every hour until one works. Each check is a single request to `api.github.com` for the latest
 Tuckaway release. It sends only standard request details such as your IP
 address and an app-version user agent. GitHub's privacy statement applies to
 those requests. No identifiers, usage data, or preferences are sent. Turn off

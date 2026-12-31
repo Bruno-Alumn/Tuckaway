@@ -106,7 +106,7 @@ enum WhatsNew {
     static let maxFixes = 10
 
     // What's new comes before what was fixed, whichever way the changelog has it.
-    private static let sectionOrder = ["Security", "What's new", "Added", "Changed", "Fixed"]
+    private static let sectionOrder = ["security", "what's new", "added", "changed", "fixed"]
 
     static func lines(_ notes: [ReleaseNotes]) -> [Line] {
         notes.flatMap { note in
@@ -153,7 +153,7 @@ enum WhatsNew {
         }
         // Sections with other names keep their place after these.
         func rank(_ title: String?) -> Int {
-            title.map { sectionOrder.firstIndex(of: $0) ?? sectionOrder.count } ?? -1
+            title.map { sectionOrder.firstIndex(of: $0.lowercased().replacingOccurrences(of: "’", with: "'")) ?? sectionOrder.count } ?? -1
         }
         return sections.enumerated()
             .sorted { (rank($0.element.title), $0.offset) < (rank($1.element.title), $1.offset) }

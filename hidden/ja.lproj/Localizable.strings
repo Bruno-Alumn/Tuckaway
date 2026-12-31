@@ -112,7 +112,10 @@
 /* Updater */
 "Version %@" = "バージョン %@";
 "Couldn’t check for updates" = "アップデートを確認できませんでした";
-"Make sure you’re connected to the internet, then try again." = "インターネットに接続されていることを確認してから、もう一度お試しください。";
+"Last checked: %@" = "前回の確認: %@";
+"Checking…" = "確認中…";
+"Make sure you’re connected to the internet and no firewall is blocking Tuckaway, then try again." = "インターネットに接続されていて、ファイアウォールがTuckawayをブロックしていないことを確認してから、もう一度お試しください。";
+"GitHub didn’t answer as expected. Try again later." = "GitHubから想定どおりの応答がありませんでした。あとでもう一度お試しください。";
 "You’re up to date" = "最新の状態です";
 "Tuckaway %@ is the latest version." = "Tuckaway %@は最新バージョンです。";
 "Tuckaway %@ is available" = "Tuckaway %@が利用可能です";
