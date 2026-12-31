@@ -35,7 +35,7 @@ enum LegacyLoginItemMigration {
     private static let migratedKey = "smAppServiceMigrated"
 
     @discardableResult
-    static func migrate(defaults: UserDefaults = .standard,
+    static func migrate(defaults: UserDefaults,
                         setEnabled: (CFString, Bool) -> Bool = { (LegacyLoginItem.self as LegacyLoginItemSetting.Type).set($0, enabled: $1) }) -> Bool {
         guard !defaults.bool(forKey: migratedKey) else { return true }
         let succeeded = setEnabled("com.dwarvesv.LauncherApplication" as CFString, false)
