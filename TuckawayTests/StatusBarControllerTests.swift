@@ -1812,12 +1812,111 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertTrue(manager.statusLabel.stringValue.contains("Busy"))
         XCTAssertEqual(said.last?.contains("Busy"), true)
         XCTAssertEqual(said.last?.contains("a move failed"), false, "read out when it failed")
-        // It failed while a refresh was already reading the bar.
-        manager.apply(found: [managedItem("a", x: 0)], accessibilityTrusted: true)
-        XCTAssertEqual(manager.statusLabel.stringValue, "a move failed")
         manager.moveFailure = nil
         manager.apply(found: [], busyApps: ["Busy"], accessibilityTrusted: true)
         XCTAssertTrue(manager.statusLabel.stringValue.contains("Busy"), "not that there are none")
+    }
+
+    // Menu Bar Items with readings of the bar that end when the test says so.
+    private final class HeldReadings {
+        typealias Scan = MenuBarItemManagerViewController.Scan
+        private(set) var held: [(Scan?) -> Void] = []
+        private(set) var started = 0
+        let manager = MenuBarItemManagerViewController()
+
+        init() {
+            _ = manager.view
+            manager.isTrusted = { true }
+            manager.endItemManagement = {}
+            manager.moveInBar = { _ in }
+            manager.barReader = { [weak self] in
+                { self?.started += 1; self?.held.append($0) }
+            }
+        }
+
+        func end(_ items: [ManagedMenuBarItem], busyApps: [String] = []) {
+            held.removeFirst()(Scan(items: items, busyApps: busyApps))
+        }
+
+        func ids(_ section: MenuBarSection) -> Int { manager.tables[section]!.numberOfRows }
+    }
+
+    func testAFailedMoveIsStillSaidAfterARefreshAskedForBeforeIt() {
+        let bar = HeldReadings(), manager = bar.manager, a = managedItem("a", x: 0)
+        manager.viewDidAppear()
+        defer { manager.viewWillDisappear() }
+        manager.moveFailure = "failed before"
+        manager.refreshButton.target.map { _ = ($0 as! NSObject).perform(manager.refreshButton.action) }
+        XCTAssertNil(manager.moveFailure, "asking for a refresh is done with it")
+        XCTAssertEqual(bar.started, 1, "one reading at a time")
+        manager.moveFailure = "a move failed"
+        bar.end([a])
+        XCTAssertEqual(bar.started, 2, "the refresh asked for meanwhile")
+        bar.end([a])
+        XCTAssertEqual(manager.statusLabel.stringValue, "a move failed")
+        XCTAssertEqual(bar.started, 2)
+    }
+
+    // Read in the middle of a move, or before it, an icon jumped back.
+    func testAReadingThatAMoveOvertookIsNotShown() {
+        let bar = HeldReadings(), manager = bar.manager, a = managedItem("a", x: 0)
+        manager.viewDidAppear()
+        defer { manager.viewWillDisappear() }
+        bar.end([a])
+        manager.movesInFlight = 1
+        manager.moveDidFinish()
+        XCTAssertEqual(bar.started, 2)
+        manager.movesInFlight = 1
+        manager.moveDidFinish()
+        bar.end([managedItem("a", x: 900, .visible)])
+        XCTAssertEqual([bar.ids(.hidden), bar.ids(.visible)], [1, 0], "from before the second move ended")
+        XCTAssertEqual(bar.started, 3)
+        bar.end([managedItem("a", x: 900, .visible)])
+        XCTAssertEqual([bar.ids(.hidden), bar.ids(.visible)], [0, 1])
+        XCTAssertEqual(bar.started, 3)
+    }
+
+    // Keeping an app visible (macOS 27) moves nothing in the bar, so no move
+    // ending asks for another reading.
+    func testKeepingAnAppVisibleDuringAReadingReadsTheBarAgain() throws {
+        try XCTSkipUnless(MenuBarEngineFactory.usesNativeVisibility && !MenuBarLayoutStore.shared.hasAccess)
+        let bar = HeldReadings(), manager = bar.manager
+        let own = ManagedMenuBarItem(id: "own", element: AXUIElementCreateApplication(getpid()), bundleIdentifier: "com.own", appName: "own",
+                                     title: "", icon: nil, position: .zero, size: CGSize(width: 20, height: 20), section: .hidden)
+        manager.viewDidAppear()
+        defer { manager.viewWillDisappear() }
+        bar.end([own])
+        manager.movesInFlight = 1
+        manager.moveDidFinish()
+        let hidden = try XCTUnwrap(manager.tables[.hidden]), menu = try XCTUnwrap(hidden.menu)
+        hidden.selectRowIndexes([0], byExtendingSelection: false)
+        manager.currentEventType = { .keyDown }
+        manager.menuNeedsUpdate(menu)
+        let entry = try XCTUnwrap(menu.items.first { $0.title == "Visible".localized })
+        _ = manager.perform(try XCTUnwrap(entry.action), with: entry)
+        XCTAssertEqual(manager.movesInFlight, 0)
+        bar.end([own])
+        XCTAssertEqual([bar.ids(.hidden), bar.ids(.visible)], [0, 1])
+        XCTAssertEqual(bar.started, 3)
+    }
+
+    func testAProfileSwitchDuringAQuietReadingUpdatesTheStatus() {
+        let bar = HeldReadings(), manager = bar.manager, a = managedItem("a", x: 0)
+        manager.viewDidAppear()
+        defer { manager.viewWillDisappear() }
+        bar.end([a], busyApps: ["Busy"])
+        func switchProfile() -> Bool {
+            manager.statusLabel.stringValue = "old"
+            NotificationCenter.default.post(name: .profileChanged, object: nil)
+            return manager.statusLabel.stringValue != "old"
+        }
+        manager.movesInFlight = 1
+        manager.moveDidFinish()
+        XCTAssertTrue(switchProfile())
+        bar.end([a], busyApps: ["Busy"])
+        manager.refreshButton.target.map { _ = ($0 as! NSObject).perform(manager.refreshButton.action) }
+        XCTAssertFalse(switchProfile(), "it says the bar is being read")
+        bar.end([a])
     }
 
     func testCancellingAllowMovingIconsIsNotAFailure() {

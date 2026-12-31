@@ -112,9 +112,12 @@ final class MenuBarItemManagerViewController: NSViewController {
     var moveFailure: String?
     private var layout: MenuBarManagementLayout?
     private var isScanning = false
+    // One the user is told about, which ends with its own status.
+    private var isScanningOpenly = false
     // Asked for during a scan, by leaving and coming back.
     private var needsRefresh = false
-    // A move ended during a scan, which may have read the bar in the middle of it.
+    // Something moved during a scan, which may have read the bar before or in the
+    // middle of it.
     private var needsQuietRefresh = false
     // Real menu-bar moves run one at a time, in drop order, off the main thread.
     private let moveQueue = DispatchQueue(label: "com.brunoalumn.tuckaway.item-moves")
@@ -168,7 +171,7 @@ final class MenuBarItemManagerViewController: NSViewController {
     }
 
     @objc private func profileChanged() {
-        guard !isScanning, !allItems.isEmpty else { return }
+        guard !isScanningOpenly, !allItems.isEmpty else { return }
         showStatus(idleStatus)
     }
 
@@ -428,26 +431,50 @@ final class MenuBarItemManagerViewController: NSViewController {
     // `quiet` re-checks the real menu bar after a move without the scanning
     // status, and leaves the lists alone unless they turned out to be wrong.
     private func refresh(quiet: Bool = false) {
+        // Now, not once a scan already running is done: a move that fails until
+        // then still has something to say.
+        if !quiet { moveFailure = nil }
+        scan(quiet: quiet)
+    }
+
+    private func scan(quiet: Bool) {
         guard !isScanning else {
             // Leaving ended item management, so the bar needs readying again.
             if quiet { needsQuietRefresh = true } else { needsRefresh = true }
             return
         }
-        guard let controller = (NSApp.delegate as? AppDelegate)?.statusBarController else { return }
+        guard let read = barReader() else { return }
         isScanning = true
+        isScanningOpenly = !quiet
         if !quiet {
-            moveFailure = nil
             showAccess(needed: !isTrusted())
             refreshButton.isEnabled = false
             statusLabel.stringValue = "Scanning menu bar items…".localized
         }
-        controller.prepareForItemManagement { [weak self] layout in
-            guard let self = self else { return }
-            guard let layout else {
+        read { [weak self] scan in
+            guard let self else { return }
+            guard let scan else {
                 self.statusLabel.stringValue = "No manageable menu bar items were found.".localized
                 if !quiet { self.announceStatus() }
                 return self.endScan()
             }
+            // A drop that landed while scanning makes this result stale.
+            if quiet && (self.movesInFlight > 0 || self.needsQuietRefresh) { return self.endScan() }
+            self.apply(found: scan.items, busyApps: scan.busyApps, accessibilityTrusted: self.isTrusted(), onlyIfChanged: quiet)
+        }
+    }
+
+    // Reads the real bar, or gives nil when it has no place for the arrow. Nil
+    // itself without a status bar controller, as in tests, which replace it.
+    lazy var barReader: () -> ((@escaping (Scan?) -> Void) -> Void)? = { [weak self] in
+        guard let controller = (NSApp.delegate as? AppDelegate)?.statusBarController else { return nil }
+        return { self?.readBar(controller, completion: $0) }
+    }
+
+    private func readBar(_ controller: StatusBarController, completion: @escaping (Scan?) -> Void) {
+        controller.prepareForItemManagement { [weak self] layout in
+            guard let self else { return }
+            guard let layout else { return completion(nil) }
             self.layout = layout
             let ownPID = ProcessInfo.processInfo.processIdentifier
             let apps = NSWorkspace.shared.runningApplications
@@ -463,19 +490,14 @@ final class MenuBarItemManagerViewController: NSViewController {
                 }
 
             let kept = controller.keptVisibleApps
-            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            DispatchQueue.global(qos: .userInitiated).async {
                 let scan = Self.scanItems(layout: layout, apps: apps, kept: kept)
-                DispatchQueue.main.async {
-                    guard let self else { return }
-                    // A drop that landed while scanning makes this result stale.
-                    if quiet && self.movesInFlight > 0 { return self.endScan() }
-                    self.apply(found: scan.items, busyApps: scan.busyApps, accessibilityTrusted: AXIsProcessTrusted(), onlyIfChanged: quiet)
-                }
+                DispatchQueue.main.async { completion(scan) }
             }
         }
     }
 
-    private struct Scan {
+    struct Scan {
         var items: [ManagedMenuBarItem] = []
         // Names of apps that didn't answer, and may have icons.
         var busyApps: [String] = []
@@ -612,12 +634,13 @@ final class MenuBarItemManagerViewController: NSViewController {
 
     private func endScan() {
         isScanning = false
+        isScanningOpenly = false
         refreshButton.isEnabled = true
         guard needsRefresh || needsQuietRefresh else { return }
         let quiet = !needsRefresh
         needsRefresh = false
         needsQuietRefresh = false
-        refresh(quiet: quiet)
+        scan(quiet: quiet)
     }
 
     // One row per app, standing for its leftmost icon. macOS's own items are
@@ -737,6 +760,8 @@ final class MenuBarItemManagerViewController: NSViewController {
         switch action {
         case .keepVisible:
             if let bundle { controller?.keepVisible(bundle) }
+            // A scan going on still counts it as hidden.
+            if isScanning { needsQuietRefresh = true }
             return
         case .none:
             return
