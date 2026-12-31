@@ -102,7 +102,7 @@ class StatusBarController: MenuBarItemProvider {
     // Before macOS 27: the menu bar opens and hides again while the separate bar
     // is made, so its state says nothing about what the user wants.
     private var isOpeningSeparateBar = false
-    private var nativeMenuWatchTimer: Timer?
+    private(set) var nativeMenuWatchTimer: Timer?
     // Fires at the start of every minute while any profile has a schedule.
     private var profileScheduleTimer: Timer?
     private let profileLocation = ProfileLocationMonitor()
@@ -177,9 +177,15 @@ class StatusBarController: MenuBarItemProvider {
         isSeparateHiddenItemsBarVisible || isOpeningSeparateBar || hiddenSectionPeeker?.isPeeking == true
     }
 
-    // Not while an icon of the separate bar is: its app may be the one coming forward.
+    // An icon picked in the separate bar or Find Hidden Icon was just clicked, or
+    // its menu is still open. Hiding would take the icon from under it.
+    private var isPickedIconInUse: Bool {
+        nativeMenuWatchTimer?.isValid == true
+    }
+
+    // Not while a picked icon is in use: its app may be the one coming forward.
     private var hasOpenBar: Bool {
-        !isCollapsed || isSeparateHiddenItemsBarVisible || isOpeningSeparateBar
+        !isCollapsed && !isPickedIconInUse || isSeparateHiddenItemsBarVisible || isOpeningSeparateBar
     }
 
     private var isMenuBarGeometryReady: Bool {
@@ -577,7 +583,7 @@ class StatusBarController: MenuBarItemProvider {
 
     private func setupCollapseSupervisor() {
         collapseSupervisor.hooks = CollapseSupervisor.Hooks(
-            isUserBusy: { [weak self] in self.map { $0.isMouseInMenuBar || $0.isMouseInSeparateBar || $0.isMouseButtonDown } ?? false },
+            isUserBusy: { [weak self] in self.map { $0.isMouseInMenuBar || $0.isMouseInSeparateBar || $0.isMouseButtonDown || $0.isPickedIconInUse } ?? false },
             isHeldOpen: { [weak self] in
                 guard let self, !self.didExpandForExternalDisplay else { return true }
                 // Asked when it's time to hide, so that is owed once Menu Bar Items closes.
@@ -1134,7 +1140,7 @@ class StatusBarController: MenuBarItemProvider {
             // Don't yank the bar shut mid-interaction. Preferences only needs the
             // same deferral when full-menu-bar activation could dismiss it (#170).
             if ExpandCollapseActionResolver.shouldDeferAutoCollapse(
-                isMouseInMenuBar: self.isMouseInMenuBar || self.isMouseInSeparateBar,
+                isMouseInMenuBar: self.isMouseInMenuBar || self.isMouseInSeparateBar || self.isPickedIconInUse,
                 isMouseButtonDown: self.isMouseButtonDown,
                 isPreferencesVisible: self.isPreferencesWindowVisible || NSApp.modalWindow != nil,
                 usesFullMenuBar: Preferences.useFullStatusBarOnExpandEnabled
@@ -2133,7 +2139,7 @@ extension StatusBarController {
     // appeared after the click count as its menu. An ordinary window doesn't
     // need its icon in the bar.
     private func endPeekWhenMenuCloses(owner: pid_t?, icon: CGRect, ignoring windowsBefore: Set<Int>, request: Int) {
-        let start = Date()
+        let start = environment.uptime()
         var sawMenu = false
         var lastCheck = start
         nativeMenuWatchTimer?.invalidate()
@@ -2141,16 +2147,16 @@ extension StatusBarController {
             guard let self, request == self.hiddenItemsRequest else { return timer.invalidate() }
             // A window left open (a player, say) doesn't need as close a watch
             // as a menu, and listing every window isn't free.
-            let isLongOpen = Date().timeIntervalSince(start) > NativeSeparateBarTiming.menuLongOpen
-            guard !isLongOpen || Date().timeIntervalSince(lastCheck) >= 1 else { return }
-            lastCheck = Date()
+            let isLongOpen = self.environment.uptime() - start > NativeSeparateBarTiming.menuLongOpen
+            guard !isLongOpen || self.environment.uptime() - lastCheck >= 1 else { return }
+            lastCheck = self.environment.uptime()
             let isMenuOpen = owner.map {
                 self.onScreenWindows(ownedBy: $0).contains { number, window in
                     !windowsBefore.contains(number) && MenuBarIconWindow.isOpened(from: icon, layer: window.layer, frame: window.frame)
                 }
             } ?? false
             sawMenu = sawMenu || isMenuOpen
-            let waitedForMenu = Date().timeIntervalSince(start) > NativeSeparateBarTiming.menuOpenGrace
+            let waitedForMenu = self.environment.uptime() - start > NativeSeparateBarTiming.menuOpenGrace
             guard !isMenuOpen && (sawMenu || waitedForMenu) else { return }
             timer.invalidate()
             self.nativeMenuWatchTimer = nil

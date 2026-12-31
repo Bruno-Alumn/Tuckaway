@@ -116,6 +116,9 @@ Things learned on 2026-11-05 in a macOS 27.2 VM (terminal-mac):
   the row starts to open and click the arrow at once. Neither the row nor the
   menu bar's icons stay open, and nothing black stays over the menu bar.
   Option-click it instead: the menu bar opens.
+- **Icon opened from the separate bar while a call ends** (macOS 27): open an
+  icon's menu there during a call and end the call with the menu open. The icon
+  stays until the menu closes, and then hides.
 - **Control-click in the separate bar**, also letting go of Control before the
   button, shows the icon's menu; a plain click right after opens the icon.
 - **Schedule…** (checked 2026-11-05 in the VM: a 00:52–00:54 window switched

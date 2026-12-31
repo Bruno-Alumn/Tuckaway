@@ -185,6 +185,7 @@ final class StatusBarControllerTests: XCTestCase {
     private var hitTests: [(point: CGPoint, answer: (AccessibilityHit?) -> Void)] = []
     private var liveFlags: NSEvent.ModifierFlags = []
     private var clicks: [CGPoint] = []
+    private var uptime: TimeInterval = 100
 
     override func setUp() {
         super.setUp()
@@ -205,6 +206,7 @@ final class StatusBarControllerTests: XCTestCase {
         accessibilityRequests = 0
         canClickIcons = false
         clicks = []
+        uptime = 100
         isAccessibilityMissing = false
         currentEvent = nil
         hitTests = []
@@ -248,7 +250,7 @@ final class StatusBarControllerTests: XCTestCase {
         environment.isAccessibilityMissing = { [unowned self] in isAccessibilityMissing }
         environment.currentEvent = { [unowned self] in currentEvent }
         environment.liveModifierFlags = { [unowned self] in liveFlags }
-        environment.uptime = { 100 }
+        environment.uptime = { [unowned self] in uptime }
         environment.hitTest = { [unowned self] in hitTests.append(($0, $1)) }
         environment.frontmostApp = { (pid: 7, isRegular: true) }
         environment.canClickIcons = { [unowned self] in canClickIcons }
@@ -1709,6 +1711,61 @@ final class StatusBarControllerTests: XCTestCase {
         freeze.isShown = true
         controller.openHiddenIcon(at: .zero, listed: [])
         XCTAssertFalse(freeze.isShown)
+    }
+
+    // The engine opens the bar when a call ends and the icons can't be read. It hid
+    // again 2 s later, with the icon whose menu was open.
+    func testAPickedIconsMenuKeepsTheBarOpen() throws {
+        Preferences.isAutoHide = true
+        Preferences.autoCollapseOnFocusChange = true
+        let engine = PeekingEngine()
+        engine.canPeek = true
+        engine.hiddenItems = [MenuBarInventoryItem(bundleIdentifier: "a", frame: CGRect(x: 100, y: 0, width: 20, height: 20))]
+        self.engine = engine
+        canClickIcons = true
+        launch()
+        controller.openHiddenIcon(at: engine.hiddenItems[0].frame, listed: engine.hiddenItems)
+        fireLastDelay()
+        XCTAssertEqual(clicks.count, 1)
+        let watch = try XCTUnwrap(controller.nativeMenuWatchTimer)
+        delays = []
+        engine.state = .expanded
+        for _ in 0..<3 {
+            let pending = delays.filter { !$0.work.isCancelled }
+            delays = []
+            pending.forEach { $0.work.perform() }
+            autoCollapse?()
+            XCTAssertFalse(delays.isEmpty, "it's tried again")
+        }
+        appAge = 100
+        let other = NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == "com.apple.finder" }
+        NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didActivateApplicationNotification, object: NSWorkspace.shared,
+                                                   userInfo: [NSWorkspace.applicationUserInfoKey: other as Any])
+        XCTAssertEqual(engine.state, .expanded)
+        XCTAssertEqual(engine.collapses, 0)
+
+        // No menu, or it closed.
+        uptime += 2
+        watch.fire()
+        XCTAssertFalse(watch.isValid)
+        fireLastDelay()
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
+    // The arrow still hides it.
+    func testAClickOnTheArrowHidesABarWithAPickedIconsMenuOpen() {
+        let engine = PeekingEngine()
+        engine.canPeek = true
+        engine.hiddenItems = [MenuBarInventoryItem(bundleIdentifier: "a", frame: CGRect(x: 100, y: 0, width: 20, height: 20))]
+        self.engine = engine
+        canClickIcons = true
+        launch()
+        controller.openHiddenIcon(at: engine.hiddenItems[0].frame, listed: engine.hiddenItems)
+        fireLastDelay()
+        engine.state = .expanded
+        controller.expandCollapseIfNeeded()
+        XCTAssertEqual(engine.state, .collapsed)
+        XCTAssertNil(controller.nativeMenuWatchTimer)
     }
 
     func testFindGivesWayToTheSeparateBar() {
