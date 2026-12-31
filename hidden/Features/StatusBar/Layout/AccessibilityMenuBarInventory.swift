@@ -41,21 +41,23 @@ enum MenuBarDisplayInventory {
 enum AccessibilityAnswer<Value> {
     case value(Value)
     case nothing
-    case busy
+    // With what it said before it stopped answering.
+    case busy(Value?)
 
     init(_ error: AXError, took time: TimeInterval, limit: Float) {
-        self = error == .cannotComplete && time >= TimeInterval(limit) * 0.8 ? .busy : .nothing
+        self = error == .cannotComplete && time >= TimeInterval(limit) * 0.8 ? .busy(nil) : .nothing
     }
 
     // Short first, so one slow app doesn't hold up the rest, then once more with
     // time to answer: under load, an app with an icon misses the first limit.
     static func asking(limits: [Float] = [0.25, 1], _ read: (Float) -> AccessibilityAnswer) -> AccessibilityAnswer {
+        var partial: Value?
         for limit in limits {
             let answer = read(limit)
-            if case .busy = answer { continue }
-            return answer
+            guard case .busy(let said) = answer else { return answer }
+            partial = said ?? partial
         }
-        return .busy
+        return .busy(partial)
     }
 }
 

@@ -1857,14 +1857,28 @@ final class StatusBarControllerTests: XCTestCase {
         manager.apply(found: [managedItem("a", x: 0)], busyApps: ["Busy"], accessibilityTrusted: true)
         XCTAssertTrue(manager.statusLabel.stringValue.contains("Busy"))
         XCTAssertEqual(said, [manager.statusLabel.stringValue])
+        manager.endItemManagement = {}
+        manager.viewDidAppear()
+        defer { manager.viewWillDisappear() }
+        manager.statusLabel.stringValue = ""
         NotificationCenter.default.post(name: .profileChanged, object: nil)
         XCTAssertTrue(manager.statusLabel.stringValue.contains("Busy"))
         // It answers when the bar is read again after a move.
         manager.apply(found: [managedItem("a", x: 0)], accessibilityTrusted: true, onlyIfChanged: true)
         XCTAssertFalse(manager.statusLabel.stringValue.contains("Busy"))
+        // The app it couldn't be moved past hangs: both are said.
+        manager.moveFailure = "a move failed"
         manager.statusLabel.stringValue = "a move failed"
         manager.apply(found: [managedItem("a", x: 0)], accessibilityTrusted: true, onlyIfChanged: true)
         XCTAssertEqual(manager.statusLabel.stringValue, "a move failed")
+        manager.apply(found: [managedItem("a", x: 0)], busyApps: ["Busy"], accessibilityTrusted: true, onlyIfChanged: true)
+        XCTAssertTrue(manager.statusLabel.stringValue.hasPrefix("a move failed "))
+        XCTAssertTrue(manager.statusLabel.stringValue.contains("Busy"))
+        XCTAssertEqual(said.last, manager.statusLabel.stringValue)
+        manager.apply(found: [managedItem("a", x: 0)], accessibilityTrusted: true, onlyIfChanged: true)
+        XCTAssertEqual(manager.statusLabel.stringValue, "a move failed")
+        manager.apply(found: [managedItem("a", x: 0)], accessibilityTrusted: true)
+        XCTAssertEqual(manager.statusLabel.stringValue, "", "refreshed")
         manager.apply(found: [], busyApps: ["Busy"], accessibilityTrusted: true)
         XCTAssertTrue(manager.statusLabel.stringValue.contains("Busy"), "not that there are none")
     }
