@@ -45,7 +45,7 @@
 "Collapse when you click into a window" = "Згортати після клацання у вікні";
 "Revealing" = "Показ";
 "Expand by hovering over the menu bar" = "Розгортати при наведенні";
-"Click empty menu bar to show or hide icons" = "Перемикати клацанням по порожній смузі меню";
+"Click empty menu bar to show or hide icons" = "Клацання порожньої смуги меню показує або ховає значки";
 "Scroll on empty menu bar to show or hide icons" = "Прокручування порожньої смуги меню показує або ховає значки";
 "Show or hide icons" = "Показати або приховати значки";
 "Expand when an external display is connected" = "Розгортати із зовнішнім дисплеєм";
@@ -158,7 +158,7 @@
 "Import" = "Імпортувати";
 "Settings imported" = "Параметри імпортовано";
 "Quit and reopen Tuckaway to apply them." = "Закрийте та знову відкрийте Tuckaway, щоб застосувати їх.";
-"Tuckaway will relaunch to apply them." = "Tuckaway перезапуститься, щоб застосувати їх.";
+"To be able to go back, export your current settings first. Tuckaway will relaunch to apply the new ones." = "Щоб мати змогу повернутися, спершу експортуйте поточні параметри. Tuckaway перезапуститься, щоб застосувати нові.";
 "Show the icon of the app you're using" = "Показувати значок програми, якою ви користуєтеся";
 "Profiles" = "Профілі";
 "Use the Arrow" = "Використовувати стрілку";

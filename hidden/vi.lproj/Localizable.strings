@@ -43,7 +43,7 @@
 "Collapse when you click into a window" = "Thu gọn khi bấm vào một cửa sổ";
 "Revealing" = "Hiện";
 "Expand by hovering over the menu bar" = "Di chuột để mở rộng";
-"Click empty menu bar to show or hide icons" = "Bấm vùng trống trên thanh menu để ẩn/hiện";
+"Click empty menu bar to show or hide icons" = "Bấm vùng trống của thanh menu để hiện hoặc ẩn biểu tượng";
 "Scroll on empty menu bar to show or hide icons" = "Cuộn trên vùng trống của thanh menu để hiện hoặc ẩn biểu tượng";
 "Show or hide icons" = "Hiện hoặc ẩn biểu tượng";
 "Expand when an external display is connected" = "Mở rộng khi có màn hình ngoài";
@@ -156,7 +156,7 @@
 "Import" = "Nhập";
 "Settings imported" = "Đã nhập cài đặt";
 "Quit and reopen Tuckaway to apply them." = "Hãy thoát rồi mở lại Tuckaway để áp dụng.";
-"Tuckaway will relaunch to apply them." = "Tuckaway sẽ khởi động lại để áp dụng.";
+"To be able to go back, export your current settings first. Tuckaway will relaunch to apply the new ones." = "Để có thể quay lại, trước tiên hãy xuất cài đặt hiện tại. Tuckaway sẽ khởi động lại để áp dụng cài đặt mới.";
 "Show the icon of the app you're using" = "Hiện biểu tượng của ứng dụng bạn đang dùng";
 "Profiles" = "Hồ sơ";
 "Use the Arrow" = "Dùng mũi tên";

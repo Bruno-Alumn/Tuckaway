@@ -45,7 +45,7 @@
 "Collapse when you click into a window" = "الطي عند النقر داخل نافذة";
 "Revealing" = "الإظهار";
 "Expand by hovering over the menu bar" = "التوسيع عند التمرير فوقه";
-"Click empty menu bar to show or hide icons" = "التبديل بالنقر على مساحة فارغة في شريط القوائم";
+"Click empty menu bar to show or hide icons" = "إظهار الأيقونات أو إخفاؤها بالنقر على مساحة فارغة في شريط القوائم";
 "Scroll on empty menu bar to show or hide icons" = "إظهار الأيقونات أو إخفاؤها بالتمرير على مساحة فارغة في شريط القوائم";
 "Show or hide icons" = "إظهار الأيقونات أو إخفاؤها";
 "Expand when an external display is connected" = "التوسيع عند توصيل شاشة خارجية";
@@ -158,7 +158,7 @@
 "Import" = "استيراد";
 "Settings imported" = "تم استيراد الإعدادات";
 "Quit and reopen Tuckaway to apply them." = "أنهِ Tuckaway ثم افتحه مرة أخرى لتطبيقها.";
-"Tuckaway will relaunch to apply them." = "سيُعاد تشغيل Tuckaway لتطبيقها.";
+"To be able to go back, export your current settings first. Tuckaway will relaunch to apply the new ones." = "لتتمكن من الرجوع، صدّر إعداداتك الحالية أولًا. سيُعاد تشغيل Tuckaway لتطبيق الإعدادات الجديدة.";
 "Show the icon of the app you're using" = "إظهار أيقونة التطبيق الذي تستخدمه";
 "Profiles" = "الملفات الشخصية";
 "Use the Arrow" = "استخدام السهم";

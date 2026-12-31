@@ -20,3 +20,12 @@ enum VoiceOver {
         ])
     }
 }
+
+extension NSControl {
+    // For a picture next to the text that says the same. VoiceOver reads the cell,
+    // so hiding only the view does nothing.
+    func hideFromVoiceOver() {
+        setAccessibilityElement(false)
+        cell?.setAccessibilityElement(false)
+    }
+}

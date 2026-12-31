@@ -45,7 +45,7 @@
 "Collapse when you click into a window" = "Bir pencereye tıklayınca daralt";
 "Revealing" = "Gösterme";
 "Expand by hovering over the menu bar" = "Üzerine gelince genişlet";
-"Click empty menu bar to show or hide icons" = "Boş menü çubuğuna tıklayınca aç/kapat";
+"Click empty menu bar to show or hide icons" = "Boş menü çubuğuna tıklayınca simgeleri göster veya gizle";
 "Scroll on empty menu bar to show or hide icons" = "Boş menü çubuğunda kaydırınca simgeleri göster veya gizle";
 "Show or hide icons" = "Simgeleri göster veya gizle";
 "Expand when an external display is connected" = "Harici ekran bağlanınca genişlet";
@@ -146,7 +146,7 @@
 "No matches" = "Sonuç yok";
 "An update is being installed" = "Bir güncelleme yükleniyor";
 "Tuckaway will relaunch when it’s done." = "Tuckaway işlem bitince yeniden başlatılacak.";
-"Settings file" = "Ayar Dosyası";
+"Settings file" = "Ayar dosyası";
 "Takes your options, shortcuts and profiles to another Mac." = "Seçeneklerinizi, kısayollarınızı ve profillerinizi başka bir Mac’e taşır.";
 "Export…" = "Dışa Aktar…";
 "Import…" = "İçe Aktar…";
@@ -158,7 +158,7 @@
 "Import" = "İçe Aktar";
 "Settings imported" = "Ayarlar içe aktarıldı";
 "Quit and reopen Tuckaway to apply them." = "Uygulamak için Tuckaway'den çıkıp yeniden açın.";
-"Tuckaway will relaunch to apply them." = "Tuckaway bunları uygulamak için yeniden başlatılacak.";
+"To be able to go back, export your current settings first. Tuckaway will relaunch to apply the new ones." = "Geri dönebilmek için önce geçerli ayarlarınızı dışa aktarın. Tuckaway yenilerini uygulamak için yeniden başlatılacak.";
 "Show the icon of the app you're using" = "Kullandığınız uygulamanın simgesini göster";
 "Profiles" = "Profiller";
 "Use the Arrow" = "Oku Kullan";

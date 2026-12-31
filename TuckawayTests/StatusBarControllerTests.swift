@@ -1919,6 +1919,41 @@ final class StatusBarControllerTests: XCTestCase {
         bar.end([a])
     }
 
+    // Named "hide" and "show" by macOS, the eyes were read out next to the titles.
+    func testVoiceOverHasNoPicturesToReadInMenuBarItems() throws {
+        let manager = MenuBarItemManagerViewController()
+        _ = manager.view
+        manager.apply(found: [managedItem("a", x: 0)], accessibilityTrusted: true)
+        func roles(in element: Any) -> [NSAccessibility.Role] {
+            guard let element = element as? NSAccessibilityProtocol else { return [] }
+            return [element.accessibilityRole()].compactMap { $0 } + (element.accessibilityChildren() ?? []).flatMap(roles)
+        }
+        let row = try XCTUnwrap(manager.tableView(XCTUnwrap(manager.tables[.hidden]), viewFor: nil, row: 0))
+        for view in [manager.view, row] {
+            XCTAssertTrue(roles(in: view).contains(.staticText))
+            XCTAssertFalse(roles(in: view).contains(.image))
+        }
+    }
+
+    // Settings is drawn again for every key held while recording a shortcut.
+    func testSettingsLooksUpTheAppsOfAProfileOnce() throws {
+        try XCTSkipUnless(StatusBarController.supportsPresentationMode)
+        let suite = TestDefaults("StatusBarControllerTests.names"), store = Preferences.store
+        Preferences.store = suite.defaults
+        defer { Preferences.store = store; suite.remove() }
+        UserDefaultsMenuBarProfilesStore(defaults: suite.defaults).profiles = MenuBarProfiles(profiles: ["Work": ["com.b", "com.a"]])
+        let model = GeneralSettingsModel()
+        var lookups = 0
+        model.lookUpAppName = { lookups += 1; return $0 == "com.b" ? "Alpha" : "Beta" }
+        model.refreshProfiles()
+        for _ in 0..<3 { XCTAssertEqual(model.appNamesSorted(inProfile: "Work"), ["Alpha", "Beta"]) }
+        XCTAssertEqual(model.namedApps(inProfile: "Work").map(\.bundle), ["com.b", "com.a"])
+        XCTAssertEqual(lookups, 2)
+        UserDefaultsMenuBarProfilesStore(defaults: suite.defaults).profiles = MenuBarProfiles(profiles: ["Work": ["com.a"]])
+        model.refreshProfiles()
+        XCTAssertEqual(model.appNamesSorted(inProfile: "Work"), ["Beta"])
+    }
+
     func testCancellingAllowMovingIconsIsNotAFailure() {
         let manager = MenuBarItemManagerViewController()
         _ = manager.view

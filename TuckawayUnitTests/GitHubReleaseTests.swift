@@ -318,6 +318,36 @@ final class SettingsBackupTests: XCTestCase {
         XCTAssertEqual(Set(imported.keys), Set(SettingsBackup.keys))
     }
 
+    // The values too, on a Mac that had others. A setting the first one never
+    // changed goes back to its default there.
+    func testAnotherMacEndsUpWithTheSameSettings() throws {
+        let other = TestDefaults("SettingsBackupTests.other")
+        defer { other.remove() }
+        let shortcut = GlobalKeybindPreferences(function: false, control: false, command: true, shift: false, option: false, capsLock: false,
+                                                carbonFlags: 1 << 8, characters: "h", keyCode: 4)
+        let shortcuts = try JSONEncoder().encode(["Work": shortcut])
+        let mine: [String: Any] = [
+            "isAutoHide": false, "hoverToExpand": true, "numberOfSecondForAutoHide": 30.0, "menuBarSpacerCount": 2, "expandIconStyle": "ellipsis",
+            "keptVisibleMenuBarApps": ["com.a", "com.b"], "menuBarProfiles": ["Work": ["com.a"], "Home": []], "activeMenuBarProfile": "Home",
+            "menuBarProfileSchedules": ["Work": [540, 1020]], "menuBarProfilePlaces": ["Home": [52.25, 4.5, 250.0]],
+            "menuBarProfilePlaceLabels": ["Home": "Zuhause 🏠"], "profileShortcuts": shortcuts,
+        ]
+        mine.forEach { defaults.set($0.value, forKey: $0.key) }
+        other.defaults.set(["Old": ["com.z"]], forKey: "menuBarProfiles")
+        other.defaults.set("Work", forKey: "displayMenuBarProfile")
+        other.defaults.set(true, forKey: "collapseWhenLocked")
+        other.defaults.set(true, forKey: "isAutoStart")
+
+        let data = try SettingsBackup.data(from: SettingsBackup.export(from: defaults))
+        SettingsBackup.apply(try SettingsBackup.importable(SettingsBackup.values(from: data)), to: other.defaults)
+        var arrived = try XCTUnwrap(other.defaults.persistentDomain(forName: other.suiteName))
+        XCTAssertEqual(arrived.removeValue(forKey: "isAutoStart") as? Bool, true, "only Preferences changes the login item")
+        let arrivedShortcuts = try XCTUnwrap(arrived.removeValue(forKey: "profileShortcuts") as? Data)
+        XCTAssertEqual(try JSONDecoder().decode([String: GlobalKeybindPreferences].self, from: arrivedShortcuts).mapValues(\.description),
+                       ["Work": shortcut.description])
+        XCTAssertEqual(arrived as NSDictionary, mine.filter { $0.key != "profileShortcuts" } as NSDictionary)
+    }
+
     // 24:00 is midnight: [1440, 60] never started before it. Only a whole day
     // needs it as its end.
     func testMidnightIsWrittenOneWay() throws {
@@ -388,11 +418,18 @@ final class SettingsBackupTests: XCTestCase {
                 return dictionary
             }
         }
+        var refused = 0
         for round in 0..<200 {
             var plist: [String: Any] = [SettingsBackup.formatKey: 1]
             for key in SettingsBackup.keys where Bool.random(using: &generator) { plist[key] = value(0) }
             if Bool.random(using: &generator) { plist["menuBarProfiles"] = ["Work": ["a"], "Home": value(1)] as [String: Any] }
-            SettingsBackup.apply(try SettingsBackup.importable(plist), to: defaults)
+            // Refused only when nothing in it could be used.
+            do {
+                SettingsBackup.apply(try SettingsBackup.importable(plist), to: defaults)
+            } catch SettingsBackup.ImportError.notTuckawaySettings {
+                refused += 1
+                continue
+            }
             let store = UserDefaultsMenuBarProfilesStore(defaults: defaults)
             var profiles = store.profiles
             let names = Set(profiles.names)
@@ -406,6 +443,7 @@ final class SettingsBackupTests: XCTestCase {
             let exported = try SettingsBackup.data(from: SettingsBackup.export(from: defaults))
             _ = try SettingsBackup.importable(SettingsBackup.values(from: exported))
         }
+        XCTAssertLessThan(refused, 5)
     }
 
     private struct SeededGenerator: RandomNumberGenerator {

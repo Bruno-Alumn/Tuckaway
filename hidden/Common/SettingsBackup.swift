@@ -72,7 +72,10 @@ enum SettingsBackup {
     static func importable(_ plist: [String: Any]) throws -> [String: Any] {
         guard let fileFormat = plist[formatKey] as? Int else { throw ImportError.notTuckawaySettings }
         guard fileFormat <= format else { throw ImportError.newerFormat }
-        return cleaned(plist.filter { keys.contains($0.key) })
+        let values = cleaned(plist.filter { keys.contains($0.key) })
+        // Importing nothing would put every setting back to its default.
+        guard !values.isEmpty else { throw ImportError.notTuckawaySettings }
+        return values
     }
 
     // The file may have been edited by hand. One wrong entry made a whole list
@@ -165,8 +168,14 @@ enum SettingsBackup {
         try data(from: values).write(to: url, options: .atomic)
     }
 
+    // What importing the file at `url` would apply. Throws the system's error when
+    // it can't be read at all, or an ImportError.
+    static func values(at url: URL) throws -> [String: Any] {
+        try importable(values(from: Data(contentsOf: url)))
+    }
+
     static func values(from data: Data) throws -> [String: Any] {
-        guard let plist = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else {
+        guard let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else {
             throw ImportError.notTuckawaySettings
         }
         return plist
