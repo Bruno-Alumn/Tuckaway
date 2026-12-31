@@ -1027,6 +1027,7 @@ final class StatusBarControllerTests: XCTestCase {
         var seen = [search.rowTitles]
         for (arrow, other) in [(search.moreBelow, search.moreAbove), (search.moreAbove, search.moreBelow)] {
             XCTAssertFalse(other.isEnabled, "nothing more that way")
+            XCTAssertEqual([arrow.alphaValue, other.alphaValue], [1, 0])
             while arrow.isEnabled, seen.count < 9 {
                 NSApp.sendAction(try XCTUnwrap(arrow.action), to: arrow.target, from: arrow)
                 seen.append(search.rowTitles)
@@ -1036,6 +1037,34 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertFalse(search.moreAbove.isHidden)
         search.show(entries: (1...8).map { .init(name: "\($0)", icon: nil, frame: .zero) }, below: .zero, on: screen) { _ in }
         XCTAssertTrue(search.moreAbove.isHidden && search.moreBelow.isHidden)
+    }
+
+    // Making the field first responder again selects its text, so the next
+    // letter would replace what was typed.
+    func testScrollingFindHiddenIconKeepsTheTypingGoing() throws {
+        let search = HiddenIconSearchController()
+        var shown: NSPanel?
+        search.present = { shown = $0 }
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        search.show(entries: (1...20).map { .init(name: "a\($0)", icon: nil, frame: .zero) }, below: .zero, on: screen) { _ in }
+        let panel = try XCTUnwrap(shown)
+        func editor() throws -> NSTextView { try XCTUnwrap(panel.firstResponder as? NSTextView) }
+        func scrollDown() throws { NSApp.sendAction(try XCTUnwrap(search.moreBelow.action), to: search.moreBelow.target, from: search.moreBelow) }
+
+        try editor().insertText("a", replacementRange: NSRange(location: NSNotFound, length: 0))
+        try scrollDown()
+        XCTAssertEqual(search.rowTitles.first, "a9")
+        XCTAssertEqual(try editor().selectedRange(), NSRange(location: 1, length: 0))
+        try editor().insertText("20", replacementRange: NSRange(location: NSNotFound, length: 0))
+        XCTAssertEqual(search.rowTitles, ["a20"])
+        XCTAssertTrue(search.moreAbove.isHidden && search.moreBelow.isHidden, "one match needs no arrows")
+
+        // The keyboard was somewhere else, such as on a row.
+        search.show(entries: (1...20).map { .init(name: "a\($0)", icon: nil, frame: .zero) }, below: .zero, on: screen) { _ in }
+        panel.makeFirstResponder(nil)
+        XCTAssertFalse(panel.firstResponder is NSTextView)
+        try scrollDown()
+        XCTAssertNoThrow(try editor())
     }
 
     func testWhatsNewKeepsTheEmphasisAndDropsTheMarks() {

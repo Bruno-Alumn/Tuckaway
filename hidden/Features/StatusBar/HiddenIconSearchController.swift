@@ -201,8 +201,9 @@ final class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindo
 
     private func scroll(selecting index: Int) {
         selection = index
-        // A row with the keyboard is about to be replaced.
-        panel.makeFirstResponder(searchField)
+        // A row with the keyboard is about to be replaced. Not while typing: it
+        // would select the text, and the next letter would replace it.
+        if searchField.currentEditor() == nil { panel.makeFirstResponder(searchField) }
         update()
     }
 
