@@ -268,7 +268,9 @@ final class MenuBarAppRestartTests: XCTestCase {
         while !harness.pending.isEmpty, ticks < 1000 { harness.tick(); ticks += 1 }
         XCTAssertEqual(ticks, ticksToDeadline + 120)
         XCTAssertEqual(harness.delays.reduce(0, +), MenuBarAppRestarter.lateDeadline, "in real time, too")
-        XCTAssertEqual(harness.opened, [])
+        harness.running = []
+        harness.restarter.handOver([])
+        XCTAssertEqual(harness.opened, [], "the user quit it long after")
     }
 
     func testAnAppThatWontOpenIsTriedAgainAndThenReported() {
@@ -338,6 +340,19 @@ final class MenuBarAppRestartTests: XCTestCase {
         harness.tick()
         XCTAssertEqual(harness.opened, [])
         XCTAssertTrue(harness.pending.isEmpty)
+    }
+
+    func testAFailedOpenIsNotTriedAgainDuringALogout() {
+        let harness = Harness(running: ["a"])
+        harness.broken = ["a"]
+        var reports = 0
+        harness.restarter.restart([app("a")]) { _ in reports += 1 }
+        harness.running = []
+        harness.tick()
+        harness.restarter.stopWaiting()
+        while !harness.pending.isEmpty { harness.tick() }
+        XCTAssertEqual(harness.opened, ["a"])
+        XCTAssertEqual(reports, 1, "Settings' button waits for it")
     }
 }
 

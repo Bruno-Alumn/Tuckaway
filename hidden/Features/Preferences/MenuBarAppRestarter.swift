@@ -57,6 +57,7 @@ final class MenuBarAppRestarter {
     private var opening = 0
     private var notReopened: [RestartableApp] = []
     private var hasReported = false
+    private var isStopped = false
     private var report: (Outcome) -> Void = { _ in }
 
     init(terminate: @escaping (RestartableApp) -> Void = MenuBarAppRestarter.terminateRunning,
@@ -93,6 +94,7 @@ final class MenuBarAppRestarter {
     }
 
     @objc func stopWaiting() {
+        isStopped = true
         waiting = []
     }
 
@@ -107,14 +109,22 @@ final class MenuBarAppRestarter {
         reopenExited()
         reportIfDone(elapsed >= Self.deadline)
         // An app that takes long to open doesn't hold up the report either.
-        guard !waiting.isEmpty || !hasReported, elapsed < Self.lateDeadline else { return }
+        guard !waiting.isEmpty || !hasReported, elapsed < Self.lateDeadline else {
+            // Or a restart hours later would open one the user has quit since.
+            waiting = []
+            return
+        }
         let interval = hasReported ? Self.lateInterval : Self.pollInterval
         after(interval) { [self] in poll(elapsed: elapsed + interval) }
     }
 
     private func reopen(_ app: RestartableApp, attempts: Int) {
+        guard !isStopped else {
+            opening -= 1
+            return reportIfDone(false)
+        }
         open(app) { [self] opened in
-            if !opened, attempts > 1 {
+            if !opened, attempts > 1, !isStopped {
                 return after(Self.lateInterval) { [self] in reopen(app, attempts: attempts - 1) }
             }
             opening -= 1
