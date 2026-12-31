@@ -2084,12 +2084,13 @@ final class StatusBarControllerTests: XCTestCase {
         func steps() -> [String] { manager.moveActions(for: v).map(\.name).filter { ["Move Up".localized, "Move Down".localized].contains($0) } }
         bar.end([a, v])
         XCTAssertEqual(steps(), [])
-        func moveA() throws {
-            let hidden = try XCTUnwrap(manager.tables[.hidden]), menu = try XCTUnwrap(hidden.menu)
-            hidden.selectRowIndexes([0], byExtendingSelection: false)
+        func moveA() throws { try move(0, of: .hidden, "Visible") }
+        func move(_ row: Int, of section: MenuBarSection, _ title: String) throws {
+            let table = try XCTUnwrap(manager.tables[section]), menu = try XCTUnwrap(table.menu)
+            table.selectRowIndexes([row], byExtendingSelection: false)
             manager.currentEventType = { .keyDown }
             manager.menuNeedsUpdate(menu)
-            let entry = try XCTUnwrap(menu.items.first { $0.title == "Visible".localized })
+            let entry = try XCTUnwrap(menu.items.first { $0.title == title.localized })
             _ = manager.perform(try XCTUnwrap(entry.action), with: entry)
         }
         try moveA()
@@ -2103,6 +2104,23 @@ final class StatusBarControllerTests: XCTestCase {
         try moveA()
         manager.moveDidFail(a.moved(to: .visible), wasNewlyVisible: false)
         XCTAssertEqual(steps().count, 1)
+        manager.moveDidFinish()
+        // Out of it and back in, the last in vain.
+        bar.end([a, v])
+        try moveA()
+        try move(0, of: .visible, "Hidden")
+        try moveA()
+        XCTAssertEqual(steps().count, 1)
+        manager.moveDidFail(a, wasNewlyVisible: false)
+        XCTAssertEqual(steps(), [])
+        (0..<3).forEach { _ in manager.moveDidFinish() }
+        // Kept by name, so never there, and not moved past the arrow either.
+        let kept = managedItem("k", x: 100, .visible)
+        bar.end([kept, v])
+        XCTAssertEqual(steps(), [])
+        try move(0, of: .visible, "Move Down")
+        manager.moveDidFail(kept, wasNewlyVisible: true)
+        XCTAssertEqual(steps(), [])
         manager.moveDidFinish()
         // Read there again although listed as Visible: that one is kept by name.
         bar.end([a, v])

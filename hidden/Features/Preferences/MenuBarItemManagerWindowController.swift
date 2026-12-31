@@ -884,12 +884,13 @@ final class MenuBarItemManagerViewController: NSViewController {
         }
     }
 
-    // An icon an earlier move brought into Visible is still there.
+    // An icon an earlier move brought into Visible is still there, unless another
+    // took it out again.
     func moveDidFail(_ item: ManagedMenuBarItem, wasNewlyVisible: Bool = false) {
         let failure = String(format: "Couldn’t place %@ exactly.".localized, item.primaryName)
         moveFailure = failure
         failedMove = item
-        if wasNewlyVisible { movedIntoVisible.remove(item.id) }
+        if wasNewlyVisible || item.section != .visible { movedIntoVisible.remove(item.id) }
         needsReading = true
         wasReadAgain = false
         showStatus(idleStatus)
