@@ -202,7 +202,8 @@ enum MenuBarPositionPlan {
     // then do the rest on that side.
     static func weights(moving: [String], _ side: MenuBarDropSide, of anchor: [String],
                         orBeside edge: (side: MenuBarDropSide, keys: [String])?, in table: [String: Double]) -> [String: Double]? {
-        weights(moving: moving, side, of: anchor, in: table)
+        // Icons of one app that are listed apart share their keys.
+        weights(moving: moving, side, of: Set(moving).isDisjoint(with: anchor) ? anchor : [], in: table)
             ?? edge.flatMap { weights(moving: moving, $0.side, of: $0.keys, in: table) }
     }
 

@@ -2074,6 +2074,15 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertTrue(MenuBarItemDragger.isAsked(2, bundle: nil, owners: [2]))
     }
 
+    // Right to left the first of an app's icons is its most visible one.
+    func testAnAppIsJudgedByItsMostHiddenIcon() {
+        var item = managedItem("a", x: 100)
+        XCTAssertEqual(item.outermostCenter(isLTR: false).x, 110)
+        item.lastCenter = CGPoint(x: 300, y: 0)
+        XCTAssertEqual(item.outermostCenter(isLTR: true).x, 110)
+        XCTAssertEqual(item.moved(to: .visible).outermostCenter(isLTR: false).x, 300)
+    }
+
     // Reading the bar opens it.
     func testAFailedMoveIsNotReadAgainOnceMenuBarItemsIsLeft() {
         let bar = HeldReadings(), manager = bar.manager, a = managedItem("a", x: 0)
@@ -2370,7 +2379,9 @@ final class StatusBarControllerTests: XCTestCase {
             XCTAssertEqual(manager.calls, ["stop", "ask"])
             manager.calls = []
             manager.status = .authorizedAlways
+            let told = expectation(forNotification: .locationPermissionChanged, object: nil)
             monitor.locationManagerDidChangeAuthorization(manager)
+            wait(for: [told], timeout: 0)
             XCTAssertEqual(manager.calls, isMonitoring ? ["start"] : ["stop", "request"])
         }
     }

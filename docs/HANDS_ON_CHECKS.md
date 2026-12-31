@@ -78,6 +78,12 @@ Things learned on 2026-11-05 in a macOS 27.2 VM (terminal-mac):
   the bar open, Auto-collapse off and separators shown, open an app and check: it
   says the menu bar hasn't been read since it changed, and has the answer when you
   show and hide the icons and press **Check Your Setup** again, also during a call.
+- **Moves with Allow Moving Icons… granted**, before the first release that includes
+  them: a hidden icon into Visible right beside Wi-Fi; an app marked Keep Visible back
+  to Hidden, where it hides; an app with two icons, which shouldn't be seen swapping.
+- **A place from another Mac**: with Location access never asked for, import a file
+  with one. Check Your Setup offers **Grant Access** and macOS asks. Then wait three
+  minutes and use a second profile at this place: it's found.
 - **A move in Menu Bar Items that fails**: the message says the lists show where
   the icon ended up only once they do. Not seen on a real bar yet: that the bar
   can't be read then, or that the icon's app doesn't answer.

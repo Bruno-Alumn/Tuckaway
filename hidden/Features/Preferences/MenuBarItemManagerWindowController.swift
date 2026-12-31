@@ -16,6 +16,8 @@ struct ManagedMenuBarItem {
     // The app's other icons when one row stands for all of them (macOS 27,
     // see MenuBarItemGrouping), left to right. They move with `element`.
     var siblings: [AXUIElement] = []
+    // The last one's.
+    var lastCenter: CGPoint?
     // Some of those are in a more hidden section than the one it's listed in.
     var isSplit = false
 
@@ -47,10 +49,13 @@ struct ManagedMenuBarItem {
         CGPoint(x: position.x + size.width / 2, y: position.y + size.height / 2)
     }
 
+    // Of the icon furthest to the hidden side.
+    func outermostCenter(isLTR: Bool) -> CGPoint { isLTR ? center : lastCenter ?? center }
+
     func moved(to section: Section) -> ManagedMenuBarItem {
         ManagedMenuBarItem(id: id, element: element, bundleIdentifier: bundleIdentifier, appName: appName,
                            title: title, icon: icon, position: position, size: size, section: section,
-                           siblings: siblings)
+                           siblings: siblings, lastCenter: lastCenter)
     }
 }
 
@@ -722,6 +727,7 @@ final class MenuBarItemManagerViewController: NSViewController {
         return groups.map { group in
             var row = group.items[0].moved(to: group.section)
             row.siblings = group.items.dropFirst().map(\.element)
+            row.lastCenter = group.items.last?.center
             row.isSplit = group.items.contains { $0.section != group.section }
             return row
         }
@@ -794,9 +800,9 @@ final class MenuBarItemManagerViewController: NSViewController {
         let onHiddenSideOfArrow = visibleByName(in: destination.filter { $0.id != item.id })
         let anchor = MenuBarItemMovePlan.anchor(for: item.id, in: destinationIDs, excluding: onHiddenSideOfArrow,
                                                 split: Set(destination.filter(\.isSplit).map(\.id)), isLTR: Constant.isUsingLTRLanguage)
-        // By the arrow or the separator: into another list, or, kept by name, from
-        // the hidden side.
-        let changesSide = item.section != toSection || !visibleByName(in: [item]).isEmpty
+        // Of the arrow or the separator: into another list, or, kept by name or split,
+        // from the hidden side.
+        let changesSide = item.section != toSection || item.isSplit || !visibleByName(in: [item]).isEmpty
         let anchorElement: AXUIElement? = {
             switch anchor {
             case .before(let id): return lookup[id]?.element
@@ -932,7 +938,7 @@ final class MenuBarItemManagerViewController: NSViewController {
         let moving = MenuBarPositionPlan.keys(in: table, forAppsNamed: movingNames)
         let anchor = MenuBarPositionPlan.keys(in: table, forAppsNamed: anchorNames)
         let own = MenuBarPositionPlan.keys(in: table, forAppsNamed: appNames(of: nil))
-        guard !moving.isEmpty, Set(moving).isDisjoint(with: anchor),
+        guard !moving.isEmpty,
               let weights = MenuBarPositionPlan.weights(moving: moving, side, of: anchor, orBeside: edge.map { edge in
                   (edge.side, own.filter { $0.hasSuffix("::" + edge.autosaveName) })
               }, in: table)
@@ -977,7 +983,7 @@ final class MenuBarItemManagerViewController: NSViewController {
         guard let arrowFrame = layout?.expandCollapseFrame else { return [] }
         let isLTR = Constant.isUsingLTRLanguage
         let centers = items.filter { $0.section == .visible && !movedIntoVisible.contains($0.id) }.map { item in
-            (item.id, MenuBarLayoutResolver.x(of: CGRect(origin: item.center, size: .zero), alignedWith: arrowFrame,
+            (item.id, MenuBarLayoutResolver.x(of: CGRect(origin: item.outermostCenter(isLTR: isLTR), size: .zero), alignedWith: arrowFrame,
                                               displays: layout?.displays ?? [], isLTR: isLTR))
         }
         return MenuBarItemMovePlan.visibleByName(Dictionary(centers, uniquingKeysWith: { first, _ in first }), arrow: arrowFrame,

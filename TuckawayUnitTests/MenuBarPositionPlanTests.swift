@@ -72,6 +72,9 @@ final class MenuBarPositionPlanTests: XCTestCase {
         let weights = MenuBarPositionPlan.weights(moving: ["status:Dropbox::Item-0"], .before, of: [], orBeside: (.after, [arrow]), in: table)
         XCTAssertLessThan(weights?["status:Dropbox::Item-0"] ?? .infinity, table[arrow]!)
         XCTAssertNil(MenuBarPositionPlan.weights(moving: ["status:Dropbox::Item-0"], .before, of: [], orBeside: nil, in: table))
+        // Two icons of a program that are listed apart.
+        XCTAssertEqual(MenuBarPositionPlan.weights(moving: ["status:Dropbox::Item-0"], .before, of: ["status:Dropbox::Item-0"],
+                                                   orBeside: (.after, [arrow]), in: table), weights)
         // With a key, that place it is.
         XCTAssertEqual(MenuBarPositionPlan.weights(moving: ["status:Dropbox::Item-0"], .before, of: ["status:Thockbox::Item-0"],
                                                    orBeside: (.after, [arrow]), in: table),
