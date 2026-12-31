@@ -351,7 +351,8 @@ than `lastSeenWhatsNewVersion` and no newer than the running version, and
 records the running version (never an older one). A fresh install
 (`hasLaunchedBefore` unset) records without showing. Someone updating from a
 version before What's New has no recorded version and sees only the current
-release.
+release. `WhatsNew.lines` puts Security, Added and Changed before Fixed and
+keeps the first ten fixes, so list the ones that matter most first.
 
 ## Autostart
 

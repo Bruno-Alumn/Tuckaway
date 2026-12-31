@@ -52,7 +52,7 @@ class ArrowLostNoticeController: NSObject {
             "The menu bar left no room for the arrow, so it is off screen. Repair Menu Bar puts it back near the right side of the bar.".localized
         message.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         message.textColor = .secondaryLabelColor
-        message.preferredMaxLayoutWidth = 240
+        message.preferredMaxLayoutWidth = 300
 
         let repair = NSButton(title: "Repair Menu Bar".localized, target: self, action: #selector(repairPressed))
         let settings = NSButton(title: "Settings…".localized, target: self, action: #selector(settingsPressed))
@@ -72,7 +72,9 @@ class ArrowLostNoticeController: NSObject {
         let top = NSStackView(views: [icon, text])
         top.alignment = .top
         top.spacing = 10
-        let buttons = NSStackView(views: [repair, settings, quit, notNow])
+        // The way out of the problem goes last, where the default button belongs.
+        let buttons = NSStackView()
+        buttons.setViews([quit, settings, notNow, repair], in: .trailing)
         buttons.spacing = 8
         let content = NSStackView(views: [top, buttons])
         content.orientation = .vertical
@@ -88,9 +90,8 @@ class ArrowLostNoticeController: NSObject {
             content.trailingAnchor.constraint(equalTo: background.trailingAnchor),
             content.topAnchor.constraint(equalTo: background.topAnchor),
             content.bottomAnchor.constraint(equalTo: background.bottomAnchor),
-            // The buttons can be wider than the text; the stack alone lets them
-            // run to the edge.
-            buttons.trailingAnchor.constraint(lessThanOrEqualTo: content.trailingAnchor, constant: -12),
+            // The buttons can be wider than the text, or narrower.
+            buttons.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -12),
             icon.widthAnchor.constraint(equalToConstant: 20),
             icon.heightAnchor.constraint(equalToConstant: 20),
         ])

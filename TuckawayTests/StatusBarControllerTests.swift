@@ -1018,6 +1018,70 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(opened, "Icon 2")
     }
 
+    // And with the mouse.
+    func testFindHiddenIconScrollsAListfulAtATime() throws {
+        let search = HiddenIconSearchController()
+        search.present = { _ in }
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        search.show(entries: (1...20).map { .init(name: "\($0)", icon: nil, frame: .zero) }, below: .zero, on: screen) { _ in }
+        var seen = [search.rowTitles]
+        for (arrow, other) in [(search.moreBelow, search.moreAbove), (search.moreAbove, search.moreBelow)] {
+            XCTAssertFalse(other.isEnabled, "nothing more that way")
+            XCTAssertEqual([arrow.alphaValue, other.alphaValue], [1, 0])
+            while arrow.isEnabled, seen.count < 9 {
+                NSApp.sendAction(try XCTUnwrap(arrow.action), to: arrow.target, from: arrow)
+                seen.append(search.rowTitles)
+            }
+        }
+        XCTAssertEqual(seen, [1...8, 9...16, 13...20, 5...12, 1...8].map { $0.map(String.init) })
+        XCTAssertFalse(search.moreAbove.isHidden)
+        search.show(entries: (1...8).map { .init(name: "\($0)", icon: nil, frame: .zero) }, below: .zero, on: screen) { _ in }
+        XCTAssertTrue(search.moreAbove.isHidden && search.moreBelow.isHidden)
+    }
+
+    // Making the field first responder again selects its text, so the next
+    // letter would replace what was typed.
+    func testScrollingFindHiddenIconKeepsTheTypingGoing() throws {
+        let search = HiddenIconSearchController()
+        var shown: NSPanel?
+        search.present = { shown = $0 }
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        search.show(entries: (1...20).map { .init(name: "a\($0)", icon: nil, frame: .zero) }, below: .zero, on: screen) { _ in }
+        let panel = try XCTUnwrap(shown)
+        func editor() throws -> NSTextView { try XCTUnwrap(panel.firstResponder as? NSTextView) }
+        func scrollDown() throws { NSApp.sendAction(try XCTUnwrap(search.moreBelow.action), to: search.moreBelow.target, from: search.moreBelow) }
+
+        try editor().insertText("a", replacementRange: NSRange(location: NSNotFound, length: 0))
+        try scrollDown()
+        XCTAssertEqual(search.rowTitles.first, "a9")
+        XCTAssertEqual(try editor().selectedRange(), NSRange(location: 1, length: 0))
+        try editor().insertText("20", replacementRange: NSRange(location: NSNotFound, length: 0))
+        XCTAssertEqual(search.rowTitles, ["a20"])
+        XCTAssertTrue(search.moreAbove.isHidden && search.moreBelow.isHidden, "one match needs no arrows")
+
+        // The keyboard was somewhere else, such as on a row.
+        try editor().deleteBackward(nil)
+        try editor().deleteBackward(nil)
+        XCTAssertEqual(search.rowTitles.count, 8)
+        panel.makeFirstResponder(nil)
+        XCTAssertFalse(panel.firstResponder is NSTextView)
+        try scrollDown()
+        XCTAssertEqual(try editor().string, "a")
+        XCTAssertEqual(try editor().selectedRange(), NSRange(location: 1, length: 0))
+    }
+
+    func testWhatsNewKeepsTheEmphasisAndDropsTheMarks() {
+        let text = WhatsNewWindowController.attributedText([.section("Added"), .item("**Bold**: use `brew`, see [here](https://example.com)."), .moreFixes(83)])
+        XCTAssertEqual(text.string, "Added\n•\tBold: use brew, see here.\n" + String(format: "More fixes: %d".localized, 83) + "\n")
+        func isBold(_ word: String) -> Bool {
+            let font = text.attribute(.font, at: (text.string as NSString).range(of: word).location, effectiveRange: nil) as? NSFont
+            return font?.fontDescriptor.symbolicTraits.contains(.bold) == true
+        }
+        XCTAssertTrue(isBold("Bold"))
+        XCTAssertFalse(isBold("brew"))
+        XCTAssertNotNil(text.attribute(.link, at: (text.string as NSString).range(of: "here").location, effectiveRange: nil))
+    }
+
     // Tab moves the keyboard to a row, where the search field no longer sees Esc.
     func testEscClosesFindHiddenIconFromARow() throws {
         let search = HiddenIconSearchController()

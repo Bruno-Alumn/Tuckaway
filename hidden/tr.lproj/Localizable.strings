@@ -269,6 +269,8 @@
 
 /* What's New after an update */
 "What's New in Tuckaway %@" = "Tuckaway %@ Yenilikleri";
+"More fixes: %d" = "Diğer düzeltmeler: %d";
+"All Release Notes" = "Tüm Sürüm Notları";
 "Done" = "Bitti";
 "%d icons" = "%d simge";
 

@@ -63,6 +63,7 @@ section is enabled.
 icons by name under the arrow. Type to filter, use ↑ and ↓, and press Return
 (or click a name) to open that icon's menu: Tuckaway shows it for the click and
 hides it again once the menu closes. Esc or clicking elsewhere closes the list.
+It shows eight names at a time; click the small arrows above and below for more.
 It shows app names and icons, so it needs no Screen Recording.
 
 #### Profiles
@@ -264,6 +265,8 @@ The direct-download build updates itself from
   weren't signed this way, so macOS asks once more.
 - **What's New:** the first launch after an update shows the notes for the
   releases since the version you last ran (up to five, newest first), once.
+  Each release lists its first ten fixes; **All Release Notes** opens the rest
+  on GitHub.
   Nothing appears on a fresh install. The notes are part of the app, so the
   App Store build shows them too.
 

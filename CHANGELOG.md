@@ -5,6 +5,9 @@
 ### Changed
 - **Menu Bar Items** without access to your icons shows only what's missing and **Grant Access**, instead of empty lists with "Drop items here" and a second permission button. Once you allow it and come back, the icons appear without a refresh. The buttons stay at the right edge, and pointing at a row that's cut off shows its full name.
 - **Settings**: the shortcut that shows or hides icons is now called that instead of just "Shortcut", and the explanation of "Expand across full menu bar" sits with its switch.
+- **What's New** starts with what was added and changed, keeps its headings and emphasis, and lists the first ten fixes of a release instead of all of them. **All Release Notes** opens the rest on GitHub.
+- **Find Hidden Icon**: names are no longer grey as if they couldn't be picked, and small arrows show when there are more than eight. Click one to see the next ones.
+- **The notice about a lost arrow** has **Repair Menu Bar** at the right, where the main button belongs.
 
 ## v2.1.0 (2026-12-30)
 

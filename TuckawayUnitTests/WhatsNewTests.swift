@@ -100,18 +100,37 @@ final class WhatsNewTests: XCTestCase {
     // MARK: Text
 
     func testOneReleaseShowsItsNotesWithoutAHeading() {
-        let text = WhatsNew.plainText([notes[0]])
-        XCTAssertEqual(text, "Added\n• Profiles while an app is open.")
-    }
-
-    func testCodeMarksAreDropped() {
-        XCTAssertEqual(WhatsNew.plainText("- Install with `brew install --cask tuckaway`."),
-                       "• Install with brew install --cask tuckaway.")
+        XCTAssertEqual(WhatsNew.lines([notes[0]]), [.section("Added"), .item("**Profiles** while an app is open.")])
     }
 
     func testSeveralReleasesEachStartWithTheirHeading() {
-        let text = WhatsNew.plainText(Array(notes.prefix(2)))
-        XCTAssertTrue(text.hasPrefix("v1.9.0 (2026-12-01)\n\nAdded"))
-        XCTAssertTrue(text.contains("\n\nv1.8.1 (2026-11-20)\n\nFixed\n• The clock's date."))
+        let lines = WhatsNew.lines(Array(notes.prefix(2)))
+        XCTAssertEqual(lines.first, .release("v1.9.0 (2026-12-01)"))
+        XCTAssertEqual(lines.suffix(3), [.release("v1.8.1 (2026-11-20)"), .section("Fixed"), .item("The clock's date.")])
+    }
+
+    private func lines(_ body: String) -> [WhatsNew.Line] {
+        WhatsNew.lines([ReleaseNotes(version: ReleaseVersion("1.0.0")!, heading: "v1.0.0", body: body)])
+    }
+
+    func testNewThingsComeBeforeFixes() {
+        XCTAssertEqual(lines("Hello.\n\n### Known issues\n- E\n### Fixed\n- D\n### Changed\n- C\n### Added\n- B\n### Security\n- A"),
+                       [.text("Hello."), .section("Security"), .item("A"), .section("Added"), .item("B"), .section("Changed"), .item("C"),
+                        .section("Fixed"), .item("D"), .section("Known issues"), .item("E")])
+    }
+
+    func testOnlyALongListOfFixesIsCutShort() {
+        func list(_ title: String, _ count: Int) -> [WhatsNew.Line] {
+            lines("### \(title)\n" + (1...count).map { "- \($0)" }.joined(separator: "\n"))
+        }
+        let max = WhatsNew.maxFixes
+        XCTAssertEqual(list("Fixed", max + 5).suffix(2), [.item("\(max)"), .moreFixes(5)])
+        XCTAssertEqual(list("Fixed", max + 1).last, .item("\(max + 1)"), "that fix takes no more room than a count")
+        XCTAssertEqual(list("Added", max + 5).last, .item("\(max + 5)"))
+    }
+
+    func testALineBrokenInTwoStaysOneItem() {
+        XCTAssertEqual(lines("- One\n  goes on.\n- Two\n\nA paragraph\ngoes on."),
+                       [.item("One goes on."), .item("Two"), .text("A paragraph goes on.")])
     }
 }

@@ -267,6 +267,8 @@
 
 /* What's New after an update */
 "What's New in Tuckaway %@" = "Tuckaway %@ 新功能";
+"More fixes: %d" = "其他修复：%d 项";
+"All Release Notes" = "所有版本说明";
 "Done" = "完成";
 "%d icons" = "%d 个图标";
 
