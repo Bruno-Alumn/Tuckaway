@@ -108,7 +108,7 @@ class AppDelegate: NSObject, NSApplicationDelegate{
         statusBarController = StatusBarController()
         setupAutoStartApp()
         setupHotKey()
-        let isFirstLaunch = !UserDefaults.standard.bool(forKey: UserDefaults.Key.hasLaunchedBefore)
+        let isFirstLaunch = !Preferences.store.bool(forKey: UserDefaults.Key.hasLaunchedBefore)
         openPreferencesIfNeeded(isFirstLaunch: isFirstLaunch)
         WhatsNewWindowController.showIfNeeded(isFirstLaunch: isFirstLaunch)
         #if HIDDENBAR_NATIVE_VISIBILITY
@@ -145,7 +145,7 @@ class AppDelegate: NSObject, NSApplicationDelegate{
 
     // The unit tests run inside the app. It must not start for them: it would add
     // a second arrow to the developer's own menu bar and hide icons there.
-    private static var isHostingTests: Bool {
+    static var isHostingTests: Bool {
         #if DEBUG
         return ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
             || NSClassFromString("XCTestCase") != nil
@@ -158,7 +158,7 @@ class AppDelegate: NSObject, NSApplicationDelegate{
     // afterwards only if they ask for it: logging in and every update relaunch
     // would otherwise pop the window up.
     private func openPreferencesIfNeeded(isFirstLaunch: Bool) {
-        UserDefaults.standard.set(true, forKey: UserDefaults.Key.hasLaunchedBefore)
+        Preferences.store.set(true, forKey: UserDefaults.Key.hasLaunchedBefore)
         if Self.opensPreferencesOnLaunch(isFirstLaunch: isFirstLaunch, showPreferencesOnLaunch: Preferences.isShowPreference) {
             Util.showPrefWindow()
         }
@@ -206,7 +206,7 @@ class AppDelegate: NSObject, NSApplicationDelegate{
     ]
 
     func registerDefaultValues() {
-        UserDefaults.standard.register(defaults: AppDelegate.defaultPreferenceValues)
+        Preferences.store.register(defaults: AppDelegate.defaultPreferenceValues)
     }
     
     func setupHotKey() {

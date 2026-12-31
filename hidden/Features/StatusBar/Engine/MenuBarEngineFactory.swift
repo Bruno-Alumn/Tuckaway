@@ -15,10 +15,10 @@ enum MenuBarEngineFactory {
         // the sandbox blocks the Accessibility reads that locate the sections.
         #if HIDDENBAR_NATIVE_VISIBILITY
         if usesNativeVisibility {
-            return NativeVisibilityEngine(items: items, newApps: UserDefaultsNewMenuBarAppStore())
+            return NativeVisibilityEngine(items: items, newApps: UserDefaultsNewMenuBarAppStore(defaults: Preferences.store))
         }
         #endif
-        return LegacyLengthEngine(items: items)
+        return LegacyLengthEngine(items: items, defaults: Preferences.store)
     }
 
     // True when hiding goes through NativeVisibilityEngine, which has no

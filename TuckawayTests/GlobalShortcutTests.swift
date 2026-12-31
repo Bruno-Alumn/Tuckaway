@@ -4,14 +4,19 @@ import XCTest
 
 final class GlobalShortcutTests: XCTestCase {
     private let currentCharacter = GlobalKeybindPreferences.currentCharacter
+    // Not the app's own, which the installed copy uses too.
+    private let ownDefaults = TestDefaults("GlobalShortcut")
 
     override func setUp() {
         super.setUp()
+        Preferences.store = ownDefaults.defaults
         GlobalKeybindPreferences.currentCharacter = { _ in nil }
     }
 
     override func tearDown() {
         GlobalKeybindPreferences.currentCharacter = currentCharacter
+        Preferences.store = Preferences.ownStore
+        ownDefaults.remove()
         super.tearDown()
     }
 
@@ -45,7 +50,7 @@ final class GlobalShortcutTests: XCTestCase {
         let defaults = TestDefaults("Shortcuts")
         Preferences.store = defaults.defaults
         defer {
-            Preferences.store = .standard
+            Preferences.store = Preferences.ownStore
             defaults.remove()
         }
         Preferences.globalKey = shortcut(flags: 1 << 8)
@@ -74,7 +79,7 @@ final class GlobalShortcutTests: XCTestCase {
         let defaults = TestDefaults("Shortcuts"), previousCenter = PreferencesViewController.keyboardLayoutCenter
         Preferences.store = defaults.defaults
         defer {
-            Preferences.store = .standard
+            Preferences.store = Preferences.ownStore
             defaults.remove()
             PreferencesViewController.keyboardLayoutCenter = previousCenter
         }
@@ -180,7 +185,7 @@ final class GlobalShortcutTests: XCTestCase {
         let defaults = TestDefaults("Shortcuts")
         Preferences.store = defaults.defaults
         defer {
-            Preferences.store = .standard
+            Preferences.store = Preferences.ownStore
             defaults.remove()
         }
         var beeps = 0
@@ -256,15 +261,11 @@ final class GlobalShortcutTests: XCTestCase {
     }
 
     func testInvalidSavedShortcutIsIgnored() {
-        let previous = Preferences.globalKey
-        defer { Preferences.globalKey = previous }
         Preferences.globalKey = shortcut(flags: 1 << 9)
         XCTAssertNil(Preferences.globalKey)
     }
 
     func testInvalidRecordingPreservesSavedShortcut() {
-        let previous = Preferences.globalKey
-        defer { Preferences.globalKey = previous }
         let saved = shortcut(flags: 1 << 8)
         Preferences.globalKey = saved
         let controller = PreferencesViewController()
@@ -304,8 +305,6 @@ final class GlobalShortcutTests: XCTestCase {
     }
 
     func testProfileShortcutsRoundTripAndDropInvalidOnes() {
-        let previous = UserDefaults.standard.data(forKey: UserDefaults.Key.profileShortcuts)
-        defer { UserDefaults.standard.set(previous, forKey: UserDefaults.Key.profileShortcuts) }
         let commandJ = shortcut(keyCode: 38, flags: 1 << 8)
 
         Preferences.profileShortcuts = ["Work": commandJ, "Typing": shortcut(flags: 1 << 9)]
