@@ -837,7 +837,7 @@ final class MenuBarItemManagerViewController: NSViewController {
         }
 
         movesInFlight += 1
-        if toSection == .visible { movedIntoVisible.insert(item.id) }
+        let isNewlyVisible = toSection == .visible && movedIntoVisible.insert(item.id).inserted
         // An empty list has no neighbour; aim at Tuckaway's own boundary item
         // instead: the always-hidden separator for Always Hidden, the separator
         // (or, on macOS 27, the arrow) for Hidden, the arrow for Visible.
@@ -878,17 +878,18 @@ final class MenuBarItemManagerViewController: NSViewController {
             }
             DispatchQueue.main.async {
                 guard let self else { return }
-                if !settled { self.moveDidFail(item) }
+                if !settled { self.moveDidFail(item, wasNewlyVisible: isNewlyVisible) }
                 self.moveDidFinish()
             }
         }
     }
 
-    func moveDidFail(_ item: ManagedMenuBarItem) {
+    // An icon an earlier move brought into Visible is still there.
+    func moveDidFail(_ item: ManagedMenuBarItem, wasNewlyVisible: Bool = false) {
         let failure = String(format: "Couldn’t place %@ exactly.".localized, item.primaryName)
         moveFailure = failure
         failedMove = item
-        if item.section != .visible { movedIntoVisible.remove(item.id) }
+        if wasNewlyVisible { movedIntoVisible.remove(item.id) }
         needsReading = true
         wasReadAgain = false
         showStatus(idleStatus)
