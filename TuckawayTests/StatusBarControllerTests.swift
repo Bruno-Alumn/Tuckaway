@@ -2096,7 +2096,11 @@ final class StatusBarControllerTests: XCTestCase {
         let a = managedItem("a", x: 50, .visible)
         var s = managedItem("s", x: 100, .visible)
         s.lastCenter = CGPoint(x: 500, y: 10)
-        bar.end([a, s])
+        // Its other icon, grouped with the first one.
+        let other = ManagedMenuBarItem(id: "s2", element: AXUIElementCreateSystemWide(), bundleIdentifier: "com.s", appName: "s", title: "",
+                                       icon: nil, position: CGPoint(x: 490, y: 0), size: CGSize(width: 20, height: 20), section: .visible)
+        bar.end([a, s, other])
+        XCTAssertEqual(bar.ids(.visible), 2)
         XCTAssertTrue(manager.moveActions(for: a).map(\.name).contains("Move Down".localized))
         XCTAssertEqual(manager.splitApps(in: [a, s]), ["s"])
         manager.isLTR = true
