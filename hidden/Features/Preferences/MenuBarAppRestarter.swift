@@ -74,24 +74,40 @@ final class MenuBarAppRestarter {
     // Reports once, by the deadline; again only if an app can't be opened later.
     func restart(_ apps: [RestartableApp], report: @escaping (Outcome) -> Void) {
         self.report = report
+        // Logging out quits apps too, and none should come back then.
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(stopWaiting),
+                                                          name: NSWorkspace.willPowerOffNotification, object: nil)
         // One the user has quit meanwhile isn't wanted back.
         waiting = apps.filter(isRunning)
         waiting.forEach(terminate)
         poll(elapsed: 0)
     }
 
-    // For another restart, which waits for the same apps itself.
-    func stopWaiting() {
+    var isWaiting: Bool { !waiting.isEmpty }
+
+    // Before another restart, which waits for these apps itself. This one keeps
+    // waiting for the others, and opens those that quit just now.
+    func handOver(_ apps: [RestartableApp]) {
+        reopenExited()
+        waiting.removeAll { app in apps.contains { $0.bundleIdentifier == app.bundleIdentifier } }
+    }
+
+    @objc func stopWaiting() {
         waiting = []
     }
 
-    private func poll(elapsed: TimeInterval) {
+    private func reopenExited() {
         let exited = waiting.filter { !isRunning($0) }
         waiting.removeAll(where: exited.contains)
         opening += exited.count
         exited.forEach { reopen($0, attempts: Self.openAttempts) }
+    }
+
+    private func poll(elapsed: TimeInterval) {
+        reopenExited()
         reportIfDone(elapsed >= Self.deadline)
-        guard !waiting.isEmpty, elapsed < Self.lateDeadline else { return }
+        // An app that takes long to open doesn't hold up the report either.
+        guard !waiting.isEmpty || !hasReported, elapsed < Self.lateDeadline else { return }
         let interval = hasReported ? Self.lateInterval : Self.pollInterval
         after(interval) { [self] in poll(elapsed: elapsed + interval) }
     }
@@ -152,6 +168,8 @@ final class MenuBarAppRestarter {
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = false
         configuration.addsToRecentItems = false
+        // An error is reported here, once, instead of by macOS on every attempt.
+        configuration.promptsUserIfNeeded = false
         NSWorkspace.shared.openApplication(at: app.bundleURL, configuration: configuration) { _, error in
             if let error { NSLog("Restart: couldn't reopen \(app.bundleIdentifier): \(error.localizedDescription)") }
             DispatchQueue.main.async { completion(error == nil) }

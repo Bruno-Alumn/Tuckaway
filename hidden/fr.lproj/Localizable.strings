@@ -187,7 +187,7 @@
 "Restart Apps" = "Redémarrer les apps";
 "Some apps didn’t restart" = "Certaines apps n’ont pas redémarré";
 "Still open: %@. If they quit in the next two minutes, Tuckaway opens them again." = "Toujours ouvertes : %@. Si elles quittent dans les deux prochaines minutes, Tuckaway les rouvrira.";
-"Couldn’t reopen: %@. Open them yourself." = "Impossible de rouvrir : %@. Ouvrez-les vous-même.";
+"Couldn’t reopen: %@." = "Impossible de rouvrir : %@.";
 "Shortcuts" = "Raccourcis";
 "Adds “%@” to the arrow’s menu." = "Ajoute « %@ » au menu de la flèche.";
 "Press a profile's shortcut to switch to it, and press it again to go back to the arrow." = "Appuyez sur le raccourci d’un profil pour l’activer, puis à nouveau pour revenir à la flèche.";

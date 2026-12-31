@@ -187,7 +187,7 @@
 "Restart Apps" = "Restart Apps";
 "Some apps didn’t restart" = "Some apps didn’t restart";
 "Still open: %@. If they quit in the next two minutes, Tuckaway opens them again." = "Still open: %@. If they quit in the next two minutes, Tuckaway opens them again.";
-"Couldn’t reopen: %@. Open them yourself." = "Couldn’t reopen: %@. Open them yourself.";
+"Couldn’t reopen: %@." = "Couldn’t reopen: %@.";
 "Shortcuts" = "Shortcuts";
 "Adds “%@” to the arrow’s menu." = "Adds “%@” to the arrow’s menu.";
 "Press a profile's shortcut to switch to it, and press it again to go back to the arrow." = "Press a profile's shortcut to switch to it, and press it again to go back to the arrow.";

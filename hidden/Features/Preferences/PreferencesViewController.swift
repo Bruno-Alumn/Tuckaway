@@ -779,7 +779,10 @@ final class GeneralSettingsModel: ObservableObject {
     }
 
     @Published private(set) var isRestartingApps = false
-    private var restarter: MenuBarAppRestarter?
+    // More than one while an earlier one still waits for an app.
+    private var restarters: [MenuBarAppRestarter] = []
+    // Replaced by tests, which must not quit anything.
+    var makeRestarter: () -> MenuBarAppRestarter = { MenuBarAppRestarter() }
 
     // Apps read the spacing once, at launch, so this restarts the ones with
     // menu bar icons after asking. Finding them needs Accessibility.
@@ -808,11 +811,20 @@ final class GeneralSettingsModel: ObservableObject {
             self.isRestartingApps = false
             return
         }
-        self.restarter?.stopWaiting()
-        let restarter = MenuBarAppRestarter()
-        self.restarter = restarter
+        restart(apps)
+    }
+
+    func restart(_ apps: [RestartableApp]) {
+        isRestartingApps = true
+        restarters.forEach { $0.handOver(apps) }
+        restarters.removeAll { !$0.isWaiting }
+        let restarter = makeRestarter()
+        restarters.append(restarter)
+        var isFirstReport = true
         restarter.restart(apps) { [weak self] outcome in
-            self?.isRestartingApps = false
+            // A later one may come while another restart is going on.
+            if isFirstReport { self?.isRestartingApps = false }
+            isFirstReport = false
             if let detail = Self.explain(outcome) {
                 Self.inform("Some apps didn’t restart".localized, detail)
             }
@@ -827,7 +839,7 @@ final class GeneralSettingsModel: ObservableObject {
                                 list(outcome.stillOpen)))
         }
         if !outcome.notReopened.isEmpty {
-            lines.append(String(format: "Couldn’t reopen: %@. Open them yourself.".localized, list(outcome.notReopened)))
+            lines.append(String(format: "Couldn’t reopen: %@.".localized, list(outcome.notReopened)))
         }
         return lines.isEmpty ? nil : lines.joined(separator: "\n\n")
     }
@@ -1001,10 +1013,13 @@ struct GeneralSettingsView: View {
 
             if MenuBarItemSpacing.isSupported {
                 Section {
-                    Picker(Self.label("Menu bar icon spacing"), selection: model.iconSpacing) {
+                    Picker(selection: model.iconSpacing) {
                         ForEach(model.iconSpacingChoices, id: \.self) { level in
                             Text(verbatim: Self.title(of: level)).tag(level)
                         }
+                    } label: {
+                        Text(verbatim: Self.label("Menu bar icon spacing"))
+                        caption("Changes the space between all menu bar icons, not only Tuckaway's.".localized)
                     }
                     LabeledContent {
                         Button("Restart Menu Bar Apps…".localized) { model.restartMenuBarApps() }
@@ -1013,8 +1028,6 @@ struct GeneralSettingsView: View {
                     } label: {
                         caption("Each app uses the new spacing the next time it opens; log out and back in to apply it everywhere.".localized)
                     }
-                } footer: {
-                    caption("Changes the space between all menu bar icons, not only Tuckaway's.".localized)
                 }
             }
 
