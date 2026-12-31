@@ -353,4 +353,27 @@ final class RestartAppsTests: XCTestCase {
         XCTAssertEqual(details.count, 2)
         XCTAssertNil(GeneralSettingsModel.explain(.init()))
     }
+
+    func testTwoRestartsOfOneAppOpenItOnce() {
+        let present = GeneralSettingsModel.presentAlert
+        defer { GeneralSettingsModel.presentAlert = present }
+        GeneralSettingsModel.presentAlert = { _, _ in }
+        let app = RestartableApp(name: "a", bundleIdentifier: "a", bundleURL: URL(fileURLWithPath: "/nowhere"), processIdentifiers: [])
+        var isRunning = true, opened = 0, pending: [() -> Void] = []
+        let model = GeneralSettingsModel()
+        model.makeRestarter = {
+            MenuBarAppRestarter(terminate: { _ in }, isRunning: { _ in isRunning },
+                                open: { opened += 1; $1(true) }, after: { pending.append($1) })
+        }
+        model.restart([app])
+        for _ in 0..<45 {
+            let work = pending
+            pending = []
+            work.forEach { $0() }
+        }
+        model.restart([app])
+        isRunning = false
+        while !pending.isEmpty { pending.removeFirst()() }
+        XCTAssertEqual(opened, 1)
+    }
 }
