@@ -145,7 +145,7 @@ final class WhatsNewWindowController: NSWindowController {
     }
 
     @objc private func openReleases() {
-        NSWorkspace.shared.open(URL(string: "https://github.com/Bruno-Alumn/Tuckaway/releases")!)
+        NSWorkspace.shared.open(URL(string: "https://github.com/Bruno-Alumn/Tuckaway/blob/main/CHANGELOG.md")!)
     }
 
     @objc private func closeWindow() {

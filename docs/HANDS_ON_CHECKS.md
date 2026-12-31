@@ -50,7 +50,7 @@ Things learned on 2026-11-05 in a macOS 27.2 VM (terminal-mac):
 - Point at a row whose name is cut off: its full name shows.
 - **Find Hidden Icon** (macOS 27) with more than eight hidden icons: the arrows
   above and below the list scroll it and don't close the panel.
-- **What's New** after an update: **All Release Notes** opens the releases page.
+- **What's New** after an update: **All Release Notes** opens the changelog on GitHub.
 
 ## From 1.8.0
 

@@ -102,7 +102,7 @@ enum WhatsNew {
     }
 
     // A release can fix a hundred small things; the first ones matter most, and
-    // the release page has the rest.
+    // the changelog has the rest.
     static let maxFixes = 10
 
     // What's new comes before what was fixed, whichever way the changelog has it.

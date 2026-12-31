@@ -1025,11 +1025,17 @@ final class StatusBarControllerTests: XCTestCase {
         let screen = try XCTUnwrap(NSScreen.screens.first)
         search.show(entries: (1...20).map { .init(name: "\($0)", icon: nil, frame: .zero) }, below: .zero, on: screen) { _ in }
         var seen = [search.rowTitles]
-        for step in [search.showBelow, search.showBelow, search.showBelow, search.showAbove, search.showAbove, search.showAbove] {
-            step()
-            seen.append(search.rowTitles)
+        for (arrow, other) in [(search.moreBelow, search.moreAbove), (search.moreAbove, search.moreBelow)] {
+            XCTAssertFalse(other.isEnabled, "nothing more that way")
+            while arrow.isEnabled, seen.count < 9 {
+                NSApp.sendAction(try XCTUnwrap(arrow.action), to: arrow.target, from: arrow)
+                seen.append(search.rowTitles)
+            }
         }
-        XCTAssertEqual(seen, [1...8, 9...16, 13...20, 13...20, 5...12, 1...8, 1...8].map { $0.map(String.init) })
+        XCTAssertEqual(seen, [1...8, 9...16, 13...20, 5...12, 1...8].map { $0.map(String.init) })
+        XCTAssertFalse(search.moreAbove.isHidden)
+        search.show(entries: (1...8).map { .init(name: "\($0)", icon: nil, frame: .zero) }, below: .zero, on: screen) { _ in }
+        XCTAssertTrue(search.moreAbove.isHidden && search.moreBelow.isHidden)
     }
 
     func testWhatsNewKeepsTheEmphasisAndDropsTheMarks() {

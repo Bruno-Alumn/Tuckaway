@@ -26,8 +26,8 @@ final class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindo
     private let content = NSStackView()
     private let rows = NSStackView()
     // Shown when there are more matches than rows, like the arrows of a long menu.
-    private lazy var moreAbove = moreButton("chevron.compact.up", #selector(showAbove))
-    private lazy var moreBelow = moreButton("chevron.compact.down", #selector(showBelow))
+    private(set) lazy var moreAbove = moreButton("chevron.compact.up", #selector(showAbove))
+    private(set) lazy var moreBelow = moreButton("chevron.compact.down", #selector(showBelow))
     private let emptyLabel = NSTextField(labelWithString: "")
     private var entries: [Entry] = []
     // Every match; the list shows `maxRows` of them, from `firstRow`.
@@ -139,8 +139,9 @@ final class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindo
         let fits = matches.count <= Self.maxRows
         [moreAbove, moreBelow].forEach { $0.isHidden = fits }
         content.setCustomSpacing(fits ? 8 : 0, after: searchField)
-        moreAbove.alphaValue = firstRow > 0 ? 1 : 0
-        moreBelow.alphaValue = firstRow + Self.maxRows < matches.count ? 1 : 0
+        moreAbove.isEnabled = firstRow > 0
+        moreBelow.isEnabled = firstRow + Self.maxRows < matches.count
+        [moreAbove, moreBelow].forEach { $0.alphaValue = $0.isEnabled ? 1 : 0 }
         emptyLabel.isHidden = !matches.isEmpty
         if !entries.isEmpty {
             emptyLabel.stringValue = "No matches".localized
@@ -190,13 +191,18 @@ final class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindo
     }
 
     // A listful at a time.
-    @objc func showAbove() {
-        selection = max(firstRow - Self.maxRows, 0)
-        update()
+    @objc private func showAbove() {
+        scroll(selecting: max(firstRow - Self.maxRows, 0))
     }
 
-    @objc func showBelow() {
-        selection = min(firstRow + 2 * Self.maxRows, matches.count) - 1
+    @objc private func showBelow() {
+        scroll(selecting: min(firstRow + 2 * Self.maxRows, matches.count) - 1)
+    }
+
+    private func scroll(selecting index: Int) {
+        selection = index
+        // A row with the keyboard is about to be replaced.
+        panel.makeFirstResponder(searchField)
         update()
     }
 
