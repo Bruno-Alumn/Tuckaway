@@ -168,6 +168,8 @@ final class AccessibilityMenuBarInventory: MenuBarInventoryProviding {
         for child in children {
             AXUIElementSetMessagingTimeout(child, timeout)
             guard let frame = frame(of: child) else { return nil }
+            // A title that comes too late isn't tried again, so it gets the time now.
+            if readsTitles { AXUIElementSetMessagingTimeout(child, retryMessagingTimeout) }
             items.append(MenuBarInventoryItem(bundleIdentifier: app.bundleIdentifier, frame: frame,
                                               title: readsTitles ? title(of: child) : nil))
         }

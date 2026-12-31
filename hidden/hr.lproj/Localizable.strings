@@ -278,7 +278,7 @@
 "Allow it in System Settings, or turn the separate bar off." = "Dopusti to u Postavkama sustava ili isključi odvojenu traku.";
 "Hold ⌘ and drag an icon to the left of the arrow." = "Drži ⌘ i povuci ikonu lijevo od strelice.";
 "Repair puts the arrow back near the right side of the bar." = "Popravak vraća strelicu uz desni rub trake.";
-"Hold ⌘ and drag the separator to the left of the arrow, or let Repair do it." = "Drži ⌘ i povuci razdjelnik lijevo od strelice ili to prepusti popravku.";
+"Hold ⌘ and drag the separator to the left of the arrow. Repair moves the arrow instead, and hides the icons between them." = "Drži ⌘ i povuci razdjelnik lijevo od strelice. Popravak umjesto toga pomiče strelicu i skriva ikone između njih.";
 "Menu Bar Items…" = "Stavke trake s izbornicima…";
 "Repair" = "Popravi";
 

@@ -278,7 +278,7 @@
 "Allow it in System Settings, or turn the separate bar off." = "Allow it in System Settings, or turn the separate bar off.";
 "Hold ⌘ and drag an icon to the left of the arrow." = "Hold ⌘ and drag an icon to the left of the arrow.";
 "Repair puts the arrow back near the right side of the bar." = "Repair puts the arrow back near the right side of the bar.";
-"Hold ⌘ and drag the separator to the left of the arrow, or let Repair do it." = "Hold ⌘ and drag the separator to the left of the arrow, or let Repair do it.";
+"Hold ⌘ and drag the separator to the left of the arrow. Repair moves the arrow instead, and hides the icons between them." = "Hold ⌘ and drag the separator to the left of the arrow. Repair moves the arrow instead, and hides the icons between them.";
 "Menu Bar Items…" = "Menu Bar Items…";
 "Repair" = "Repair";
 

@@ -278,7 +278,7 @@
 "Allow it in System Settings, or turn the separate bar off." = "Erlaube es in den Systemeinstellungen oder schalte die separate Leiste aus.";
 "Hold ⌘ and drag an icon to the left of the arrow." = "Halte ⌘ gedrückt und ziehe ein Symbol links vom Pfeil.";
 "Repair puts the arrow back near the right side of the bar." = "Reparieren setzt den Pfeil zurück an den rechten Rand der Leiste.";
-"Hold ⌘ and drag the separator to the left of the arrow, or let Repair do it." = "Halte ⌘ gedrückt und ziehe die Trennlinie links vom Pfeil, oder überlass das „Reparieren“.";
+"Hold ⌘ and drag the separator to the left of the arrow. Repair moves the arrow instead, and hides the icons between them." = "Halte ⌘ gedrückt und ziehe die Trennlinie links vom Pfeil. „Reparieren“ verschiebt stattdessen den Pfeil und blendet die Symbole dazwischen aus.";
 "Menu Bar Items…" = "Menüleistenobjekte …";
 "Repair" = "Reparieren";
 

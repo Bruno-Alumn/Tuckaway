@@ -276,7 +276,7 @@
 "Allow it in System Settings, or turn the separate bar off." = "在系統設定中允許，或關閉獨立圖像列。";
 "Hold ⌘ and drag an icon to the left of the arrow." = "按住 ⌘ 把圖像拖到箭頭左側。";
 "Repair puts the arrow back near the right side of the bar." = "修復會把箭頭放回選單列靠右的位置。";
-"Hold ⌘ and drag the separator to the left of the arrow, or let Repair do it." = "按住 ⌘ 把分隔線拖到箭頭左側，或按一下「修復」。";
+"Hold ⌘ and drag the separator to the left of the arrow. Repair moves the arrow instead, and hides the icons between them." = "按住 ⌘ 把分隔線拖到箭頭左側。修復則會移動箭頭，並隱藏兩者之間的圖像。";
 "Menu Bar Items…" = "選單列項目…";
 "Repair" = "修復";
 

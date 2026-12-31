@@ -278,7 +278,7 @@
 "Allow it in System Settings, or turn the separate bar off." = "Sistem Ayarları’nda izin verin veya ayrı çubuğu kapatın.";
 "Hold ⌘ and drag an icon to the left of the arrow." = "⌘ tuşunu basılı tutup bir simgeyi okun soluna sürükleyin.";
 "Repair puts the arrow back near the right side of the bar." = "Onar, oku çubuğun sağ kenarına yakın bir yere geri koyar.";
-"Hold ⌘ and drag the separator to the left of the arrow, or let Repair do it." = "⌘ tuşunu basılı tutup ayırıcıyı okun soluna sürükleyin ya da bunu Onar'a bırakın.";
+"Hold ⌘ and drag the separator to the left of the arrow. Repair moves the arrow instead, and hides the icons between them." = "⌘ tuşunu basılı tutup ayırıcıyı okun soluna sürükleyin. Onar ise oku taşır ve aradaki simgeleri gizler.";
 "Menu Bar Items…" = "Menü çubuğu öğeleri…";
 "Repair" = "Onar";
 

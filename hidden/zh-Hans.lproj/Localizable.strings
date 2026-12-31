@@ -276,7 +276,7 @@
 "Allow it in System Settings, or turn the separate bar off." = "在系统设置中允许，或关闭独立图标条。";
 "Hold ⌘ and drag an icon to the left of the arrow." = "按住 ⌘ 把图标拖到箭头左侧。";
 "Repair puts the arrow back near the right side of the bar." = "修复会把箭头放回菜单栏靠右的位置。";
-"Hold ⌘ and drag the separator to the left of the arrow, or let Repair do it." = "按住 ⌘ 把分隔符拖到箭头左侧，或点按“修复”。";
+"Hold ⌘ and drag the separator to the left of the arrow. Repair moves the arrow instead, and hides the icons between them." = "按住 ⌘ 把分隔符拖到箭头左侧。修复则会移动箭头，并隐藏两者之间的图标。";
 "Menu Bar Items…" = "菜单栏项目…";
 "Repair" = "修复";
 

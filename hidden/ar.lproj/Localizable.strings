@@ -278,7 +278,7 @@
 "Allow it in System Settings, or turn the separate bar off." = "اسمح به في إعدادات النظام، أو أوقف الشريط المنفصل.";
 "Hold ⌘ and drag an icon to the left of the arrow." = "اضغط ⌘ واسحب أيقونة إلى يمين السهم.";
 "Repair puts the arrow back near the right side of the bar." = "الإصلاح يعيد السهم قريبًا من الطرف الأيمن لشريط القوائم.";
-"Hold ⌘ and drag the separator to the left of the arrow, or let Repair do it." = "اضغط ⌘ واسحب الفاصل إلى يمين السهم، أو دع الإصلاح يفعل ذلك.";
+"Hold ⌘ and drag the separator to the left of the arrow. Repair moves the arrow instead, and hides the icons between them." = "اضغط ⌘ واسحب الفاصل إلى يمين السهم. أما الإصلاح فينقل السهم بدلًا منه، ويخفي الأيقونات الواقعة بينهما.";
 "Menu Bar Items…" = "عناصر شريط القوائم…";
 "Repair" = "إصلاح";
 

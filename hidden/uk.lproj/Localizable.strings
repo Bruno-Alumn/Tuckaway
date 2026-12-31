@@ -278,7 +278,7 @@
 "Allow it in System Settings, or turn the separate bar off." = "Дозвольте це в Системних параметрах або вимкніть окрему смугу.";
 "Hold ⌘ and drag an icon to the left of the arrow." = "Утримуйте ⌘ і перетягніть значок ліворуч від стрілки.";
 "Repair puts the arrow back near the right side of the bar." = "Відновлення повертає стрілку до правого краю смуги.";
-"Hold ⌘ and drag the separator to the left of the arrow, or let Repair do it." = "Утримуйте ⌘ і перетягніть роздільник ліворуч від стрілки або скористайтеся кнопкою відновлення.";
+"Hold ⌘ and drag the separator to the left of the arrow. Repair moves the arrow instead, and hides the icons between them." = "Утримуйте ⌘ і перетягніть роздільник ліворуч від стрілки. Відновлення натомість пересуває стрілку й приховує значки між ними.";
 "Menu Bar Items…" = "Елементи смуги меню…";
 "Repair" = "Відновити";
 

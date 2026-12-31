@@ -1310,7 +1310,7 @@ struct GeneralSettingsView: View {
         case .arrowOffScreen:
             return "Repair puts the arrow back near the right side of the bar.".localized
         case .separatorMisplaced:
-            return "Hold ⌘ and drag the separator to the left of the arrow, or let Repair do it.".localized
+            return "Hold ⌘ and drag the separator to the left of the arrow. Repair moves the arrow instead, and hides the icons between them.".localized
         case .missingLocation:
             return "Turn Tuckaway on in Location Services, or stop using the profile at a place.".localized
         case .locationNotAsked:

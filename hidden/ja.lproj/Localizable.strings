@@ -276,7 +276,7 @@
 "Allow it in System Settings, or turn the separate bar off." = "システム設定で許可するか、別表示のバーをオフにしてください。";
 "Hold ⌘ and drag an icon to the left of the arrow." = "⌘ を押しながらアイコンを矢印の左へドラッグしてください。";
 "Repair puts the arrow back near the right side of the bar." = "修復すると矢印がバーの右端近くに戻ります。";
-"Hold ⌘ and drag the separator to the left of the arrow, or let Repair do it." = "⌘ を押しながら区切りを矢印の左へドラッグするか、修復を使ってください。";
+"Hold ⌘ and drag the separator to the left of the arrow. Repair moves the arrow instead, and hides the icons between them." = "⌘ を押しながら区切りを矢印の左へドラッグしてください。修復は代わりに矢印を動かし、その間にあるアイコンを隠します。";
 "Menu Bar Items…" = "メニューバー項目…";
 "Repair" = "修復";
 

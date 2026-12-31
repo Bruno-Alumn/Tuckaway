@@ -276,7 +276,7 @@
 "Allow it in System Settings, or turn the separate bar off." = "Hãy cho phép trong Cài đặt Hệ thống hoặc tắt thanh riêng.";
 "Hold ⌘ and drag an icon to the left of the arrow." = "Giữ ⌘ và kéo một biểu tượng sang bên trái mũi tên.";
 "Repair puts the arrow back near the right side of the bar." = "Sửa sẽ đưa mũi tên về gần mép phải của thanh.";
-"Hold ⌘ and drag the separator to the left of the arrow, or let Repair do it." = "Giữ ⌘ và kéo dấu phân cách sang bên trái mũi tên, hoặc để nút Sửa làm việc đó.";
+"Hold ⌘ and drag the separator to the left of the arrow. Repair moves the arrow instead, and hides the icons between them." = "Giữ ⌘ và kéo dấu phân cách sang bên trái mũi tên. Sửa thì di chuyển mũi tên và ẩn các biểu tượng nằm giữa.";
 "Menu Bar Items…" = "Mục thanh menu…";
 "Repair" = "Sửa";
 

@@ -278,7 +278,7 @@
 "Allow it in System Settings, or turn the separate bar off." = "Zezwól w Ustawieniach systemowych albo wyłącz osobny pasek.";
 "Hold ⌘ and drag an icon to the left of the arrow." = "Przytrzymaj ⌘ i przeciągnij ikonę na lewo od strzałki.";
 "Repair puts the arrow back near the right side of the bar." = "Naprawa umieszcza strzałkę z powrotem przy prawej krawędzi paska.";
-"Hold ⌘ and drag the separator to the left of the arrow, or let Repair do it." = "Przytrzymaj ⌘ i przeciągnij separator na lewo od strzałki albo użyj przycisku Napraw.";
+"Hold ⌘ and drag the separator to the left of the arrow. Repair moves the arrow instead, and hides the icons between them." = "Przytrzymaj ⌘ i przeciągnij separator na lewo od strzałki. Naprawa przesuwa zamiast tego strzałkę i ukrywa ikony między nimi.";
 "Menu Bar Items…" = "Rzeczy na pasku menu…";
 "Repair" = "Napraw";
 
