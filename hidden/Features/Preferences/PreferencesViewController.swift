@@ -686,12 +686,19 @@ final class GeneralSettingsModel: ObservableObject {
         statusBarController?.removeApp(bundle, fromProfile: name)
     }
 
-    func deleteProfile(_ name: String) {
+    // Replaced by tests, as presentAlert is.
+    static var confirmDeletingProfile: (_ name: String) -> Bool = { name in
         let confirm = NSAlert()
         confirm.messageText = String(format: "Delete the profile “%@”?".localized, name)
         confirm.addButton(withTitle: "Delete".localized)
         confirm.addButton(withTitle: "Cancel".localized)
-        guard confirm.runModal() == .alertFirstButtonReturn else { return }
+        // From the arrow's menu, another app is in front.
+        NSApp.activate(ignoringOtherApps: true)
+        return confirm.runModal() == .alertFirstButtonReturn
+    }
+
+    func deleteProfile(_ name: String) {
+        guard Self.confirmDeletingProfile(name) else { return }
         statusBarController?.deleteProfile(named: name)
     }
 

@@ -98,7 +98,8 @@ before merging.
   from the separate bar, a call that ends with a bar that can't be read hides
   the icon under its menu (macOS 27). A click on the arrow handled
   2 s late or more loses Option and Control, and VoiceOver's press within 2 s
-  of a click elsewhere in Tuckaway still counts as an Option-click. With
+  of a click in one of Tuckaway's panels without a title bar, such as the
+  separate bar, still counts as an Option-click. With
   Auto-collapse off, the bar stays open after Menu Bar Items if ⌘ was held over
   it there after hiding it, or if its lists were read again just as the user
   hid a bar an external display held open.

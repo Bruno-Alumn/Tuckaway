@@ -744,7 +744,8 @@ class StatusBarController: MenuBarItemProvider {
         // An Accessibility press has no event of its own, and VoiceOver's keys
         // include Option; the resolver maps nil to .toggle.
         let event = environment.currentEvent().flatMap { event in
-            ExpandCollapseActionResolver.isClick(event.type, at: event.timestamp, lastPress: lastPress, now: environment.uptime()) ? event : nil
+            ExpandCollapseActionResolver.isClick(event.type, inTitledWindow: event.window?.styleMask.contains(.titled) == true,
+                                                 at: event.timestamp, lastPress: lastPress, now: environment.uptime()) ? event : nil
         }
         if let event { lastPress = event.timestamp }
         let liveFlags = environment.liveModifierFlags()
@@ -1141,7 +1142,7 @@ class StatusBarController: MenuBarItemProvider {
     // Built fresh on every call (see showContextMenu(from:)), so every field
     // below reflects state as of THIS presentation - no separate "patch the
     // title after the fact" step is needed for the auto-collapse item.
-    private func getContextMenu() -> NSMenu {
+    func getContextMenu() -> NSMenu {
         let menu = NSMenu()
 
         // Notch overflow menu item (only on notch Macs, and only when enabled)
@@ -2144,7 +2145,10 @@ extension StatusBarController {
     }
 
     @objc func showHiddenIconSearch() {
-        guard Self.supportsHiddenIconSearch, !isPresenting, let peeker = hiddenSectionPeeker,
+        guard Self.supportsHiddenIconSearch else { return }
+        // Every icon is hidden on purpose then; the arrow ends it.
+        guard !isPresenting else { return environment.beep() }
+        guard let peeker = hiddenSectionPeeker,
               let arrowFrame = btnExpandCollapse.button?.window?.frame,
               let screen = btnExpandCollapse.button?.window?.screen else { return }
         if hiddenIconSearch.isVisible { return hiddenIconSearch.hide() }
@@ -2474,7 +2478,9 @@ extension StatusBarController {
     }
 
     @objc private func deleteProfile(_ sender: NSMenuItem) {
-        guard let name = sender.representedObject as? String else { return }
+        // It takes the schedule, place and shortcut with it, and is one slip away
+        // from the profile next to it.
+        guard let name = sender.representedObject as? String, GeneralSettingsModel.confirmDeletingProfile(name) else { return }
         deleteProfile(named: name)
     }
 

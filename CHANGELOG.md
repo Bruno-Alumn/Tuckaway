@@ -12,7 +12,11 @@
 
 ### Fixed
 - **Quitting Tuckaway during Restart Menu Bar Apps…**, also for an update or an import, left the apps it had just quit closed. It now opens them again first, which takes 10 seconds at most. Quit a second time to skip that.
+- **Delete Profile** in the arrow's menu asks first, as in Settings. One wrong click deleted a profile with its schedule, place and shortcut.
 - **Control-click an icon in the separate bar** to get its menu, as with a right-click. It opened the icon.
+- **VoiceOver's press on the arrow** shows or hides the icons also right after a click in Settings. It could hide the separators instead.
+- **Show Notch Items** names an icon after its app when the icon's own title is blank. It showed an empty line.
+- **The Find Hidden Icon shortcut** beeps in presentation mode, where it did nothing.
 - **Check Your Setup** waits for the menu bar to settle after **Repair** (macOS 13–26). It said everything looked right before it could tell.
 - **A separator dragged past the arrow** (macOS 13–26) stops Tuckaway from hiding anything. Clicking the arrow then did nothing; now it beeps, and **Check Your Setup** says why and can repair it. **Hide separators** also beeps when the always-hidden separator is in the wrong place.
 - **Hiding waits less** for an app that stops answering while its icons are read (macOS 27). Menu Bar Items keeps every icon such an app named before it stopped.

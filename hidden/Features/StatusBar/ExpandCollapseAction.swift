@@ -75,9 +75,11 @@ enum ExpandCollapseActionResolver {
     // Accessibility press (VoiceOver, Voice Control) it's whatever came before:
     // a key, an old click, or the one that pressed the arrow the last time.
     // Taking a click for one of those would lose Option and Control, so only
-    // what can't be this click is ruled out.
-    static func isClick(_ type: NSEvent.EventType, at timestamp: TimeInterval, lastPress: TimeInterval?, now: TimeInterval) -> Bool {
-        guard type == .leftMouseUp || type == .rightMouseUp else { return false }
+    // what can't be this click is ruled out. One in a window with a title bar,
+    // such as Settings, wasn't on the arrow.
+    static func isClick(_ type: NSEvent.EventType, inTitledWindow: Bool = false, at timestamp: TimeInterval,
+                        lastPress: TimeInterval?, now: TimeInterval) -> Bool {
+        guard type == .leftMouseUp || type == .rightMouseUp, !inTitledWindow else { return false }
         guard timestamp > 0 else { return true }
         return timestamp != lastPress && now - timestamp < 2
     }
