@@ -269,9 +269,28 @@ private final class EscapeKeyView: NSView {
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        guard event.keyCode == 53, let button else { return super.performKeyEquivalent(with: event) }
+        // Esc, or ⌘. as elsewhere on the Mac. The period takes Shift on a French
+        // keyboard, and with ⌘ a Russian one types it only in `characters`.
+        let keys = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        let isPeriod = event.charactersIgnoringModifiers == "." || !keys.contains(.shift) && event.characters == "."
+        let cancels = event.keyCode == 53 && keys.isEmpty || isPeriod && keys.subtracting(.shift) == .command
+        guard cancels, let button else { return super.performKeyEquivalent(with: event) }
         button.performClick(nil)
         return true
+    }
+}
+
+extension NSAlert {
+    // The answer that can't be undone, and Cancel, which Return gives: a second
+    // Return, after choosing with the keyboard, would lose something.
+    func addButtons(destructive title: String) {
+        let destructive = addButton(withTitle: title)
+        let cancel = addButton(withTitle: "Cancel".localized)
+        destructive.hasDestructiveAction = true
+        destructive.keyEquivalent = ""
+        cancel.keyEquivalent = "\r"
+        // A button has one key, so Esc needs something else to press it.
+        window.contentView?.addSubview(EscapeKeyView(pressing: cancel))
     }
 }
 
@@ -453,9 +472,9 @@ final class GeneralSettingsModel: ObservableObject {
         profileShortcutTitles = Preferences.profileShortcuts.mapValues(\.description)
     }
 
-    private var statusBarController: StatusBarController? {
-        (NSApp.delegate as? AppDelegate)?.statusBarController
-    }
+    // Replaced by tests, where the app has none.
+    var findController: () -> StatusBarController? = { (NSApp.delegate as? AppDelegate)?.statusBarController }
+    private var statusBarController: StatusBarController? { findController() }
 
     func renameProfile(_ name: String) {
         guard let newName = Self.askForProfileName("Rename this profile".localized, button: "Rename".localized, current: name,
@@ -472,13 +491,14 @@ final class GeneralSettingsModel: ObservableObject {
     // Asks again for a name that is empty or taken, instead of losing it. Nil when cancelled.
     static func askForProfileName(_ title: String, detail: String = "", button: String, current: String = "",
                                   isTaken: (String) -> Bool) -> String? {
-        var detail = detail, typed = current
-        while let answer = requestName(title, detail, button, typed) {
+        var message = detail, typed = current
+        while let answer = requestName(title, message, button, typed) {
             typed = answer.trimmingCharacters(in: .whitespacesAndNewlines)
             if typed.isEmpty {
+                message = detail
                 NSSound.beep()
             } else if typed != current, isTaken(typed) {
-                detail = String(format: "A profile named “%@” already exists.".localized, typed)
+                message = String(format: "A profile named “%@” already exists.".localized, typed)
             } else {
                 return typed
             }
@@ -739,18 +759,10 @@ final class GeneralSettingsModel: ObservableObject {
         return deletionAlert(name).runModal() == .alertFirstButtonReturn
     }
 
-    // Return cancels: a second one, after picking the profile in the menu with
-    // the keyboard, would delete it.
     static func deletionAlert(_ name: String) -> NSAlert {
         let confirm = NSAlert()
         confirm.messageText = String(format: "Delete the profile “%@”?".localized, name)
-        let delete = confirm.addButton(withTitle: "Delete".localized)
-        let cancel = confirm.addButton(withTitle: "Cancel".localized)
-        delete.hasDestructiveAction = true
-        delete.keyEquivalent = ""
-        cancel.keyEquivalent = "\r"
-        // A button has one key, so Esc needs something else to press it.
-        confirm.window.contentView?.addSubview(EscapeKeyView(pressing: cancel))
+        confirm.addButtons(destructive: "Delete".localized)
         return confirm
     }
 
