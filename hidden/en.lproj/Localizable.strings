@@ -114,7 +114,10 @@
 /* Updater */
 "Version %@" = "Version %@";
 "Couldn’t check for updates" = "Couldn’t check for updates";
-"Make sure you’re connected to the internet, then try again." = "Make sure you’re connected to the internet, then try again.";
+"Last checked: %@" = "Last checked: %@";
+"Checking…" = "Checking…";
+"Make sure you’re connected to the internet and no firewall is blocking Tuckaway, then try again." = "Make sure you’re connected to the internet and no firewall is blocking Tuckaway, then try again.";
+"GitHub didn’t answer as expected. Try again later." = "GitHub didn’t answer as expected. Try again later.";
 "You’re up to date" = "You’re up to date";
 "Tuckaway %@ is the latest version." = "Tuckaway %@ is the latest version.";
 "Tuckaway %@ is available" = "Tuckaway %@ is available";

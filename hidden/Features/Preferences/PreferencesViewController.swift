@@ -56,6 +56,7 @@ class PreferencesViewController: NSViewController {
         ])
 
         NotificationCenter.default.addObserver(model, selector: #selector(GeneralSettingsModel.refresh), name: .prefsChanged, object: nil)
+        NotificationCenter.default.addObserver(model, selector: #selector(GeneralSettingsModel.updateCheckChanged), name: .updateCheckChanged, object: nil)
         NotificationCenter.default.addObserver(model, selector: #selector(GeneralSettingsModel.refresh), name: .accessibilityPermissionChanged, object: nil)
         NotificationCenter.default.addObserver(model, selector: #selector(GeneralSettingsModel.refresh), name: .profileChanged, object: nil)
         // Back from System Settings, where the user may have fixed what it found.
@@ -290,6 +291,10 @@ final class GeneralSettingsModel: ObservableObject {
         refreshProfiles()
         // A permission the user just granted makes an old result misleading.
         recheckSetup()
+        objectWillChange.send()
+    }
+
+    @objc func updateCheckChanged() {
         objectWillChange.send()
     }
 
@@ -1026,11 +1031,9 @@ struct GeneralSettingsView: View {
             if Updater.isSupported {
                 Section(Self.label("Updates")) {
                     settingsToggle("Check for updates automatically", isOn: model.automaticallyChecksForUpdates)
-                    LabeledContent(String(format: "Version %@".localized, Bundle.main.releaseVersionNumber ?? "")) {
-                        Button("Check Now".localized) {
-                            Updater.shared.checkForUpdates()
-                        }
-                        .controlSize(.small)
+                    UpdateStatusRow(version: Bundle.main.releaseVersionNumber ?? "", lastCheck: Preferences.lastUpdateCheck,
+                                    failure: Updater.shared.lastFailure, isChecking: Updater.shared.isChecking) {
+                        Updater.shared.checkForUpdates()
                     }
                 }
             }
@@ -1299,6 +1302,45 @@ struct GeneralSettingsView: View {
         return title ?? "Set Shortcut".localized
     }
 }
+
+#if HIDDENBAR_NATIVE_VISIBILITY
+// The version, when it was last compared with GitHub's, and why it couldn't be.
+struct UpdateStatusRow: View {
+    let version: String
+    let lastCheck: Date?
+    let failure: Updater.CheckFailure?
+    let isChecking: Bool
+    let check: () -> Void
+
+    var details: [String] {
+        var lines: [String] = []
+        if let lastCheck {
+            lines.append(String(format: "Last checked: %@".localized, lastCheck.formatted(date: .abbreviated, time: .shortened)))
+        }
+        // An answer is on its way.
+        if let failure, !isChecking {
+            lines += ["Couldn’t check for updates".localized, failure.message]
+        }
+        return lines
+    }
+
+    var body: some View {
+        LabeledContent {
+            Button((isChecking ? "Checking…" : "Check Now").localized, action: check)
+                .controlSize(.small)
+                .disabled(isChecking)
+        } label: {
+            Text(verbatim: String(format: "Version %@".localized, version))
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(details, id: \.self) { Text(verbatim: $0) }
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+#endif
 
 // A miniature menu bar: the icons left of the boundary are the hidden section.
 // On macOS 27 the arrow is the boundary; before that it is the separator.

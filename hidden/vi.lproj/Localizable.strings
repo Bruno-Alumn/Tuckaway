@@ -112,7 +112,10 @@
 /* Updater */
 "Version %@" = "Phiên bản %@";
 "Couldn’t check for updates" = "Không thể kiểm tra bản cập nhật";
-"Make sure you’re connected to the internet, then try again." = "Hãy đảm bảo bạn đã kết nối Internet, sau đó thử lại.";
+"Last checked: %@" = "Lần kiểm tra gần nhất: %@";
+"Checking…" = "Đang kiểm tra…";
+"Make sure you’re connected to the internet and no firewall is blocking Tuckaway, then try again." = "Hãy đảm bảo bạn đã kết nối Internet và không có tường lửa nào chặn Tuckaway, sau đó thử lại.";
+"GitHub didn’t answer as expected. Try again later." = "GitHub không phản hồi như mong đợi. Hãy thử lại sau.";
 "You’re up to date" = "Bạn đang dùng phiên bản mới nhất";
 "Tuckaway %@ is the latest version." = "Tuckaway %@ là phiên bản mới nhất.";
 "Tuckaway %@ is available" = "Đã có Tuckaway %@";

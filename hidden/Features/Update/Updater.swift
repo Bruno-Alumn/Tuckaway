@@ -28,7 +28,10 @@ final class Updater {
     // A Check for Updates request that arrived while a check was running; that
     // check then reports its result as if the user had asked.
     private var userAskedDuringCheck = false
-    private var isChecking = false
+    private(set) var isChecking = false
+    // Why the last check got nowhere, for Settings: a daily check that fails
+    // says nothing, and a firewall can keep it failing for months.
+    private(set) var lastFailure: CheckFailure?
     // A check started from the menu meanwhile would still be running when the
     // user picks Install, which then did nothing.
     private var isOffering = false
@@ -85,20 +88,34 @@ final class Updater {
         self.swap = swap
     }
 
+    enum CheckFailure {
+        case noConnection
+        // GitHub's limit on requests, or something between here and there.
+        case badAnswer
+
+        var message: String {
+            switch self {
+            case .noConnection: return "Make sure you’re connected to the internet and no firewall is blocking Tuckaway, then try again.".localized
+            case .badAnswer: return "GitHub didn’t answer as expected. Try again later.".localized
+            }
+        }
+    }
+
     // MARK: - Scheduling
 
     // Called once at launch: checks shortly after startup when a day has
-    // passed since the last check, then re-evaluates every few hours.
+    // passed since the last check, then looks every hour whether one is due. A
+    // check that failed is still due, so it's tried again then.
     func start() {
         guard Self.isSupported else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
             self?.checkIfDue()
         }
-        timer = Timer.scheduledTimer(withTimeInterval: 6 * 60 * 60, repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: 60 * 60, repeats: true) { [weak self] _ in
             self?.checkIfDue()
         }
         // Lets macOS run it together with other work instead of waking for it.
-        timer?.tolerance = 30 * 60
+        timer?.tolerance = 10 * 60
     }
 
     private func checkIfDue() {
@@ -145,12 +162,14 @@ final class Updater {
         isBusy = true
         isChecking = true
         userAskedDuringCheck = false
+        NotificationCenter.default.post(name: .updateCheckChanged, object: self)
 
         let request = GitHubRelease.updateRequest(url: Self.latestReleaseURL,
                                                   currentVersion: Bundle.main.releaseVersionNumber ?? "0")
 
         fetch(request) { [weak self] data, response, error in
             let release: GitHubRelease?
+            let failure: CheckFailure = response == nil ? .noConnection : .badAnswer
             if error == nil, (response as? HTTPURLResponse)?.statusCode == 200, let data {
                 release = try? JSONDecoder().decode(GitHubRelease.self, from: data)
             } else {
@@ -165,6 +184,8 @@ final class Updater {
                 if release != nil {
                     Preferences.lastUpdateCheck = Date()
                 }
+                self.lastFailure = release == nil ? failure : nil
+                NotificationCenter.default.post(name: .updateCheckChanged, object: self)
                 // Before the message: another check can start while it's open.
                 let userAsked = userInitiated || self.userAskedDuringCheck
                 self.userAskedDuringCheck = false
@@ -177,7 +198,7 @@ final class Updater {
         guard let release else {
             if userInitiated {
                 showAlert(title: "Couldn’t check for updates".localized,
-                          message: "Make sure you’re connected to the internet, then try again.".localized)
+                          message: (lastFailure ?? .noConnection).message)
             }
             return
         }

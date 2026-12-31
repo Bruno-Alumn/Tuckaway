@@ -50,6 +50,9 @@ Things learned on 2026-11-05 in a macOS 27.2 VM (terminal-mac):
 - Point at a row whose name is cut off: its full name shows.
 - **Find Hidden Icon** (macOS 27) with more than eight hidden icons: the arrows
   above and below the list scroll it and don't close the panel.
+- **Update checks:** with Tuckaway blocked in a firewall or the network off, **Check
+  Now** in Settings › General says why it failed, and the Updates row keeps saying
+  so until a check works.
 - **Installing an update** from a build with this window: it shows the download,
   then "Installing", and Tuckaway relaunches. **Cancel** closes it and leaves the
   installed copy as it was. The update message shows the notes with headings.

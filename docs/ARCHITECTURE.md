@@ -311,9 +311,10 @@ a main-queue block stops the main queue until the alert is closed.
 
 1. **Check:** a `GET` to
    `api.github.com/repos/Bruno-Alumn/Tuckaway/releases/latest`. It runs about
-   10 seconds after launch and on a 6-hour timer, but only once a day has
+   10 seconds after launch and on an hourly timer, but only once a day has
    passed (`lastUpdateCheck`), and only when `automaticallyChecksForUpdates` is
-   on. Manual checks ignore both conditions.
+   on. Manual checks ignore both conditions. Only an answer counts as a check, so
+   a failed one is tried again an hour later; `lastFailure` tells Settings why.
 2. **Compare:** `ReleaseVersion` compares dotted numbers (`1.10 > 1.9`,
    `1.2 == 1.2.0`). Drafts and prereleases are ignored, and
    `skippedUpdateVersion` suppresses automatic prompts only.

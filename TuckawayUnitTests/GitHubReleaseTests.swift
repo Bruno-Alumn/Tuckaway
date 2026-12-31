@@ -180,6 +180,7 @@ final class GitHubReleaseTests: XCTestCase {
     // 1.7.0 was written this way.
     func testWhatsNewSectionComesBeforeFixes() {
         XCTAssertEqual(GitHubRelease.notes(fromMarkdown: "## Fixed\n- A\n## What's new\n- B").first, .section("What's new"))
+        XCTAssertEqual(GitHubRelease.notes(fromMarkdown: "## Fixed\n- A\n## What’s New\n- B").first, .section("What’s New"))
     }
 
     func testUpdateNotesAreEmptyWhenNothingIsLeft() {

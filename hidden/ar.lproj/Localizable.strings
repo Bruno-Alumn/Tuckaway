@@ -114,7 +114,10 @@
 /* Updater */
 "Version %@" = "الإصدار %@";
 "Couldn’t check for updates" = "تعذر التحقق من وجود تحديثات";
-"Make sure you’re connected to the internet, then try again." = "تأكد من اتصالك بالإنترنت، ثم حاول مرة أخرى.";
+"Last checked: %@" = "آخر تحقق: %@";
+"Checking…" = "جارٍ التحقق…";
+"Make sure you’re connected to the internet and no firewall is blocking Tuckaway, then try again." = "تأكد من اتصالك بالإنترنت ومن أن جدار الحماية لا يحظر Tuckaway، ثم حاول مرة أخرى.";
+"GitHub didn’t answer as expected. Try again later." = "لم يستجب GitHub كما هو متوقع. حاول مرة أخرى لاحقًا.";
 "You’re up to date" = "لديك أحدث إصدار";
 "Tuckaway %@ is the latest version." = "Tuckaway %@ هو أحدث إصدار.";
 "Tuckaway %@ is available" = "Tuckaway %@ متوفر";
