@@ -110,9 +110,14 @@ final class MenuBarItemManagerViewController: NSViewController {
     private var busyApps: [String] = []
     // Shown until the next move or refresh. Set by tests.
     var moveFailure: String?
-    // The icon it's about, until the bar has been read again: only then do the
-    // lists show where it is.
-    private var failedMove: (item: ManagedMenuBarItem, wasReadAgain: Bool)?
+    // The icon it's about, until the bar has been read again.
+    private var failedMove: ManagedMenuBarItem?
+    // After a move that failed the lists show where the icon was dropped, also
+    // while others follow, until the bar has been read.
+    private var needsReading = false
+    private var wasReadAgain = false
+    // The last reading found no bar, so the lists may be wrong.
+    private var isBarUnread = false
     private var layout: MenuBarManagementLayout?
     private var isScanning = false
     // One the user is told about, which ends with its own status.
@@ -183,6 +188,7 @@ final class MenuBarItemManagerViewController: NSViewController {
     // These lists are the arrow's layout; a profile replaces it while
     // collapsed, so say which one is in effect. Icons missing from them matter more.
     private var idleStatus: String {
+        if isBarUnread { return "The menu bar couldn’t be read, so the lists may be wrong. Refresh to try again.".localized }
         if !busyApps.isEmpty {
             return String(format: "No answer from %@, so some icons may be missing. Refresh to try again.".localized,
                           ListFormatter.localizedString(byJoining: busyApps))
@@ -439,9 +445,15 @@ final class MenuBarItemManagerViewController: NSViewController {
     private func refresh() {
         // Now, not once a scan already running is done: a move that fails until
         // then still has something to say.
+        forgetFailedMove()
+        wasReadAgain = false
+        scan(quiet: false)
+    }
+
+    // What the lists show may still be wrong.
+    func forgetFailedMove() {
         moveFailure = nil
         failedMove = nil
-        scan(quiet: false)
     }
 
     // `quiet` re-checks the real menu bar after a move without the scanning
@@ -468,7 +480,8 @@ final class MenuBarItemManagerViewController: NSViewController {
                 if !quiet && self.isShown { self.needsOpenRescan = true }
                 return self.endScan()
             }
-            guard let scan else {
+            // Behind a full-screen app every app says it has no icons.
+            guard let scan, !scan.items.isEmpty || !scan.busyApps.isEmpty || self.allItems.isEmpty || !self.isTrusted() else {
                 self.barWasNotRead(quiet: quiet)
                 return self.endScan()
             }
@@ -476,21 +489,21 @@ final class MenuBarItemManagerViewController: NSViewController {
         }
     }
 
-    // After a move that worked the lists still stand. After one that failed they
-    // show where the icon was dropped, so the bar gets a second try.
+    // After moves that worked the lists still stand. After one that failed the bar
+    // gets a second try.
     private func barWasNotRead(quiet: Bool) {
         guard isShown else { return }
-        if failedMove?.wasReadAgain == false {
-            failedMove?.wasReadAgain = true
+        if needsReading, !wasReadAgain {
+            wasReadAgain = true
             if quiet { needsQuietRefresh = true } else { needsOpenRescan = true }
             return
         }
-        guard !quiet || failedMove != nil else { return }
-        failedMove = nil
-        let status = "The menu bar couldn’t be read, so the lists may be wrong. Refresh to try again.".localized
-        showStatus(status)
+        guard !quiet || needsReading else { return }
+        wasReadAgain = false
+        isBarUnread = true
+        showStatus(idleStatus)
         // The failed move has been read out already.
-        if quiet { VoiceOver.announce(status) } else { announceStatus() }
+        if accessView.isHidden { VoiceOver.announce(idleStatus) } else { announceStatus() }
     }
 
     // Reads the real bar, or gives nil when it has no place for the arrow. Nil
@@ -645,8 +658,11 @@ final class MenuBarItemManagerViewController: NSViewController {
         // below, or once the user is back.
         let allowedMeanwhile = found.isEmpty && accessibilityTrusted && !accessView.isHidden
         if !allowedMeanwhile { showAccess(needed: found.isEmpty && !accessibilityTrusted) }
-        let failed = failedMove?.item
+        let failed = failedMove, wasUnread = isBarUnread
         failedMove = nil
+        needsReading = false
+        wasReadAgain = false
+        isBarUnread = false
         // Not if its app is too busy to answer.
         if let failed, found.contains(where: { $0.id == failed.id }) {
             moveFailure = String(format: "Couldn’t place %@ exactly; the lists show where it ended up.".localized, failed.primaryName)
@@ -654,7 +670,7 @@ final class MenuBarItemManagerViewController: NSViewController {
         // A quiet re-check keeps any message a failed move just showed.
         let busyChanged = busyApps != self.busyApps
         self.busyApps = busyApps
-        if !onlyIfChanged || found.isEmpty || busyChanged || failed != nil {
+        if !onlyIfChanged || found.isEmpty || busyChanged || failed != nil || wasUnread {
             let status = found.isEmpty && busyApps.isEmpty
                 ? "No manageable menu bar items were found.".localized
                 : idleStatus
@@ -794,8 +810,7 @@ final class MenuBarItemManagerViewController: NSViewController {
         }
         updateCounts()
         // An earlier move's failure says nothing about this one.
-        moveFailure = nil
-        failedMove = nil
+        forgetFailedMove()
         statusLabel.stringValue = idleStatus
         // With no action the bar stays as it is, and so will the list.
         if action != .none {
@@ -867,7 +882,9 @@ final class MenuBarItemManagerViewController: NSViewController {
     func moveDidFail(_ item: ManagedMenuBarItem) {
         let failure = String(format: "Couldn’t place %@ exactly.".localized, item.primaryName)
         moveFailure = failure
-        failedMove = (item, false)
+        failedMove = item
+        needsReading = true
+        wasReadAgain = false
         showStatus(idleStatus)
         VoiceOver.announce(failure)
     }

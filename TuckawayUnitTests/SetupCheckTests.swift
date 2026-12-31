@@ -111,13 +111,15 @@ final class SetupCheckTests: XCTestCase {
     func testIconsThatHaventBeenReadAreNotCalledRight() {
         XCTAssertEqual(SetupCheck.issues(inputs(hiddenIcons: 0, layoutReadable: false)), [.layoutUnread])
         XCTAssertEqual(SetupCheck.issues(inputs(accessibility: false, layoutReadable: false)), [.missingAccessibility])
-        // Trying in vain is a fault, but only until it works.
+        // Trying in vain is a fault, whatever an earlier reading found.
         var failed = inputs(hiddenIcons: 0, layoutReadable: false)
         failed.didLayoutReadFail = true
         XCTAssertEqual(SetupCheck.issues(failed), [.layoutReadFailed])
-        failed = inputs()
-        failed.didLayoutReadFail = true
-        XCTAssertEqual(SetupCheck.issues(failed), [])
+        for hiddenIcons in [0, 2] {
+            failed = inputs(hiddenIcons: hiddenIcons)
+            failed.didLayoutReadFail = true
+            XCTAssertEqual(SetupCheck.issues(failed), [.layoutReadFailed])
+        }
         XCTAssertEqual(SetupCheck.issues(inputs(runsNativeHiding: false, layoutReadable: false)), [])
     }
 

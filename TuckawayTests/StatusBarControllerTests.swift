@@ -1950,21 +1950,59 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(manager.statusLabel.stringValue, failed + " " + Self.unread)
         XCTAssertEqual(said, [failed, Self.unread])
 
-        // A move that works says nothing, whatever the reading.
-        manager.moveFailure = nil
-        manager.statusLabel.stringValue = ""
-        manager.movesInFlight = 1
-        manager.moveDidFinish()
-        bar.endWithoutABar()
-        XCTAssertEqual(manager.statusLabel.stringValue, "")
-        XCTAssertEqual(bar.started, 8)
+        // After a reading, a move that works says nothing, whatever the next one.
+        manager.forgetFailedMove()
+        for hasBar in [true, false] {
+            manager.movesInFlight = 1
+            manager.moveDidFinish()
+            hasBar ? bar.end([a]) : bar.endWithoutABar()
+            XCTAssertEqual(manager.statusLabel.stringValue, "")
+        }
+        XCTAssertEqual(bar.started, 9)
 
         // Every failure gets its second try.
         said = []
         failAMove()
         bar.endWithoutABar()
-        XCTAssertEqual(bar.started, 10)
+        XCTAssertEqual(bar.started, 11)
         bar.end([a])
+    }
+
+    // Behind a full-screen app no app has icons, and the lists went empty.
+    func testAReadingWithoutAnyIconIsNotShown() {
+        let bar = HeldReadings(), manager = bar.manager, a = managedItem("a", x: 0)
+        manager.viewDidAppear()
+        defer { manager.viewWillDisappear() }
+        bar.end([a])
+        manager.movesInFlight = 1
+        manager.moveDidFail(a)
+        manager.moveDidFinish()
+        bar.end([])
+        bar.end([])
+        XCTAssertEqual(bar.ids(.hidden), 1)
+        XCTAssertTrue(manager.statusLabel.stringValue.hasSuffix(Self.unread))
+        XCTAssertEqual(bar.started, 3)
+        // A profile that switches meanwhile doesn't make the lists right.
+        NotificationCenter.default.post(name: .profileChanged, object: nil)
+        XCTAssertTrue(manager.statusLabel.stringValue.hasSuffix(Self.unread))
+        // Nor does a move that works, which ends the message about the other.
+        manager.forgetFailedMove()
+        manager.movesInFlight = 1
+        manager.moveDidFinish()
+        bar.end([])
+        bar.end([])
+        XCTAssertEqual(manager.statusLabel.stringValue, Self.unread)
+        XCTAssertEqual(bar.started, 5)
+        manager.movesInFlight = 1
+        manager.moveDidFinish()
+        bar.end([a])
+        XCTAssertEqual(manager.statusLabel.stringValue, "")
+        // Access taken away is something else.
+        manager.isTrusted = { false }
+        manager.movesInFlight = 1
+        manager.moveDidFinish()
+        bar.end([])
+        XCTAssertFalse(manager.accessView.isHidden)
     }
 
     // Reading the bar opens it.
@@ -1982,6 +2020,10 @@ final class StatusBarControllerTests: XCTestCase {
 
     // The refresh was asked for before the move failed.
     func testARefreshThatCantReadTheBarAfterAFailedMoveTriesAgainOpenly() {
+        let post = VoiceOver.post
+        defer { VoiceOver.post = post }
+        var said: [String] = []
+        VoiceOver.post = { said.append($0) }
         let bar = HeldReadings(), manager = bar.manager, a = managedItem("a", x: 0)
         manager.viewDidAppear()
         defer { manager.viewWillDisappear() }
@@ -1993,6 +2035,8 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertTrue(manager.refreshButton.isEnabled)
         XCTAssertTrue(manager.statusLabel.stringValue.hasSuffix(Self.unread))
         XCTAssertEqual(bar.started, 2)
+        XCTAssertEqual(said.count, 2)
+        XCTAssertEqual(said.last, Self.unread, "the move was read out when it failed")
     }
 
     // One the user asked for ends with a status, so it starts again instead.
