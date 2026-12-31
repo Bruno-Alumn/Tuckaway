@@ -167,6 +167,14 @@ final class MenuBarItemMovePlanTests: XCTestCase {
         }
     }
 
+    // It stayed visible, and the row jumped back without a word.
+    func testAKeptAppCanLeaveVisibleOnceTuckawayMayArrangeTheBar() {
+        for to in [MenuBarSection.hidden, .alwaysHidden] {
+            XCTAssertEqual(MenuBarItemMovePlan.action(from: .visible, to: to, isKept: true, marksVisibleApps: false), .stopKeepingAndDrag)
+        }
+        XCTAssertEqual(MenuBarItemMovePlan.action(from: .visible, to: .visible, isKept: true, marksVisibleApps: false), .drag)
+    }
+
     func testAnchorSkipsKeptAppsWhoseIconsSitLeftOfTheArrow() {
         // Visible lists a kept app first, though its icon is on the hidden side.
         XCTAssertEqual(MenuBarItemMovePlan.anchor(for: "clock", in: ["clock", "kept", "wifi"], excluding: ["kept"]), .before("wifi"))

@@ -405,6 +405,31 @@ final class NativeVisibilityEngineTests: XCTestCase {
         XCTAssertEqual(engine.state, .expanded)
         XCTAssertTrue(engine.didLastReadFail)
         XCTAssertFalse(engine.isStuckOpen)
+        // Read with those still hidden.
+        inventory.items = all
+        engine.collapse { _ in }
+        XCTAssertFalse(engine.didLastReadFail)
+    }
+
+    // Check Your Setup said hiding does nothing.
+    func testAlwaysHiddenIconsAndTheAppInUseCountAsHidable() {
+        let engine = makeEngine()
+        XCTAssertEqual(engine.hidableIconCount, 0, "not read yet")
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: false)
+        inventory.items = [item("com.always", x: 900), item("com.hidden", x: 1400)]
+        engine.collapse { _ in }
+        XCTAssertEqual(engine.hiddenItems.count, 0)
+        XCTAssertEqual(engine.hidableIconCount, 1)
+        visibility.succeed(visibility.requests.count - 1)
+        engine.expand()
+        inventory.items[1] = item("com.hidden", x: 1100)
+        engine.invalidateLayout()
+        engine.setActiveApp("com.hidden")
+        engine.collapse { _ in }
+        XCTAssertEqual(engine.hiddenItems.count, 0)
+        XCTAssertEqual(engine.hidableIconCount, 2)
+        engine.resolveNewApp("com.always", keepVisible: true)
+        XCTAssertEqual(engine.hidableIconCount, 1)
     }
 
     func testAlwaysHiddenSeparatorFollowsTheSectionSetting() {

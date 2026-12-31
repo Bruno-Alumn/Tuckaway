@@ -443,8 +443,13 @@ final class GeneralSettingsModel: ObservableObject {
         // Deleted meanwhile, from the arrow's menu.
         guard profileNames.contains(name) else { return NSSound.beep() }
         if statusBarController?.renameProfile(name, to: newName) != true {
-            Self.inform(String(format: "A profile named “%@” already exists.".localized, newName))
+            return Self.inform(String(format: "A profile named “%@” already exists.".localized, newName))
         }
+        didRenameProfile(name, to: newName)
+    }
+
+    func didRenameProfile(_ name: String, to newName: String) {
+        if locatingProfile == name { locatingProfile = newName }
     }
 
     func updateProfileToCurrentLayout(_ name: String) {
@@ -525,13 +530,19 @@ final class GeneralSettingsModel: ObservableObject {
         findLocation { [weak self] location in
             // Asked again meanwhile, perhaps for another profile: that one answers.
             guard let self, request == self.locationRequest else { return }
-            self.locatingProfile = nil
-            RunLoop.afterMainQueue { self.askForPlace(name, at: location) }
+            // Waits for an open alert, which may be the one to rename it.
+            self.afterMainQueue {
+                guard request == self.locationRequest, let name = self.locatingProfile else { return }
+                self.locatingProfile = nil
+                self.placeFound(name, location)
+            }
         }
     }
 
     private var locationRequest = 0
     // Replaced by tests.
+    var afterMainQueue: (@escaping () -> Void) -> Void = RunLoop.afterMainQueue
+    lazy var placeFound: (String, CLLocation?) -> Void = { [weak self] in self?.askForPlace($0, at: $1) }
     lazy var findLocation: (@escaping (CLLocation?) -> Void) -> Void = { [weak self] completion in
         guard let controller = self?.statusBarController else { return completion(nil) }
         controller.currentLocation(completion)

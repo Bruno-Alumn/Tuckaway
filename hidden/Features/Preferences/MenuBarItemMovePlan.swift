@@ -60,7 +60,9 @@ enum MenuBarItemMovePlan {
     // (measured on 27.2), so a move into Visible marks the app instead, as
     // Keep Visible does. `marksVisibleApps` is true there.
     static func action(from: MenuBarSection, to: MenuBarSection, isKept: Bool, marksVisibleApps: Bool) -> MenuBarMoveAction {
-        guard marksVisibleApps else { return .drag }
+        // Marked before the user let Tuckaway arrange the bar, or as a new app: it
+        // would stay visible wherever its icon goes.
+        guard marksVisibleApps else { return isKept && to != .visible ? .stopKeepingAndDrag : .drag }
         if to == .visible {
             // A kept app's icon sits on the hidden side, so reordering it
             // within Visible would have to pass the arrow too.

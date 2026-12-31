@@ -118,7 +118,10 @@ final class MenuBarItemManagerViewController: NSViewController {
     private var wasReadAgain = false
     // The last reading found no bar, so the lists may be wrong.
     private var isBarUnread = false
-    private var layout: MenuBarManagementLayout?
+    // Set by tests.
+    var layout: MenuBarManagementLayout?
+    // Dragged past the arrow since the bar was read, so not where it found them.
+    private var movedIntoVisible: Set<String> = []
     private var isScanning = false
     // One the user is told about, which ends with its own status.
     private var isScanningOpenly = false
@@ -660,6 +663,7 @@ final class MenuBarItemManagerViewController: NSViewController {
         if !allowedMeanwhile { showAccess(needed: found.isEmpty && !accessibilityTrusted) }
         let failed = failedMove, wasUnread = isBarUnread
         failedMove = nil
+        movedIntoVisible = []
         needsReading = false
         wasReadAgain = false
         isBarUnread = false
@@ -833,6 +837,7 @@ final class MenuBarItemManagerViewController: NSViewController {
         }
 
         movesInFlight += 1
+        if toSection == .visible { movedIntoVisible.insert(item.id) }
         // An empty list has no neighbour; aim at Tuckaway's own boundary item
         // instead: the always-hidden separator for Always Hidden, the separator
         // (or, on macOS 27, the arrow) for Hidden, the arrow for Visible.
@@ -883,6 +888,7 @@ final class MenuBarItemManagerViewController: NSViewController {
         let failure = String(format: "Couldn’t place %@ exactly.".localized, item.primaryName)
         moveFailure = failure
         failedMove = item
+        movedIntoVisible.remove(item.id)
         needsReading = true
         wasReadAgain = false
         showStatus(idleStatus)
@@ -960,7 +966,7 @@ final class MenuBarItemManagerViewController: NSViewController {
     private func visibleByName(in items: [ManagedMenuBarItem]) -> Set<String> {
         guard let arrowFrame = layout?.expandCollapseFrame else { return [] }
         let isLTR = Constant.isUsingLTRLanguage
-        let centers = items.filter { $0.section == .visible }.map { item in
+        let centers = items.filter { $0.section == .visible && !movedIntoVisible.contains($0.id) }.map { item in
             (item.id, MenuBarLayoutResolver.x(of: CGRect(origin: item.center, size: .zero), alignedWith: arrowFrame,
                                               displays: layout?.displays ?? [], isLTR: isLTR))
         }
