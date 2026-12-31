@@ -265,8 +265,8 @@
 "Nothing hides? Check what's missing." = "Rien ne se cache ? Vérifiez ce qui manque.";
 "Check Your Setup" = "Vérifier la configuration";
 "Everything looks right." = "Tout semble correct.";
-"Tuckaway hasn’t read your menu bar yet, so it can’t tell whether anything hides." = "Tuckaway n’a pas encore lu votre barre des menus et ne peut donc pas savoir si des icônes sont masquées.";
-"Click the arrow to hide your icons, then check again." = "Cliquez sur la flèche pour masquer vos icônes, puis vérifiez à nouveau.";
+"Tuckaway hasn’t read your menu bar since it last changed, so it can’t tell whether anything hides." = "Tuckaway n’a pas relu votre barre des menus depuis son dernier changement et ne peut donc pas savoir si des icônes sont masquées.";
+"Show and hide your icons with the arrow, then check again." = "Affichez puis masquez vos icônes avec la flèche, puis vérifiez à nouveau.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway ne peut pas voir vos icônes de la barre des menus sans « Contrôle de l’appareil et accès aux données ».";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "La barre séparée des icônes masquées a besoin de « Enregistrement de l'écran ».";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "La barre séparée des icônes masquées a besoin de l’accès à Accessibilité pour cliquer sur ses icônes.";

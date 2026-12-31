@@ -278,7 +278,8 @@ final class GeneralSettingsModel: ObservableObject {
     // Why Tuckaway switched to the active profile; nil if it was picked.
     @Published private(set) var activeProfileReason: String?
     private var isActiveBecauseOfApp = false
-    // The profile waiting to hear where the Mac is, which can take 30 seconds.
+    // The profile waiting to hear where the Mac is, which can take 30 seconds,
+    // and as long as macOS's question about Location isn't answered.
     @Published private(set) var locatingProfile: String?
     @Published private(set) var isAccessibilityPermissionMissing = Util.isAccessibilityPermissionMissing
     @Published private(set) var clockDropsDate = GeneralSettingsModel.readClockDropsDate()
@@ -494,7 +495,7 @@ final class GeneralSettingsModel: ObservableObject {
                 VoiceOver.announce(refusal)
                 continue
             }
-            // Deleted or renamed meanwhile, from the arrow's menu.
+            // Deleted meanwhile, from the arrow's menu.
             if statusBarController?.setSchedule(enabled.state == .on ? schedule : nil, forProfile: name) != true { NSSound.beep() }
             return
         }
@@ -717,7 +718,7 @@ final class GeneralSettingsModel: ObservableObject {
         } else {
             apps = ListFormatter.localizedString(byJoining: names)
         }
-        var parts: [String] = []
+        var parts = locatingProfile == name ? ["Finding your location…".localized] : []
         // Next to its name already while that app is why it's in use.
         if let bundle = profileAppTriggers[name], !(isActiveBecauseOfApp && activeProfile == name) {
             parts.append(String(format: "While %@ is open".localized, self.name(ofApp: bundle)))
@@ -1050,7 +1051,7 @@ struct GeneralSettingsView: View {
                                         .foregroundStyle(.secondary)
                                 }
                             }
-                            Text(verbatim: model.locatingProfile == name ? "Finding your location…".localized : model.summary(ofProfile: name))
+                            Text(verbatim: model.summary(ofProfile: name))
                             refusal(.profile(name))
                         }
                     }
@@ -1263,7 +1264,7 @@ struct GeneralSettingsView: View {
         case .nothingToHide:
             return "Hold ⌘ and drag an icon to the left of the arrow.".localized
         case .layoutUnread:
-            return "Click the arrow to hide your icons, then check again.".localized
+            return "Show and hide your icons with the arrow, then check again.".localized
         case .arrowOffScreen:
             return "Repair puts the arrow back near the right side of the bar.".localized
         case .missingLocation:
@@ -1540,7 +1541,7 @@ private extension SetupCheck.Issue {
         case .nothingToHide:
             return "Every icon is on the visible side, so collapsing hides nothing.".localized
         case .layoutUnread:
-            return "Tuckaway hasn’t read your menu bar yet, so it can’t tell whether anything hides.".localized
+            return "Tuckaway hasn’t read your menu bar since it last changed, so it can’t tell whether anything hides.".localized
         case .arrowOffScreen:
             return "The arrow is off screen, so there is no way to open Tuckaway's menu.".localized
         case .missingLocation:

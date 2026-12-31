@@ -28,8 +28,8 @@ struct SetupCheck {
         case menuBarClicksNeedAccess
         // Icons are all on the visible side, so collapsing would hide nothing.
         case nothingToHide
-        // macOS 27: the icons haven't been read since Tuckaway opened or the
-        // displays changed, so whether anything hides isn't known.
+        // macOS 27: the icons haven't been read since Tuckaway opened, or since
+        // an app opened or the displays changed, so whether anything hides isn't known.
         case layoutUnread
         // The arrow was left off screen (macOS 13–26); repairing it puts it back.
         case arrowOffScreen

@@ -263,8 +263,8 @@
 "Nothing hides? Check what's missing." = "Không ẩn được gì? Hãy kiểm tra xem còn thiếu gì.";
 "Check Your Setup" = "Kiểm tra thiết lập";
 "Everything looks right." = "Mọi thứ có vẻ đúng.";
-"Tuckaway hasn’t read your menu bar yet, so it can’t tell whether anything hides." = "Tuckaway chưa đọc thanh menu của bạn nên không biết có gì được ẩn hay không.";
-"Click the arrow to hide your icons, then check again." = "Bấm vào mũi tên để ẩn các biểu tượng, rồi kiểm tra lại.";
+"Tuckaway hasn’t read your menu bar since it last changed, so it can’t tell whether anything hides." = "Tuckaway chưa đọc lại thanh menu của bạn từ lần thay đổi gần nhất nên không biết có gì được ẩn hay không.";
+"Show and hide your icons with the arrow, then check again." = "Hiện rồi ẩn các biểu tượng bằng mũi tên, sau đó kiểm tra lại.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway không thể thấy các biểu tượng thanh menu nếu thiếu “Điều khiển thiết bị và truy cập dữ liệu”.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Thanh biểu tượng ẩn riêng cần “Ghi màn hình”.";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "Thanh biểu tượng ẩn riêng cần quyền truy cập Trợ năng để bấm vào các biểu tượng của nó.";

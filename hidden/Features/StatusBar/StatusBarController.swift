@@ -2659,7 +2659,8 @@ extension StatusBarController {
         (menuBarEngine as? HiddenSectionPeeking)?.hiddenItems.count ?? 0
     }
 
-    // False until the engine has read the icons, and again after a display change.
+    // False until the engine has read the icons, and again after a change that may
+    // have moved them, such as an app opening.
     var layoutIsReadableForSetupCheck: Bool? {
         #if HIDDENBAR_NATIVE_VISIBILITY
         guard let engine = menuBarEngine as? NativeVisibilityEngine else { return nil }

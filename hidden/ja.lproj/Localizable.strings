@@ -263,8 +263,8 @@
 "Nothing hides? Check what's missing." = "何も隠れませんか？不足しているものを確認しましょう。";
 "Check Your Setup" = "設定を診断";
 "Everything looks right." = "問題は見つかりませんでした。";
-"Tuckaway hasn’t read your menu bar yet, so it can’t tell whether anything hides." = "メニューバーをまだ読み取っていないため、アイコンが隠れるかどうかを確認できません。";
-"Click the arrow to hide your icons, then check again." = "矢印をクリックしてアイコンを隠してから、もう一度確認してください。";
+"Tuckaway hasn’t read your menu bar since it last changed, so it can’t tell whether anything hides." = "メニューバーが最後に変わってからまだ読み取っていないため、アイコンが隠れるかどうかを確認できません。";
+"Show and hide your icons with the arrow, then check again." = "矢印でアイコンを表示してから隠し、もう一度確認してください。";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "「デバイスの制御とデータへのアクセス」がないと、Tuckaway はメニューバーのアイコンを読み取れません。";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "別表示のバーには「画面収録」の許可が必要です。";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "別表示のバーでアイコンをクリックするには、アクセシビリティへのアクセスを許可する必要があります。";

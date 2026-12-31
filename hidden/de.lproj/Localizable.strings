@@ -265,8 +265,8 @@
 "Nothing hides? Check what's missing." = "Nichts wird ausgeblendet? Prüfe, was fehlt.";
 "Check Your Setup" = "Einrichtung prüfen";
 "Everything looks right." = "Alles sieht richtig aus.";
-"Tuckaway hasn’t read your menu bar yet, so it can’t tell whether anything hides." = "Tuckaway hat deine Menüleiste noch nicht gelesen und weiß daher nicht, ob etwas ausgeblendet wird.";
-"Click the arrow to hide your icons, then check again." = "Klicke auf den Pfeil, um deine Symbole auszublenden, und prüfe dann erneut.";
+"Tuckaway hasn’t read your menu bar since it last changed, so it can’t tell whether anything hides." = "Tuckaway hat deine Menüleiste seit der letzten Änderung nicht gelesen und weiß daher nicht, ob etwas ausgeblendet wird.";
+"Show and hide your icons with the arrow, then check again." = "Blende deine Symbole mit dem Pfeil ein und wieder aus und prüfe dann erneut.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway kann deine Menüleistensymbole ohne „Gerätesteuerung und Datenzugriff“ nicht sehen.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Für die separate Leiste mit ausgeblendeten Symbolen ist „Bildschirmaufnahme“ nötig.";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "Die separate Leiste mit ausgeblendeten Symbolen benötigt Zugriff auf Bedienungshilfen, um ihre Symbole anzuklicken.";

@@ -265,8 +265,8 @@
 "Nothing hides? Check what's missing." = "Nic się nie ukrywa? Sprawdź, czego brakuje.";
 "Check Your Setup" = "Sprawdź konfigurację";
 "Everything looks right." = "Wszystko wygląda dobrze.";
-"Tuckaway hasn’t read your menu bar yet, so it can’t tell whether anything hides." = "Tuckaway nie odczytał jeszcze paska menu, więc nie wie, czy cokolwiek jest ukrywane.";
-"Click the arrow to hide your icons, then check again." = "Kliknij strzałkę, aby ukryć ikony, a potem sprawdź ponownie.";
+"Tuckaway hasn’t read your menu bar since it last changed, so it can’t tell whether anything hides." = "Tuckaway nie odczytał paska menu od jego ostatniej zmiany, więc nie wie, czy cokolwiek jest ukrywane.";
+"Show and hide your icons with the arrow, then check again." = "Pokaż i ukryj ikony strzałką, a potem sprawdź ponownie.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway nie widzi ikon paska menu bez dostępu „Sterowanie urządzeniami i dostęp do danych”.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Osobny pasek ukrytych ikon wymaga „Nagrywania ekranu”.";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "Osobny pasek ukrytych ikon wymaga dostępu do Dostępności, aby klikać swoje ikony.";

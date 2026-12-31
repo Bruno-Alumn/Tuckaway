@@ -265,8 +265,8 @@
 "Nothing hides? Check what's missing." = "Нічого не ховається? Перевірте, чого бракує.";
 "Check Your Setup" = "Перевірити налаштування";
 "Everything looks right." = "Усе виглядає правильно.";
-"Tuckaway hasn’t read your menu bar yet, so it can’t tell whether anything hides." = "Tuckaway ще не прочитав вашу смугу меню, тому не знає, чи щось ховається.";
-"Click the arrow to hide your icons, then check again." = "Клацніть стрілку, щоб сховати значки, а потім перевірте ще раз.";
+"Tuckaway hasn’t read your menu bar since it last changed, so it can’t tell whether anything hides." = "Tuckaway не читав вашу смугу меню з моменту останньої зміни, тому не знає, чи щось ховається.";
+"Show and hide your icons with the arrow, then check again." = "Покажіть і сховайте значки стрілкою, а потім перевірте ще раз.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway не бачить значків смуги меню без дозволу «Керування пристроями й доступ до даних».";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Окремій смузі прихованих значків потрібен «Запис екрана».";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "Окремій смузі прихованих значків потрібен доступ до функції «Доступність», щоб натискати її значки.";
@@ -307,7 +307,7 @@
 "Profiles set to a place can't switch without Location access." = "Профілі, прив’язані до місця, не можуть перемикатися без доступу до розташування.";
 "Turn Tuckaway on in Location Services, or stop using the profile at a place." = "Увімкніть Tuckaway у Службах локації або припиніть використовувати профіль у місці.";
 "Switched at this place" = "Увімкнено в цьому місці";
-"Finding your location…" = "Визначення вашого місця…";
+"Finding your location…" = "Визначення вашого розташування…";
 "Switched while %@ is open" = "Увімкнено, поки відкрито %@";
 "Switched by its schedule" = "Увімкнено за розкладом";
 "Switched for the connected display" = "Увімкнено для під’єднаного дисплея";

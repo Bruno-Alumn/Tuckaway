@@ -265,8 +265,8 @@
 "Nothing hides? Check what's missing." = "Nothing hides? Check what’s missing.";
 "Check Your Setup" = "Check Your Setup";
 "Everything looks right." = "Everything looks right.";
-"Tuckaway hasn’t read your menu bar yet, so it can’t tell whether anything hides." = "Tuckaway hasn’t read your menu bar yet, so it can’t tell whether anything hides.";
-"Click the arrow to hide your icons, then check again." = "Click the arrow to hide your icons, then check again.";
+"Tuckaway hasn’t read your menu bar since it last changed, so it can’t tell whether anything hides." = "Tuckaway hasn’t read your menu bar since it last changed, so it can’t tell whether anything hides.";
+"Show and hide your icons with the arrow, then check again." = "Show and hide your icons with the arrow, then check again.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway can’t see your menu bar icons without Device Control and Data Access.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "The separate hidden-items bar needs Screen Recording to capture the icons.";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "The separate hidden-items bar needs Accessibility access to click its icons.";
