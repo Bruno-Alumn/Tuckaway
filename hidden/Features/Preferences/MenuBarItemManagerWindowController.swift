@@ -541,17 +541,19 @@ final class MenuBarItemManagerViewController: NSViewController {
             selected.filter { $0.1 === focused }.forEach { select($0, insteadOfIn: $1) }
         }
         updateCounts()
-        // Allowed during the scan, which found nothing without it.
-        if found.isEmpty, accessibilityTrusted, !accessView.isHidden { needsRefresh = true }
-        showAccess(needed: found.isEmpty && !accessibilityTrusted)
+        // Allowed during the scan, which found nothing without it: scan again
+        // below, or once the user is back.
+        let allowedMeanwhile = found.isEmpty && accessibilityTrusted && !accessView.isHidden
+        if !allowedMeanwhile { showAccess(needed: found.isEmpty && !accessibilityTrusted) }
         // A quiet re-check keeps any message a failed move just showed.
         if !onlyIfChanged || found.isEmpty {
             statusLabel.stringValue = found.isEmpty
                 ? "No manageable menu bar items were found.".localized
                 : idleStatus
         }
-        if found.isEmpty, !onlyIfChanged { announceNothingFound() }
+        if found.isEmpty, !onlyIfChanged, !allowedMeanwhile { announceNothingFound() }
         endScan()
+        if allowedMeanwhile, isShown { accessMayHaveChanged() }
     }
 
     private func endScan() {

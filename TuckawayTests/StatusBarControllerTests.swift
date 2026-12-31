@@ -1760,9 +1760,14 @@ final class StatusBarControllerTests: XCTestCase {
 
     // Without access to the icons there is nothing to drop, and one thing to do.
     func testMenuBarItemsWithoutAccessAsksOnlyForThat() {
+        let post = VoiceOver.post
+        defer { VoiceOver.post = post }
+        var said: [String] = []
+        VoiceOver.post = { said.append($0) }
         let manager = MenuBarItemManagerViewController()
         _ = manager.view
         manager.apply(found: [], accessibilityTrusted: false)
+        XCTAssertEqual(said, [manager.accessLabel.stringValue])
         XCTAssertFalse(manager.permissionButton.isHiddenOrHasHiddenAncestor)
         XCTAssertFalse(manager.accessLabel.stringValue.isEmpty)
         XCTAssertTrue(manager.listsView.isHidden)
@@ -1774,6 +1779,7 @@ final class StatusBarControllerTests: XCTestCase {
         manager.apply(found: [], accessibilityTrusted: true)
         XCTAssertFalse(manager.listsView.isHidden)
         XCTAssertTrue(manager.emptyLabels.values.allSatisfy(\.isHidden), "nothing to drop")
+        XCTAssertEqual(said.last, manager.statusLabel.stringValue)
     }
 
     func testMenuBarItemsListsTheIconsOnceAccessIsGiven() {
@@ -1806,9 +1812,16 @@ final class StatusBarControllerTests: XCTestCase {
         post()
         XCTAssertEqual(scans, 3, "coming back later leaves the lists alone")
         manager.apply(found: [], accessibilityTrusted: false)
+        active = false
+        manager.apply(found: [], accessibilityTrusted: true)
+        XCTAssertEqual(scans, 3, "allowed during a scan, but still in System Settings")
+        active = true
+        manager.apply(found: [], accessibilityTrusted: true)
+        XCTAssertEqual(scans, 4, "allowed during a scan")
         manager.viewWillDisappear()
         post()
-        XCTAssertEqual(scans, 3, "not on another tab")
+        manager.apply(found: [], accessibilityTrusted: true)
+        XCTAssertEqual(scans, 4, "not on another tab")
     }
 
     func testTheButtonsUnderTheListsStayAtTheEdge() {
