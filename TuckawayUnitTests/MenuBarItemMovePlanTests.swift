@@ -202,6 +202,8 @@ final class MenuBarAppRestartTests: XCTestCase {
         var opened: [String] = []
         var broken: Set<String> = []
         var isSlow = false
+        var clock: TimeInterval = 100
+        var answers: [(Bool) -> Void] = []
         var delays: [TimeInterval] = []
         var pending: [() -> Void] = []
         init(running: Set<String>) { self.running = running }
@@ -211,16 +213,18 @@ final class MenuBarAppRestartTests: XCTestCase {
             isRunning: { [unowned self] in running.contains($0.bundleIdentifier) },
             open: { [unowned self] app, done in
                 opened.append(app.bundleIdentifier)
-                if !isSlow { done(!broken.contains(app.bundleIdentifier)) }
+                if isSlow { answers.append(done) } else { done(!broken.contains(app.bundleIdentifier)) }
             },
             after: { [unowned self] delay, work in
                 delays.append(delay)
                 pending.append(work)
-            })
+            },
+            now: { [unowned self] in clock })
 
         func tick() {
             let work = pending
             pending = []
+            clock += delays.last ?? 0
             work.forEach { $0() }
         }
     }
@@ -267,7 +271,7 @@ final class MenuBarAppRestartTests: XCTestCase {
         var ticks = 0
         while !harness.pending.isEmpty, ticks < 1000 { harness.tick(); ticks += 1 }
         XCTAssertEqual(ticks, ticksToDeadline + 120)
-        XCTAssertEqual(harness.delays.reduce(0, +), MenuBarAppRestarter.lateDeadline, "in real time, too")
+        XCTAssertEqual(harness.delays.reduce(0, +), MenuBarAppRestarter.deadline + MenuBarAppRestarter.lateDeadline, "in real time, too")
         harness.running = []
         harness.restarter.handOver([])
         XCTAssertEqual(harness.opened, [], "the user quit it long after")
@@ -340,6 +344,48 @@ final class MenuBarAppRestartTests: XCTestCase {
         harness.tick()
         XCTAssertEqual(harness.opened, [])
         XCTAssertTrue(harness.pending.isEmpty)
+    }
+
+    // Timers stand still while the Mac sleeps; the two minutes don't.
+    func testAnAppQuitAfterTheMacSleptStaysClosed() {
+        let harness = Harness(running: ["a"])
+        harness.restarter.restart([app("a")]) { _ in }
+        for _ in 0..<ticksToDeadline { harness.tick() }
+        harness.clock += 8 * 3600
+        harness.tick()
+        XCTAssertFalse(harness.restarter.isWaiting)
+        XCTAssertTrue(harness.pending.isEmpty)
+    }
+
+    // The report promises two minutes, however late it comes.
+    func testTheTwoMinutesStartWithTheReport() {
+        let harness = Harness(running: ["a"])
+        var results: [MenuBarAppRestarter.Outcome] = []
+        harness.restarter.restart([app("a")]) { results.append($0) }
+        harness.clock += 8 * 3600
+        harness.tick()
+        XCTAssertEqual(results, [.init(stillOpen: [app("a")])])
+        harness.tick()
+        harness.running = []
+        harness.tick()
+        XCTAssertEqual(harness.opened, ["a"])
+    }
+
+    // Its answer comes during the logout: no alert about it either.
+    func testAnOpenThatFailsDuringALogoutIsNotReported() {
+        for isLate in [false, true] {
+            let harness = Harness(running: ["a"])
+            harness.isSlow = true
+            var results: [MenuBarAppRestarter.Outcome] = []
+            harness.restarter.restart([app("a")]) { results.append($0) }
+            harness.running = []
+            for _ in 0..<(isLate ? ticksToDeadline : 1) { harness.tick() }
+            harness.restarter.stopWaiting()
+            harness.answers.forEach { $0(false) }
+            while !harness.pending.isEmpty { harness.tick() }
+            XCTAssertEqual(harness.opened, ["a"])
+            XCTAssertEqual(results, [.init()], "late: \(isLate)")
+        }
     }
 
     func testAFailedOpenIsNotTriedAgainDuringALogout() {
