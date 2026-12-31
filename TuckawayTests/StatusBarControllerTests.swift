@@ -2095,13 +2095,13 @@ final class StatusBarControllerTests: XCTestCase {
         try moveA()
         XCTAssertEqual(steps().count, 1)
         // It didn't get there.
-        manager.moveDidFail(a)
+        manager.moveDidFail(a, wasNewlyVisible: true)
         XCTAssertEqual(steps(), [])
         manager.moveDidFinish()
         // It did, and only then couldn't be put elsewhere in the list.
         bar.end([a, v])
         try moveA()
-        manager.moveDidFail(a.moved(to: .visible))
+        manager.moveDidFail(a.moved(to: .visible), wasNewlyVisible: false)
         XCTAssertEqual(steps().count, 1)
         manager.moveDidFinish()
         // Read there again although listed as Visible: that one is kept by name.
