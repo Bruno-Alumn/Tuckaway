@@ -58,6 +58,7 @@ class PreferencesViewController: NSViewController {
         NotificationCenter.default.addObserver(model, selector: #selector(GeneralSettingsModel.refresh), name: .prefsChanged, object: nil)
         NotificationCenter.default.addObserver(model, selector: #selector(GeneralSettingsModel.updateCheckChanged), name: .updateCheckChanged, object: nil)
         NotificationCenter.default.addObserver(model, selector: #selector(GeneralSettingsModel.refresh), name: .accessibilityPermissionChanged, object: nil)
+        NotificationCenter.default.addObserver(model, selector: #selector(GeneralSettingsModel.recheckSetup), name: .locationPermissionChanged, object: nil)
         NotificationCenter.default.addObserver(model, selector: #selector(GeneralSettingsModel.refresh), name: .profileChanged, object: nil)
         // Back from System Settings, where the user may have fixed what it found.
         NotificationCenter.default.addObserver(model, selector: #selector(GeneralSettingsModel.cameBack),
@@ -382,7 +383,8 @@ final class GeneralSettingsModel: ObservableObject {
         case .missingLocation:
             Self.openLocationSettings()
         case .locationNotAsked:
-            statusBarController?.currentLocation { [weak self] _ in self?.runSetupCheckAgain() }
+            // The answer brings the next check.
+            statusBarController?.currentLocation { _ in }
         case .loginItemOff:
             SMAppService.openSystemSettingsLoginItems()
         }

@@ -2881,6 +2881,7 @@ final class ProfileLocationMonitor: NSObject, CLLocationManagerDelegate {
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         // Also asks for those waiting.
         setMonitoring(isMonitoring)
+        NotificationCenter.default.post(name: .locationPermissionChanged, object: nil)
         guard !waiting.isEmpty, manager.authorizationStatus != .notDetermined else { return }
         guard isAuthorized else { return finish(nil) }
         giveUpLater(on: Array(waiting.keys))

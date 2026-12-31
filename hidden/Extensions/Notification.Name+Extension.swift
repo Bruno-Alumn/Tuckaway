@@ -15,6 +15,7 @@ extension Notification.Name {
     static let updateCheckChanged = Notification.Name("updateCheckChanged")
     static let alwayHideToggle = Notification.Name("alwayHideToggle")
     static let accessibilityPermissionChanged = Notification.Name("accessibilityPermissionChanged")
+    static let locationPermissionChanged = Notification.Name("locationPermissionChanged")
     static let transparentExpandIconToggle = Notification.Name("transparentExpandToggle")
     static let legacyHideUnavailable = Notification.Name("legacyHideUnavailable")
     static let profileChanged = Notification.Name("profileChanged")
