@@ -43,6 +43,12 @@ before merging.
 - **Features not yet used in the running app:** see
   [HANDS_ON_CHECKS.md](HANDS_ON_CHECKS.md).
 
+- **Access to only some apps (macOS 27.3).** The 27.3 SDK's `AXUIElement.h` says
+  `AXIsProcessTrusted` is also true when only some apps are allowed; requests to the
+  others fail with `kAXErrorAPIDisabled`. Tuckaway would then keep those icons visible
+  and leave them out of Menu Bar Items without saying why. Needs a Mac on 27.3 to see
+  what users are offered; the full check is `kAXTrustedCheckOptionTargetBundleIdentifier`
+  with `kAXTrustedCheckTargetAllApplications` (CI's SDK has neither).
 - **Open review findings (2026-11-02), not fixed.** Checked since on 27.2: the
   legacy login-item cleanup did succeed on the owner's Mac (`smAppServiceMigrated`
   is set), so it doesn't retry there; left-to-right status-item positions are

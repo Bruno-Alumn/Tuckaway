@@ -141,6 +141,8 @@ class StatusBarController: MenuBarItemProvider {
     // Still held from a shortcut, so it's no wish to drag.
     private var isCommandFromShortcut = false
     private var isTemporarilyExpandedForConfigurationDrag = false
+    // The collapse under way was asked for with the shortcut.
+    private var announcesCollapse = false
     private var configurationDragCollapseWorkItem: DispatchWorkItem?
     
     var toggleItem: NSStatusItem { btnExpandCollapse }
@@ -819,9 +821,27 @@ class StatusBarController: MenuBarItemProvider {
     // bar was open.
     func toggleFromShortcut() {
         isCommandFromShortcut = environment.liveModifierFlags().contains(.command)
-        guard isExpandedForCommand, !didCommandCloseRow, !isCollapsed, !isPresenting else { return expandCollapseIfNeeded() }
+        guard isExpandedForCommand, !didCommandCloseRow, !isCollapsed, !isPresenting else { return expandCollapseFromShortcut() }
         isExpandedForCommand = false
         autoCollapseIfNeeded()
+        VoiceOver.announce("Icons are shown".localized)
+    }
+
+    // Nothing on screen may answer a shortcut, so say what changed. The separate
+    // bar speaks for itself when it opens, and hiding can take a moment or fail.
+    private func expandCollapseFromShortcut() {
+        guard !isToggle else { return }
+        let wasPresenting = isPresenting, wasCollapsed = isCollapsed
+        let wasShowingRow = isSeparateHiddenItemsBarVisible || hiddenSectionPeeker?.isPeeking == true
+        announcesCollapse = !wasPresenting && !wasCollapsed
+        expandCollapseIfNeeded()
+        if wasPresenting {
+            if !isPresenting { VoiceOver.announce("Presentation mode is off".localized) }
+        } else if wasCollapsed, wasShowingRow {
+            VoiceOver.announce("Icons are hidden".localized)
+        } else if wasCollapsed, !isCollapsed {
+            VoiceOver.announce("Icons are shown".localized)
+        }
     }
 
     func expandCollapseIfNeeded() {
@@ -922,6 +942,7 @@ class StatusBarController: MenuBarItemProvider {
     // a permission), so show the bar as expanded, and restore the activation
     // policy in case the UI had already switched to collapsed.
     private func didFailToCollapseMenuBar() {
+        announcesCollapse = false
         if let button = btnExpandCollapse.button {
             button.image = Assets.collapseImage
         }
@@ -931,6 +952,10 @@ class StatusBarController: MenuBarItemProvider {
     }
 
     private func didCollapseMenuBar() {
+        if announcesCollapse {
+            announcesCollapse = false
+            VoiceOver.announce("Icons are hidden".localized)
+        }
         if let button = btnExpandCollapse.button {
             button.image = Assets.expandImage
         }
@@ -1042,6 +1067,7 @@ class StatusBarController: MenuBarItemProvider {
     private func expandMenubar(force: Bool = false) {
         activityReveal.forgetUpdated()
         collapseSupervisor.willExpand()
+        announcesCollapse = false
         guard self.isCollapsed || force else {return}
         hiddenItemsCaptureShieldController.hide()
         hiddenItemsBarController.hide()
@@ -2542,8 +2568,9 @@ extension StatusBarController {
     @objc func togglePresentationMode() {
         guard let presenter = menuBarEngine as? PresentationModeProviding else { return }
         let presenting = !presenter.isPresenting
-        // From its shortcut; Menu Bar Items needs the icons.
-        guard !(presenting && isManagingItems) else { return }
+        // Menu Bar Items needs the icons. It may be behind other windows, and the
+        // user about to share the screen, so don't refuse in silence.
+        guard !(presenting && isManagingItems) else { return environment.beep() }
         let wasCollapsed = isCollapsed
         if presenting {
             timer?.invalidate()

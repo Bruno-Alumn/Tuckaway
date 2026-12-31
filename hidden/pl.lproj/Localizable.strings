@@ -324,6 +324,8 @@
 "Show Menu" = "Pokaż menu";
 "Presentation mode is on" = "Tryb prezentacji jest włączony";
 "Presentation mode is off" = "Tryb prezentacji jest wyłączony";
+"Icons are shown" = "Ikony są widoczne";
+"Icons are hidden" = "Ikony są ukryte";
 "Profile: %@" = "Profil: %@";
 "Tuckaway won't open at login: it's turned off in Login Items." = "Tuckaway nie otworzy się podczas logowania: jest wyłączony w rzeczach otwieranych podczas logowania.";
 "Turn Tuckaway on in System Settings, or turn Launch at login off here." = "Włącz Tuckaway w Ustawieniach systemowych albo wyłącz tutaj „Otwieraj po zalogowaniu”.";

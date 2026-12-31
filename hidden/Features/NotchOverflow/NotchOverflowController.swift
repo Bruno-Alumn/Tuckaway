@@ -244,10 +244,15 @@ class NotchOverflowController: NSObject {
 
   // MARK: - Accessibility
 
+  // Replaced by tests.
+  var isTrusted: () -> Bool = { AXIsProcessTrusted() }
+  // Opens System Settings too: macOS may not ask again once its question was closed,
+  // and picking the entry then did nothing.
+  var requestAccess: () -> Void = { Util.requestAccessibilityPermission() }
+
   private func ensureAccessibility() -> Bool {
-    if AXIsProcessTrusted() { return true }
-    let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary
-    AXIsProcessTrustedWithOptions(opts)
+    if isTrusted() { return true }
+    requestAccess()
     return false
   }
 

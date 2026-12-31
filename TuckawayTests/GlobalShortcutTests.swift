@@ -265,7 +265,7 @@ final class GlobalShortcutTests: XCTestCase {
             XCTAssertEqual(shortcut(keyCode: keyCode, function: true).description, name)
             XCTAssertFalse(shortcut(keyCode: keyCode, function: true).isValidGlobalShortcut, "\(name) still needs a modifier")
         }
-        XCTAssertEqual(shortcut(function: true).description, "FnA")
+        XCTAssertEqual(shortcut(function: true).description, "A", "the registered shortcut has no Fn, and fires without it")
         XCTAssertEqual(shortcut(keyCode: 79, function: true).description, "F18")
     }
 
@@ -361,6 +361,38 @@ final class RestartAppsTests: XCTestCase {
         XCTAssertFalse(model.isRestartingApps)
         XCTAssertEqual(details.count, 2)
         XCTAssertNil(GeneralSettingsModel.explain(.init()))
+    }
+
+    // It said no app has icons, when it wasn't allowed to look.
+    func testRestartingAppsAsksForTheAccessItNeeds() {
+        let present = GeneralSettingsModel.presentAlert
+        defer { GeneralSettingsModel.presentAlert = present }
+        GeneralSettingsModel.presentAlert = { message, _ in XCTFail(message) }
+        let model = GeneralSettingsModel()
+        var isGranted = false, requests = 0, reads = 0
+        model.isAccessibilityGranted = { isGranted }
+        model.requestAccessibility = { requests += 1 }
+        model.readIcons = { _ in reads += 1 }
+        model.restartMenuBarApps()
+        XCTAssertEqual([requests, reads], [1, 0])
+        XCTAssertFalse(model.isRestartingApps)
+        isGranted = true
+        model.restartMenuBarApps()
+        XCTAssertEqual([requests, reads], [1, 1])
+        XCTAssertTrue(model.isRestartingApps)
+    }
+
+    // Saving a new schedule did nothing unless a box was ticked first.
+    func testANewScheduleIsSavedAsShown() throws {
+        let new = GeneralSettingsModel.ScheduleEditor(nil)
+        XCTAssertEqual(new.choice, .some(ProfileSchedule.edited(start: 9 * 60, end: 17 * 60)))
+        let current = try XCTUnwrap(ProfileSchedule.edited(start: 22 * 60, end: 7 * 60))
+        let editor = GeneralSettingsModel.ScheduleEditor(current)
+        XCTAssertEqual(editor.choice, .some(current))
+        editor.to.dateValue = editor.from.dateValue
+        if case .some = editor.choice { XCTFail("never starts") }
+        editor.enabled.state = .off
+        XCTAssertEqual(editor.choice, .some(nil), "removes it, whatever the times")
     }
 
     func testTwoRestartsOfOneAppOpenItOnce() {

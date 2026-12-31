@@ -86,10 +86,9 @@ struct GlobalKeybindPreferences: Codable, CustomStringConvertible {
     }
 
     var description: String {
+        // No Fn: macOS can't tell it apart in a shortcut, so these keys also work
+        // without it.
         var stringBuilder = ""
-        if self.function && functionKeyName == nil && specialKeyName == nil {
-            stringBuilder += "Fn"
-        }
         if self.control {
             stringBuilder += "⌃"
         }

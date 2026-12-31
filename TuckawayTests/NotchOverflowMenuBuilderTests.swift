@@ -36,6 +36,22 @@ final class NotchOverflowMenuBuilderTests: XCTestCase {
         controller = NotchOverflowController()
     }
 
+    // Given Tuckaway may not read other apps
+    // When Show Notch Items is picked, again after macOS's question was closed
+    // Then it asks each time and opens no menu
+    func test_withoutAccess_asksEveryTime() {
+        var requests = 0
+        controller.isTrusted = { false }
+        controller.requestAccess = { requests += 1 }
+        let bar = NSStatusBar()
+        let item = bar.statusItem(withLength: 0)
+        defer { bar.removeStatusItem(item) }
+        controller.showOverflowMenuFromSeparator(near: item)
+        controller.showOverflowMenuFromSeparator(near: item)
+        XCTAssertEqual(requests, 2)
+        XCTAssertNil(item.menu)
+    }
+
     // Given no extras were found
     // When building the overflow menu
     // Then it shows a single disabled empty-state item

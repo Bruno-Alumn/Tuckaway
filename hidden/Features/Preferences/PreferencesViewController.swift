@@ -474,26 +474,13 @@ final class GeneralSettingsModel: ObservableObject {
         alert.messageText = String(format: "Use “%@” at set times".localized, name)
         let explanation = "Tuckaway switches to this profile when the time starts, and back to the one you were using when it ends. A profile you pick in between stays.".localized
         alert.informativeText = explanation
-        let enabled = NSButton(checkboxWithTitle: "Switch automatically".localized, target: nil, action: nil)
-        enabled.state = current == nil ? .off : .on
-        let from = Self.timePicker(minute: current?.start ?? 9 * 60)
-        let to = Self.timePicker(minute: current?.end ?? 17 * 60)
-        from.setAccessibilityLabel("From".localized)
-        to.setAccessibilityLabel("To".localized)
-        let times = NSStackView(views: [NSTextField(labelWithString: "From".localized), from,
-                                        NSTextField(labelWithString: "To".localized), to])
-        times.spacing = 6
-        let stack = NSStackView(views: [enabled, times])
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.frame = NSRect(x: 0, y: 0, width: 280, height: 56)
-        alert.accessoryView = stack
+        let editor = ScheduleEditor(current)
+        alert.accessoryView = editor.view
         alert.addButton(withTitle: "Save".localized)
         alert.addButton(withTitle: "Cancel".localized)
         while alert.runModal() == .alertFirstButtonReturn {
-            let schedule = ProfileSchedule.edited(start: Self.minute(of: from), end: Self.minute(of: to))
-            // It would never start, so ask again.
-            if enabled.state == .on && schedule == nil {
+            guard let choice = editor.choice else {
+                // It would never start, so ask again.
                 NSSound.beep()
                 let refusal = "The start and end can’t be the same.".localized
                 alert.informativeText = explanation + "\n\n" + refusal
@@ -502,7 +489,7 @@ final class GeneralSettingsModel: ObservableObject {
                 continue
             }
             // Deleted meanwhile, from the arrow's menu.
-            if statusBarController?.setSchedule(enabled.state == .on ? schedule : nil, forProfile: name) != true { NSSound.beep() }
+            if statusBarController?.setSchedule(choice, forProfile: name) != true { NSSound.beep() }
             return
         }
     }
@@ -638,17 +625,48 @@ final class GeneralSettingsModel: ObservableObject {
         return calendar.date(from: DateComponents(year: 2001, month: 1, day: 1, hour: minute / 60, minute: minute % 60)) ?? Date()
     }
 
-    private static func timePicker(minute: Int) -> NSDatePicker {
-        let picker = NSDatePicker()
-        picker.datePickerElements = .hourMinute
-        picker.datePickerStyle = .textFieldAndStepper
-        picker.dateValue = date(atMinute: minute)
-        return picker
-    }
+    // The controls of the schedule question.
+    struct ScheduleEditor {
+        let view: NSStackView
+        // On from the start: someone who picks times and saves wants them used.
+        let enabled = NSButton(checkboxWithTitle: "Switch automatically".localized, target: nil, action: nil)
+        let from: NSDatePicker
+        let to: NSDatePicker
 
-    private static func minute(of picker: NSDatePicker) -> Int {
-        let time = Calendar.current.dateComponents([.hour, .minute], from: picker.dateValue)
-        return (time.hour ?? 0) * 60 + (time.minute ?? 0)
+        init(_ current: ProfileSchedule?) {
+            enabled.state = .on
+            from = Self.timePicker(minute: current?.start ?? 9 * 60)
+            to = Self.timePicker(minute: current?.end ?? 17 * 60)
+            from.setAccessibilityLabel("From".localized)
+            to.setAccessibilityLabel("To".localized)
+            let times = NSStackView(views: [NSTextField(labelWithString: "From".localized), from,
+                                            NSTextField(labelWithString: "To".localized), to])
+            times.spacing = 6
+            view = NSStackView(views: [enabled, times])
+            view.orientation = .vertical
+            view.alignment = .leading
+            view.frame = NSRect(x: 0, y: 0, width: 280, height: 56)
+        }
+
+        // What to save: `.some(nil)` removes the schedule, and nil is one that
+        // would never start.
+        var choice: ProfileSchedule?? {
+            guard enabled.state == .on else { return .some(nil) }
+            return ProfileSchedule.edited(start: Self.minute(of: from), end: Self.minute(of: to)).map { .some($0) }
+        }
+
+        private static func timePicker(minute: Int) -> NSDatePicker {
+            let picker = NSDatePicker()
+            picker.datePickerElements = .hourMinute
+            picker.datePickerStyle = .textFieldAndStepper
+            picker.dateValue = date(atMinute: minute)
+            return picker
+        }
+
+        private static func minute(of picker: NSDatePicker) -> Int {
+            let time = Calendar.current.dateComponents([.hour, .minute], from: picker.dateValue)
+            return (time.hour ?? 0) * 60 + (time.minute ?? 0)
+        }
     }
 
     // "9:00 AM – 5:00 PM" in the user's time format.
@@ -880,12 +898,17 @@ final class GeneralSettingsModel: ObservableObject {
     private var restarters: [MenuBarAppRestarter] = []
     // Replaced by tests, which must not quit anything.
     var makeRestarter: () -> MenuBarAppRestarter = { MenuBarAppRestarter() }
+    var isAccessibilityGranted: () -> Bool = { AXIsProcessTrusted() }
+    var requestAccessibility: () -> Void = { Util.requestAccessibilityPermission() }
+    var readIcons: (@escaping ([MenuBarInventoryItem]) -> Void) -> Void = { AccessibilityMenuBarInventory().snapshot(completion: $0) }
 
     // Apps read the spacing once, at launch, so this restarts the ones with
     // menu bar icons after asking. Finding them needs Accessibility.
     func restartMenuBarApps() {
+        // Before macOS 27 hiding works without it, so nothing has asked for it yet.
+        guard isAccessibilityGranted() else { return requestAccessibility() }
         isRestartingApps = true
-        AccessibilityMenuBarInventory().snapshot { [weak self] items in
+        readIcons { [weak self] items in
             RunLoop.afterMainQueue { self?.restartApps(owning: items) }
         }
     }
