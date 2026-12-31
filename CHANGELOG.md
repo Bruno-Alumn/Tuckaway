@@ -16,6 +16,13 @@
 - **The notice about a lost arrow** has **Repair Menu Bar** at the right, where the main button belongs.
 
 ### Fixed
+- **Picking an icon that's gone**, from **Find Hidden Icon** or the separate bar, clicked whatever was in its place when no other hidden icon was left, or behind a full-screen app (macOS 27). Tuckaway now beeps instead.
+- **"Collapse on app switch" and "Collapse when you click into a window"** also close the separate bar.
+- **The bar hides on time again while a message from Tuckaway is open**, such as one about an update. It stayed open until you answered.
+- **"Expand with an external display"** also keeps a bar open that was open already when you connected the display. It hid after the usual delay.
+- **A show/hide shortcut with ⌘**, pressed with the pointer in the menu bar, showed the icons and hid them again at once (macOS 27).
+- **Find Hidden Icon** closes when presentation mode starts or the separate bar opens. Picking an icon while that bar was still opening left an old picture over the menu bar.
+- **Updating a copy that another account installed** offers the download right away, instead of failing after downloading it all.
 - **An app kept visible can be hidden again in Menu Bar Items** after **Allow Moving Icons…** (macOS 27): its icon moved, but the app stayed visible and its row jumped back. An icon dropped next to one you had just moved into Visible could also land on its wrong side.
 - **Moving an icon into Visible next to one of macOS's own**, such as Wi-Fi, works after **Allow Moving Icons…** (macOS 27); it always failed. An app with several icons no longer has them dragged about once they're in place, icons of programs that aren't apps can be moved, and dropping an icon next to an app that also has one in Always Hidden no longer puts it there.
 - **A profile used at a place never switched after importing settings on another Mac**, as macOS hadn't asked for Location access. **Check Your Setup** now says so and asks. Finding your location for a second place no longer fails on a Mac that hasn't moved.

@@ -9,7 +9,7 @@ import AppKit
 // by name. Typing filters the list, the arrow keys move the selection, Return
 // opens the selected icon and Esc closes the panel. It shows names and app
 // icons rather than captures, so it needs no Screen Recording.
-final class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindowDelegate {
+class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindowDelegate {
     struct Entry {
         let name: String
         let icon: NSImage?

@@ -95,7 +95,7 @@ class StatusBarController: MenuBarItemProvider {
     private lazy var hiddenItemsBarController = environment.makeSeparateBar()
     private let hiddenItemsCaptureShieldController = HiddenItemsBarCaptureShieldController()
     private let hiddenItemsSeparatorOverlayController = HiddenItemsBarSeparatorOverlayController()
-    private let hiddenItemsFreezeController = HiddenItemsBarFreezeController()
+    private lazy var hiddenItemsFreezeController = environment.makeFreeze()
     // Bumped by every expand and collapse, so a macOS 27 capture or click that
     // is still in flight doesn't act on a bar the user has since changed.
     private var nativeHiddenItemsRequest = 0
@@ -114,7 +114,7 @@ class StatusBarController: MenuBarItemProvider {
     // Set by Not Now, so a bar that keeps losing the arrow doesn't re-offer the
     // panel on every collapse until Tuckaway is relaunched.
     private var arrowNoticeDeclined = false
-    private let hiddenIconSearch = HiddenIconSearchController()
+    private lazy var hiddenIconSearch = environment.makeIconSearch()
     private let profilesStore = UserDefaultsMenuBarProfilesStore(defaults: Preferences.store)
     private var newAppQueue = NewAppQuestionQueue()
     // The last answer to the new-app question, so it can be undone for a few
@@ -123,6 +123,8 @@ class StatusBarController: MenuBarItemProvider {
     private var activeExpandCollapseFrame: CGRect?
     private var activeStatusItemScreen: NSScreen?
     private var didExpandForExternalDisplay = false
+    // It was open already, so it doesn't hide because the display goes.
+    private var wasOpenBeforeExternalDisplay = false
     private var externalDisplays: Set<CGDirectDisplayID>
     private var screenLayout: [StatusBarEnvironment.ScreenLayout] = []
     private var alwaysHiddenWorkItem: DispatchWorkItem?
@@ -331,7 +333,7 @@ class StatusBarController: MenuBarItemProvider {
             }
             // Short dwell so a pointer merely passing through doesn't expand.
             guard self.hoverDwellTimer == nil else { return }
-            self.hoverDwellTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: false) { [weak self] _ in
+            self.hoverDwellTimer = Timer.scheduledAlsoDuringAlerts(withTimeInterval: 0.5, repeats: false) { [weak self] _ in
                 guard let self = self else { return }
                 self.hoverDwellTimer = nil
                 // A press means the user is clicking or ⌘-dragging an icon;
@@ -419,7 +421,8 @@ class StatusBarController: MenuBarItemProvider {
     }
 
     private var mayCollapseAfterWindowClick: Bool {
-        !isCollapsed && !isMouseInMenuBar && !isManagingItems && !isPresenting
+        (!isCollapsed || isSeparateHiddenItemsBarVisible) && !isMouseInMenuBar && !isMouseInSeparateBar
+            && !isManagingItems && !isPresenting
             && !didExpandForExternalDisplay && !isArrowLost && !collapseSupervisor.isCollapsePending
     }
 
@@ -531,13 +534,14 @@ class StatusBarController: MenuBarItemProvider {
         // Many menu-bar apps activate themselves when their icon is clicked; the
         // pointer is still in the menu bar then, and collapsing would hide the
         // icon whose menu or popover just opened.
-        guard Preferences.autoCollapseOnFocusChange, !isCollapsed, !isMouseButtonDown, !isMouseInMenuBar, !isManagingItems,
+        guard Preferences.autoCollapseOnFocusChange, !isCollapsed || isSeparateHiddenItemsBarVisible,
+              !isMouseButtonDown, !isMouseInMenuBar, !isMouseInSeparateBar, !isManagingItems,
               !didExpandForExternalDisplay, !isArrowLost,
               let app = activated,
               app.bundleIdentifier != Bundle.main.bundleIdentifier else { return }
         // An app that just opened has no icon to read yet.
         guard !collapseSupervisor.isCollapsePending else { return }
-        if let age = environment.appAge(app), age < CollapseSupervisor.settleDelay {
+        if !isCollapsed, let age = environment.appAge(app), age < CollapseSupervisor.settleDelay {
             return collapseSupervisor.collapseSoon()
         }
         collapseMenuBar()
@@ -621,12 +625,20 @@ class StatusBarController: MenuBarItemProvider {
     private func applyExternalDisplayPreference(force: Bool = false, displaysChanged: Bool = false) {
         if Preferences.expandWhenExternalDisplayConnected && !environment.externalDisplays().isEmpty {
             // Due to hide once Menu Bar Items closes counts as hidden.
-            guard isCollapsed || force || hidesAfterManaging else { return }
+            guard isCollapsed || force || hidesAfterManaging else {
+                if !didExpandForExternalDisplay { wasOpenBeforeExternalDisplay = !collapseSupervisor.isCollapsePending }
+                didExpandForExternalDisplay = true
+                timer?.invalidate()
+                return
+            }
             hidesAfterManaging = false
             didExpandForExternalDisplay = true
+            wasOpenBeforeExternalDisplay = false
             expandMenubar(force: true)
         } else if didExpandForExternalDisplay {
             didExpandForExternalDisplay = false
+            // Auto-collapse goes on where it was, if it's on.
+            guard !wasOpenBeforeExternalDisplay else { return }
             hideUnlessManaging(afterSettling: displaysChanged)
         }
     }
@@ -798,6 +810,14 @@ class StatusBarController: MenuBarItemProvider {
         menuBarEngine.updateAlwaysHiddenSection(enabled: Preferences.alwaysHiddenSectionEnabled, separatorHidden: true)
     }
     
+    // A shortcut with ⌘ in it, pressed over the menu bar: ⌘ alone just opened the
+    // bar for dragging, and hiding it again isn't what was asked.
+    func toggleFromShortcut() {
+        guard isExpandedForCommand, !isCollapsed else { return expandCollapseIfNeeded() }
+        isExpandedForCommand = false
+        autoCollapseIfNeeded()
+    }
+
     func expandCollapseIfNeeded() {
         //prevented rapid click cause icon show many in Dock
         if isToggle {return}
@@ -1054,7 +1074,7 @@ class StatusBarController: MenuBarItemProvider {
             if ExpandCollapseActionResolver.shouldDeferAutoCollapse(
                 isMouseInMenuBar: self.isMouseInMenuBar || self.isMouseInSeparateBar,
                 isMouseButtonDown: self.isMouseButtonDown,
-                isPreferencesVisible: self.isPreferencesWindowVisible,
+                isPreferencesVisible: self.isPreferencesWindowVisible || NSApp.modalWindow != nil,
                 usesFullMenuBar: Preferences.useFullStatusBarOnExpandEnabled
             ) {
                 self.startTimerToAutoHide()
@@ -1408,7 +1428,7 @@ extension StatusBarController {
         }
     }
 
-    private func handleCommandKeyEvent(_ event: NSEvent) {
+    func handleCommandKeyEvent(_ event: NSEvent) {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         if isExpandedForCommand {
             guard event.type != .mouseMoved, !flags.contains(.command),
@@ -1988,6 +2008,8 @@ extension StatusBarController {
         timer?.invalidate()
         nativeHiddenItemsRequest += 1
         let request = nativeHiddenItemsRequest
+        // Of a row still being made, which won't take it away any more.
+        hiddenItemsFreezeController.hide()
         let owner = ownerPID(ofMenuBarItemAt: frame, among: listed)
         peeker.peekHiddenSection { [weak self] succeeded in
             guard let self, request == self.nativeHiddenItemsRequest else { return }
@@ -2035,7 +2057,7 @@ extension StatusBarController {
         var sawMenu = false
         var lastCheck = start
         nativeMenuWatchTimer?.invalidate()
-        let timer = Timer.scheduledTimer(withTimeInterval: NativeSeparateBarTiming.menuPollInterval, repeats: true) { [weak self] timer in
+        let timer = Timer.scheduledAlsoDuringAlerts(withTimeInterval: NativeSeparateBarTiming.menuPollInterval, repeats: true) { [weak self] timer in
             guard let self, request == self.nativeHiddenItemsRequest else { return timer.invalidate() }
             // A window left open (a player, say) doesn't need as close a watch
             // as a menu, and listing every window isn't free.
@@ -2090,6 +2112,7 @@ extension StatusBarController {
     // Collapsed, the icon is shown for the click and hidden again once its menu
     // closes; expanded, it is already there.
     func openHiddenIcon(at frame: CGRect, listed: [MenuBarInventoryItem]) {
+        guard !isPresenting else { return }
         if isCollapsed {
             clickNativeHiddenItem(at: frame, listed: listed)
         } else if canForwardClicksToMenuBarItems(), let peeker = hiddenSectionPeeker {
@@ -2509,6 +2532,7 @@ extension StatusBarController {
             timer?.invalidate()
             endNativeHiddenItemsRequest()
             hiddenItemsBarController.hide()
+            hiddenIconSearch.hide()
             newAppPrompt.hide()
         }
         presenter.setPresenting(presenting)
@@ -2529,6 +2553,8 @@ extension StatusBarController {
 //MARK: - Separate hidden items bar: hover and menus
 extension StatusBarController {
     private func showHiddenItemsBar() {
+        // It would lie under the row, and keep the keyboard.
+        hiddenIconSearch.hide()
         if MenuBarEngineFactory.usesNativeVisibility {
             showNativeHiddenItemsBar()
         } else {
@@ -2545,12 +2571,12 @@ extension StatusBarController {
     // With "Hover to expand" on, hovering opens the row instead of the bar,
     // and the row closes once the pointer has left both it and the menu bar.
     private func openHiddenItemsBarOnHover() {
-        guard !isSeparateHiddenItemsBarVisible, !hiddenItemsFreezeController.isVisible,
+        guard !isSeparateHiddenItemsBarVisible, !hiddenIconSearch.isVisible, !hiddenItemsFreezeController.isVisible,
               hiddenSectionPeeker?.isPeeking != true else { return }
         showHiddenItemsBar()
         hoverRowLeaveTimer?.invalidate()
         var watch = HoverRowWatch(start: Date())
-        hoverRowLeaveTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] timer in
+        hoverRowLeaveTimer = Timer.scheduledAlsoDuringAlerts(withTimeInterval: 0.25, repeats: true) { [weak self] timer in
             guard let self else { return timer.invalidate() }
             let isInside = self.isMouseInMenuBar || self.isMouseInSeparateBar
             switch watch.step(at: Date(), isRowVisible: self.isSeparateHiddenItemsBarVisible,

@@ -1751,8 +1751,13 @@ final class FreshHiddenFramesTests: XCTestCase {
         XCTAssertEqual(engine.hiddenItems, [item("com.busy", x: 1060), item("com.hidden", x: 1130)])
         // Behind a full-screen app nothing has an icon.
         inventory.items = []
-        engine.refreshHiddenItemFrames { _ in }
+        var fresh = engine.hiddenItems
+        engine.refreshHiddenItemFrames { fresh = $0 }
         XCTAssertEqual(engine.hiddenItems, [item("com.busy", x: 1060), item("com.hidden", x: 1130)])
+        XCTAssertEqual(fresh, [], "nothing to click")
+        inventory.items = [MenuBarInventoryItem(bundleIdentifier: "com.busy", frame: .zero, isUnreadable: true)]
+        engine.refreshHiddenItemFrames { fresh = $0 }
+        XCTAssertEqual(fresh, engine.hiddenItems, "busy, not gone")
     }
 
     // Everything shifted left by one icon: the busy app's old place is the other's
@@ -3009,7 +3014,8 @@ final class EngineInteractionTests: XCTestCase {
         XCTAssertEqual(fresh.map(\.frame.minX), [1000, 1060], "an app that doesn't answer keeps its place")
         inventory.items = []
         engine.refreshHiddenItemFrames { fresh = $0 }
-        XCTAssertEqual(fresh.map(\.frame.minX), [1000, 1060], "so do all of them behind a full-screen app")
+        XCTAssertEqual(fresh, [], "behind a full-screen app a click would go to that")
+        XCTAssertEqual(engine.hiddenItems.map(\.frame.minX), [1000, 1060])
 
         engine.setPresenting(true)
         inventory.items = [item("com.new", x: 1), item("com.hidden", x: 2), item("com.visible", x: 1400)]

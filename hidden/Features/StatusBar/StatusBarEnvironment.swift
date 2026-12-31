@@ -68,7 +68,7 @@ struct StatusBarEnvironment {
         DispatchQueue.main.asyncAfter(deadline: .now() + $0, execute: $1)
     }
     var autoCollapseTimer: (TimeInterval, @escaping () -> Void) -> Timer = { delay, fire in
-        Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { _ in fire() }
+        Timer.scheduledAlsoDuringAlerts(withTimeInterval: delay, repeats: false) { _ in fire() }
     }
     var isMouseInMenuBar = Self.isMouseInMenuBar
     // Any mouse button held, anywhere: a click or drag is still in progress.
@@ -92,6 +92,9 @@ struct StatusBarEnvironment {
     var uptime = { ProcessInfo.processInfo.systemUptime }
     // The row of hidden icons, a window of its own.
     var makeSeparateBar = { HiddenItemsBarPanelController() }
+    // The picture over the bar while that row is made.
+    var makeFreeze = { HiddenItemsBarFreezeController() }
+    var makeIconSearch = { HiddenIconSearchController() }
     // How long ago an app opened; nil when macOS doesn't say.
     var appAge: (NSRunningApplication) -> TimeInterval? = { $0.launchDate.map { -$0.timeIntervalSinceNow } }
     var makeArrowNotice = { ArrowLostNoticeController() }

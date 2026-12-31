@@ -114,7 +114,7 @@ class HiddenItemsBarPanelController: NSObject {
 
 // Holds a still image of part of the menu bar over the real one, so the hidden
 // icons macOS 27 shows for a capture or a click don't flash.
-final class HiddenItemsBarFreezeController: NSObject {
+class HiddenItemsBarFreezeController: NSObject {
     private let panel: NSPanel
     private let imageView = NSImageView(frame: .zero)
 

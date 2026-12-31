@@ -257,11 +257,13 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
         inventory.snapshot(of: bundles) { [weak self] items in
             guard let self else { return }
             let answered = items.filter(\.hasIcon)
-            // Without any icon the menu bar isn't showing, and the old frames stay.
-            guard !answered.isEmpty, self.isHiddenSectionShowing else {
-                return completion(self.hiddenItems + listed.filter(isShownSince))
-            }
             let unreadable = Self.unreadable(items)
+            guard self.isHiddenSectionShowing, !answered.isEmpty || !unreadable.isEmpty else {
+                // Without any icon the menu bar isn't showing, or their apps quit. The
+                // list stays, but there is nothing to click.
+                return completion(self.isHiddenSectionShowing ? [] : self.hiddenItems + listed.filter(isShownSince))
+            }
+            guard !answered.isEmpty else { return completion(self.hiddenItems + listed.filter(isShownSince)) }
             let fresh = (Self.places(of: unreadable, in: before, besides: answered)
                          + answered.filter { item in !(item.bundleIdentifier.map(unreadable.contains) ?? false) })
                 .sorted { $0.frame.minX < $1.frame.minX }
