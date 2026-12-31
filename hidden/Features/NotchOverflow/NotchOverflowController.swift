@@ -244,10 +244,15 @@ class NotchOverflowController: NSObject {
 
   // MARK: - Accessibility
 
+  // Replaced by tests.
+  var isTrusted: () -> Bool = { AXIsProcessTrusted() }
+  // Opens System Settings too: macOS may not ask again once its question was closed,
+  // and picking the entry then did nothing.
+  var requestAccess: () -> Void = { Util.requestAccessibilityPermission() }
+
   private func ensureAccessibility() -> Bool {
-    if AXIsProcessTrusted() { return true }
-    let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary
-    AXIsProcessTrustedWithOptions(opts)
+    if isTrusted() { return true }
+    requestAccess()
     return false
   }
 
@@ -278,11 +283,15 @@ class NotchOverflowController: NSObject {
 
   private static func menuBarExtras(of app: NSRunningApplication) -> [MenuBarExtraInfo] {
     let axApp = AXUIElementCreateApplication(app.processIdentifier)
-    AXUIElementSetMessagingTimeout(axApp, 0.25)
+    // Elements don't inherit the limit, so an app that hangs halfway would still
+    // hold up the menu.
+    let limit: Float = 0.25
+    AXUIElementSetMessagingTimeout(axApp, limit)
     var extrasRef: AnyObject?
     guard AXUIElementCopyAttributeValue(axApp, "AXExtrasMenuBar" as CFString, &extrasRef) == .success,
       let extrasRef, CFGetTypeID(extrasRef) == AXUIElementGetTypeID()
     else { return [] }
+    AXUIElementSetMessagingTimeout(extrasRef as! AXUIElement, limit)
 
     var childrenRef: AnyObject?
     guard AXUIElementCopyAttributeValue(
@@ -291,6 +300,7 @@ class NotchOverflowController: NSObject {
     else { return [] }
 
     return children.compactMap { child in
+      AXUIElementSetMessagingTimeout(child, limit)
       guard let itemFrame = AccessibilityMenuBarInventory.frame(of: child) else { return nil }
       var titleRef: AnyObject?
       AXUIElementCopyAttributeValue(child, kAXTitleAttribute as CFString, &titleRef)

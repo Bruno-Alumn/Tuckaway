@@ -322,6 +322,8 @@
 "Show Menu" = "Hiện menu";
 "Presentation mode is on" = "Chế độ trình bày đang bật";
 "Presentation mode is off" = "Chế độ trình bày đang tắt";
+"Icons are shown" = "Biểu tượng đang hiện";
+"Icons are hidden" = "Biểu tượng đang ẩn";
 "Profile: %@" = "Hồ sơ: %@";
 "Tuckaway won't open at login: it's turned off in Login Items." = "Tuckaway sẽ không mở khi đăng nhập: ứng dụng đang bị tắt trong Mục đăng nhập.";
 "Turn Tuckaway on in System Settings, or turn Launch at login off here." = "Bật Tuckaway trong Cài đặt Hệ thống hoặc tắt “Mở khi đăng nhập” tại đây.";

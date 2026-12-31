@@ -985,8 +985,10 @@ final class StatusBarControllerTests: XCTestCase {
         controller.prepareForItemManagement { _ in }
         XCTAssertFalse(engine.isPresenting)
         XCTAssertEqual(engine.state, .expanded)
+        XCTAssertEqual(beeps, 0)
         controller.togglePresentationMode()
         XCTAssertFalse(engine.isPresenting)
+        XCTAssertEqual(beeps, 1, "the user may be about to share the screen")
     }
 
     // The bar may have changed meanwhile, and only then is it read again.
@@ -1084,6 +1086,39 @@ final class StatusBarControllerTests: XCTestCase {
         controller.toggleProfileFromShortcut(named: "Gone")
         XCTAssertEqual(said, [String(format: "Profile: %@".localized, "Work"),
                               String(format: "Profile: %@".localized, "Use the Arrow".localized)])
+    }
+
+    func testTheShowHideShortcutSaysWhatItChanged() {
+        let post = VoiceOver.post
+        defer { VoiceOver.post = post }
+        var said: [String] = []
+        VoiceOver.post = { said.append($0) }
+        let shown = "Icons are shown".localized, hidden = "Icons are hidden".localized
+        launch()
+        func press() -> [String] {
+            said = []
+            controller.toggleFromShortcut()
+            return said
+        }
+        XCTAssertEqual(press(), [shown])
+        engine.canCollapse = false
+        XCTAssertEqual(press(), [], "it couldn't hide them")
+        engine.canCollapse = true
+        controller.toggleItem.button.map(controller.btnExpandCollapsePressed)
+        XCTAssertEqual(engine.state, .collapsed)
+        XCTAssertEqual(said, [], "hidden later by something else")
+        XCTAssertEqual(press(), [shown])
+        XCTAssertEqual(press(), [hidden])
+        separateBar.isShown = true
+        XCTAssertEqual(press(), [hidden])
+        XCTAssertFalse(separateBar.isShown)
+        controller.togglePresentationMode()
+        XCTAssertEqual(press(), ["Presentation mode is off".localized])
+        // The arrow, or hiding on time, isn't the shortcut.
+        said = []
+        controller.expandCollapseIfNeeded()
+        controller.expandCollapseIfNeeded()
+        XCTAssertEqual(said, [])
     }
 
     // Both showed only as a button without a name.

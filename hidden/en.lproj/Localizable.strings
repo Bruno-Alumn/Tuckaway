@@ -324,6 +324,8 @@
 "Show Menu" = "Show Menu";
 "Presentation mode is on" = "Presentation mode is on";
 "Presentation mode is off" = "Presentation mode is off";
+"Icons are shown" = "Icons are shown";
+"Icons are hidden" = "Icons are hidden";
 "Profile: %@" = "Profile: %@";
 "Tuckaway won't open at login: it's turned off in Login Items." = "Tuckaway won’t open at login: it’s turned off in Login Items.";
 "Turn Tuckaway on in System Settings, or turn Launch at login off here." = "Turn Tuckaway on in System Settings, or turn Launch at login off here.";

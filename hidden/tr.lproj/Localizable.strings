@@ -324,6 +324,8 @@
 "Show Menu" = "Menüyü Göster";
 "Presentation mode is on" = "Sunum modu açık";
 "Presentation mode is off" = "Sunum modu kapalı";
+"Icons are shown" = "Simgeler gösteriliyor";
+"Icons are hidden" = "Simgeler gizli";
 "Profile: %@" = "Profil: %@";
 "Tuckaway won't open at login: it's turned off in Login Items." = "Tuckaway oturum açılınca açılmayacak: Oturum Açma Öğeleri’nde kapalı.";
 "Turn Tuckaway on in System Settings, or turn Launch at login off here." = "Sistem Ayarları’nda Tuckaway’i açın ya da buradan “Girişte başlat” seçeneğini kapatın.";

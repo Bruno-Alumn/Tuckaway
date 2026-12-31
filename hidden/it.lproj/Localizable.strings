@@ -324,6 +324,8 @@
 "Show Menu" = "Mostra menu";
 "Presentation mode is on" = "La modalità presentazione è attiva";
 "Presentation mode is off" = "La modalità presentazione è disattivata";
+"Icons are shown" = "Le icone sono visibili";
+"Icons are hidden" = "Le icone sono nascoste";
 "Profile: %@" = "Profilo: %@";
 "Tuckaway won't open at login: it's turned off in Login Items." = "Tuckaway non si aprirà al login: è disattivato in Elementi login.";
 "Turn Tuckaway on in System Settings, or turn Launch at login off here." = "Attiva Tuckaway in Impostazioni di Sistema oppure disattiva qui “Apri al login”.";

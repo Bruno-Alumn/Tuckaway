@@ -324,6 +324,8 @@
 "Show Menu" = "إظهار القائمة";
 "Presentation mode is on" = "وضع العرض التقديمي مفعّل";
 "Presentation mode is off" = "وضع العرض التقديمي متوقف";
+"Icons are shown" = "الأيقونات ظاهرة";
+"Icons are hidden" = "الأيقونات مخفية";
 "Profile: %@" = "الملف الشخصي: %@";
 "Tuckaway won't open at login: it's turned off in Login Items." = "لن يُفتح Tuckaway عند تسجيل الدخول: فهو متوقف في عناصر تسجيل الدخول.";
 "Turn Tuckaway on in System Settings, or turn Launch at login off here." = "شغّل Tuckaway في إعدادات النظام، أو أوقف «الفتح عند تسجيل الدخول» هنا.";

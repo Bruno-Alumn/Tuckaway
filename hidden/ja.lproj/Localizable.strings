@@ -322,6 +322,8 @@
 "Show Menu" = "メニューを表示";
 "Presentation mode is on" = "プレゼンテーションモードはオンです";
 "Presentation mode is off" = "プレゼンテーションモードはオフです";
+"Icons are shown" = "アイコンが表示されています";
+"Icons are hidden" = "アイコンは非表示です";
 "Profile: %@" = "プロファイル：%@";
 "Tuckaway won't open at login: it's turned off in Login Items." = "Tuckaway はログイン時に開きません。「ログイン項目」でオフになっています。";
 "Turn Tuckaway on in System Settings, or turn Launch at login off here." = "システム設定で Tuckaway をオンにするか、ここで「ログイン時に起動」をオフにしてください。";

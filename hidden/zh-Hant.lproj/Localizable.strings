@@ -322,6 +322,8 @@
 "Show Menu" = "顯示選單";
 "Presentation mode is on" = "簡報模式已開啟";
 "Presentation mode is off" = "簡報模式已關閉";
+"Icons are shown" = "圖像已顯示";
+"Icons are hidden" = "圖像已隱藏";
 "Profile: %@" = "設定檔：%@";
 "Tuckaway won't open at login: it's turned off in Login Items." = "Tuckaway 不會在登入時打開：它在「登入項目」中已被關閉。";
 "Turn Tuckaway on in System Settings, or turn Launch at login off here." = "在系統設定中開啟 Tuckaway，或在這裡關閉「登入時打開」。";
