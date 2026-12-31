@@ -2042,7 +2042,9 @@ final class StatusBarControllerTests: XCTestCase {
         manager.moveDidFail(a)
         manager.moveDidFinish()
         bar.end([])
-        bar.end([])
+        XCTAssertEqual(bar.ids(.hidden), 1)
+        guard bar.started == 3 else { return XCTFail("no second try") }
+        bar.end([], busyApps: ["Busy"])
         XCTAssertEqual(bar.ids(.hidden), 1)
         XCTAssertTrue(manager.statusLabel.stringValue.hasSuffix(Self.unread))
         XCTAssertEqual(bar.started, 3)

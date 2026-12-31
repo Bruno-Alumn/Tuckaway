@@ -390,6 +390,14 @@ final class NativeVisibilityEngineTests: XCTestCase {
         inventory.items = all.map { MenuBarInventoryItem(bundleIdentifier: $0.bundleIdentifier, frame: $0.frame.offsetBy(dx: 0, dy: 50_000)) }
         engine.collapse { _ in }
         XCTAssertTrue(engine.didLastReadFail)
+        XCTAssertTrue(engine.isStuckOpen)
+        // Presentation mode hides without a reading, and then by the earlier one.
+        engine.setPresenting(true)
+        XCTAssertFalse(engine.isStuckOpen)
+        engine.collapse { _ in }
+        engine.setPresenting(false)
+        XCTAssertEqual(engine.state, .collapsed)
+        XCTAssertFalse(engine.isStuckOpen)
     }
 
     func testAlwaysHiddenSeparatorFollowsTheSectionSetting() {

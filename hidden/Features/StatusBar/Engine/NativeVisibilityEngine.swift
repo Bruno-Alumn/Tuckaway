@@ -83,6 +83,9 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     // Unlike no layout, which is normal once an app has opened: the last try
     // found no place for the arrow or an icon, so nothing hides.
     private(set) var didLastReadFail = false
+    // Presentation mode hides icons without a reading, and hands over to an
+    // earlier one when it ends.
+    var isStuckOpen: Bool { didLastReadFail && !isPresenting && state != .collapsed }
     // The hidden section's icons from the last unrestricted read. While peeking
     // they show at the same frames: the bar is anchored on the arrow's side, and
     // only the always-hidden icons, further out, stay hidden.

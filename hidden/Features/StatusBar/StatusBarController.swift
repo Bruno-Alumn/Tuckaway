@@ -2670,10 +2670,10 @@ extension StatusBarController {
         #endif
     }
 
-    // Presentation mode hides icons without one.
     var didLayoutReadFailForSetupCheck: Bool {
         #if HIDDENBAR_NATIVE_VISIBILITY
-        return (menuBarEngine as? NativeVisibilityEngine)?.didLastReadFail == true && !isPresenting
+        guard let engine = menuBarEngine as? NativeVisibilityEngine else { return false }
+        return engine.isStuckOpen
         #else
         return false
         #endif
