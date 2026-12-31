@@ -1104,6 +1104,10 @@ final class StatusBarControllerTests: XCTestCase {
         engine.canCollapse = false
         XCTAssertEqual(press(), [], "it couldn't hide them")
         engine.canCollapse = true
+        controller.toggleItem.button.map(controller.btnExpandCollapsePressed)
+        XCTAssertEqual(engine.state, .collapsed)
+        XCTAssertEqual(said, [], "hidden later by something else")
+        XCTAssertEqual(press(), [shown])
         XCTAssertEqual(press(), [hidden])
         separateBar.isShown = true
         XCTAssertEqual(press(), [hidden])
