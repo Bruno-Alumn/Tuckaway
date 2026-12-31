@@ -668,7 +668,9 @@ final class MenuBarItemManagerViewController: NSViewController {
         // Allowed during the scan, which found nothing without it: scan again
         // below, or once the user is back.
         let allowedMeanwhile = found.isEmpty && accessibilityTrusted && !accessView.isHidden
-        if !allowedMeanwhile { showAccess(needed: found.isEmpty && !accessibilityTrusted) }
+        let needsAccess = found.isEmpty && !accessibilityTrusted
+        // Already asking: Grant Access, pressed during the scan, changed what it says.
+        if !allowedMeanwhile, needsAccess == accessView.isHidden { showAccess(needed: needsAccess) }
         let failed = failedMove, wasUnread = isBarUnread
         failedMove = nil
         movedIntoVisible = []
