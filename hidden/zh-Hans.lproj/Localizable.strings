@@ -259,8 +259,8 @@
 "Nothing hides? Check what's missing." = "什么都没隐藏？检查缺少了什么。";
 "Check Your Setup" = "检查设置";
 "Everything looks right." = "一切看起来都正常。";
-"Tuckaway hasn’t read your menu bar yet, so it can’t tell whether anything hides." = "Tuckaway 尚未读取菜单栏，因此无法判断是否有图标会被隐藏。";
-"Click the arrow to hide your icons, then check again." = "点按箭头隐藏图标，然后重新检查。";
+"Tuckaway hasn’t read your menu bar since it last changed, so it can’t tell whether anything hides." = "自菜单栏上次变化以来，Tuckaway 尚未读取它，因此无法判断是否有图标会被隐藏。";
+"Show and hide your icons with the arrow, then check again." = "用箭头显示再隐藏图标，然后重新检查。";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "没有“设备控制和数据访问”，Tuckaway 无法读取菜单栏图标。";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "独立图标条需要“录屏”才能截取图标。";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "独立图标条需要辅助功能权限才能点按其中的图标。";

@@ -261,8 +261,8 @@
 "Nothing hides? Check what's missing." = "Ništa se ne skriva? Provjeri što nedostaje.";
 "Check Your Setup" = "Provjeri postavke";
 "Everything looks right." = "Sve izgleda ispravno.";
-"Tuckaway hasn’t read your menu bar yet, so it can’t tell whether anything hides." = "Tuckaway još nije pročitao vašu traku izbornika pa ne može znati skriva li se išta.";
-"Click the arrow to hide your icons, then check again." = "Kliknite strelicu da sakrijete ikone, a zatim provjerite ponovno.";
+"Tuckaway hasn’t read your menu bar since it last changed, so it can’t tell whether anything hides." = "Tuckaway nije pročitao vašu traku izbornika od njezine zadnje promjene pa ne može znati skriva li se išta.";
+"Show and hide your icons with the arrow, then check again." = "Prikažite i sakrijte ikone strelicom, a zatim provjerite ponovno.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway ne može vidjeti ikone trake izbornika bez „Upravljanja uređajem i pristupa podacima“.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Odvojena traka skrivenih ikona treba „Snimanje zaslona“.";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "Odvojena traka skrivenih ikona treba dopuštenje za Pristupačnost kako bi kliknula svoje ikone.";

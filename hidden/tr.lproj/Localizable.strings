@@ -261,8 +261,8 @@
 "Nothing hides? Check what's missing." = "Hiçbir şey gizlenmiyor mu? Eksik olanı kontrol edin.";
 "Check Your Setup" = "Kurulumu denetle";
 "Everything looks right." = "Her şey doğru görünüyor.";
-"Tuckaway hasn’t read your menu bar yet, so it can’t tell whether anything hides." = "Tuckaway menü çubuğunuzu henüz okumadı, bu yüzden bir şeyin gizlenip gizlenmediğini bilemiyor.";
-"Click the arrow to hide your icons, then check again." = "Simgelerinizi gizlemek için oka tıklayın, ardından yeniden denetleyin.";
+"Tuckaway hasn’t read your menu bar since it last changed, so it can’t tell whether anything hides." = "Tuckaway menü çubuğunuzu son değişiklikten beri okumadı, bu yüzden bir şeyin gizlenip gizlenmediğini bilemiyor.";
+"Show and hide your icons with the arrow, then check again." = "Simgelerinizi okla gösterip gizleyin, ardından yeniden denetleyin.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway, “Aygıt Denetimi ve Veri Erişimi” olmadan menü çubuğu simgelerinizi göremez.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Ayrı gizli simge çubuğu simgeleri yakalamak için “Ekran Kaydı” ister.";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "Ayrı gizli simge çubuğunun simgelerine tıklayabilmesi için Erişilebilirlik iznine ihtiyacı var.";

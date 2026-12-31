@@ -261,8 +261,8 @@
 "Nothing hides? Check what's missing." = "لا يختفي شيء؟ تحقّق مما ينقص.";
 "Check Your Setup" = "تحقّق من الإعداد";
 "Everything looks right." = "يبدو أن كل شيء سليم.";
-"Tuckaway hasn’t read your menu bar yet, so it can’t tell whether anything hides." = "لم يقرأ Tuckaway شريط القوائم بعد، لذلك لا يمكنه معرفة ما إذا كان أي شيء يُخفى.";
-"Click the arrow to hide your icons, then check again." = "انقر على السهم لإخفاء أيقوناتك، ثم تحقق مرة أخرى.";
+"Tuckaway hasn’t read your menu bar since it last changed, so it can’t tell whether anything hides." = "لم يقرأ Tuckaway شريط القوائم منذ آخر تغيير فيه، لذلك لا يمكنه معرفة ما إذا كان أي شيء يُخفى.";
+"Show and hide your icons with the arrow, then check again." = "أظهر أيقوناتك ثم أخفها باستخدام السهم، ثم تحقق مرة أخرى.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "لا يستطيع Tuckaway رؤية أيقونات شريط القوائم دون «التحكم في الأجهزة والوصول إلى البيانات».";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "يحتاج شريط العناصر المخفية المنفصل إلى «تسجيل الشاشة» لالتقاط الأيقونات.";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "يحتاج شريط العناصر المخفية المنفصل إلى إذن تسهيلات الاستخدام للنقر على أيقوناته.";

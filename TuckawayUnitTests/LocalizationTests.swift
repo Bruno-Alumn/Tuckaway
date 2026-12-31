@@ -86,8 +86,8 @@ final class LocalizationTests: XCTestCase {
     // shows its key to every user, and the check above can't see it.
     func testEveryLocalizedLiteralIsInTheEnglishStrings() throws {
         let english = try strings("en")
-        // `settingsToggle` localizes the text it's given.
-        let literal = try NSRegularExpression(pattern: #""((?:[^"\\]|\\.)*)"\.localized|settingsToggle\("((?:[^"\\]|\\.)*)""#)
+        // `settingsToggle` and `shortcutRow` localize the text they're given.
+        let literal = try NSRegularExpression(pattern: #""((?:[^"\\]|\\.)*)"\.localized|(?:settingsToggle\(|shortcutRow\(\.\w+, )"((?:[^"\\]|\\.)*)""#)
         var missing: [String] = []
         let files = FileManager.default.enumerator(at: resources, includingPropertiesForKeys: nil)?
             .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" } ?? []

@@ -2082,6 +2082,8 @@ final class StatusBarControllerTests: XCTestCase {
         model.findLocation = { answers.append($0) }
         model.chooseProfilePlace("Work")
         XCTAssertEqual(model.locatingProfile, "Work")
+        XCTAssertTrue(model.summary(ofProfile: "Work").hasSuffix("No apps".localized), "what the row says otherwise stays")
+        XCTAssertNotEqual(model.summary(ofProfile: "Work"), model.summary(ofProfile: "Home"))
         model.chooseProfilePlace("Home")
         answers[0](nil)
         XCTAssertEqual(model.locatingProfile, "Home", "asked again for another one")
