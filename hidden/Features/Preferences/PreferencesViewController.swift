@@ -1089,7 +1089,7 @@ struct GeneralSettingsView: View {
                     settingsToggle("Show how many icons are hidden", isOn: model.showHiddenIconCount)
                 }
                 settingsToggle("Use the full MenuBar on expanding",
-                               caption: "While expanded, Tuckaway comes to the front, so the current app's menus leave the menu bar and icons get its whole width. They come back when it collapses.",
+                               caption: "While expanded, Tuckaway comes to the front, so the current app's menus leave the menu bar and icons get its whole width. They come back when it collapses.".localized,
                                isOn: model.useFullMenuBar)
                 Picker(Self.label("Spacers"), selection: model.spacerCount) {
                     Text(verbatim: "None".localized).tag(0)
@@ -1132,8 +1132,8 @@ struct GeneralSettingsView: View {
             Section(Self.label("Extra Sections")) {
                 settingsToggle("Enable always hidden section",
                                caption: MenuBarEngineFactory.usesNativeVisibility
-                                   ? "Place the always-hidden separator to the left of the arrow, then ⌘-drag icons to its left. Option-click the arrow to hide or reveal that section."
-                                   : "Place the always-hidden separator to the left of the regular separator, then ⌘-drag icons to its left. Option-click the arrow to hide or reveal that section.",
+                                   ? "Place the always-hidden separator to the left of the arrow, then ⌘-drag icons to its left. Option-click the arrow to hide or reveal that section.".localized
+                                   : "Place the always-hidden separator to the left of the regular separator, then ⌘-drag icons to its left. Option-click the arrow to hide or reveal that section.".localized,
                                isOn: model.alwaysHiddenSection)
                 if NotchOverflowController.hasNotch {
                     settingsToggle("Enable Notch Overflow (right-click ‹ to access hidden icons)",
@@ -1200,7 +1200,7 @@ struct GeneralSettingsView: View {
     private func settingsToggle(_ key: String, caption: String? = nil, isOn: Binding<Bool>) -> some View {
         Toggle(isOn: isOn) {
             Text(verbatim: Self.label(key))
-            if let caption { self.caption(caption.localized) }
+            if let caption { self.caption(caption) }
         }
         .toggleStyle(.switch)
         .controlSize(.small)

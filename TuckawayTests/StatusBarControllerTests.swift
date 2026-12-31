@@ -2714,6 +2714,10 @@ final class StatusBarControllerTests: XCTestCase {
         manager.permissionPressed()
         XCTAssertEqual(scans, 0, "still not allowed")
         XCTAssertEqual(requests, 1)
+        let prompt = "Enable Tuckaway in System Settings, then come back here.".localized
+        XCTAssertEqual(manager.accessLabel.stringValue, prompt)
+        manager.apply(found: [], accessibilityTrusted: false)
+        XCTAssertEqual(manager.accessLabel.stringValue, prompt, "pressed while a scan was running")
         (trusted, active) = (true, false)
         post()
         XCTAssertEqual(scans, 0, "still in System Settings")
