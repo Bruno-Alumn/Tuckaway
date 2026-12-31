@@ -1456,7 +1456,7 @@ extension StatusBarController {
         expandMenubar()
     }
 
-    private func handleConfigurationDragEvent(_ event: NSEvent) {
+    func handleConfigurationDragEvent(_ event: NSEvent) {
         switch event.type {
         case .leftMouseDragged:
             // Only a ⌘-drag in the menu bar rearranges icons; elsewhere it's
@@ -1471,6 +1471,9 @@ extension StatusBarController {
     }
 
     private func temporarilyExpandForConfigurationDragIfNeeded() {
+        // The next icon, dragged before the bar hid after the last one: hiding now
+        // would move it under the pointer. Letting go starts the wait again.
+        if isTemporarilyExpandedForConfigurationDrag { configurationDragCollapseWorkItem?.cancel() }
         guard usesSeparateHiddenItemsBar,
               !Preferences.areSeparatorsHidden,
               isCollapsed else { return }
@@ -1492,7 +1495,7 @@ extension StatusBarController {
             self.collapseMenuBar()
         }
         configurationDragCollapseWorkItem = workItem
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: workItem)
+        environment.after(0.4, workItem)
     }
 }
 
@@ -1581,13 +1584,15 @@ extension StatusBarController {
         CGPreflightScreenCaptureAccess()
     }
 
-    private func restoreInlineMenuBarAfterInvalidSeparatePosition() {
+    func restoreInlineMenuBarAfterInvalidSeparatePosition() {
         timer?.invalidate()
         hiddenItemsCaptureShieldController.hide()
         hiddenItemsBarController.hide()
         hiddenItemsSeparatorOverlayController.hide()
         menuBarEngine.expand()
         btnExpandCollapse.button?.image = Assets.collapseImage
+        // Without a separate bar this is an ordinary open bar, which hides on time.
+        autoCollapseIfNeeded()
         if Preferences.useFullStatusBarOnExpandEnabled {
             NSApp.setActivationPolicy(.accessory)
             NSApp.activate(ignoringOtherApps: true)

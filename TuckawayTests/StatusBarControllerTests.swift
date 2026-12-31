@@ -1195,6 +1195,45 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertNotEqual(Assets.expandImage?.tiffRepresentation, Assets.collapseImage?.tiffRepresentation)
     }
 
+    func testABarOpenedBecauseTheSeparateOneCouldntBeHidesOnTime() throws {
+        Preferences.isAutoHide = true
+        Preferences.showHiddenItemsInSeparateBar = true
+        let engine = SeparatorEngine()
+        controller = StatusBarController(environment: environment(engine: engine))
+        engine.state = .collapsed
+        autoCollapse = nil
+        controller.restoreInlineMenuBarAfterInvalidSeparatePosition()
+        XCTAssertEqual(engine.state, .expanded)
+        try XCTUnwrap(autoCollapse)()
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
+    // The bar hid under the second icon.
+    func testDraggingAnotherIconRightAwayKeepsTheBarOpen() throws {
+        Preferences.areSeparatorsHidden = false
+        Preferences.showHiddenItemsInSeparateBar = true
+        let engine = SeparatorEngine()
+        controller = StatusBarController(environment: environment(engine: engine))
+        engine.state = .collapsed
+        isMouseInMenuBar = true
+        delays = []
+        func send(_ type: NSEvent.EventType) throws {
+            controller.handleConfigurationDragEvent(try XCTUnwrap(NSEvent.mouseEvent(
+                with: type, location: .zero, modifierFlags: .command, timestamp: 100, windowNumber: 0, context: nil,
+                eventNumber: 0, clickCount: 1, pressure: 0)))
+        }
+        try send(.leftMouseDragged)
+        try send(.leftMouseUp)
+        XCTAssertEqual(engine.state, .expanded)
+        let first = try XCTUnwrap(delays.last).work
+        try send(.leftMouseDragged)
+        first.perform()
+        XCTAssertEqual(engine.state, .expanded)
+        try send(.leftMouseUp)
+        try XCTUnwrap(delays.last).work.perform()
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
     func testAutoCollapseWaitsWhileThePointerIsInTheSeparateBar() throws {
         Preferences.isAutoHide = true
         launch()
