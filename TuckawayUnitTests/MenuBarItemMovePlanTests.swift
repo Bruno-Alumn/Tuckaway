@@ -420,6 +420,22 @@ final class MenuBarAppRestartTests: XCTestCase {
         }
     }
 
+    func testALastTryThatFailsDuringALogoutIsNotReported() {
+        let harness = Harness(running: ["a"])
+        harness.isSlow = true
+        var results: [MenuBarAppRestarter.Outcome] = []
+        harness.restarter.restart([app("a")]) { results.append($0) }
+        for _ in 0..<ticksToDeadline { harness.tick() }
+        harness.running = []
+        for tries in 1...MenuBarAppRestarter.openAttempts {
+            harness.tick()
+            XCTAssertEqual(harness.opened.count, tries)
+            if tries == MenuBarAppRestarter.openAttempts { harness.restarter.stopWaiting() }
+            harness.answers.removeLast()(false)
+        }
+        XCTAssertEqual(results, [.init(stillOpen: [app("a")])], "nothing after the first report")
+    }
+
     func testAFailedOpenIsNotTriedAgainDuringALogout() {
         let harness = Harness(running: ["a"])
         harness.broken = ["a"]
