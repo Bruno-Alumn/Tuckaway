@@ -100,7 +100,7 @@ private enum SettingsBackupFlow {
         panel.allowedContentTypes = [.propertyList]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
-            try SettingsBackup.write(SettingsBackup.export(from: .standard), to: url)
+            try SettingsBackup.write(SettingsBackup.export(from: Preferences.store), to: url)
         } catch {
             alert("Couldn’t export settings".localized, error.localizedDescription)
         }
@@ -133,7 +133,7 @@ private enum SettingsBackupFlow {
         confirm.addButton(withTitle: "Cancel".localized)
         guard confirm.runModal() == .alertFirstButtonReturn else { return }
 
-        SettingsBackup.apply(values, to: .standard)
+        SettingsBackup.apply(values, to: Preferences.store)
         // Goes through the setter, which registers or removes the login item.
         if let autoStart = values[UserDefaults.Key.isAutoStart] as? Bool {
             Preferences.isAutoStart = autoStart

@@ -9,9 +9,14 @@
 import Foundation
 
 enum Preferences {
-    // Replaced by tests, which run inside the app and would otherwise change
-    // the settings of the copy the developer uses.
-    static var store = UserDefaults.standard
+    // The app's own settings. Tests run inside the app, whose settings are also
+    // those of the installed copy, so there it's a store nobody else uses, and a
+    // test that forgets to bring its own can't change anything real.
+    static let ownStore = AppDelegate.isHostingTests
+        ? UserDefaults(suiteName: "TuckawayUnitTests.Host.\(ProcessInfo.processInfo.processIdentifier)")!
+        : UserDefaults.standard
+    // Replaced by tests.
+    static var store = ownStore
 
     static var globalKey: GlobalKeybindPreferences? {
         get { shortcut(forKey: UserDefaults.Key.globalKey) }

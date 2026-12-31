@@ -103,13 +103,13 @@ final class MenuBarLayoutStore {
         startAccessing(url)
         guard table() != nil else { return false }
         if let bookmark = try? url.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil) {
-            UserDefaults.standard.set(bookmark, forKey: Self.bookmarkKey)
+            Preferences.store.set(bookmark, forKey: Self.bookmarkKey)
         }
         return true
     }
 
     private func resumeSavedAccess() {
-        guard accessedURL == nil, let bookmark = UserDefaults.standard.data(forKey: Self.bookmarkKey) else { return }
+        guard accessedURL == nil, let bookmark = Preferences.store.data(forKey: Self.bookmarkKey) else { return }
         var isStale = false
         guard let url = try? URL(resolvingBookmarkData: bookmark, options: .withSecurityScope,
                                  relativeTo: nil, bookmarkDataIsStale: &isStale)
