@@ -1284,6 +1284,31 @@ final class StatusBarControllerTests: XCTestCase {
 
     // MARK: Separate bar
 
+    // It opened the icon instead of its menu.
+    func testAControlClickInTheSeparateBarIsARightClick() throws {
+        let view = HiddenItemsBarView(frame: NSRect(x: 0, y: 0, width: 200, height: 40))
+        var clicks = 0, menus = 0
+        view.popUp = { _, _, _ in menus += 1 }
+        view.configure(items: [HiddenItemsBarItem(image: NSImage(size: NSSize(width: 20, height: 20)), sourceRect: .zero, windowNumber: 0)]) { _ in clicks += 1 }
+        let icon = try XCTUnwrap(view.layoutItemRects().first)
+        func click(_ flags: NSEvent.ModifierFlags = [], at point: CGPoint? = nil) throws {
+            view.mouseUp(with: try XCTUnwrap(NSEvent.mouseEvent(with: .leftMouseUp, location: point ?? CGPoint(x: icon.midX, y: icon.midY), modifierFlags: flags,
+                                                                timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 0)))
+        }
+        try click(.control)
+        XCTAssertEqual([clicks, menus], [1, 0], "there is no menu")
+        view.menuProvider = { _ in NSMenu() }
+        try click(.control)
+        XCTAssertEqual([clicks, menus], [1, 1])
+        try click(.control, at: .zero)
+        XCTAssertEqual([clicks, menus], [1, 1], "beside the icon")
+        try click()
+        XCTAssertEqual([clicks, menus], [2, 1])
+        view.menuProvider = { _ in nil }
+        try click(.control)
+        XCTAssertEqual([clicks, menus], [2, 1], "as a right-click there")
+    }
+
     // Its clicks go to where the icons were.
     func testAChangeToTheMenuBarClosesTheSeparateBar() {
         launch()

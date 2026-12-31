@@ -11,6 +11,9 @@
 - **Settings**: the shortcuts have a section of their own, and explanations sit with the switch they're about. "Icons behind the notch" now says what it adds.
 
 ### Fixed
+- **Quitting Tuckaway during Restart Menu Bar Apps…**, also for an update or an import, left the apps it had just quit closed. It now opens them again first, which takes 10 seconds at most. Quit a second time to skip that.
+- **Control-click an icon in the separate bar** to get its menu, as with a right-click. It opened the icon.
+- **Check Your Setup** waits for the menu bar to settle after **Repair** (macOS 13–26). It said everything looked right before it could tell.
 - **A separator dragged past the arrow** (macOS 13–26) stops Tuckaway from hiding anything. Clicking the arrow then did nothing; now it beeps, and **Check Your Setup** says why and can repair it. **Hide separators** also beeps when the always-hidden separator is in the wrong place.
 - **Hiding waits less** for an app that stops answering while its icons are read (macOS 27). Menu Bar Items keeps every icon such an app named before it stopped.
 - **Calls stay visible after macOS's sound service restarts** (macOS 27), as it does when it crashes or you install an audio driver. Tuckaway stopped noticing the microphone then, and hid the recording indicator with your icons until you reopened it.

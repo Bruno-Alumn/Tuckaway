@@ -339,6 +339,7 @@ final class GeneralSettingsModel: ObservableObject {
     }
 
     // Replaced by tests.
+    var afterRepair: (@escaping () -> Void) -> Void = { DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: $0) }
     lazy var setupInputs: () -> SetupCheck.Inputs = { [weak self] in
         let controller = self?.statusBarController
         return SetupCheck.Inputs(
@@ -376,6 +377,8 @@ final class GeneralSettingsModel: ObservableObject {
             PreferencesWindowController.shared.show(tab: .items)
         case .arrowOffScreen, .separatorMisplaced:
             statusBarController?.repairArrowPosition()
+            // Until macOS has placed the new arrow, nothing looks wrong.
+            return afterRepair { [weak self] in self?.recheckSetup() }
         case .missingLocation:
             Self.openLocationSettings()
         case .locationNotAsked:

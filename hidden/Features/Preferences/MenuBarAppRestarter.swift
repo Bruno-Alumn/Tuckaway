@@ -62,6 +62,9 @@ final class MenuBarAppRestarter {
     private var reportedAt: TimeInterval?
     private var isStopped = false
     private var report: (Outcome) -> Void = { _ in }
+    private static let all = NSHashTable<MenuBarAppRestarter>.weakObjects()
+    // Set while Tuckaway waits to quit; there's nobody to report to then.
+    private var whenDone: (() -> Void)?
 
     init(terminate: @escaping (RestartableApp) -> Void = MenuBarAppRestarter.terminateRunning,
          isRunning: @escaping (RestartableApp) -> Bool = MenuBarAppRestarter.isRunning,
@@ -80,6 +83,7 @@ final class MenuBarAppRestarter {
     // Reports once, by the deadline; again only if an app can't be opened later.
     func restart(_ apps: [RestartableApp], report: @escaping (Outcome) -> Void) {
         self.report = report
+        Self.all.add(self)
         // Logging out quits apps too, and none should come back then.
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(stopWaiting),
                                                           name: NSWorkspace.willPowerOffNotification, object: nil)
@@ -91,6 +95,25 @@ final class MenuBarAppRestarter {
     }
 
     var isWaiting: Bool { !waiting.isEmpty }
+
+    private var isUnfinished: Bool { reportedAt == nil && !isStopped }
+    private static var isQuitting: Bool { all.allObjects.contains { $0.whenDone != nil } }
+
+    // Before Tuckaway quits: the apps it told to quit would stay closed. Returns
+    // whether there's something to wait for, which the report's deadline limits;
+    // `quit` runs then. Asked a second time, it no longer waits.
+    static func finishAll(then quit: @escaping () -> Void) -> Bool {
+        let unfinished = all.allObjects.filter(\.isUnfinished)
+        guard !unfinished.isEmpty, unfinished.allSatisfy({ $0.whenDone == nil }) else { return false }
+        var left = unfinished.count
+        for restarter in unfinished {
+            restarter.whenDone = {
+                left -= 1
+                if left == 0 { quit() }
+            }
+        }
+        return true
+    }
 
     // Before another restart, which waits for these apps itself. This one keeps
     // waiting for the others, and opens those that quit just now.
@@ -137,7 +160,7 @@ final class MenuBarAppRestarter {
             }
             opening -= 1
             if reportedAt != nil {
-                if failed { report(Outcome(notReopened: [app])) }
+                if failed, !Self.isQuitting { report(Outcome(notReopened: [app])) }
             } else {
                 if failed { notReopened.append(app) }
                 reportIfDone(false)
@@ -148,6 +171,7 @@ final class MenuBarAppRestarter {
     private func reportIfDone(_ isLate: Bool) {
         guard reportedAt == nil, isLate || (waiting.isEmpty && opening == 0) else { return }
         reportedAt = now()
+        if let whenDone { return whenDone() }
         report(isStopped ? Outcome() : Outcome(stillOpen: waiting, notReopened: notReopened))
     }
 

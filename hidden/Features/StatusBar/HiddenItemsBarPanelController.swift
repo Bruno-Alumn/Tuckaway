@@ -344,6 +344,8 @@ final class HiddenItemsBarView: NSView {
     private var itemRects: [CGRect] = []
     private var clickHandler: ((CGFloat) -> Void)?
     var menuProvider: ((HiddenItemsBarItem) -> NSMenu?)?
+    // Replaced by tests, where a menu would wait for the user.
+    var popUp: (NSMenu, NSEvent, NSView) -> Void = NSMenu.popUpContextMenu
     var prefersDarkBackground = false
     var backgroundImage: NSImage?
     private let nameLabel = HiddenItemsBarNameLabel()
@@ -405,12 +407,16 @@ final class HiddenItemsBarView: NSView {
     }
 
     override func rightMouseUp(with event: NSEvent) {
+        showMenu(with: event)
+    }
+
+    private func showMenu(with event: NSEvent) {
         let location = convert(event.locationInWindow, from: nil)
         let rects = itemRects.isEmpty ? layoutItemRects() : itemRects
         guard let index = rects.firstIndex(where: { $0.contains(location) }),
               let menu = menuProvider?(items[index]) else { return }
         hideName()
-        NSMenu.popUpContextMenu(menu, with: event, for: self)
+        popUp(menu, event, self)
     }
 
     // Each icon is a button for VoiceOver, named after its app.
@@ -488,6 +494,8 @@ final class HiddenItemsBarView: NSView {
 
     override func mouseUp(with event: NSEvent) {
         guard !items.isEmpty else { return }
+        // A Control-click is a right-click, but arrives here.
+        if menuProvider != nil, event.modifierFlags.contains(.control) { return showMenu(with: event) }
 
         let location = convert(event.locationInWindow, from: nil)
         let rects = itemRects.isEmpty ? layoutItemRects() : itemRects
