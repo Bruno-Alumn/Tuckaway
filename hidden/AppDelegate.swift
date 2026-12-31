@@ -167,12 +167,19 @@ class AppDelegate: NSObject, NSApplicationDelegate{
     // Cancelled rather than put off: AppKit would wait in a loop of its own, and
     // when Tuckaway quits from a block on the main queue nothing else on that
     // queue would run, so the wait would never end. A logout isn't held up.
+    // Asked for again once no alert is open: one can keep the app from quitting,
+    // and nothing would ask a third time.
+    // The App Store build can't restart apps, and its relaunch wouldn't wait.
+    #if HIDDENBAR_NATIVE_VISIBILITY
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let isLogout = NSAppleEventManager.shared().currentAppleEvent?
             .attributeDescriptor(forKeyword: AEKeyword(kAEQuitReason)) != nil
-        guard !isLogout, MenuBarAppRestarter.finishAll(then: { NSApp.terminate(nil) }) else { return .terminateNow }
+        guard !isLogout, MenuBarAppRestarter.finishAll(then: {
+            RunLoop.afterMainQueue { NSApp.terminate(nil) }
+        }) else { return .terminateNow }
         return .terminateCancel
     }
+    #endif
 
     // ⌘, in the main menu, which never shows but handles its shortcuts.
     @IBAction func openSettings(_ sender: Any?) {

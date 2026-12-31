@@ -97,6 +97,7 @@ final class MenuBarAppRestarter {
     var isWaiting: Bool { !waiting.isEmpty }
 
     private var isUnfinished: Bool { reportedAt == nil && !isStopped }
+    private static var isQuitting: Bool { all.allObjects.contains { $0.whenDone != nil } }
 
     // Before Tuckaway quits: the apps it told to quit would stay closed. Returns
     // whether there's something to wait for, which the report's deadline limits;
@@ -159,7 +160,7 @@ final class MenuBarAppRestarter {
             }
             opening -= 1
             if reportedAt != nil {
-                if failed { report(Outcome(notReopened: [app])) }
+                if failed, !Self.isQuitting { report(Outcome(notReopened: [app])) }
             } else {
                 if failed { notReopened.append(app) }
                 reportIfDone(false)

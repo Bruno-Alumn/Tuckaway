@@ -448,6 +448,22 @@ final class MenuBarAppRestartTests: XCTestCase {
         XCTAssertFalse(MenuBarAppRestarter.finishAll(then: {}))
     }
 
+    // An earlier restart had already reported, and its app only quit later.
+    func testAnEarlierRestartSaysNothingWhileQuitting() {
+        let earlier = Harness(running: ["a"]), later = Harness(running: ["b"])
+        earlier.broken = ["a"]
+        var results: [MenuBarAppRestarter.Outcome] = []
+        earlier.restarter.restart([app("a")]) { results.append($0) }
+        for _ in 0..<ticksToDeadline { earlier.tick() }
+        XCTAssertEqual(results.count, 1)
+        later.restarter.restart([app("b")]) { _ in }
+        XCTAssertTrue(MenuBarAppRestarter.finishAll(then: {}))
+        earlier.running = []
+        while !earlier.pending.isEmpty { earlier.tick() }
+        XCTAssertEqual(earlier.opened, ["a", "a", "a"])
+        XCTAssertEqual(results.count, 1)
+    }
+
     func testQuittingDuringALogoutDoesntWait() {
         let harness = Harness(running: ["a"])
         harness.restarter.restart([app("a")]) { _ in }
