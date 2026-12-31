@@ -1940,6 +1940,36 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(bar.started, 3)
     }
 
+    // One the user asked for ends with a status, so it starts again instead.
+    func testARefreshThatAMoveOvertookStartsAgainOnceItEnds() {
+        let bar = HeldReadings(), manager = bar.manager, a = managedItem("a", x: 0), moved = managedItem("a", x: 900, .visible)
+        manager.viewDidAppear()
+        defer { manager.viewWillDisappear() }
+        bar.end([a])
+        func refresh() { manager.refreshButton.target.map { _ = ($0 as! NSObject).perform(manager.refreshButton.action) } }
+        // Still moving when the reading ends.
+        refresh()
+        manager.movesInFlight = 1
+        bar.end([moved])
+        XCTAssertEqual([bar.ids(.hidden), bar.ids(.visible)], [1, 0])
+        XCTAssertEqual(bar.started, 2, "not over and over during the move")
+        XCTAssertTrue(manager.refreshButton.isEnabled)
+        manager.moveDidFinish()
+        XCTAssertEqual(bar.started, 3)
+        XCTAssertFalse(manager.refreshButton.isEnabled)
+        // Another one starts and ends during that one.
+        manager.movesInFlight = 1
+        manager.moveDidFinish()
+        bar.end([a])
+        XCTAssertEqual(bar.started, 4)
+        XCTAssertFalse(manager.refreshButton.isEnabled)
+        bar.end([moved], busyApps: ["Busy"])
+        XCTAssertEqual([bar.ids(.hidden), bar.ids(.visible)], [0, 1])
+        XCTAssertTrue(manager.statusLabel.stringValue.contains("Busy"))
+        XCTAssertTrue(manager.refreshButton.isEnabled)
+        XCTAssertEqual(bar.started, 4)
+    }
+
     // Keeping an app visible (macOS 27) moves nothing in the bar, so no move
     // ending asks for another reading.
     func testKeepingAnAppVisibleDuringAReadingReadsTheBarAgain() throws {
