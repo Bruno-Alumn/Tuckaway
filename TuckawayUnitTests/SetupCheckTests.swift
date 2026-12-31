@@ -141,6 +141,29 @@ final class SetupCheckTests: XCTestCase {
         XCTAssertEqual(SetupCheck.issues(inputs(runsNativeHiding: false, arrowOnScreen: false)), [.arrowOffScreen])
     }
 
+    func testASeparatorPastTheArrowIsReported() {
+        var misplaced = inputs(runsNativeHiding: false)
+        misplaced.isSeparatorMisplaced = true
+        XCTAssertEqual(SetupCheck.issues(misplaced), [.separatorMisplaced])
+        misplaced = inputs(runsNativeHiding: false, arrowOnScreen: false)
+        misplaced.isSeparatorMisplaced = true
+        XCTAssertEqual(SetupCheck.issues(misplaced), [.arrowOffScreen], "one repair fixes both")
+        misplaced = inputs()
+        misplaced.isSeparatorMisplaced = true
+        XCTAssertEqual(SetupCheck.issues(misplaced), [], "macOS 27 hides without it")
+    }
+
+    func testOnlyASeparatorSeenPastTheArrowIsMisplaced() {
+        let left = CGPoint(x: 100, y: 10), right = CGPoint(x: 200, y: 10)
+        XCTAssertFalse(MenuBarOrder.isMisplaced(left, onHiddenSideOf: right, isLTR: true))
+        XCTAssertTrue(MenuBarOrder.isMisplaced(right, onHiddenSideOf: left, isLTR: true))
+        XCTAssertTrue(MenuBarOrder.isMisplaced(left, onHiddenSideOf: right, isLTR: false))
+        XCTAssertFalse(MenuBarOrder.isMisplaced(right, onHiddenSideOf: left, isLTR: false))
+        for (item, boundary) in [(nil, left), (right, nil), (right, .zero), (.zero, left)] as [(CGPoint?, CGPoint?)] {
+            XCTAssertFalse(MenuBarOrder.isMisplaced(item, onHiddenSideOf: boundary, isLTR: true), "not on screen")
+        }
+    }
+
     // On 27 Tuckaway's own items always show, so a stale frame there isn't
     // reported as a lost arrow.
     func testMacOS27DoesntReportTheArrow() {

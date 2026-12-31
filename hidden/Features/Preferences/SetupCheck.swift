@@ -36,6 +36,9 @@ struct SetupCheck {
         case layoutReadFailed
         // The arrow was left off screen (macOS 13–26); repairing it puts it back.
         case arrowOffScreen
+        // macOS 13–26: the separator was dragged to the visible side of the arrow,
+        // so nothing hides; repairing it puts the arrow back.
+        case separatorMisplaced
         // A profile has a place, but Location access is denied, so it never
         // switches.
         case missingLocation
@@ -55,6 +58,7 @@ struct SetupCheck {
         // Nil where the sections aren't read at all.
         let layoutIsReadable: Bool?
         let isArrowOnScreen: Bool
+        var isSeparatorMisplaced = false
         var didLayoutReadFail = false
         var placesNeedLocation = false
         var isLocationUnasked = false
@@ -70,11 +74,12 @@ struct SetupCheck {
 
     private static func hidingIssues(_ inputs: Inputs) -> [Issue] {
         guard !inputs.hidingUnavailable else { return [.hidingUnavailable] }
-        // macOS 13–26: hiding needs no permission. The arrow is the one thing
-        // that can go wrong; on 27 Tuckaway's own items are always shown. The
+        // macOS 13–26: hiding needs no permission. The arrow and its
+        // separator are what can go wrong; on 27 Tuckaway's own items are always shown. The
         // separate bar and clicks on the menu bar do need permissions.
         guard inputs.runsNativeHiding else {
-            var issues: [Issue] = inputs.isArrowOnScreen ? [] : [.arrowOffScreen]
+            var issues: [Issue] = !inputs.isArrowOnScreen ? [.arrowOffScreen]
+                : inputs.isSeparatorMisplaced ? [.separatorMisplaced] : []
             if inputs.usesSeparateBar && !inputs.isScreenRecordingGranted { issues.append(.missingScreenRecording) }
             if inputs.usesSeparateBar && !inputs.isAccessibilityGranted { issues.append(.separateBarCannotClick) }
             if inputs.usesMenuBarClicks && !inputs.isAccessibilityGranted { issues.append(.menuBarClicksNeedAccess) }

@@ -560,7 +560,8 @@ final class MenuBarItemManagerViewController: NSViewController {
         var perApp = [AccessibilityAnswer<[ManagedMenuBarItem]>](repeating: .nothing, count: apps.count)
         let lock = NSLock()
         DispatchQueue.concurrentPerform(iterations: apps.count) { index in
-            let answer = AccessibilityAnswer.asking(limits: apps[index].isAppBundle ? [0.25, 1] : [0.25]) {
+            let answer = AccessibilityAnswer.asking(limits: apps[index].isAppBundle ? [0.25, 1] : [0.25],
+                                                    fuller: { $0.count > $1.count ? $0 : $1 }) {
                 scanItems(of: apps[index], layout: layout, kept: kept, limit: $0)
             }
             lock.lock()

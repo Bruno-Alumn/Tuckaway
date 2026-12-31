@@ -50,12 +50,14 @@ enum AccessibilityAnswer<Value> {
 
     // Short first, so one slow app doesn't hold up the rest, then once more with
     // time to answer: under load, an app with an icon misses the first limit.
-    static func asking(limits: [Float] = [0.25, 1], _ read: (Float) -> AccessibilityAnswer) -> AccessibilityAnswer {
+    // `fuller` picks what to keep when neither answer was whole.
+    static func asking(limits: [Float] = [0.25, 1], fuller: (Value, Value) -> Value = { $1 },
+                       _ read: (Float) -> AccessibilityAnswer) -> AccessibilityAnswer {
         var partial: Value?
         for limit in limits {
             let answer = read(limit)
             guard case .busy(let said) = answer else { return answer }
-            partial = said ?? partial
+            if let said { partial = partial.map { fuller($0, said) } ?? said }
         }
         return .busy(partial)
     }
@@ -154,6 +156,9 @@ final class AccessibilityMenuBarInventory: MenuBarInventoryProviding {
         if barError == .noValue || barError == .attributeUnsupported { return [] }
         guard barError == .success, let bar = barValue,
               CFGetTypeID(bar) == AXUIElementGetTypeID() else { return nil }
+        // The limit holds for one element, not for those read from it: an app that
+        // stopped answering here held up every icon for longer.
+        AXUIElementSetMessagingTimeout(bar as! AXUIElement, timeout)
         var childrenValue: CFTypeRef?
         let childrenError = AXUIElementCopyAttributeValue(bar as! AXUIElement, kAXChildrenAttribute as CFString, &childrenValue)
         if childrenError == .noValue || childrenError == .attributeUnsupported { return [] }
@@ -161,6 +166,7 @@ final class AccessibilityMenuBarInventory: MenuBarInventoryProviding {
         var items: [MenuBarInventoryItem] = []
         let readsTitles = app.bundleIdentifier == MenuBarItemNaming.systemExtraOwner
         for child in children {
+            AXUIElementSetMessagingTimeout(child, timeout)
             guard let frame = frame(of: child) else { return nil }
             items.append(MenuBarInventoryItem(bundleIdentifier: app.bundleIdentifier, frame: frame,
                                               title: readsTitles ? title(of: child) : nil))
