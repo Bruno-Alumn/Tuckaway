@@ -168,7 +168,7 @@ Open it with **Settings…** (⌘,) from the arrow's menu. It has three tabs.
 | Revealing | Show hidden icons briefly when they change | macOS 27 only, off by default. While collapsed, a hidden icon whose width or text changes (a timer, a count, a status in its tooltip) shows for 8 seconds. A change to the picture alone isn't noticed. Icons in Always Hidden never show. |
 | Revealing | Show an app's hidden icon for a moment after it updates | macOS 27 only, off by default. Tuckaway notes each app's version when it launches; when a hidden app launches with a different one, its icon shows for 30 seconds. Apps already running when Tuckaway starts are noted too. |
 | Revealing | Show the icon of the app you're using | macOS 27 only, off by default. A hidden app's icon shows while that app is in front, and hides again when you switch away. Each switch can shift the menu bar a little. |
-| Revealing | Toggle by clicking empty menu bar | Click an empty part of the menu bar to hide or show icons. On macOS 13–26 it needs Accessibility. |
+| Revealing | Click empty menu bar to show or hide icons | Click an empty part of the menu bar to hide or show icons. On macOS 13–26 it needs Accessibility. |
 | Revealing | Expand with an external display | Show everything while an external display is connected. |
 | Shortcuts | Show or hide icons | A system-wide expand/collapse hotkey. Click to record, Esc to cancel, ⓧ to clear. F-keys work on their own. |
 | Shortcuts | Presentation Mode | macOS 27 only. A second hotkey that turns presentation mode on and off. |
@@ -187,7 +187,8 @@ Open it with **Settings…** (⌘,) from the arrow's menu. It has three tabs.
 
 **Settings file**, at the end of General: **Export…** saves Tuckaway's options,
 shortcuts and kept-visible apps to a `.plist`; **Import…** loads one (from this or
-another Mac), asks first, and relaunches Tuckaway to apply it. The file holds your
+another Mac), asks first, and relaunches Tuckaway to apply it. That replaces all of
+them, so export your current ones first if you may want them back. The file holds your
 profiles too, with the coordinates of any place they're used at, so mind who you
 share it with. Icon positions belong to macOS and aren't included, nor is this
 Mac's update and launch bookkeeping.

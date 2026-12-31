@@ -42,7 +42,7 @@ final class UpdateProgressWindowController: NSWindowController {
     private func buildUI() {
         guard let content = window?.contentView else { return }
         let icon = NSImageView(image: NSApp.applicationIconImage)
-        icon.setAccessibilityElement(false)
+        icon.hideFromVoiceOver()
         titleLabel.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
         titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)

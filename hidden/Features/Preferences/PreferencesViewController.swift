@@ -397,7 +397,9 @@ final class GeneralSettingsModel: ObservableObject {
     }
 
     func refreshProfiles() {
-        let profiles = StatusBarController.supportsPresentationMode ? UserDefaultsMenuBarProfilesStore().profiles : MenuBarProfiles()
+        let profiles = StatusBarController.supportsPresentationMode 
+            ? UserDefaultsMenuBarProfilesStore(defaults: Preferences.store).profiles : MenuBarProfiles()
+        namedApps = [:]
         profileNames = profiles.names
         profileApps = profiles.profiles
         profileSchedules = profiles.schedules
@@ -628,23 +630,27 @@ final class GeneralSettingsModel: ObservableObject {
         statusBarController?.deleteProfile(named: name)
     }
 
-    // An app's name as Finder shows it, or its bundle ID if it isn't installed.
-    // A profile stores bundle IDs; people look for an app by its name.
-    func appsByName(inProfile name: String) -> [String] {
-        namedApps(inProfile: name).map(\.bundle)
-    }
-
     func appNamesSorted(inProfile name: String) -> [String] {
         namedApps(inProfile: name).map(\.name)
     }
 
-    // Each name is looked up once (LaunchServices), not on every comparison.
-    private func namedApps(inProfile name: String) -> [(bundle: String, name: String)] {
-        (profileApps[name] ?? [])
-            .map { (bundle: $0, name: Self.appName($0)) }
+    // Settings asks twice per profile each time it's drawn, and every name is a
+    // LaunchServices lookup, so they're kept until the profiles are read again.
+    private var namedApps: [String: [(bundle: String, name: String)]] = [:]
+    // Replaced by tests.
+    var lookUpAppName: (String) -> String = GeneralSettingsModel.appName
+
+    // A profile stores bundle IDs; people look for an app by its name.
+    func namedApps(inProfile name: String) -> [(bundle: String, name: String)] {
+        if let known = namedApps[name] { return known }
+        let apps = (profileApps[name] ?? [])
+            .map { (bundle: $0, name: lookUpAppName($0)) }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        namedApps[name] = apps
+        return apps
     }
 
+    // As Finder shows it, or the bundle ID if the app isn't installed.
     static func appName(_ bundle: String) -> String {
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) else { return bundle }
         return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
@@ -1062,15 +1068,17 @@ struct GeneralSettingsView: View {
             #endif
 
             Section {
-                HStack {
+                HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: "Settings file".localized)
                         caption("Takes your options, shortcuts and profiles to another Mac.".localized)
                     }
                     Spacer()
                     Group {
-                        Button("Export…".localized) { SettingsBackupFlow.export() }
-                        Button("Import…".localized) { SettingsBackupFlow.importSettings() }
+                        Button("Export…".localized) { SettingsBackupFlow().export() }
+                            .accessibilityLabel(Text(verbatim: "\("Settings file".localized): \("Export…".localized)"))
+                        Button("Import…".localized) { SettingsBackupFlow().importSettings() }
+                            .accessibilityLabel(Text(verbatim: "\("Settings file".localized): \("Import…".localized)"))
                     }
                     .controlSize(.small)
                 }
@@ -1245,8 +1253,8 @@ struct GeneralSettingsView: View {
                 Button("Stop Using at a Place".localized) { model.clearProfilePlace(name) }
             }
             Menu("Remove App".localized) {
-                ForEach(model.appsByName(inProfile: name), id: \.self) { bundle in
-                    Button(GeneralSettingsModel.appName(bundle)) { model.removeApp(bundle, fromProfile: name) }
+                ForEach(model.namedApps(inProfile: name), id: \.bundle) { app in
+                    Button(app.name) { model.removeApp(app.bundle, fromProfile: name) }
                 }
             }
             .disabled((model.profileApps[name] ?? []).isEmpty)

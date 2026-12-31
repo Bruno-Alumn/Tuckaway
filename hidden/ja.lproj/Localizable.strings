@@ -43,7 +43,7 @@
 "Collapse when you click into a window" = "ウインドウ内をクリックしたときに折りたたむ";
 "Revealing" = "表示";
 "Expand by hovering over the menu bar" = "ポインタを置いて展開";
-"Click empty menu bar to show or hide icons" = "メニューバーの空き領域をクリックで切り替え";
+"Click empty menu bar to show or hide icons" = "メニューバーの空き領域をクリックしてアイコンを表示/非表示";
 "Scroll on empty menu bar to show or hide icons" = "メニューバーの空き領域をスクロールしてアイコンを表示/非表示";
 "Show or hide icons" = "アイコンを表示/非表示";
 "Expand when an external display is connected" = "外部ディスプレイ接続時に展開";
@@ -160,7 +160,7 @@
 "Import" = "読み込む";
 "Settings imported" = "設定を読み込みました";
 "Quit and reopen Tuckaway to apply them." = "適用するには Tuckaway を終了して再度開いてください。";
-"Tuckaway will relaunch to apply them." = "適用するために Tuckaway が再起動します。";
+"To be able to go back, export your current settings first. Tuckaway will relaunch to apply the new ones." = "元に戻せるように、先に現在の設定を書き出してください。新しい設定を適用するために Tuckaway が再起動します。";
 "Show the icon of the app you're using" = "使用中のアプリのアイコンを表示";
 "Profiles" = "プロファイル";
 "Use the Arrow" = "矢印を使用";

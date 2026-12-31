@@ -43,7 +43,7 @@
 "Collapse when you click into a window" = "按一下視窗時收合";
 "Revealing" = "顯示";
 "Expand by hovering over the menu bar" = "游標停留時展開";
-"Click empty menu bar to show or hide icons" = "按一下選單列空白處來切換";
+"Click empty menu bar to show or hide icons" = "按一下選單列空白處以顯示或隱藏圖像";
 "Scroll on empty menu bar to show or hide icons" = "在選單列空白處捲動以顯示或隱藏圖像";
 "Show or hide icons" = "顯示或隱藏圖像";
 "Expand when an external display is connected" = "連接外接顯示器時展開";
@@ -160,7 +160,7 @@
 "Import" = "輸入";
 "Settings imported" = "已輸入設定";
 "Quit and reopen Tuckaway to apply them." = "請結束並重新打開 Tuckaway 以套用這些設定。";
-"Tuckaway will relaunch to apply them." = "Tuckaway 將重新啟動以套用這些設定。";
+"To be able to go back, export your current settings first. Tuckaway will relaunch to apply the new ones." = "若想之後能還原，請先輸出目前的設定。Tuckaway 將重新啟動以套用新設定。";
 "Show the icon of the app you're using" = "顯示正在使用的 App 的圖像";
 "Profiles" = "設定檔";
 "Use the Arrow" = "使用箭頭";

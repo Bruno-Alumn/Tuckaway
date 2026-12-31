@@ -181,7 +181,7 @@ final class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindo
         button.isBordered = false
         button.refusesFirstResponder = true
         // The arrow keys reach every match; VoiceOver has no use for these.
-        button.setAccessibilityElement(false)
+        button.hideFromVoiceOver()
         button.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
             button.heightAnchor.constraint(equalToConstant: 12),

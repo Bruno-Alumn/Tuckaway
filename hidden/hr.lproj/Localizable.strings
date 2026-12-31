@@ -45,7 +45,7 @@
 "Collapse when you click into a window" = "Sklopi pri kliku u prozor";
 "Revealing" = "Prikazivanje";
 "Expand by hovering over the menu bar" = "Rasklopi prelaskom pokazivača";
-"Click empty menu bar to show or hide icons" = "Uklj./isklj. klikom na praznu traku";
+"Click empty menu bar to show or hide icons" = "Klik na praznu traku izbornika prikazuje ili skriva ikone";
 "Scroll on empty menu bar to show or hide icons" = "Pomicanje na praznoj traci izbornika prikazuje ili skriva ikone";
 "Show or hide icons" = "Prikaži ili sakrij ikone";
 "Expand when an external display is connected" = "Rasklopi uz vanjski zaslon";
@@ -162,7 +162,7 @@
 "Import" = "Uvezi";
 "Settings imported" = "Postavke su uvezene";
 "Quit and reopen Tuckaway to apply them." = "Zatvori i ponovno otvori Tuckaway da se primijene.";
-"Tuckaway will relaunch to apply them." = "Tuckaway će se ponovno pokrenuti da ih primijeni.";
+"To be able to go back, export your current settings first. Tuckaway will relaunch to apply the new ones." = "Da biste se mogli vratiti, najprije izvezite trenutačne postavke. Tuckaway će se ponovno pokrenuti da primijeni nove.";
 "Show the icon of the app you're using" = "Prikaži ikonu aplikacije koju koristiš";
 "Profiles" = "Profili";
 "Use the Arrow" = "Koristi strelicu";

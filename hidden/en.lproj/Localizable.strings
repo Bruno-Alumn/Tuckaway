@@ -45,7 +45,7 @@
 "Collapse when you click into a window" = "Collapse when you click into a window";
 "Revealing" = "Revealing";
 "Expand by hovering over the menu bar" = "Hover to expand";
-"Click empty menu bar to show or hide icons" = "Toggle by clicking empty menu bar";
+"Click empty menu bar to show or hide icons" = "Click empty menu bar to show or hide icons";
 "Scroll on empty menu bar to show or hide icons" = "Scroll on empty menu bar to show or hide icons";
 "Show or hide icons" = "Show or hide icons";
 "Expand when an external display is connected" = "Expand with an external display";
@@ -78,7 +78,7 @@
 "Hidden" = "Hidden";
 "Shown" = "Shown";
 "Hold ⌘ and drag icons to the left of the arrow to hide them." = "Hold ⌘ and drag icons to the left of the arrow to hide them.";
-"In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway.";
+"In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "In your Mac’s menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway.";
 "Tuckaway needs Device Control and Data Access to hide icons." = "Tuckaway needs Device Control and Data Access to hide icons.";
 "Open Settings…" = "Open Settings…";
 
@@ -106,9 +106,9 @@
 "Original work © Dwarves Foundation · Tuckaway modifications © Bruno-Alumn" = "Original work © Dwarves Foundation · Tuckaway modifications © Bruno-Alumn";
 
 /* App Store build on macOS 27 (#360) */
-"Hiding unavailable on macOS 27 - Learn more" = "This version can't hide icons on macOS 27 – Get the direct download";
-"Menu bar hiding isn't available on macOS 27" = "This version of Tuckaway can't hide icons on macOS 27";
-"macOS 27 changed how the menu bar works, so Tuckaway can no longer hide other apps' icons by collapsing. This is a known limitation tracked on GitHub; Tuckaway will stay out of the way until a compatible method is available." = "macOS 27 hides menu-bar icons in a new way that the sandboxed App Store version can't use. The direct-download version of Tuckaway supports it — download it from GitHub to keep hiding icons.";
+"Hiding unavailable on macOS 27 - Learn more" = "This version can’t hide icons on macOS 27 – Get the direct download";
+"Menu bar hiding isn't available on macOS 27" = "This version of Tuckaway can’t hide icons on macOS 27";
+"macOS 27 changed how the menu bar works, so Tuckaway can no longer hide other apps' icons by collapsing. This is a known limitation tracked on GitHub; Tuckaway will stay out of the way until a compatible method is available." = "macOS 27 hides menu-bar icons in a new way that the sandboxed App Store version can’t use. The direct-download version of Tuckaway supports it — download it from GitHub to keep hiding icons.";
 "Learn More" = "Get Direct Download";
 "OK" = "OK";
 
@@ -162,8 +162,8 @@
 "Import" = "Import";
 "Settings imported" = "Settings imported";
 "Quit and reopen Tuckaway to apply them." = "Quit and reopen Tuckaway to apply them.";
-"Tuckaway will relaunch to apply them." = "Tuckaway will relaunch to apply them.";
-"Show the icon of the app you're using" = "Show the icon of the app you're using";
+"To be able to go back, export your current settings first. Tuckaway will relaunch to apply the new ones." = "To be able to go back, export your current settings first. Tuckaway will relaunch to apply the new ones.";
+"Show the icon of the app you're using" = "Show the icon of the app you’re using";
 "Profiles" = "Profiles";
 "Use the Arrow" = "Use the Arrow";
 "Save Current Layout as Profile…" = "Save Current Layout as Profile…";
@@ -181,7 +181,7 @@
 "Compact" = "Compact";
 "Tight" = "Tight";
 "Custom" = "Custom";
-"Changes the space between all menu bar icons, not only Tuckaway's." = "Changes the space between all menu bar icons, not only Tuckaway's.";
+"Changes the space between all menu bar icons, not only Tuckaway's." = "Changes the space between all menu bar icons, not only Tuckaway’s.";
 "Each app uses the new spacing the next time it opens; log out and back in to apply it everywhere." = "Each app uses the new spacing the next time it opens; log out and back in to apply it everywhere.";
 "Restart Menu Bar Apps…" = "Restart Menu Bar Apps…";
 "No other apps have menu bar icons to restart." = "No other apps have menu bar icons to restart.";
@@ -193,7 +193,7 @@
 "Couldn’t reopen: %@." = "Couldn’t reopen: %@.";
 "Shortcuts" = "Shortcuts";
 "Adds “%@” to the arrow’s menu." = "Adds “%@” to the arrow’s menu.";
-"Press a profile's shortcut to switch to it, and press it again to go back to the arrow." = "Press a profile's shortcut to switch to it, and press it again to go back to the arrow.";
+"Press a profile's shortcut to switch to it, and press it again to go back to the arrow." = "Press a profile’s shortcut to switch to it, and press it again to go back to the arrow.";
 
 /* Editing profiles in Settings › General */
 "Rename this profile" = "Rename this profile";
@@ -236,17 +236,17 @@
 "Spacer" = "Spacer";
 
 /* What "Use the full MenuBar on expanding" does (#143) */
-"While expanded, Tuckaway comes to the front, so the current app's menus leave the menu bar and icons get its whole width. They come back when it collapses." = "While expanded, Tuckaway comes to the front, so the current app's menus leave the menu bar and icons get its whole width. They come back when it collapses.";
+"While expanded, Tuckaway comes to the front, so the current app's menus leave the menu bar and icons get its whole width. They come back when it collapses." = "While expanded, Tuckaway comes to the front, so the current app’s menus leave the menu bar and icons get its whole width. They come back when it collapses.";
 
 /* A profile used while an app is open */
 "Use While an App Is Open…" = "Use While an App Is Open…";
 "Stop Following %@" = "Stop Following %@";
 "While %@ is open" = "While %@ is open";
-"Choose an app. While it's open, Tuckaway uses “%@”." = "Choose an app. While it's open, Tuckaway uses “%@”.";
+"Choose an app. While it's open, Tuckaway uses “%@”." = "Choose an app. While it’s open, Tuckaway uses “%@”.";
 "Choose" = "Choose";
 
 /* Revealing an app's icon after it updates (#28) */
-"Show an app's hidden icon for a moment after it updates" = "Show an app's hidden icon for a moment after it updates";
+"Show an app's hidden icon for a moment after it updates" = "Show an app’s hidden icon for a moment after it updates";
 
 /* Collapsing on lock or sleep */
 "Collapse when the Mac locks or sleeps" = "Collapse when the Mac locks or sleeps";
@@ -259,19 +259,19 @@
 "Undo: hide %@" = "Undo: hide %@";
 
 /* A rescue panel when the arrow is pushed off screen (macOS 13-26) */
-"Tuckaway can't be reached" = "Tuckaway can't be reached";
+"Tuckaway can't be reached" = "Tuckaway can’t be reached";
 "The menu bar left no room for the arrow, so it is off screen. Repair Menu Bar puts it back near the right side of the bar." = "The menu bar left no room for the arrow, so it is off screen. Repair Menu Bar puts it back near the right side of the bar.";
 "Repair Menu Bar" = "Repair Menu Bar";
 /* Check Your Setup in Settings */
-"Nothing hides? Check what's missing." = "Nothing hides? Check what's missing.";
+"Nothing hides? Check what's missing." = "Nothing hides? Check what’s missing.";
 "Check Your Setup" = "Check Your Setup";
 "Everything looks right." = "Everything looks right.";
-"Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway can't see your menu bar icons without Device Control and Data Access.";
+"Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway can’t see your menu bar icons without Device Control and Data Access.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "The separate hidden-items bar needs Screen Recording to capture the icons.";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "The separate hidden-items bar needs Accessibility access to click its icons.";
 "Showing and hiding icons by clicking or scrolling the menu bar, or by clicking into a window, needs Accessibility access." = "Showing and hiding icons by clicking or scrolling the menu bar, or by clicking into a window, needs Accessibility access.";
 "Every icon is on the visible side, so collapsing hides nothing." = "Every icon is on the visible side, so collapsing hides nothing.";
-"The arrow is off screen, so there is no way to open Tuckaway's menu." = "The arrow is off screen, so there is no way to open Tuckaway's menu.";
+"The arrow is off screen, so there is no way to open Tuckaway's menu." = "The arrow is off screen, so there is no way to open Tuckaway’s menu.";
 "Turn Tuckaway on in System Settings, then come back here." = "Turn Tuckaway on in System Settings, then come back here.";
 "Allow it in System Settings, or turn the separate bar off." = "Allow it in System Settings, or turn the separate bar off.";
 "Hold ⌘ and drag an icon to the left of the arrow." = "Hold ⌘ and drag an icon to the left of the arrow.";
@@ -280,7 +280,7 @@
 "Repair" = "Repair";
 
 /* What's New after an update */
-"What's New in Tuckaway %@" = "What's New in Tuckaway %@";
+"What's New in Tuckaway %@" = "What’s New in Tuckaway %@";
 "More fixes: %d" = "More fixes: %d";
 "All Release Notes" = "All Release Notes";
 "Done" = "Done";
@@ -295,15 +295,15 @@
 "Use “%@” at this place" = "Use “%@” at this place";
 "Tuckaway switches to this profile while your Mac is near where it is now, and back to the one you were using when it leaves. A profile you pick in between stays." = "Tuckaway switches to this profile while your Mac is near where it is now, and back to the one you were using when it leaves. A profile you pick in between stays.";
 "Within" = "Within";
-"Tuckaway can't use your location" = "Tuckaway can't use your location";
+"Tuckaway can't use your location" = "Tuckaway can’t use your location";
 "Allow Tuckaway in System Settings › Privacy & Security › Location Services, then try again." = "Allow Tuckaway in System Settings › Privacy & Security › Location Services, then try again.";
-"Your Mac's location couldn't be found" = "Your Mac's location couldn't be found";
+"Your Mac's location couldn't be found" = "Your Mac’s location couldn’t be found";
 "Check that Location Services is on and Wi-Fi is turned on, then try again." = "Check that Location Services is on and Wi-Fi is turned on, then try again.";
 "Use at This Place…" = "Use at This Place…";
 "Move Place Here…" = "Move Place Here…";
 "Stop Using at a Place" = "Stop Using at a Place";
 "Within %@ of a place" = "Within %@ of a place";
-"Profiles set to a place can't switch without Location access." = "Profiles set to a place can't switch without Location access.";
+"Profiles set to a place can't switch without Location access." = "Profiles set to a place can’t switch without Location access.";
 "Turn Tuckaway on in Location Services, or stop using the profile at a place." = "Turn Tuckaway on in Location Services, or stop using the profile at a place.";
 "Switched at this place" = "Switched at this place";
 "Switched while %@ is open" = "Switched while %@ is open";
@@ -324,5 +324,5 @@
 "Presentation mode is on" = "Presentation mode is on";
 "Presentation mode is off" = "Presentation mode is off";
 "Profile: %@" = "Profile: %@";
-"Tuckaway won't open at login: it's turned off in Login Items." = "Tuckaway won't open at login: it's turned off in Login Items.";
+"Tuckaway won't open at login: it's turned off in Login Items." = "Tuckaway won’t open at login: it’s turned off in Login Items.";
 "Turn Tuckaway on in System Settings, or turn Launch at login off here." = "Turn Tuckaway on in System Settings, or turn Launch at login off here.";

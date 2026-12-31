@@ -45,7 +45,7 @@
 "Collapse when you click into a window" = "Zwijaj po kliknięciu w okno";
 "Revealing" = "Pokazywanie";
 "Expand by hovering over the menu bar" = "Rozwijaj po najechaniu";
-"Click empty menu bar to show or hide icons" = "Przełączaj kliknięciem w pusty pasek";
+"Click empty menu bar to show or hide icons" = "Kliknięcie pustego paska menu pokazuje lub ukrywa ikony";
 "Scroll on empty menu bar to show or hide icons" = "Przewijanie na pustym pasku menu pokazuje lub ukrywa ikony";
 "Show or hide icons" = "Pokaż lub ukryj ikony";
 "Expand when an external display is connected" = "Rozwijaj z zewnętrznym monitorem";
@@ -162,7 +162,7 @@
 "Import" = "Importuj";
 "Settings imported" = "Zaimportowano ustawienia";
 "Quit and reopen Tuckaway to apply them." = "Zamknij i otwórz ponownie Tuckaway, aby je zastosować.";
-"Tuckaway will relaunch to apply them." = "Tuckaway uruchomi się ponownie, aby je zastosować.";
+"To be able to go back, export your current settings first. Tuckaway will relaunch to apply the new ones." = "Aby móc wrócić do obecnych ustawień, najpierw je wyeksportuj. Tuckaway uruchomi się ponownie, aby zastosować nowe.";
 "Show the icon of the app you're using" = "Pokazuj ikonę używanej aplikacji";
 "Profiles" = "Profile";
 "Use the Arrow" = "Używaj strzałki";

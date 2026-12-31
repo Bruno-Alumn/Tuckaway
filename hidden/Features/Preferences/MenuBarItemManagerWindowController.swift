@@ -316,6 +316,8 @@ final class MenuBarItemManagerViewController: NSViewController {
     private func makeHeader(title: String, symbol: String, countLabel: NSTextField) -> NSView {
         let icon = NSImageView(image: NSImage(systemSymbolName: symbol, accessibilityDescription: nil) ?? NSImage())
         icon.contentTintColor = .secondaryLabelColor
+        // macOS names the symbol "hide" or "show", read out before the title.
+        icon.hideFromVoiceOver()
         icon.symbolConfiguration = .init(pointSize: 11, weight: .medium)
         let label = NSTextField(labelWithString: title)
         label.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
@@ -1015,6 +1017,7 @@ extension MenuBarItemManagerViewController: NSTableViewDataSource, NSTableViewDe
         let imageView = NSImageView()
         imageView.image = item.icon
         imageView.imageScaling = .scaleProportionallyDown
+        imageView.hideFromVoiceOver()
         let label = NSTextField(labelWithString: item.primaryName)
         label.lineBreakMode = .byTruncatingTail
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
