@@ -94,6 +94,11 @@ struct StatusBarEnvironment {
     var makeSeparateBar = { HiddenItemsBarPanelController() }
     // The picture over the bar while that row is made.
     var makeFreeze = { HiddenItemsBarFreezeController() }
+    // What covers the menu bar while the row is made, before macOS 27.
+    var makeCaptureShield = { HiddenItemsBarCaptureShieldController() }
+    var canCaptureScreen = { CGPreflightScreenCaptureAccess() }
+    // Stands in for the pictures of the hidden icons, before macOS 27.
+    var hiddenItemsCapture: (() -> HiddenItemsBarCapture?)?
     var makeIconSearch = { HiddenIconSearchController() }
     // How long ago an app opened; nil when macOS doesn't say.
     var appAge: (NSRunningApplication) -> TimeInterval? = { $0.launchDate.map { -$0.timeIntervalSinceNow } }

@@ -103,6 +103,15 @@ final class StatusBarControllerTests: XCTestCase {
         var isShown = false
         override var isVisible: Bool { isShown }
         override var frame: CGRect { CGRect(x: 100, y: 100, width: 200, height: 30) }
+        override func show(capture: HiddenItemsBarCapture, menuProvider: ((HiddenItemsBarItem) -> NSMenu?)?,
+                           clickHandler: @escaping (CGFloat) -> Void) { isShown = true }
+        override func hide() { isShown = false }
+    }
+
+    // Black, over the menu bar.
+    private final class FakeCaptureShield: HiddenItemsBarCaptureShieldController {
+        var isShown = false
+        override func show(on screen: NSScreen, near expandCollapseFrame: CGRect, covering hiddenSectionFrame: CGRect?) { isShown = true }
         override func hide() { isShown = false }
     }
 
@@ -159,6 +168,8 @@ final class StatusBarControllerTests: XCTestCase {
     private var isMouseButtonDown = false
     private var externalDisplays: Set<CGDirectDisplayID> = []
     private var separateBar: FakeSeparateBar!
+    private var captureShield: FakeCaptureShield!
+    private var canCaptureScreen = false
     private var arrowNotice: FakeArrowNotice!
     private var freeze: FakeFreeze!
     private var iconSearch: FakeIconSearch!
@@ -183,6 +194,8 @@ final class StatusBarControllerTests: XCTestCase {
         Preferences.store = defaults
         engine = FakeEngine()
         separateBar = FakeSeparateBar()
+        captureShield = FakeCaptureShield()
+        canCaptureScreen = false
         arrowNotice = FakeArrowNotice()
         freeze = FakeFreeze()
         iconSearch = FakeIconSearch()
@@ -243,6 +256,13 @@ final class StatusBarControllerTests: XCTestCase {
         environment.requestAccessibility = { [unowned self] in accessibilityRequests += 1 }
         environment.mouseLocation = { [unowned self] in mouseLocation }
         environment.makeSeparateBar = { [unowned self] in separateBar }
+        environment.makeCaptureShield = { [unowned self] in captureShield }
+        environment.canCaptureScreen = { [unowned self] in canCaptureScreen }
+        environment.hiddenItemsCapture = {
+            NSScreen.screens.first.map {
+                HiddenItemsBarCapture(items: [], screen: $0, separatorFrame: .zero, menuBarOverlayFrame: .zero, prefersDarkBackground: false)
+            }
+        }
         environment.makeFreeze = { [unowned self] in freeze }
         environment.makeIconSearch = { [unowned self] in iconSearch }
         environment.arrowFrame = { [unowned self] _ in arrowFrame }
@@ -1416,6 +1436,137 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(engine.state, .collapsed)
     }
 
+    // Before macOS 27 the menu bar opens and hides again while the row is made,
+    // which took three steps. `steps` of them have run when this returns.
+    private func openSeparatorEnginesBar(steps: Int) throws -> SeparatorEngine {
+        try XCTSkipIf(NSScreen.screens.isEmpty)
+        Preferences.isAutoHide = false
+        Preferences.showHiddenItemsInSeparateBar = true
+        canCaptureScreen = true
+        separateBar.isShown = false
+        let engine = SeparatorEngine()
+        controller = StatusBarController(environment: environment(engine: engine))
+        engine.state = .collapsed
+        delays = []
+        try pressArrow()
+        XCTAssertTrue(captureShield.isShown)
+        for _ in 0..<steps { fireLastDelay() }
+        return engine
+    }
+
+    private func pressArrow() throws {
+        controller.btnExpandCollapsePressed(sender: try XCTUnwrap(controller.toggleItem.button))
+    }
+
+    private func fireOpeningSteps() {
+        for _ in 0..<5 {
+            let pending = delays
+            delays = []
+            for (delay, work) in pending where delay < 0.2 && !work.isCancelled { work.perform() }
+        }
+    }
+
+    func testTheSeparatorEnginesBarOpens() throws {
+        let engine = try openSeparatorEnginesBar(steps: 1)
+        XCTAssertEqual(engine.state, .expanded, "for the picture")
+        fireOpeningSteps()
+        XCTAssertTrue(separateBar.isShown)
+        XCTAssertFalse(captureShield.isShown)
+        XCTAssertEqual(engine.state, .collapsed)
+        try pressArrow()
+        XCTAssertFalse(separateBar.isShown)
+        XCTAssertEqual(engine.state, .collapsed)
+        try pressArrow()
+        fireOpeningSteps()
+        // As turning the option off does.
+        separateBar.hide()
+        try pressArrow()
+        fireOpeningSteps()
+        XCTAssertTrue(separateBar.isShown, "it was no longer opening")
+    }
+
+    func testLockingWhileTheSeparatorEnginesBarOpensTakesItBack() throws {
+        Preferences.collapseWhenLocked = true
+        for steps in 0...2 {
+            let engine = try openSeparatorEnginesBar(steps: steps)
+            postToWorkspace(NSWorkspace.screensDidSleepNotification)
+            fireOpeningSteps()
+            XCTAssertEqual(engine.state, .collapsed, "\(steps)")
+            XCTAssertFalse(separateBar.isShown, "\(steps)")
+        }
+    }
+
+    // The menu bar opened instead, or the row came anyway.
+    func testAClickWhileTheSeparatorEnginesBarOpensTakesItBack() throws {
+        for steps in 0...2 {
+            let engine = try openSeparatorEnginesBar(steps: steps)
+            try pressArrow()
+            fireOpeningSteps()
+            XCTAssertEqual(engine.state, .collapsed, "\(steps)")
+            XCTAssertFalse(separateBar.isShown, "\(steps)")
+            XCTAssertFalse(captureShield.isShown, "\(steps)")
+            // And the next one opens it.
+            try pressArrow()
+            fireOpeningSteps()
+            XCTAssertTrue(separateBar.isShown, "\(steps)")
+        }
+    }
+
+    // The bar hid under the icons being arranged.
+    func testMenuBarItemsStaysOpenWhileTheSeparatorEnginesBarOpens() throws {
+        for steps in 0...2 {
+            let engine = try openSeparatorEnginesBar(steps: steps)
+            controller.prepareForItemManagement { _ in }
+            fireOpeningSteps()
+            XCTAssertEqual(engine.state, .expanded, "\(steps)")
+            XCTAssertFalse(separateBar.isShown, "\(steps)")
+            XCTAssertFalse(captureShield.isShown, "\(steps)")
+            delays = []
+            controller.endItemManagement()
+            fireLastDelay()
+            XCTAssertEqual(engine.state, .collapsed, "hidden as before: \(steps)")
+        }
+    }
+
+    func testADisplayChangeWhileTheSeparatorEnginesBarOpensHidesIt() throws {
+        for steps in 0...2 {
+            let engine = try openSeparatorEnginesBar(steps: steps)
+            displaysChange()
+            fireOpeningSteps()
+            XCTAssertEqual(engine.state, .collapsed, "\(steps)")
+            XCTAssertFalse(separateBar.isShown, "\(steps)")
+            XCTAssertFalse(captureShield.isShown, "\(steps)")
+        }
+    }
+
+    func testAnExternalDisplayOpensTheMenuBarInsteadOfTheRow() throws {
+        Preferences.expandWhenExternalDisplayConnected = true
+        for steps in 0...2 {
+            externalDisplays = []
+            let engine = try openSeparatorEnginesBar(steps: steps)
+            externalDisplays = [2]
+            displaysChange()
+            fireOpeningSteps()
+            XCTAssertEqual(engine.state, .expanded, "\(steps)")
+            XCTAssertFalse(separateBar.isShown, "\(steps)")
+            XCTAssertFalse(captureShield.isShown, "\(steps)")
+        }
+    }
+
+    func testDraggingAnIconWhileTheSeparatorEnginesBarOpens() throws {
+        Preferences.areSeparatorsHidden = false
+        for steps in 0...2 {
+            isMouseInMenuBar = true
+            let engine = try openSeparatorEnginesBar(steps: steps)
+            controller.handleConfigurationDragEvent(try XCTUnwrap(NSEvent.mouseEvent(
+                with: .leftMouseDragged, location: .zero, modifierFlags: .command, timestamp: 100, windowNumber: 0, context: nil,
+                eventNumber: 0, clickCount: 1, pressure: 0)))
+            fireOpeningSteps()
+            XCTAssertEqual(engine.state, .expanded, "\(steps)")
+            XCTAssertFalse(separateBar.isShown, "\(steps)")
+        }
+    }
+
     // The bar hid under the second icon.
     func testDraggingAnotherIconRightAwayKeepsTheBarOpen() throws {
         Preferences.areSeparatorsHidden = false
@@ -2119,7 +2270,7 @@ final class StatusBarControllerTests: XCTestCase {
             let cancel = ["Cancel".localized]
             XCTAssertEqual(try pressed("\u{1b}", 53), cancel)
             XCTAssertEqual(try pressed(".", 47, .command), cancel)
-            XCTAssertEqual(try pressed(".", 41, [.command, .shift]), cancel, "French")
+            XCTAssertEqual(try pressed(".", 43, [.command, .shift]), cancel, "French")
             XCTAssertEqual(try pressed(".", 47, .command, unmodified: "ю"), cancel, "Russian")
             XCTAssertEqual(try pressed(".", 47, [.command, .shift], unmodified: ">"), [], "⇧⌘. on a U.S. keyboard")
             XCTAssertEqual(try pressed("\u{1b}", 53, .option), [])

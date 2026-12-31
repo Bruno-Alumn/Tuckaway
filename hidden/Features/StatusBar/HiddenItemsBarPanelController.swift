@@ -195,7 +195,7 @@ enum MenuBarStripCapture {
     }
 }
 
-final class HiddenItemsBarCaptureShieldController: NSObject {
+class HiddenItemsBarCaptureShieldController: NSObject {
     private let panel: NSPanel
 
     override init() {
