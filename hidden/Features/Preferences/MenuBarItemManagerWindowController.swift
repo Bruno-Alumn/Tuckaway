@@ -119,6 +119,8 @@ final class MenuBarItemManagerViewController: NSViewController {
     // Something moved during a scan, which may have read the bar before or in the
     // middle of it.
     private var needsQuietRefresh = false
+    // A move overtook a scan the user is waiting for, which starts again after it.
+    private var needsOpenRescan = false
     // Real menu-bar moves run one at a time, in drop order, off the main thread.
     private let moveQueue = DispatchQueue(label: "com.brunoalumn.tuckaway.item-moves")
     // Moves the real icon. Replaced by tests.
@@ -192,6 +194,7 @@ final class MenuBarItemManagerViewController: NSViewController {
         isShown = false
         needsRefresh = false
         needsQuietRefresh = false
+        needsOpenRescan = false
         for name in [.profileChanged, .accessibilityPermissionChanged, NSApplication.didBecomeActiveNotification] {
             NotificationCenter.default.removeObserver(self, name: name, object: nil)
         }
@@ -430,15 +433,15 @@ final class MenuBarItemManagerViewController: NSViewController {
         }
     }
 
-    // `quiet` re-checks the real menu bar after a move without the scanning
-    // status, and leaves the lists alone unless they turned out to be wrong.
-    private func refresh(quiet: Bool = false) {
+    private func refresh() {
         // Now, not once a scan already running is done: a move that fails until
         // then still has something to say.
-        if !quiet { moveFailure = nil }
-        scan(quiet: quiet)
+        moveFailure = nil
+        scan(quiet: false)
     }
 
+    // `quiet` re-checks the real menu bar after a move without the scanning
+    // status, and leaves the lists alone unless they turned out to be wrong.
     private func scan(quiet: Bool) {
         guard !isScanning else {
             // Leaving ended item management, so the bar needs readying again.
@@ -461,7 +464,10 @@ final class MenuBarItemManagerViewController: NSViewController {
                 return self.endScan()
             }
             // A drop that landed while scanning makes this result stale.
-            if quiet && (self.movesInFlight > 0 || self.needsQuietRefresh) { return self.endScan() }
+            if self.movesInFlight > 0 || self.needsQuietRefresh {
+                if !quiet && self.isShown { self.needsOpenRescan = true }
+                return self.endScan()
+            }
             self.apply(found: scan.items, busyApps: scan.busyApps, accessibilityTrusted: self.isTrusted(), onlyIfChanged: quiet)
         }
     }
@@ -638,10 +644,20 @@ final class MenuBarItemManagerViewController: NSViewController {
         isScanning = false
         isScanningOpenly = false
         refreshButton.isEnabled = true
-        guard needsRefresh || needsQuietRefresh else { return }
-        let quiet = !needsRefresh
+        // While icons move, only leaving and coming back needs one now, to ready
+        // the bar again. The last move to end asks for the others.
+        guard needsRefresh || movesInFlight == 0 && (needsOpenRescan || needsQuietRefresh) else {
+            needsQuietRefresh = false
+            return
+        }
+        startOver()
+    }
+
+    private func startOver() {
+        let quiet = !needsRefresh && !needsOpenRescan
         needsRefresh = false
         needsQuietRefresh = false
+        needsOpenRescan = false
         scan(quiet: quiet)
     }
 
@@ -832,7 +848,7 @@ final class MenuBarItemManagerViewController: NSViewController {
         // no auto-collapse); once this tab is left nothing would
         // end that again.
         if isShown {
-            refresh(quiet: true)
+            if isScanning { needsQuietRefresh = true } else { startOver() }
         } else {
             endItemManagement()
         }
