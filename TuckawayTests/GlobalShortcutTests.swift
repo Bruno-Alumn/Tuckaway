@@ -325,15 +325,16 @@ final class RestartAppsTests: XCTestCase {
         func app(_ id: String) -> RestartableApp {
             RestartableApp(name: id, bundleIdentifier: id, bundleURL: URL(fileURLWithPath: "/nowhere"), processIdentifiers: [])
         }
-        var running: Set<String> = ["a", "b"], pending: [() -> Void] = []
+        var running: Set<String> = ["a", "b"], pending: [() -> Void] = [], clock: TimeInterval = 0, delay: TimeInterval = 0
         let model = GeneralSettingsModel()
         model.makeRestarter = {
             MenuBarAppRestarter(terminate: { _ in }, isRunning: { running.contains($0.bundleIdentifier) },
-                                open: { $1($0.bundleIdentifier != "a") }, after: { pending.append($1) })
+                                open: { $1($0.bundleIdentifier != "a") }, after: { delay = $0; pending.append($1) }, now: { clock })
         }
         func tick() {
             let work = pending
             pending = []
+            clock += delay
             work.forEach { $0() }
         }
         model.restart([app("a")])
@@ -359,16 +360,17 @@ final class RestartAppsTests: XCTestCase {
         defer { GeneralSettingsModel.presentAlert = present }
         GeneralSettingsModel.presentAlert = { _, _ in }
         let app = RestartableApp(name: "a", bundleIdentifier: "a", bundleURL: URL(fileURLWithPath: "/nowhere"), processIdentifiers: [])
-        var isRunning = true, opened = 0, pending: [() -> Void] = []
+        var isRunning = true, opened = 0, pending: [() -> Void] = [], clock: TimeInterval = 0, delay: TimeInterval = 0
         let model = GeneralSettingsModel()
         model.makeRestarter = {
             MenuBarAppRestarter(terminate: { _ in }, isRunning: { _ in isRunning },
-                                open: { opened += 1; $1(true) }, after: { pending.append($1) })
+                                open: { opened += 1; $1(true) }, after: { delay = $0; pending.append($1) }, now: { clock })
         }
         model.restart([app])
         for _ in 0..<45 {
             let work = pending
             pending = []
+            clock += delay
             work.forEach { $0() }
         }
         model.restart([app])
