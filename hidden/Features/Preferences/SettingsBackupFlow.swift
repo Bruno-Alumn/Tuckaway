@@ -83,8 +83,7 @@ struct SettingsBackupFlow {
         let confirm = NSAlert()
         confirm.messageText = "Replace your settings with the imported ones?".localized
         confirm.informativeText = "To be able to go back, export your current settings first. Tuckaway will relaunch to apply the new ones.".localized
-        confirm.addButton(withTitle: "Import".localized)
-        confirm.addButton(withTitle: "Cancel".localized)
+        confirm.addButtons(destructive: "Import".localized)
         return confirm
     }
 

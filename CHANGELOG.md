@@ -13,6 +13,7 @@
 ### Fixed
 - **Quitting Tuckaway during Restart Menu Bar Apps…**, also for an update or an import, left the apps it had just quit closed. It now opens them again first, which takes 10 seconds at most. Quit a second time to skip that.
 - **Delete Profile** in the arrow's menu asks first, as in Settings. One wrong click deleted a profile with its schedule, place and shortcut. In both places, Return now cancels.
+- **Import** of settings: Return cancels the question before your settings are replaced. A second Return after choosing the file replaced them all.
 - **Naming a profile** with a name that's taken, or none, asks again and keeps what you typed. It closed, and nothing was saved.
 - **Control-click an icon in the separate bar** to get its menu, as with a right-click. It opened the icon.
 - **VoiceOver's press on the arrow** shows or hides the icons also right after a click in Settings. It could hide the separators instead.

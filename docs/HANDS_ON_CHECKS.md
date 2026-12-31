@@ -108,7 +108,8 @@ Things learned on 2026-11-05 in a macOS 27.2 VM (terminal-mac):
   still works under the new name, and a taken name shows "A profile named
   “Late” already exists.").
 - **Delete Profile in the arrow's menu**: the question comes to the front, also with
-  another app active, and **Cancel**, Return and Esc keep the profile.
+  another app active, and **Cancel**, Return, Esc and
+  ⌘. keep the profile. The question before an import answers to them the same way.
 - **Naming a profile** from the arrow's menu with a name that's taken: the question
   comes back with the name and says so.
 - **Control-click in the separate bar**, also letting go of Control before the

@@ -2093,28 +2093,65 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(store.profiles.active, active == "One" ? "Two" : "One")
     }
 
-    // Return right after picking it in the menu deleted it.
-    func testReturnAndEscapeKeepTheProfile() throws {
-        let alert = GeneralSettingsModel.deletionAlert("One")
-        XCTAssertTrue(alert.messageText.contains("One"))
-        // Before AppKit takes the default button's key over.
-        XCTAssertEqual(alert.buttons.map(\.keyEquivalent), ["", "\r"])
-        let target = ButtonLog()
-        alert.buttons.forEach {
-            $0.target = target
-            $0.action = #selector(ButtonLog.pressed(_:))
+    // Return right after picking the profile, or the file, deleted the one and
+    // replaced every setting with the other.
+    func testReturnAndEscapeCancelWhatCantBeUndone() throws {
+        for (alert, answer) in [(GeneralSettingsModel.deletionAlert("One"), "Delete"), (SettingsBackupFlow.replaceAlert(), "Import")] {
+            // Before AppKit takes the default button's key over.
+            XCTAssertEqual(alert.buttons.map(\.keyEquivalent), ["", "\r"])
+            XCTAssertEqual(alert.buttons.map(\.title), [answer.localized, "Cancel".localized])
+            XCTAssertEqual(alert.buttons.map(\.hasDestructiveAction), [true, false])
+            let target = ButtonLog()
+            alert.buttons.forEach {
+                $0.target = target
+                $0.action = #selector(ButtonLog.pressed(_:))
+            }
+            alert.layout()
+            func cancels(_ characters: String, _ keyCode: UInt16, _ flags: NSEvent.ModifierFlags = []) throws -> Bool {
+                target.titles = []
+                let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil,
+                                                           characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: keyCode))
+                _ = alert.window.performKeyEquivalent(with: event)
+                return target.titles == ["Cancel".localized]
+            }
+            XCTAssertTrue(try cancels("\u{1b}", 53))
+            XCTAssertTrue(try cancels(".", 47, .command))
+            XCTAssertFalse(try cancels("\u{1b}", 53, .option))
+            XCTAssertFalse(try cancels(".", 47))
+            XCTAssertFalse(try cancels("a", 0, .command))
         }
-        alert.layout()
-        func press(_ characters: String, _ keyCode: UInt16) throws {
-            let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
-                                                       characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: keyCode))
-            _ = alert.window.performKeyEquivalent(with: event)
+    }
+
+    func testRenamingAProfileFromSettings() throws {
+        try XCTSkipUnless(StatusBarController.supportsPresentationMode)
+        let request = GeneralSettingsModel.requestName, present = GeneralSettingsModel.presentAlert
+        defer { (GeneralSettingsModel.requestName, GeneralSettingsModel.presentAlert) = (request, present) }
+        GeneralSettingsModel.presentAlert = { message, _ in XCTFail(message) }
+        launch()
+        let store = UserDefaultsMenuBarProfilesStore(defaults: Preferences.store)
+        store.profiles = MenuBarProfiles(profiles: ["Home": ["a"], "Work": ["b"]])
+        let model = GeneralSettingsModel()
+        model.findController = { [unowned self] in controller }
+        model.refreshProfiles()
+        var answers: [String?] = [], typed: [String] = []
+        GeneralSettingsModel.requestName = {
+            typed.append($3)
+            return answers.isEmpty ? nil : answers.removeFirst()
         }
-        try press("\u{1b}", 53)
-        XCTAssertEqual(target.titles, ["Cancel".localized])
-        try press("a", 0)
-        XCTAssertEqual(target.titles.count, 1)
-        XCTAssertEqual(alert.buttons.first?.title, "Delete".localized, "the answer that deletes")
+        answers = ["Home", " Office "]
+        model.renameProfile("Work")
+        XCTAssertEqual(typed, ["Work", "Home"], "taken")
+        XCTAssertEqual(store.profiles.profiles, ["Home": ["a"], "Office": ["b"]])
+        model.refreshProfiles()
+        model.renameProfile("Office")
+        XCTAssertEqual(store.profiles.names, ["Home", "Office"], "cancelled")
+        GeneralSettingsModel.requestName = { [unowned self] _, _, _, _ in
+            controller.deleteProfile(named: "Office")
+            model.refreshProfiles()
+            return "Studio"
+        }
+        model.renameProfile("Office")
+        XCTAssertEqual(store.profiles.names, ["Home"], "deleted from the arrow's menu meanwhile")
     }
 
     private final class ButtonLog: NSObject {
@@ -2136,9 +2173,9 @@ final class StatusBarControllerTests: XCTestCase {
         store.profiles = MenuBarProfiles(profiles: ["One": ["a"]])
         let detail = "It keeps the apps that are visible right now.".localized
         let taken = String(format: "A profile named “%@” already exists.".localized, "One")
-        answers = [" ", " One ", nil]
+        answers = [" ", " One ", "", nil]
         controller.nameProfile(keeping: ["b"])
-        XCTAssertEqual(asked, [[detail, ""], [detail, ""], [taken, "One"]])
+        XCTAssertEqual(asked, [[detail, ""], [detail, ""], [taken, "One"], [detail, ""]])
         XCTAssertEqual(store.profiles.profiles, ["One": ["a"]], "cancelled")
         answers = ["One", "Two "]
         controller.nameProfile(keeping: ["b"])
