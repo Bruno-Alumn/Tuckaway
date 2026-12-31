@@ -35,7 +35,7 @@ enum MenuBarItemDragger {
     // menu bar ended up in that order.
     static func move(_ element: AXUIElement, _ side: MenuBarDropSide, of anchorElement: AXUIElement?,
                      boundary: () -> CGRect?) -> Bool {
-        guard var bar = stillBar(around: element),
+        guard var bar = stillBar(around: element, owners: Set([element, anchorElement].compactMap { $0 }.map(owner))),
               let anchor = anchorElement.map(BarItem.init) ?? boundary().flatMap({ ownItem(in: bar, at: $0) })
         else { return false }
         let item = BarItem(element)
@@ -185,9 +185,21 @@ enum MenuBarItemDragger {
     // Every status item on the item's menu-bar row, left to right, once nothing
     // has moved for three readings in a row. Frames read mid-animation point at
     // the wrong icon.
-    private static func stillBar(around element: AXUIElement) -> [(item: BarItem, frame: CGRect)]? {
+    private static func stillBar(around element: AXUIElement, owners: Set<pid_t>) -> [(item: BarItem, frame: CGRect)]? {
         guard let row = frame(of: element) else { return nil }
-        return stillBar(of: barItems(onRowOf: row).map(\.item))
+        return stillBar(of: barItems(onRowOf: row, owners: owners).map(\.item))
+    }
+
+    private static func owner(of element: AXUIElement) -> pid_t {
+        var pid: pid_t = 0
+        AXUIElementGetPid(element, &pid)
+        return pid
+    }
+
+    // Few programs without an app bundle have icons, and asking them all is slow;
+    // those the move is about do.
+    static func isAsked(_ pid: pid_t, bundle: URL?, owners: Set<pid_t>) -> Bool {
+        bundle?.pathExtension == "app" || owners.contains(pid)
     }
 
     // The same, re-reading only the given items: scanning every app is slow,
@@ -211,8 +223,10 @@ enum MenuBarItemDragger {
         return last.isEmpty ? nil : last
     }
 
-    private static func barItems(onRowOf row: CGRect) -> [(item: BarItem, frame: CGRect)] {
-        let apps = NSWorkspace.shared.runningApplications.filter { $0.bundleURL?.pathExtension == "app" }
+    private static func barItems(onRowOf row: CGRect, owners: Set<pid_t>) -> [(item: BarItem, frame: CGRect)] {
+        let apps = NSWorkspace.shared.runningApplications.filter {
+            isAsked($0.processIdentifier, bundle: $0.bundleURL, owners: owners)
+        }
         var perApp = [[(item: BarItem, frame: CGRect)]](repeating: [], count: apps.count)
         let lock = NSLock()
         DispatchQueue.concurrentPerform(iterations: apps.count) { index in

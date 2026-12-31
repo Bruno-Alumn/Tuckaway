@@ -2066,6 +2066,14 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(steps(), [])
     }
 
+    func testAProgramWithoutAnAppBundleIsFoundWhenTheMoveIsAboutIt() {
+        let tool = URL(fileURLWithPath: "/usr/local/bin/tool"), app = URL(fileURLWithPath: "/Applications/A.app")
+        XCTAssertTrue(MenuBarItemDragger.isAsked(1, bundle: app, owners: []))
+        XCTAssertFalse(MenuBarItemDragger.isAsked(1, bundle: tool, owners: [2]))
+        XCTAssertTrue(MenuBarItemDragger.isAsked(2, bundle: tool, owners: [2]))
+        XCTAssertTrue(MenuBarItemDragger.isAsked(2, bundle: nil, owners: [2]))
+    }
+
     // Reading the bar opens it.
     func testAFailedMoveIsNotReadAgainOnceMenuBarItemsIsLeft() {
         let bar = HeldReadings(), manager = bar.manager, a = managedItem("a", x: 0)
@@ -2312,6 +2320,59 @@ final class StatusBarControllerTests: XCTestCase {
         alerts[1]()
         XCTAssertEqual(model.locatingProfile, "Home")
         XCTAssertEqual(asked, ["Flat"])
+    }
+
+    private final class FakeLocationManager: CLLocationManager {
+        var calls: [String] = []
+        var status = CLAuthorizationStatus.authorizedAlways
+        override var authorizationStatus: CLAuthorizationStatus { status }
+        override var location: CLLocation? { nil }
+        override func startUpdatingLocation() { calls.append("start") }
+        override func stopUpdatingLocation() { calls.append("stop") }
+        override func requestLocation() { calls.append("request") }
+        override func requestAlwaysAuthorization() { calls.append("ask") }
+    }
+
+    // Core Location takes no request while updates run, and calls one off when they
+    // start or stop; the answer never came.
+    func testFindingTheMacWhileUpdatesRunStartsThemOver() {
+        let manager = FakeLocationManager(), monitor = ProfileLocationMonitor(manager: manager)
+        let here = CLLocation(coordinate: .init(latitude: 1, longitude: 2), altitude: 0, horizontalAccuracy: 50, verticalAccuracy: 0, timestamp: Date())
+        var answers: [CLLocation?] = []
+        monitor.currentLocation { answers.append($0) }
+        XCTAssertEqual(manager.calls, ["request"])
+        monitor.setMonitoring(false)
+        XCTAssertEqual(manager.calls, ["request", "stop", "request"], "a profile deleted meanwhile")
+        monitor.setMonitoring(true)
+        monitor.locationManager(manager, didFailWithError: CLError(.locationUnknown))
+        XCTAssertEqual(answers.count, 0, "updates go on trying")
+        monitor.locationManager(manager, didUpdateLocations: [here])
+        XCTAssertEqual(answers, [here])
+        manager.calls = []
+        monitor.currentLocation { answers.append($0) }
+        XCTAssertEqual(manager.calls, ["stop", "start"])
+        monitor.locationManager(manager, didFailWithError: CLError(.denied))
+        XCTAssertEqual(answers, [here, nil])
+        manager.calls = []
+        monitor.setMonitoring(false)
+        XCTAssertEqual(manager.calls, ["stop"], "nobody is waiting")
+        monitor.currentLocation { answers.append($0) }
+        monitor.locationManager(manager, didFailWithError: CLError(.locationUnknown))
+        XCTAssertEqual(answers.count, 3, "the only try")
+    }
+
+    func testAnswersOnceMacOSMayTellWhereTheMacIs() {
+        for isMonitoring in [true, false] {
+            let manager = FakeLocationManager(), monitor = ProfileLocationMonitor(manager: manager)
+            manager.status = .notDetermined
+            monitor.setMonitoring(isMonitoring)
+            monitor.currentLocation { _ in }
+            XCTAssertEqual(manager.calls, ["stop", "ask"])
+            manager.calls = []
+            manager.status = .authorizedAlways
+            monitor.locationManagerDidChangeAuthorization(manager)
+            XCTAssertEqual(manager.calls, isMonitoring ? ["start"] : ["stop", "request"])
+        }
     }
 
     // Once Tuckaway may arrange the bar, moving it back only drags its icon.

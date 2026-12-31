@@ -175,6 +175,42 @@ final class MenuBarItemMovePlanTests: XCTestCase {
         XCTAssertEqual(MenuBarItemMovePlan.action(from: .visible, to: .visible, isKept: true, marksVisibleApps: false), .drag)
     }
 
+    // Placed by the table already, its icons were dragged past each other and back.
+    func testAnAppsIconsInPlaceNeedNoDrag() {
+        for (side, bar) in [(MenuBarDropSide.before, ["x", "e1", "e2", "e3", "a", "y"]), (.after, ["x", "a", "e1", "e2", "e3", "y"])] {
+            let placements = MenuBarItemMovePlan.placements(of: ["e1", "e2", "e3"], side, of: "a")
+            XCTAssertEqual(placements.count, 3)
+            for step in placements {
+                XCTAssertNil(MenuBarItemMovePlan.nextStep(in: bar, item: step.element, side, of: step.anchor!))
+            }
+            // From anywhere, they end up there.
+            var order = ["e3", "a", "e1", "x", "y", "e2"]
+            for step in placements {
+                order.removeAll { $0 == step.element }
+                let index = order.firstIndex(of: step.anchor!)!
+                order.insert(step.element, at: side == .before ? index : index + 1)
+            }
+            XCTAssertEqual(order.filter { !["x", "y"].contains($0) }, bar.filter { !["x", "y"].contains($0) })
+        }
+        let empty = MenuBarItemMovePlan.placements(of: ["e1", "e2"], .after, of: nil)
+        XCTAssertEqual(empty.map(\.element), ["e1", "e2"])
+        XCTAssertEqual(empty.map(\.anchor), [nil, "e1"])
+    }
+
+    // Its left icon is in Always Hidden, and so was what landed beside that.
+    func testAnchorIsNotTheIconASplitAppHasInAnotherList() {
+        func anchor(_ ids: [String], isLTR: Bool = true, excluding: Set<String> = []) -> MenuBarDropAnchor {
+            MenuBarItemMovePlan.anchor(for: "x", in: ids, excluding: excluding, split: ["s", "x"], isLTR: isLTR)
+        }
+        XCTAssertEqual(anchor(["x", "s", "b"]), .before("b"))
+        XCTAssertEqual(anchor(["b", "x", "s"]), .after("b"))
+        XCTAssertEqual(anchor(["x", "s"]), .emptyList)
+        XCTAssertEqual(anchor(["b", "s", "x"]), .after("s"), "its right icon is in this one")
+        XCTAssertEqual(anchor(["b", "s", "x"], isLTR: false), .after("b"))
+        XCTAssertEqual(anchor(["x", "s"], isLTR: false), .before("s"))
+        XCTAssertEqual(anchor(["x", "b", "c"], excluding: ["b"]), .before("c"))
+    }
+
     func testAnchorSkipsKeptAppsWhoseIconsSitLeftOfTheArrow() {
         // Visible lists a kept app first, though its icon is on the hidden side.
         XCTAssertEqual(MenuBarItemMovePlan.anchor(for: "clock", in: ["clock", "kept", "wifi"], excluding: ["kept"]), .before("wifi"))

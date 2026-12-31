@@ -2221,8 +2221,8 @@ extension StatusBarController {
         var profiles = profilesStore.profiles
         guard !profiles.schedules.isEmpty || profiles.switched[.schedule] != nil else { return }
         let before = profiles
-        let now = triggerConditions()
-        profiles.timeChanged(minute: now.minute ?? 0, day: now.day)
+        let now = Self.time()
+        profiles.timeChanged(minute: now.minute, day: now.day)
         if profiles != before {
             applyProfiles(profiles)
         }
@@ -2245,12 +2245,17 @@ extension StatusBarController {
         Set(NSWorkspace.shared.runningApplications.filter { !$0.isTerminated }.compactMap(\.bundleIdentifier))
     }
 
-    private func triggerConditions() -> MenuBarProfiles.Conditions {
+    private static func time() -> (minute: Int, day: Int?) {
         let date = Date()
         let time = Calendar.current.dateComponents([.hour, .minute], from: date)
+        return ((time.hour ?? 0) * 60 + (time.minute ?? 0), Calendar.current.ordinality(of: .day, in: .era, for: date))
+    }
+
+    private func triggerConditions() -> MenuBarProfiles.Conditions {
+        let now = Self.time()
         return MenuBarProfiles.Conditions(running: runningAppBundles(),
-                                          minute: (time.hour ?? 0) * 60 + (time.minute ?? 0),
-                                          day: Calendar.current.ordinality(of: .day, in: .era, for: date),
+                                          minute: now.minute,
+                                          day: now.day,
                                           location: (lastLocation ?? profileLocation.lastKnown).map(MenuBarProfiles.Location.init))
     }
 
@@ -2299,6 +2304,9 @@ extension StatusBarController {
     var locationAccessDenied: Bool {
         [.denied, .restricted].contains(profileLocation.authorizationStatus)
     }
+
+    // Places can come from an imported settings file, without anyone having asked.
+    var isLocationUnasked: Bool { profileLocation.authorizationStatus == .notDetermined }
 
     // Returns whether that profile is still there.
     @discardableResult
@@ -2799,11 +2807,12 @@ private extension MenuBarProfiles.Location {
 // asks less of the hardware than a precise fix.
 final class ProfileLocationMonitor: NSObject, CLLocationManagerDelegate {
     var onLocation: ((CLLocation) -> Void)?
-    private let manager = CLLocationManager()
+    private let manager: CLLocationManager
     private var isMonitoring = false
     private var waiting: [UUID: (CLLocation?) -> Void] = [:]
 
-    override init() {
+    init(manager: CLLocationManager = CLLocationManager()) {
+        self.manager = manager
         super.init()
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
@@ -2824,7 +2833,17 @@ final class ProfileLocationMonitor: NSObject, CLLocationManagerDelegate {
             manager.startUpdatingLocation()
         } else {
             manager.stopUpdatingLocation()
+            // Which calls off a request, too.
+            if isAuthorized, !waiting.isEmpty { manager.requestLocation() }
         }
+    }
+
+    // A request can't be made while updates run. Starting those over reports where
+    // the Mac is, also one that hasn't moved.
+    private func requestFix() {
+        guard isMonitoring else { return manager.requestLocation() }
+        manager.stopUpdatingLocation()
+        manager.startUpdatingLocation()
     }
 
     func currentLocation(_ completion: @escaping (CLLocation?) -> Void) {
@@ -2838,7 +2857,7 @@ final class ProfileLocationMonitor: NSObject, CLLocationManagerDelegate {
         switch manager.authorizationStatus {
         case .notDetermined: manager.requestAlwaysAuthorization()
         case .denied, .restricted: finish(nil)
-        default: manager.requestLocation()
+        default: requestFix()
         }
         giveUpLater(on: [id])
     }
@@ -2860,10 +2879,10 @@ final class ProfileLocationMonitor: NSObject, CLLocationManagerDelegate {
     }
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        // Also asks for those waiting.
         setMonitoring(isMonitoring)
         guard !waiting.isEmpty, manager.authorizationStatus != .notDetermined else { return }
         guard isAuthorized else { return finish(nil) }
-        manager.requestLocation()
         giveUpLater(on: Array(waiting.keys))
     }
 
@@ -2886,6 +2905,8 @@ final class ProfileLocationMonitor: NSObject, CLLocationManagerDelegate {
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        // Running updates go on trying.
+        if isMonitoring, (error as? CLError)?.code == .locationUnknown { return }
         finish(nil)
     }
 }

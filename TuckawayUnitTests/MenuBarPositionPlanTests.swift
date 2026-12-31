@@ -65,6 +65,19 @@ final class MenuBarPositionPlanTests: XCTestCase {
         XCTAssertEqual(order(crowded.merging(weights ?? [:]) { _, new in new }), ["c", "b", "m", "a"])
     }
 
+    // No drag passes the arrow, so beside macOS's own icons, which have no key to go
+    // by, every move into Visible failed.
+    func testBesideAnIconWithoutAKeyItAtLeastCrossesTheArrow() {
+        let arrow = "status:Tuckaway::hiddenbar_expandcollapse"
+        let weights = MenuBarPositionPlan.weights(moving: ["status:Dropbox::Item-0"], .before, of: [], orBeside: (.after, [arrow]), in: table)
+        XCTAssertLessThan(weights?["status:Dropbox::Item-0"] ?? .infinity, table[arrow]!)
+        XCTAssertNil(MenuBarPositionPlan.weights(moving: ["status:Dropbox::Item-0"], .before, of: [], orBeside: nil, in: table))
+        // With a key, that place it is.
+        XCTAssertEqual(MenuBarPositionPlan.weights(moving: ["status:Dropbox::Item-0"], .before, of: ["status:Thockbox::Item-0"],
+                                                   orBeside: (.after, [arrow]), in: table),
+                       MenuBarPositionPlan.weights(moving: ["status:Dropbox::Item-0"], .before, of: ["status:Thockbox::Item-0"], in: table))
+    }
+
     func testAnAnchorWithoutAWeightGivesNothing() {
         XCTAssertNil(MenuBarPositionPlan.weights(moving: ["status:Thockbox::Item-0"], .after, of: ["status:Gone::Item-0"], in: table))
     }

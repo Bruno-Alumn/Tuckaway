@@ -351,7 +351,8 @@ final class GeneralSettingsModel: ObservableObject {
             layoutIsReadable: controller?.layoutIsReadableForSetupCheck,
             isArrowOnScreen: controller?.isArrowOnScreenForSetupCheck ?? true,
             didLayoutReadFail: controller?.didLayoutReadFailForSetupCheck == true,
-            placesNeedLocation: self?.profilePlaces.isEmpty == false && controller?.locationAccessDenied == true,
+            placesNeedLocation: self?.profilePlaces.isEmpty == false && (controller?.locationAccessDenied == true || controller?.isLocationUnasked == true),
+            isLocationUnasked: controller?.isLocationUnasked == true,
             usesMenuBarClicks: Preferences.clickEmptyMenuBarToToggle || Preferences.scrollMenuBarToToggle
                 || Preferences.collapseOnWindowClick,
             isLoginItemOff: Preferences.isAutoStart && AutoStart.mayRegisterThisCopy && AutoStart.isTurnedOffByUser()
@@ -375,6 +376,8 @@ final class GeneralSettingsModel: ObservableObject {
             statusBarController?.repairArrowPosition()
         case .missingLocation:
             Self.openLocationSettings()
+        case .locationNotAsked:
+            statusBarController?.currentLocation { [weak self] _ in self?.runSetupCheckAgain() }
         case .loginItemOff:
             SMAppService.openSystemSettingsLoginItems()
         }
@@ -1281,6 +1284,8 @@ struct GeneralSettingsView: View {
             return "Repair puts the arrow back near the right side of the bar.".localized
         case .missingLocation:
             return "Turn Tuckaway on in Location Services, or stop using the profile at a place.".localized
+        case .locationNotAsked:
+            return "Allow it when macOS asks, or stop using the profile at a place.".localized
         case .loginItemOff:
             return "Turn Tuckaway on in System Settings, or turn Launch at login off here.".localized
         }
@@ -1295,6 +1300,7 @@ struct GeneralSettingsView: View {
         case .missingScreenRecording, .separateBarCannotClick, .menuBarClicksNeedAccess: return "Open Settings…".localized
         case .nothingToHide: return "Menu Bar Items…".localized
         case .arrowOffScreen: return "Repair".localized
+        case .locationNotAsked: return "Grant Access".localized
         case .missingLocation, .loginItemOff: return "Open Settings…".localized
         }
     }
@@ -1517,7 +1523,7 @@ private extension SetupCheck.Issue {
             return "Tuckaway couldn’t read your menu bar the last time it tried, so your icons can’t be hidden.".localized
         case .arrowOffScreen:
             return "The arrow is off screen, so there is no way to open Tuckaway's menu.".localized
-        case .missingLocation:
+        case .missingLocation, .locationNotAsked:
             return "Profiles set to a place can't switch without Location access.".localized
         case .loginItemOff:
             return "Tuckaway won't open at login: it's turned off in Login Items.".localized

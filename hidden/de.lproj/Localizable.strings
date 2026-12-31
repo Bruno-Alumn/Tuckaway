@@ -304,6 +304,7 @@
 "Within %@ of a place" = "Im Umkreis von %@ um einen Ort";
 "Profiles set to a place can't switch without Location access." = "Profile für einen Ort können ohne Zugriff auf den Standort nicht wechseln.";
 "Turn Tuckaway on in Location Services, or stop using the profile at a place." = "Schalte Tuckaway in den Ortungsdiensten ein oder verwende das Profil nicht mehr an einem Ort.";
+"Allow it when macOS asks, or stop using the profile at a place." = "Erlaube ihn, wenn macOS fragt, oder verwende das Profil nicht mehr an einem Ort.";
 "Switched at this place" = "An diesem Ort gewechselt";
 "Finding your location…" = "Dein Standort wird ermittelt …";
 "Switched while %@ is open" = "Gewechselt, solange %@ geöffnet ist";

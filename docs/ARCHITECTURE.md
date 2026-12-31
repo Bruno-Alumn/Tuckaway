@@ -267,7 +267,9 @@ flowchart TD
     the bar at once; a write to the file alone is ignored until MenuBarAgent
     restarts. The container is protected, so the user chooses it once in an
     open panel (**Allow Moving Icons…**) and the grant is kept as a
-    security-scoped bookmark. `MenuBarPositionPlan` picks the weights. The
+    security-scoped bookmark. `MenuBarPositionPlan` picks the weights.
+    macOS's own items can't be told apart there, so beside one the icon goes next to
+    the arrow or separator and drags do the rest. The
     drags then only verify the result, or take over without the grant. Writes
     don't apply while a visibility restriction is held, which item management
     lifts by expanding. Reading the lists gives each app 0.25 s per

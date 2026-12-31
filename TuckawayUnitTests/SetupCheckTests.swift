@@ -28,6 +28,10 @@ final class SetupCheckTests: XCTestCase {
         var withPlaces = inputs()
         withPlaces.placesNeedLocation = true
         XCTAssertEqual(SetupCheck.issues(withPlaces), [.missingLocation])
+        withPlaces.isLocationUnasked = true
+        XCTAssertEqual(SetupCheck.issues(withPlaces), [.locationNotAsked], "a profile from another Mac")
+        withPlaces.placesNeedLocation = false
+        XCTAssertEqual(SetupCheck.issues(withPlaces), [])
         // Without Accessibility nothing hides at all; that comes first, alone.
         var noAccess = inputs(accessibility: false)
         noAccess.placesNeedLocation = true
