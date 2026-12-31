@@ -398,6 +398,13 @@ final class NativeVisibilityEngineTests: XCTestCase {
         engine.setPresenting(false)
         XCTAssertEqual(engine.state, .collapsed)
         XCTAssertFalse(engine.isStuckOpen)
+        visibility.succeed(visibility.requests.count - 1)
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        engine.expand()
+        visibility.succeed(visibility.requests.count - 1)
+        XCTAssertEqual(engine.state, .expanded)
+        XCTAssertTrue(engine.didLastReadFail)
+        XCTAssertFalse(engine.isStuckOpen)
     }
 
     func testAlwaysHiddenSeparatorFollowsTheSectionSetting() {
