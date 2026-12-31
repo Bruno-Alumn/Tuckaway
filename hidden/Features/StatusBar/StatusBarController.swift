@@ -136,8 +136,10 @@ class StatusBarController: MenuBarItemProvider {
     private var runningAppsObservation: NSKeyValueObservation?
     // The bar was expanded by holding ⌘ over it, not by the user's choice.
     private var isExpandedForCommand = false
-    // Which closed the separate bar.
+    // Which closed the separate bar, or an icon opened from it.
     private var didCommandCloseRow = false
+    // Still held from a shortcut, so it's no wish to drag.
+    private var isCommandFromShortcut = false
     private var isTemporarilyExpandedForConfigurationDrag = false
     private var configurationDragCollapseWorkItem: DispatchWorkItem?
     
@@ -816,6 +818,7 @@ class StatusBarController: MenuBarItemProvider {
     // bar for dragging, and hiding it again isn't what was asked. Unless the separate
     // bar was open.
     func toggleFromShortcut() {
+        isCommandFromShortcut = environment.liveModifierFlags().contains(.command)
         guard isExpandedForCommand, !didCommandCloseRow, !isCollapsed else { return expandCollapseIfNeeded() }
         isExpandedForCommand = false
         autoCollapseIfNeeded()
@@ -1441,11 +1444,12 @@ extension StatusBarController {
             if !isCollapsed && !isManagingItems { collapseSupervisor.collapseSoon(after: 1) }
             return
         }
-        guard event.type != .leftMouseUp, ExpandCollapseActionResolver.isOnlyCommand(flags),
+        if !flags.contains(.command) { isCommandFromShortcut = false }
+        guard !isCommandFromShortcut, event.type != .leftMouseUp, ExpandCollapseActionResolver.isOnlyCommand(flags),
               isCollapsed, isMouseInMenuBar, !isMouseButtonDown, !isPresenting
         else { return }
         isExpandedForCommand = true
-        didCommandCloseRow = isSeparateHiddenItemsBarVisible
+        didCommandCloseRow = isShowingHiddenIcons
         expandMenubar()
     }
 

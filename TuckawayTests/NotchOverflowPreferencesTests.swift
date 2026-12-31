@@ -13,21 +13,21 @@ import XCTest
 /// stay in sync.
 /// Behaviors covered (2): fresh-install default is `true`, and setting the
 /// preference persists the new value.
-/// Mock boundary: none — exercises the real `UserDefaults.standard`, saving/
-/// restoring prior state around each test since this preference is
-/// process-wide shared state, matching how the rest of this codebase's
-/// Preferences enum already works (no DI seam exists there to mock against).
+/// Mock boundary: a store of its own. `UserDefaults.standard` is the installed
+/// copy's too, and two runs at once could leave the wrong value there.
 final class NotchOverflowPreferencesTests: XCTestCase {
 
-    private var priorValue: Bool!
+    private let defaults = TestDefaults("NotchOverflow")
 
     override func setUp() {
         super.setUp()
-        priorValue = UserDefaults.standard.bool(forKey: UserDefaults.Key.notchOverflowEnabled)
+        Preferences.store = defaults.defaults
+        defaults.defaults.register(defaults: AppDelegate.defaultPreferenceValues)
     }
 
     override func tearDown() {
-        UserDefaults.standard.set(priorValue, forKey: UserDefaults.Key.notchOverflowEnabled)
+        Preferences.store = .standard
+        defaults.remove()
         super.tearDown()
     }
 

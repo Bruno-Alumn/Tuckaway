@@ -81,6 +81,13 @@ Things learned on 2026-11-05 in a macOS 27.2 VM (terminal-mac):
 - **Moves with Allow Moving Icons… granted**, before the first release that includes
   them: a hidden icon into Visible right beside Wi-Fi; an app marked Keep Visible back
   to Hidden, where it hides; an app with two icons, which shouldn't be seen swapping.
+- **Find Hidden Icon behind a full-screen app**, opened with its shortcut: Return
+  beeps and nothing in that app is clicked. The same for the only hidden app after
+  it quits.
+- **With an update message left open**: the bar hides after its delay, and hovering
+  opens it.
+- **A show/hide shortcut with ⌘**, pointer in the menu bar: it opens a hidden bar, and
+  closes an open one and the separate bar, also while ⌘ is held a little longer.
 - **A place from another Mac**: with Location access never asked for, import a file
   with one. Check Your Setup offers **Grant Access** and macOS asks. Then wait three
   minutes and use a second profile at this place: it's found.
