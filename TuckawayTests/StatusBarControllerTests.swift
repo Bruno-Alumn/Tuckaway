@@ -1874,11 +1874,12 @@ final class StatusBarControllerTests: XCTestCase {
         manager.apply(found: [managedItem("a", x: 0)], busyApps: ["Busy"], accessibilityTrusted: true, onlyIfChanged: true)
         XCTAssertTrue(manager.statusLabel.stringValue.hasPrefix("a move failed "))
         XCTAssertTrue(manager.statusLabel.stringValue.contains("Busy"))
-        XCTAssertEqual(said.last, manager.statusLabel.stringValue)
-        manager.apply(found: [managedItem("a", x: 0)], accessibilityTrusted: true, onlyIfChanged: true)
-        XCTAssertEqual(manager.statusLabel.stringValue, "a move failed")
+        XCTAssertEqual(said.last?.contains("Busy"), true)
+        XCTAssertEqual(said.last?.contains("a move failed"), false, "read out when it failed")
+        // It failed while a refresh was already reading the bar.
         manager.apply(found: [managedItem("a", x: 0)], accessibilityTrusted: true)
-        XCTAssertEqual(manager.statusLabel.stringValue, "", "refreshed")
+        XCTAssertEqual(manager.statusLabel.stringValue, "a move failed")
+        manager.moveFailure = nil
         manager.apply(found: [], busyApps: ["Busy"], accessibilityTrusted: true)
         XCTAssertTrue(manager.statusLabel.stringValue.contains("Busy"), "not that there are none")
     }
