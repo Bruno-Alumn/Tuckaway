@@ -175,6 +175,35 @@ final class MenuBarItemMovePlanTests: XCTestCase {
     }
 }
 
+final class AccessibilityAnswerTests: XCTestCase {
+    // A helper without an Accessibility server refuses at once, with the same error.
+    func testOnlyAnAppThatUsedUpTheTimeIsBusy() {
+        func isBusy(_ error: AXError, _ time: TimeInterval) -> Bool {
+            if case .busy = AccessibilityAnswer<Int>(error, took: time, limit: 0.25) { return true }
+            return false
+        }
+        XCTAssertTrue(isBusy(.cannotComplete, 0.25))
+        XCTAssertFalse(isBusy(.cannotComplete, 0.004))
+        XCTAssertFalse(isBusy(.noValue, 0.3))
+        XCTAssertFalse(isBusy(.attributeUnsupported, 0.3))
+    }
+
+    func testABusyAppGetsMoreTimeAndTheOthersAreAskedOnce() {
+        var limits: [Float] = []
+        func ask(_ answers: [AccessibilityAnswer<Int>]) -> AccessibilityAnswer<Int> {
+            limits = []
+            return .asking { limits.append($0); return answers[limits.count - 1] }
+        }
+        guard case .value(1) = ask([.value(1)]) else { return XCTFail("answered") }
+        XCTAssertEqual(limits, [0.25])
+        guard case .nothing = ask([.nothing]) else { return XCTFail("has no icons") }
+        XCTAssertEqual(limits, [0.25])
+        guard case .value(2) = ask([.busy, .value(2)]) else { return XCTFail("answered late") }
+        XCTAssertEqual(limits, [0.25, 1])
+        guard case .busy = ask([.busy, .busy]) else { return XCTFail("never answered") }
+    }
+}
+
 final class MenuBarAppRestartTests: XCTestCase {
     private func app(_ id: String, path: String? = nil) -> RestartableApp {
         RestartableApp(name: id, bundleIdentifier: id,

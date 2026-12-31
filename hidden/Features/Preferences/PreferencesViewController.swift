@@ -1057,6 +1057,21 @@ struct GeneralSettingsView: View {
                 }
             }
             #endif
+
+            Section {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: "Settings file".localized)
+                        caption("Takes your options, shortcuts and profiles to another Mac.".localized)
+                    }
+                    Spacer()
+                    Group {
+                        Button("Export…".localized) { SettingsBackupFlow.export() }
+                        Button("Import…".localized) { SettingsBackupFlow.importSettings() }
+                    }
+                    .controlSize(.small)
+                }
+            }
         }
         .formStyle(.grouped)
     }

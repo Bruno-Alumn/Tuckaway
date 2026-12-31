@@ -94,6 +94,7 @@
 "No manageable menu bar items were found." = "لم يتم العثور على عناصر في شريط القوائم يمكن إدارتها.";
 "Drop items here" = "أفلت العناصر هنا";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "تعذر وضع %@ بدقة؛ تعرض القوائم المكان الذي استقر فيه.";
+"No answer from %@, so some icons may be missing. Refresh to try again." = "لا استجابة من %@، لذا قد تنقص بعض الأيقونات. حدّث للمحاولة مجددًا.";
 "Unknown" = "غير معروف";
 
 /* About tab */
@@ -145,8 +146,10 @@
 "No matches" = "لا توجد نتائج";
 "An update is being installed" = "يجري تثبيت تحديث";
 "Tuckaway will relaunch when it’s done." = "سيُعاد تشغيل Tuckaway عند الانتهاء.";
-"Export Settings…" = "تصدير الإعدادات…";
-"Import Settings…" = "استيراد الإعدادات…";
+"Settings file" = "ملف الإعدادات";
+"Takes your options, shortcuts and profiles to another Mac." = "ينقل خياراتك واختصاراتك وملفاتك الشخصية إلى جهاز Mac آخر.";
+"Export…" = "تصدير…";
+"Import…" = "استيراد…";
 "Couldn’t export settings" = "تعذّر تصدير الإعدادات";
 "Couldn’t import settings" = "تعذّر استيراد الإعدادات";
 "This file comes from a newer version of Tuckaway. Update Tuckaway, then try again." = "هذا الملف من إصدار أحدث من Tuckaway. حدّث Tuckaway ثم حاول مرة أخرى.";

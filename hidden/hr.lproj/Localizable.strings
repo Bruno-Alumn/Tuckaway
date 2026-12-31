@@ -94,6 +94,7 @@
 "No manageable menu bar items were found." = "Nisu pronađene stavke trake s izbornicima kojima se može upravljati.";
 "Drop items here" = "Ispustite stavke ovdje";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "Stavku %@ nije bilo moguće točno postaviti; popisi prikazuju gdje se nalazi.";
+"No answer from %@, so some icons may be missing. Refresh to try again." = "Nema odgovora od: %@, pa neke ikone možda nedostaju. Osvježite za novi pokušaj.";
 "Unknown" = "Nepoznato";
 
 /* About tab */
@@ -145,8 +146,10 @@
 "No matches" = "Nema rezultata";
 "An update is being installed" = "Instalira se ažuriranje";
 "Tuckaway will relaunch when it’s done." = "Tuckaway će se ponovno pokrenuti kad završi.";
-"Export Settings…" = "Izvezi postavke…";
-"Import Settings…" = "Uvezi postavke…";
+"Settings file" = "Datoteka postavki";
+"Takes your options, shortcuts and profiles to another Mac." = "Prenosi vaše opcije, prečace i profile na drugi Mac.";
+"Export…" = "Izvezi…";
+"Import…" = "Uvezi…";
 "Couldn’t export settings" = "Postavke nije moguće izvesti";
 "Couldn’t import settings" = "Postavke nije moguće uvesti";
 "This file comes from a newer version of Tuckaway. Update Tuckaway, then try again." = "Ova datoteka potječe iz novije verzije Tuckawaya. Ažuriraj Tuckaway i pokušaj ponovno.";

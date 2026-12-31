@@ -61,8 +61,8 @@ final class MenuBarLayoutStore {
     }
 
     // Shows an open panel aimed at the container; macOS only lets an app into
-    // it once the user has chosen it there.
-    func requestAccess(for window: NSWindow?, completion: @escaping (Bool) -> Void) {
+    // it once the user has chosen it there. Nil means the user cancelled.
+    func requestAccess(for window: NSWindow?, completion: @escaping (Bool?) -> Void) {
         let panel = NSOpenPanel()
         panel.message = "Choose the “com.apple.MenuBar” folder to let Tuckaway arrange your menu bar.".localized
         panel.prompt = "Allow".localized
@@ -71,7 +71,7 @@ final class MenuBarLayoutStore {
         panel.allowsMultipleSelection = false
         panel.directoryURL = Self.containerURL
         let handle: (NSApplication.ModalResponse) -> Void = { [weak self] response in
-            guard let self, response == .OK, let url = panel.url else { return completion(false) }
+            guard let self, response == .OK, let url = panel.url else { return completion(nil) }
             completion(self.adopt(url))
         }
         if let window { panel.beginSheetModal(for: window, completionHandler: handle) } else { handle(panel.runModal()) }

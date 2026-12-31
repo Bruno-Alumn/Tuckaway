@@ -86,6 +86,7 @@
 		B12AD86D3E924502860225CC /* ExpandCollapseActionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 764544B7EDBB41A18087ED6F /* ExpandCollapseActionTests.swift */; };
 		F4FE7BA98A404F7BA30694C2 /* AccessibilityPermissionTransitionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 981D57CDACA242EB85D0674A /* AccessibilityPermissionTransitionTests.swift */; };
 		A1B2C3D4E5F6071829304A04 /* GitHubRelease.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6071829304A01 /* GitHubRelease.swift */; };
+		D11FA0112F20000600B4A001 /* SettingsBackupFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = D11FA0122F20000600B4A001 /* SettingsBackupFlow.swift */; };
 		A1B2C3D4E5F6071829304A05 /* Updater.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6071829304A02 /* Updater.swift */; };
 		A1B2C3D4E5F6071829304A06 /* GitHubRelease.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6071829304A01 /* GitHubRelease.swift */; };
 		A1B2C3D4E5F6071829304A07 /* GitHubReleaseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6071829304A03 /* GitHubReleaseTests.swift */; };
@@ -248,6 +249,7 @@
 		764544B7EDBB41A18087ED6F /* ExpandCollapseActionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExpandCollapseActionTests.swift; sourceTree = "<group>"; };
 		981D57CDACA242EB85D0674A /* AccessibilityPermissionTransitionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityPermissionTransitionTests.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6071829304A01 /* GitHubRelease.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHubRelease.swift; sourceTree = "<group>"; };
+		D11FA0122F20000600B4A001 /* SettingsBackupFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsBackupFlow.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6071829304A02 /* Updater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Updater.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F6071829304A03 /* GitHubReleaseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHubReleaseTests.swift; sourceTree = "<group>"; };
 		B2C3D4E5F60718293A4B5C01 /* MenuBarItemMovePlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarItemMovePlan.swift; sourceTree = "<group>"; };
@@ -395,6 +397,7 @@
 				C77AA0F12E20000700B4A001 /* MenuBarLayoutStore.swift */,
 				08A5F85923AA007A00981CA5 /* PreferencesViewController.swift */,
 				7A4D10002E10000100B4A001 /* MenuBarItemManagerWindowController.swift */,
+				D11FA0122F20000600B4A001 /* SettingsBackupFlow.swift */,
 				3CF14C81221FA49D0083D42B /* PreferencesWindowController.swift */,
 				C77AA0072E20000300B4A001 /* SetupCheck.swift */,
 			);
@@ -799,6 +802,7 @@
 				B2C3D4E5F60718293A4B5C05 /* MenuBarItemDragger.swift in Sources */,
 				C77AA0F22E20000700B4A001 /* MenuBarLayoutStore.swift in Sources */,
 				A1B2C3D4E5F6071829304A04 /* GitHubRelease.swift in Sources */,
+				D11FA0112F20000600B4A001 /* SettingsBackupFlow.swift in Sources */,
 				A1B2C3D4E5F6071829304A05 /* Updater.swift in Sources */,
 				967F4B2524169BC800F18D3C /* String+Extension.swift in Sources */,
 				00117C4426600671005E517C /* Assets.swift in Sources */,

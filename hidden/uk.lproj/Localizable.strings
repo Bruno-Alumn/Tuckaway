@@ -94,6 +94,7 @@
 "No manageable menu bar items were found." = "Не знайдено елементів смуги меню, якими можна керувати.";
 "Drop items here" = "Перетягніть елементи сюди";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "Не вдалося точно розмістити %@; списки показують, де опинився елемент.";
+"No answer from %@, so some icons may be missing. Refresh to try again." = "Немає відповіді від: %@, тож деяких значків може бракувати. Оновіть, щоб спробувати ще раз.";
 "Unknown" = "Невідомо";
 
 /* About tab */
@@ -145,8 +146,10 @@
 "No matches" = "Нічого не знайдено";
 "An update is being installed" = "Встановлюється оновлення";
 "Tuckaway will relaunch when it’s done." = "Tuckaway перезапуститься, коли все буде готово.";
-"Export Settings…" = "Експортувати параметри…";
-"Import Settings…" = "Імпортувати параметри…";
+"Settings file" = "Файл параметрів";
+"Takes your options, shortcuts and profiles to another Mac." = "Переносить ваші параметри, комбінації клавіш і профілі на інший Mac.";
+"Export…" = "Експортувати…";
+"Import…" = "Імпортувати…";
 "Couldn’t export settings" = "Не вдалося експортувати параметри";
 "Couldn’t import settings" = "Не вдалося імпортувати параметри";
 "This file comes from a newer version of Tuckaway. Update Tuckaway, then try again." = "Цей файл створено новішою версією Tuckaway. Оновіть Tuckaway і спробуйте ще раз.";

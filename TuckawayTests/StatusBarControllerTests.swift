@@ -1782,6 +1782,59 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(said.last, manager.statusLabel.stringValue)
     }
 
+    // An app too busy to answer was missing from the lists without a word.
+    func testMenuBarItemsNamesAppsThatDidNotAnswer() {
+        let post = VoiceOver.post
+        defer { VoiceOver.post = post }
+        var said: [String] = []
+        VoiceOver.post = { said.append($0) }
+        let manager = MenuBarItemManagerViewController()
+        _ = manager.view
+        manager.apply(found: [managedItem("a", x: 0)], busyApps: ["Busy"], accessibilityTrusted: true)
+        XCTAssertTrue(manager.statusLabel.stringValue.contains("Busy"))
+        XCTAssertEqual(said, [manager.statusLabel.stringValue])
+        NotificationCenter.default.post(name: .profileChanged, object: nil)
+        XCTAssertTrue(manager.statusLabel.stringValue.contains("Busy"))
+        // It answers when the bar is read again after a move.
+        manager.apply(found: [managedItem("a", x: 0)], accessibilityTrusted: true, onlyIfChanged: true)
+        XCTAssertFalse(manager.statusLabel.stringValue.contains("Busy"))
+        manager.statusLabel.stringValue = "a move failed"
+        manager.apply(found: [managedItem("a", x: 0)], accessibilityTrusted: true, onlyIfChanged: true)
+        XCTAssertEqual(manager.statusLabel.stringValue, "a move failed")
+        manager.apply(found: [], busyApps: ["Busy"], accessibilityTrusted: true)
+        XCTAssertTrue(manager.statusLabel.stringValue.contains("Busy"), "not that there are none")
+    }
+
+    func testCancellingAllowMovingIconsIsNotAFailure() {
+        let manager = MenuBarItemManagerViewController()
+        _ = manager.view
+        var answer: Bool?
+        manager.requestLayoutAccess = { $1(answer) }
+        manager.layoutAccessPressed()
+        XCTAssertEqual(manager.statusLabel.stringValue, "")
+        answer = false
+        manager.layoutAccessPressed()
+        XCTAssertNotEqual(manager.statusLabel.stringValue, "", "another folder")
+    }
+
+    // ⌘ is held and the pointer frozen until this ends.
+    func testADragPastAnAppThatHangsEndsSoon() {
+        var clock: TimeInterval = 0, posts = 0
+        func pass(readTakes: TimeInterval, x: @escaping () -> CGFloat?) -> (point: CGPoint, passed: Bool) {
+            (clock, posts) = (0, 0)
+            return MenuBarItemDragger.passing(from: .zero, step: 6, neighbourStart: 100,
+                                              neighbourX: { clock += readTakes; return x() }, now: { clock }, post: { _ in posts += 1 })
+        }
+        XCTAssertFalse(pass(readTakes: 0.25, x: { nil }).passed)
+        XCTAssertLessThanOrEqual(clock, MenuBarItemDragger.dragLimit + 0.25)
+        // One reading that fails doesn't end it.
+        let slid = pass(readTakes: 0.01, x: { posts == 3 ? nil : posts < 15 ? 100 : 90 })
+        XCTAssertTrue(slid.passed)
+        XCTAssertEqual(slid.point.x, 90)
+        XCTAssertFalse(pass(readTakes: 0.01, x: { 100 }).passed)
+        XCTAssertEqual(posts, 40)
+    }
+
     func testMenuBarItemsListsTheIconsOnceAccessIsGiven() {
         let manager = MenuBarItemManagerViewController()
         _ = manager.view

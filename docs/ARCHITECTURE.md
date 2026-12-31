@@ -270,7 +270,10 @@ flowchart TD
     security-scoped bookmark. `MenuBarPositionPlan` picks the weights. The
     drags then only verify the result, or take over without the grant. Writes
     don't apply while a visibility restriction is held, which item management
-    lifts by expanding.
+    lifts by expanding. Reading the lists asks each app twice
+    (`AccessibilityAnswer`): with 0.25 s, then with 1 s. An app that uses up both is
+    named; a helper that refuses at once isn't. A time limit set on an app's element
+    doesn't hold for elements read from it (1.5 s each on 27.2), so each gets its own.
   - **About** is SwiftUI.
   - Global-shortcut recording goes through a local event monitor while the
     General tab is listening.
