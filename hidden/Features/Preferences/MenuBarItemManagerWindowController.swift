@@ -481,7 +481,7 @@ final class MenuBarItemManagerViewController: NSViewController {
                 return self.endScan()
             }
             // Behind a full-screen app every app says it has no icons.
-            guard let scan, !scan.items.isEmpty || !scan.busyApps.isEmpty || self.allItems.isEmpty || !self.isTrusted() else {
+            guard let scan, !scan.items.isEmpty || self.allItems.isEmpty || !self.isTrusted() else {
                 self.barWasNotRead(quiet: quiet)
                 return self.endScan()
             }
