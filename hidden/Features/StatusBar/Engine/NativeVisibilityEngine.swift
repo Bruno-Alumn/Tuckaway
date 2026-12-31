@@ -263,7 +263,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
                 // list stays, but there is nothing to click.
                 return completion(self.isHiddenSectionShowing ? [] : self.hiddenItems + listed.filter(isShownSince))
             }
-            guard !answered.isEmpty else { return completion(self.hiddenItems + listed.filter(isShownSince)) }
+            guard !answered.isEmpty else { return completion(Self.places(of: unreadable, in: before, besides: [])) }
             let fresh = (Self.places(of: unreadable, in: before, besides: answered)
                          + answered.filter { item in !(item.bundleIdentifier.map(unreadable.contains) ?? false) })
                 .sorted { $0.frame.minX < $1.frame.minX }

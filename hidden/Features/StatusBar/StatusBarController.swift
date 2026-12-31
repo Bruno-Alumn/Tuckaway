@@ -136,6 +136,8 @@ class StatusBarController: MenuBarItemProvider {
     private var runningAppsObservation: NSKeyValueObservation?
     // The bar was expanded by holding ⌘ over it, not by the user's choice.
     private var isExpandedForCommand = false
+    // Which closed the separate bar.
+    private var didCommandCloseRow = false
     private var isTemporarilyExpandedForConfigurationDrag = false
     private var configurationDragCollapseWorkItem: DispatchWorkItem?
     
@@ -811,9 +813,10 @@ class StatusBarController: MenuBarItemProvider {
     }
     
     // A shortcut with ⌘ in it, pressed over the menu bar: ⌘ alone just opened the
-    // bar for dragging, and hiding it again isn't what was asked.
+    // bar for dragging, and hiding it again isn't what was asked. Unless the separate
+    // bar was open.
     func toggleFromShortcut() {
-        guard isExpandedForCommand, !isCollapsed else { return expandCollapseIfNeeded() }
+        guard isExpandedForCommand, !didCommandCloseRow, !isCollapsed else { return expandCollapseIfNeeded() }
         isExpandedForCommand = false
         autoCollapseIfNeeded()
     }
@@ -1442,6 +1445,7 @@ extension StatusBarController {
               isCollapsed, isMouseInMenuBar, !isMouseButtonDown, !isPresenting
         else { return }
         isExpandedForCommand = true
+        didCommandCloseRow = isSeparateHiddenItemsBarVisible
         expandMenubar()
     }
 
@@ -2118,7 +2122,7 @@ extension StatusBarController {
         } else if canForwardClicksToMenuBarItems(), let peeker = hiddenSectionPeeker {
             // The list may be older than the bar: an icon moved, or changed width.
             peeker.refreshHiddenItemFrames(listed: listed) { [weak self] fresh in
-                guard let self, !self.isCollapsed else { return }
+                guard let self, !self.isCollapsed, !self.isPresenting else { return }
                 guard let target = MenuBarStripGeometry.currentFrame(ofItemAt: frame, in: listed, among: fresh) else {
                     return self.environment.beep()
                 }

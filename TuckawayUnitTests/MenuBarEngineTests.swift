@@ -1757,7 +1757,8 @@ final class FreshHiddenFramesTests: XCTestCase {
         XCTAssertEqual(fresh, [], "nothing to click")
         inventory.items = [MenuBarInventoryItem(bundleIdentifier: "com.busy", frame: .zero, isUnreadable: true)]
         engine.refreshHiddenItemFrames { fresh = $0 }
-        XCTAssertEqual(fresh, engine.hiddenItems, "busy, not gone")
+        XCTAssertEqual(fresh, [item("com.busy", x: 1060)], "busy, not gone like the other")
+        XCTAssertEqual(engine.hiddenItems.count, 2)
     }
 
     // Everything shifted left by one icon: the busy app's old place is the other's

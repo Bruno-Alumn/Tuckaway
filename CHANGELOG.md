@@ -18,7 +18,7 @@
 ### Fixed
 - **Picking an icon that's gone**, from **Find Hidden Icon** or the separate bar, clicked whatever was in its place when no other hidden icon was left, or behind a full-screen app (macOS 27). Tuckaway now beeps instead.
 - **"Collapse on app switch" and "Collapse when you click into a window"** also close the separate bar.
-- **The bar hides on time again while a message from Tuckaway is open**, such as one about an update. It stayed open until you answered.
+- **The bar hides on time again while a message from Tuckaway is open**, such as one about an update. It stayed open until you answered. With **Expand across full menu bar** it still waits, as hiding would take the message away.
 - **"Expand with an external display"** also keeps a bar open that was open already when you connected the display. It hid after the usual delay.
 - **A show/hide shortcut with ⌘**, pressed with the pointer in the menu bar, showed the icons and hid them again at once (macOS 27).
 - **Find Hidden Icon** closes when presentation mode starts or the separate bar opens. Picking an icon while that bar was still opening left an old picture over the menu bar.

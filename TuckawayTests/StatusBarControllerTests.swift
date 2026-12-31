@@ -68,8 +68,10 @@ final class StatusBarControllerTests: XCTestCase {
         func peekHiddenSection(completion: @escaping (Bool) -> Void) { completion(canPeek) }
         func endPeek() {}
         var asked: [[MenuBarInventoryItem]] = []
+        var whileReading: () -> Void = {}
         func refreshHiddenItemFrames(listed: [MenuBarInventoryItem], completion: @escaping ([MenuBarInventoryItem]) -> Void) {
             asked.append(listed)
+            whileReading()
             completion(hiddenItems)
         }
     }
@@ -357,6 +359,17 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(engine.state, .collapsed)
     }
 
+    func testABarOpenedForADisplayHidesOnceTheLastOneGoes() {
+        Preferences.expandWhenExternalDisplayConnected = true
+        launch()
+        for displays in [[2], [2, 3], []] as [Set<CGDirectDisplayID>] {
+            externalDisplays = displays
+            displaysChange()
+        }
+        fireLastDelay()
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
     func testTurningTheExternalDisplayOptionOnHoldsAnOpenBar() throws {
         Preferences.isAutoHide = true
         externalDisplays = [2]
@@ -394,6 +407,14 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertTrue(delays.isEmpty, "letting go of ⌘ doesn't hide it either")
         controller.toggleFromShortcut()
         XCTAssertEqual(engine.state, .collapsed)
+
+        // With the separate bar open, it's to close that.
+        separateBar.isShown = true
+        controller.handleCommandKeyEvent(try command(.command))
+        XCTAssertEqual(engine.state, .expanded)
+        controller.toggleFromShortcut()
+        XCTAssertEqual(engine.state, .collapsed)
+        XCTAssertFalse(separateBar.isShown)
     }
 
     func testUnpluggingADisplayWaitsForMenuBarItemsToClose() {
@@ -1256,7 +1277,7 @@ final class StatusBarControllerTests: XCTestCase {
         separateBar.isShown = true
         controller.handleWindowClick()
         fireLastDelay()
-        hitTests.removeFirst().answer(AccessibilityHit(app: 7, role: "AXWindow"))
+        hitTests.last?.answer(AccessibilityHit(app: 7, role: "AXWindow"))
         XCTAssertFalse(separateBar.isShown)
     }
 
@@ -1292,7 +1313,12 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertFalse(iconSearch.isShown)
         engine.hiddenItems = [MenuBarInventoryItem(bundleIdentifier: "a", frame: CGRect(x: 100, y: 0, width: 20, height: 20))]
         controller.openHiddenIcon(at: engine.hiddenItems[0].frame, listed: engine.hiddenItems)
-        XCTAssertTrue(clicks.isEmpty)
+        XCTAssertTrue(engine.asked.isEmpty)
+        controller.togglePresentationMode()
+        engine.whileReading = { [unowned self] in controller.togglePresentationMode() }
+        controller.openHiddenIcon(at: engine.hiddenItems[0].frame, listed: engine.hiddenItems)
+        XCTAssertEqual(engine.asked.count, 1)
+        XCTAssertTrue(clicks.isEmpty, "it started meanwhile")
     }
 
     // The separator engine hides without it, so the row opened and its clicks did nothing.
