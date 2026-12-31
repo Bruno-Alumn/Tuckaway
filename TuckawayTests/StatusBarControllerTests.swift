@@ -2098,6 +2098,12 @@ final class StatusBarControllerTests: XCTestCase {
         manager.moveDidFail(a)
         XCTAssertEqual(steps(), [])
         manager.moveDidFinish()
+        // It did, and only then couldn't be put elsewhere in the list.
+        bar.end([a, v])
+        try moveA()
+        manager.moveDidFail(a.moved(to: .visible))
+        XCTAssertEqual(steps().count, 1)
+        manager.moveDidFinish()
         // Read there again although listed as Visible: that one is kept by name.
         bar.end([a, v])
         try moveA()
@@ -2352,6 +2358,19 @@ final class StatusBarControllerTests: XCTestCase {
         alerts[1]()
         XCTAssertEqual(model.locatingProfile, "Home")
         XCTAssertEqual(asked, ["Flat"])
+    }
+
+    // Once Tuckaway may arrange the bar, moving it back only drags its icon.
+    func testAnIconDraggedOutOfVisibleCanStayInTheProfile() {
+        launch()
+        let store = UserDefaultsMenuBarProfilesStore(defaults: Preferences.store)
+        var profiles = MenuBarProfiles(profiles: ["Work": ["com.a", "com.b"]])
+        profiles.active = "Work"
+        store.profiles = profiles
+        controller.stopKeepingVisible("com.a", changingProfile: false)
+        XCTAssertEqual(store.profiles.profiles["Work"], ["com.a", "com.b"])
+        controller.stopKeepingVisible("com.a")
+        XCTAssertEqual(store.profiles.profiles["Work"], ["com.b"])
     }
 
     func testChangingAProfileThatIsGoneSaysSo() {
