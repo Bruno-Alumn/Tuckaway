@@ -115,6 +115,7 @@ Things learned on 2026-11-05 in a macOS 27.2 VM (terminal-mac):
 - **Separate bar while it opens** (macOS 13–26, Hover to expand on): hover until
   the row starts to open and click the arrow at once. Neither the row nor the
   menu bar's icons stay open, and nothing black stays over the menu bar.
+  Option-click it instead: the menu bar opens.
 - **Control-click in the separate bar**, also letting go of Control before the
   button, shows the icon's menu; a plain click right after opens the icon.
 - **Schedule…** (checked 2026-11-05 in the VM: a 00:52–00:54 window switched
