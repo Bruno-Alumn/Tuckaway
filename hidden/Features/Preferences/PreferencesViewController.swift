@@ -60,7 +60,7 @@ class PreferencesViewController: NSViewController {
         NotificationCenter.default.addObserver(model, selector: #selector(GeneralSettingsModel.refresh), name: .accessibilityPermissionChanged, object: nil)
         NotificationCenter.default.addObserver(model, selector: #selector(GeneralSettingsModel.refresh), name: .profileChanged, object: nil)
         // Back from System Settings, where the user may have fixed what it found.
-        NotificationCenter.default.addObserver(model, selector: #selector(GeneralSettingsModel.recheckSetup),
+        NotificationCenter.default.addObserver(model, selector: #selector(GeneralSettingsModel.cameBack),
                                                name: NSApplication.didBecomeActiveNotification, object: nil)
         // Another keyboard layout puts other letters on the shortcuts' keys.
         Self.keyboardLayoutCenter.addObserver(
@@ -296,6 +296,13 @@ final class GeneralSettingsModel: ObservableObject {
 
     @objc func updateCheckChanged() {
         objectWillChange.send()
+    }
+
+    // An app may have been installed or removed meanwhile, too.
+    @objc func cameBack() {
+        namedApps = [:]
+        objectWillChange.send()
+        recheckSetup()
     }
 
     @objc func recheckSetup() {

@@ -441,7 +441,9 @@ final class SettingsBackupTests: XCTestCase {
             profiles.locationChanged(latitude: 52, longitude: 4)
             store.profiles = profiles
             XCTAssertEqual(store.profiles, profiles, "round \(round)")
-            let exported = try SettingsBackup.data(from: SettingsBackup.export(from: defaults))
+            // Tuckaway itself always has some, from its registered defaults.
+            let settings = SettingsBackup.export(from: defaults).merging(["isAutoHide": true]) { saved, _ in saved }
+            let exported = try SettingsBackup.data(from: settings)
             _ = try SettingsBackup.importable(SettingsBackup.values(from: exported))
         }
         XCTAssertLessThan(refused, 5)
