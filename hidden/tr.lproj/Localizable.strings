@@ -183,7 +183,7 @@
 "Restart Apps" = "Yeniden Başlat";
 "Some apps didn’t restart" = "Bazı uygulamalar yeniden başlatılamadı";
 "Still open: %@. If they quit in the next two minutes, Tuckaway opens them again." = "Hâlâ açık: %@. Önümüzdeki iki dakika içinde kapanırlarsa Tuckaway onları yeniden açar.";
-"Couldn’t reopen: %@. Open them yourself." = "Yeniden açılamadı: %@. Onları kendiniz açın.";
+"Couldn’t reopen: %@." = "Yeniden açılamadı: %@.";
 "Shortcuts" = "Kısayollar";
 "Adds “%@” to the arrow’s menu." = "Okun menüsüne “%@” öğesini ekler.";
 "Press a profile's shortcut to switch to it, and press it again to go back to the arrow." = "Bir profile geçmek için kısayoluna basın, oka geri dönmek için yeniden basın.";

@@ -183,7 +183,7 @@
 "Restart Apps" = "Перезапустити";
 "Some apps didn’t restart" = "Деякі програми не перезапустилися";
 "Still open: %@. If they quit in the next two minutes, Tuckaway opens them again." = "Досі відкриті: %@. Якщо вони закриються протягом двох хвилин, Tuckaway відкриє їх знову.";
-"Couldn’t reopen: %@. Open them yourself." = "Не вдалося знову відкрити: %@. Відкрийте їх самостійно.";
+"Couldn’t reopen: %@." = "Не вдалося знову відкрити: %@.";
 "Shortcuts" = "Скорочення";
 "Adds “%@” to the arrow’s menu." = "Додає «%@» до меню стрілки.";
 "Press a profile's shortcut to switch to it, and press it again to go back to the arrow." = "Натисніть скорочення профілю, щоб перейти до нього, і натисніть його знову, щоб повернутися до стрілки.";

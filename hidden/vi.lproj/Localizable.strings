@@ -181,7 +181,7 @@
 "Restart Apps" = "Khởi động lại";
 "Some apps didn’t restart" = "Một số ứng dụng chưa khởi động lại";
 "Still open: %@. If they quit in the next two minutes, Tuckaway opens them again." = "Vẫn đang mở: %@. Nếu chúng thoát trong hai phút tới, Tuckaway sẽ mở lại chúng.";
-"Couldn’t reopen: %@. Open them yourself." = "Không thể mở lại: %@. Hãy tự mở chúng.";
+"Couldn’t reopen: %@." = "Không thể mở lại: %@.";
 "Shortcuts" = "Phím tắt";
 "Adds “%@” to the arrow’s menu." = "Thêm “%@” vào menu của mũi tên.";
 "Press a profile's shortcut to switch to it, and press it again to go back to the arrow." = "Nhấn phím tắt của một hồ sơ để chuyển sang hồ sơ đó, và nhấn lại để quay về mũi tên.";

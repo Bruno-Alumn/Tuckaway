@@ -201,6 +201,8 @@ final class MenuBarAppRestartTests: XCTestCase {
         var terminated: [String] = []
         var opened: [String] = []
         var broken: Set<String> = []
+        var isSlow = false
+        var delays: [TimeInterval] = []
         var pending: [() -> Void] = []
         init(running: Set<String>) { self.running = running }
 
@@ -209,9 +211,12 @@ final class MenuBarAppRestartTests: XCTestCase {
             isRunning: { [unowned self] in running.contains($0.bundleIdentifier) },
             open: { [unowned self] app, done in
                 opened.append(app.bundleIdentifier)
-                done(!broken.contains(app.bundleIdentifier))
+                if !isSlow { done(!broken.contains(app.bundleIdentifier)) }
             },
-            after: { [unowned self] _, work in pending.append(work) })
+            after: { [unowned self] delay, work in
+                delays.append(delay)
+                pending.append(work)
+            })
 
         func tick() {
             let work = pending
@@ -262,6 +267,7 @@ final class MenuBarAppRestartTests: XCTestCase {
         var ticks = 0
         while !harness.pending.isEmpty, ticks < 1000 { harness.tick(); ticks += 1 }
         XCTAssertEqual(ticks, ticksToDeadline + 120)
+        XCTAssertEqual(harness.delays.reduce(0, +), MenuBarAppRestarter.lateDeadline, "in real time, too")
         XCTAssertEqual(harness.opened, [])
     }
 
@@ -298,14 +304,39 @@ final class MenuBarAppRestartTests: XCTestCase {
         XCTAssertEqual(harness.opened, [])
     }
 
-    func testAnotherRestartTakesOverTheWaiting() {
+    // macOS may be slow to say how opening went.
+    func testAnAppThatTakesLongToOpenDoesntHoldUpTheReport() {
         let harness = Harness(running: ["a"])
-        harness.restarter.restart([app("a")]) { _ in }
+        harness.isSlow = true
+        var results: [MenuBarAppRestarter.Outcome] = []
+        harness.restarter.restart([app("a")]) { results.append($0) }
+        harness.running = []
         for _ in 0..<ticksToDeadline { harness.tick() }
-        harness.restarter.stopWaiting()
+        XCTAssertEqual(results, [.init()])
+        XCTAssertTrue(harness.pending.isEmpty)
+    }
+
+    func testAnotherRestartTakesOverOnlyItsOwnApps() {
+        let harness = Harness(running: ["a", "b", "c"])
+        harness.restarter.restart([app("a"), app("b"), app("c")]) { _ in }
+        for _ in 0..<ticksToDeadline { harness.tick() }
+        harness.running = ["a", "b"]
+        harness.restarter.handOver([app("a"), app("c")])
+        XCTAssertEqual(harness.opened, ["c"], "it quit before the other one could wait for it")
+        XCTAssertTrue(harness.restarter.isWaiting)
         harness.running = []
         harness.tick()
-        XCTAssertEqual(harness.opened, [], "or both would open it")
+        XCTAssertEqual(harness.opened, ["c", "b"], "the other restart opens a")
+        XCTAssertFalse(harness.restarter.isWaiting)
+    }
+
+    func testNothingReopensDuringALogout() {
+        let harness = Harness(running: ["a"])
+        harness.restarter.restart([app("a")]) { _ in }
+        NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.willPowerOffNotification, object: nil)
+        harness.running = []
+        harness.tick()
+        XCTAssertEqual(harness.opened, [])
         XCTAssertTrue(harness.pending.isEmpty)
     }
 }

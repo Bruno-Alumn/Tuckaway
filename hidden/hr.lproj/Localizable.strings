@@ -183,7 +183,7 @@
 "Restart Apps" = "Ponovno pokreni";
 "Some apps didn’t restart" = "Neke se aplikacije nisu ponovno pokrenule";
 "Still open: %@. If they quit in the next two minutes, Tuckaway opens them again." = "Još otvoreno: %@. Ako se zatvore u sljedeće dvije minute, Tuckaway će ih ponovno otvoriti.";
-"Couldn’t reopen: %@. Open them yourself." = "Nije moguće ponovno otvoriti: %@. Otvorite ih sami.";
+"Couldn’t reopen: %@." = "Nije moguće ponovno otvoriti: %@.";
 "Shortcuts" = "Prečaci";
 "Adds “%@” to the arrow’s menu." = "Dodaje „%@” u izbornik strelice.";
 "Press a profile's shortcut to switch to it, and press it again to go back to the arrow." = "Pritisnite prečac profila da biste se prebacili na njega, a ponovno ga pritisnite za povratak na strelicu.";

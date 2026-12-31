@@ -181,7 +181,7 @@
 "Restart Apps" = "重新啟動 App";
 "Some apps didn’t restart" = "部分 App 未重新啟動";
 "Still open: %@. If they quit in the next two minutes, Tuckaway opens them again." = "仍在執行：%@。如果它們在兩分鐘內結束，Tuckaway 會重新打開它們。";
-"Couldn’t reopen: %@. Open them yourself." = "無法重新打開：%@。請自行打開。";
+"Couldn’t reopen: %@." = "無法重新打開：%@。";
 "Shortcuts" = "快速鍵";
 "Adds “%@” to the arrow’s menu." = "在箭頭的選單中加入「%@」。";
 "Press a profile's shortcut to switch to it, and press it again to go back to the arrow." = "按下設定檔的快速鍵可切換到該設定檔，再按一次可返回到箭頭。";
