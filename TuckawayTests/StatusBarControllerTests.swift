@@ -2096,6 +2096,7 @@ final class StatusBarControllerTests: XCTestCase {
     // Return right after picking the profile, or the file, deleted the one and
     // replaced every setting with the other.
     func testReturnAndEscapeCancelWhatCantBeUndone() throws {
+        XCTAssertTrue(GeneralSettingsModel.deletionAlert("One").messageText.contains("One"))
         for (alert, answer) in [(GeneralSettingsModel.deletionAlert("One"), "Delete"), (SettingsBackupFlow.replaceAlert(), "Import")] {
             // Before AppKit takes the default button's key over.
             XCTAssertEqual(alert.buttons.map(\.keyEquivalent), ["", "\r"])
@@ -2107,18 +2108,25 @@ final class StatusBarControllerTests: XCTestCase {
                 $0.action = #selector(ButtonLog.pressed(_:))
             }
             alert.layout()
-            func cancels(_ characters: String, _ keyCode: UInt16, _ flags: NSEvent.ModifierFlags = []) throws -> Bool {
+            func pressed(_ characters: String, _ keyCode: UInt16, _ flags: NSEvent.ModifierFlags = [], unmodified: String? = nil) throws -> [String] {
                 target.titles = []
                 let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil,
-                                                           characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: keyCode))
+                                                           characters: characters, charactersIgnoringModifiers: unmodified ?? characters,
+                                                           isARepeat: false, keyCode: keyCode))
                 _ = alert.window.performKeyEquivalent(with: event)
-                return target.titles == ["Cancel".localized]
+                return target.titles
             }
-            XCTAssertTrue(try cancels("\u{1b}", 53))
-            XCTAssertTrue(try cancels(".", 47, .command))
-            XCTAssertFalse(try cancels("\u{1b}", 53, .option))
-            XCTAssertFalse(try cancels(".", 47))
-            XCTAssertFalse(try cancels("a", 0, .command))
+            let cancel = ["Cancel".localized]
+            XCTAssertEqual(try pressed("\u{1b}", 53), cancel)
+            XCTAssertEqual(try pressed(".", 47, .command), cancel)
+            XCTAssertEqual(try pressed(".", 41, [.command, .shift]), cancel, "French")
+            XCTAssertEqual(try pressed(".", 47, .command, unmodified: "ю"), cancel, "Russian")
+            XCTAssertEqual(try pressed(".", 47, [.command, .shift], unmodified: ">"), [], "⇧⌘. on a U.S. keyboard")
+            XCTAssertEqual(try pressed("\u{1b}", 53, .option), [])
+            XCTAssertEqual(try pressed("\u{1b}", 53, .shift), [])
+            XCTAssertEqual(try pressed(".", 47), [])
+            XCTAssertEqual(try pressed(".", 47, [.command, .option]), [])
+            XCTAssertEqual(try pressed("a", 0, .command), [])
         }
     }
 

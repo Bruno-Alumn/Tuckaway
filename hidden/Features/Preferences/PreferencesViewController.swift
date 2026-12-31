@@ -269,9 +269,11 @@ private final class EscapeKeyView: NSView {
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        // Esc, or ⌘. as elsewhere on the Mac, wherever the layout has the period.
+        // Esc, or ⌘. as elsewhere on the Mac. The period takes Shift on a French
+        // keyboard, and with ⌘ a Russian one types it only in `characters`.
         let keys = event.modifierFlags.intersection([.command, .option, .control, .shift])
-        let cancels = event.keyCode == 53 && keys.isEmpty || event.charactersIgnoringModifiers == "." && keys == .command
+        let isPeriod = event.charactersIgnoringModifiers == "." || !keys.contains(.shift) && event.characters == "."
+        let cancels = event.keyCode == 53 && keys.isEmpty || isPeriod && keys.subtracting(.shift) == .command
         guard cancels, let button else { return super.performKeyEquivalent(with: event) }
         button.performClick(nil)
         return true
