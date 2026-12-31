@@ -82,11 +82,13 @@ struct SetupCheck {
         if inputs.usesSeparateBar && !inputs.isScreenRecordingGranted {
             issues.append(.missingScreenRecording)
         }
-        if inputs.layoutIsReadable == true && inputs.hiddenIconCount == 0 {
+        // An earlier reading may still be there, but nothing hides by it.
+        if inputs.didLayoutReadFail {
+            issues.append(.layoutReadFailed)
+        } else if inputs.layoutIsReadable == false {
+            issues.append(.layoutUnread)
+        } else if inputs.layoutIsReadable == true && inputs.hiddenIconCount == 0 {
             issues.append(.nothingToHide)
-        }
-        if inputs.layoutIsReadable == false {
-            issues.append(inputs.didLayoutReadFail ? .layoutReadFailed : .layoutUnread)
         }
         if inputs.placesNeedLocation {
             issues.append(.missingLocation)

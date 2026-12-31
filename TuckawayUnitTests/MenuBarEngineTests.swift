@@ -382,7 +382,11 @@ final class NativeVisibilityEngineTests: XCTestCase {
         engine.invalidateLayout()
         XCTAssertNil(engine.layout)
         XCTAssertFalse(engine.didLastReadFail)
-        // An icon on no display.
+        // An icon on no display, with an earlier reading still there.
+        engine.collapse { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+        engine.expand()
+        XCTAssertNotNil(engine.layout)
         inventory.items = all.map { MenuBarInventoryItem(bundleIdentifier: $0.bundleIdentifier, frame: $0.frame.offsetBy(dx: 0, dy: 50_000)) }
         engine.collapse { _ in }
         XCTAssertTrue(engine.didLastReadFail)

@@ -21,7 +21,7 @@
 - **A profile's schedule or app**, saved just after that profile was deleted from the arrow's menu, was lost without a word. Tuckaway now beeps, as it does for a place.
 - **VoiceOver** no longer stops at pictures that only repeat the text next to them, in Menu Bar Items and Tuckaway's small windows, and says what **Export…**, **Import…** and the menu next to each profile are for.
 - **Menu Bar Items left out an app that was busy** for a moment. It now gets a second, longer try, and an app that still doesn't answer is named. Cancelling **Allow Moving Icons…** no longer counts as choosing the wrong folder.
-- **An icon you had just moved in Menu Bar Items could jump back** for a moment, and an app you had just made visible could stay listed under Hidden. The message about a move that failed could also disappear at once, or give way to one that no icons were found. It said the lists show where the icon ended up even when they didn't; it now says when they may be wrong.
+- **An icon you had just moved in Menu Bar Items could jump back** for a moment, and an app you had just made visible could stay listed under Hidden. The message about a move that failed could also disappear at once, or give way to one that no icons were found. It said the lists show where the icon ended up even when they didn't; it now says when they may be wrong. Behind a full-screen app the lists no longer go empty.
 - **Moving an icon past an app that hangs** could freeze the pointer for up to a minute. It now gives up after about two seconds.
 - **Restart Menu Bar Apps…** could leave an app closed: one that asked to save and quit after 10 seconds wasn't opened again, and one that failed to open wasn't mentioned. An app you quit while the question was open no longer comes back.
 
