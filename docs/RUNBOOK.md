@@ -112,9 +112,10 @@ reads.
    `tuckaway-notary`) and stapled. Publish a GitHub release tagged `v<version>`
    with **`Tuckaway.dmg`** as the asset (no zip) and notes listing closed
    issues. Verify the published asset with `scripts/verify-release-digest.sh v<version>`.
-   The update alert shows the first ~700 characters of the notes as
-   plain text, skipping any "Install" or "Download" section, so put what
-   changed first. Never publish a build from the **Tuckaway App Store** scheme there:
+   The update alert shows the notes, skipping any "Install" or "Download"
+   section. Versions up to 2.1.0 show only the first ~700 characters, as plain
+   text and in the order written, so put **Added** and **Changed** before
+   **Fixed**, and keep each line short. Never publish a build from the **Tuckaway App Store** scheme there:
    it is the sandboxed build, which can't hide on macOS 27 (a past release made
    that mistake). The script refuses it; to check a build by hand:
 

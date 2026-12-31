@@ -319,6 +319,9 @@ a main-queue block stops the main queue until the alert is closed.
    `skippedUpdateVersion` suppresses automatic prompts only.
 3. **Download:** `GitHubRelease.appPackage` picks `Tuckaway.dmg`, falling back
    to a zip for releases made before the DMG switch.
+   `UpdateProgressWindowController` shows the download and the steps up to the
+   swap. Cancelling clears `Updater.installing`; whatever the download or the
+   checks then come back with is deleted.
 4. **Unpack:** a DMG is mounted read-only with `diskutil image` on macOS 27
    (`hdiutil` on older systems) and the app copied out with `ditto`; a zip is
    extracted with `ditto`.

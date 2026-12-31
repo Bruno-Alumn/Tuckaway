@@ -33,13 +33,21 @@ final class Updater {
     // user picks Install, which then did nothing.
     private var isOffering = false
     private var openMessages = 0
+    // The window of the update being installed, until it's done or cancelled.
+    private(set) var installing: UpdateProgressWindowController?
     private var timer: Timer?
 
-    // Replaced by tests, which have no network and may not show an alert.
+    // Replaced by tests, which have no network, may not show an alert or a
+    // window, and must never replace the app they run in.
     private let fetch: (URLRequest, @escaping (Data?, URLResponse?, Error?) -> Void) -> Void
     private let deliver: (@escaping () -> Void) -> Void
     private let present: (NSAlert) -> NSApplication.ModalResponse
     private let bringForward: () -> Void
+    // Its Progress also cancels it.
+    private let download: (URL, @escaping (URL?, URLResponse?, Error?) -> Void) -> Progress
+    private let prepare: (URL, GitHubRelease.Asset, ReleaseVersion) throws -> URL
+    private let showProgress: (UpdateProgressWindowController) -> Void
+    private let swap: ((URL, URL) -> Void)?
 
     init(fetch: @escaping (URLRequest, @escaping (Data?, URLResponse?, Error?) -> Void) -> Void = {
              URLSession.shared.dataTask(with: $0, completionHandler: $1).resume()
@@ -49,11 +57,28 @@ final class Updater {
              NSApp.activate(ignoringOtherApps: true)
              return $0.runModal()
          },
-         bringForward: @escaping () -> Void = { NSApp.activate(ignoringOtherApps: true) }) {
+         bringForward: @escaping () -> Void = { NSApp.activate(ignoringOtherApps: true) },
+         download: @escaping (URL, @escaping (URL?, URLResponse?, Error?) -> Void) -> Progress = {
+             let task = URLSession.shared.downloadTask(with: $0, completionHandler: $1)
+             task.resume()
+             return task.progress
+         },
+         prepare: @escaping (URL, GitHubRelease.Asset, ReleaseVersion) throws -> URL = {
+             try Updater.prepare(download: $0, named: $1.name, expecting: $2, expectedSize: $1.size)
+         },
+         showProgress: @escaping (UpdateProgressWindowController) -> Void = {
+             NSApp.activate(ignoringOtherApps: true)
+             $0.window?.makeKeyAndOrderFront(nil)
+         },
+         swap: ((URL, URL) -> Void)? = nil) {
         self.fetch = fetch
         self.deliver = deliver
         self.present = present
         self.bringForward = bringForward
+        self.download = download
+        self.prepare = prepare
+        self.showProgress = showProgress
+        self.swap = swap
     }
 
     // MARK: - Scheduling
@@ -106,9 +131,8 @@ final class Updater {
             if userInitiated {
                 if isChecking {
                     userAskedDuringCheck = true
-                } else {
-                    showAlert(title: "An update is being installed".localized,
-                              message: "Tuckaway will relaunch when it’s done.".localized)
+                } else if let installing {
+                    showProgress(installing)
                 }
             }
             return
@@ -167,11 +191,10 @@ final class Updater {
     private func offer(_ release: GitHubRelease, version: ReleaseVersion) {
         let alert = NSAlert()
         alert.messageText = String(format: "Tuckaway %@ is available".localized, version.description)
-        var message = String(format: "You have version %@.".localized, currentVersion.description)
-        if let notes = release.updateNotes {
-            message += "\n\n" + notes
+        alert.informativeText = String(format: "You have version %@.".localized, currentVersion.description)
+        if !release.notes.isEmpty {
+            alert.accessoryView = Self.notesView(release.notes)
         }
-        alert.informativeText = message
         let canInstall = release.appPackage != nil && installDestination != nil
         alert.addButton(withTitle: canInstall ? "Install and Relaunch".localized : "Download".localized)
         alert.addButton(withTitle: "Later".localized)
@@ -194,6 +217,28 @@ final class Updater {
         }
     }
 
+    // Tall enough for a short release; a longer one scrolls.
+    private static func notesView(_ notes: [WhatsNew.Line]) -> NSView {
+        let view = WhatsNewWindowController.notesView()
+        view.scroll.frame = NSRect(x: 0, y: 0, width: 400, height: 200)
+        view.scroll.drawsBackground = true
+        view.scroll.backgroundColor = .textBackgroundColor
+        view.scroll.wantsLayer = true
+        view.scroll.layer?.cornerRadius = 8
+        view.scroll.layer?.masksToBounds = true
+        let text = NSMutableAttributedString(attributedString: WhatsNewWindowController.attributedText(notes))
+        // The last line's break would leave a gap below it.
+        text.deleteCharacters(in: NSRange(location: text.length - 1, length: 1))
+        view.text.textStorage?.setAttributedString(text)
+        view.text.frame.size.width = view.scroll.contentSize.width
+        if let layout = view.text.layoutManager, let container = view.text.textContainer {
+            layout.ensureLayout(for: container)
+            let height = layout.usedRect(for: container).height + 2 * view.text.textContainerInset.height
+            view.scroll.frame.size.height = min(height, 200)
+        }
+        return view.scroll
+    }
+
     // MARK: - Installing
 
     // The running bundle, when it can be replaced in place. A translocated or
@@ -210,27 +255,52 @@ final class Updater {
         guard !isBusy, let destination = installDestination else { return }
         isBusy = true
 
-        URLSession.shared.downloadTask(with: asset.browserDownloadURL) { [weak self] location, response, error in
+        var progress: Progress?
+        let window = UpdateProgressWindowController(version: version.description) { [weak self] in
+            self?.cancelInstall()
+            progress?.cancel()
+        }
+        installing = window
+        showProgress(window)
+
+        let started = download(asset.browserDownloadURL) { [weak self, prepare] location, response, error in
             let result: Result<URL, UpdateError>
             if let location, error == nil, (response as? HTTPURLResponse)?.statusCode == 200 {
-                result = Result { try Self.prepare(download: location, named: asset.name, expecting: version, expectedSize: asset.size) }
+                DispatchQueue.main.async { window.showInstalling() }
+                result = Result { try prepare(location, asset, version) }
                     .mapError { $0 as? UpdateError ?? .invalidArchive }
             } else {
                 result = .failure(.downloadFailed)
             }
             // Waits for an open alert: one with a Cancel button keeps the app from
             // quitting, and the update would be in place without a relaunch.
-            RunLoop.afterMainQueue {
-                guard let self else { return }
-                self.isBusy = false
+            let finish = { [weak self] in
+                guard let self, self.installing === window else {
+                    // Cancelled. Nothing was replaced yet, so only the copy goes.
+                    if case .success(let newApp) = result { Self.discard(newApp) }
+                    return
+                }
+                self.cancelInstall()
                 switch result {
                 case .success(let newApp):
+                    if let swap = self.swap { return swap(destination, newApp) }
                     self.replace(destination, with: newApp, fallback: fallback)
                 case .failure(let error):
                     self.showInstallFailure(error, fallback: fallback)
                 }
             }
-        }.resume()
+            if let deliver = self?.deliver { deliver(finish) } else { finish() }
+        }
+        progress = started
+        window.follow(started)
+    }
+
+    // The download may still be stopping, or its copy being checked; what
+    // comes of it is thrown away.
+    private func cancelInstall() {
+        installing?.close()
+        installing = nil
+        isBusy = false
     }
 
     enum UpdateError: Error {
@@ -298,6 +368,20 @@ final class Updater {
             try? fileManager.removeItem(at: workDirectory)
             throw error
         }
+    }
+
+    // The folder `prepare` made for `app`, when it is one: it's deleted later.
+    private static func workDirectory(of app: URL) -> URL? {
+        // app is <work folder>/extracted/Tuckaway.app.
+        let folder = app.deletingLastPathComponent().deletingLastPathComponent()
+        let isOurs = folder.lastPathComponent.hasPrefix(workDirectoryPrefix)
+            && folder.deletingLastPathComponent().resolvingSymlinksInPath().path
+                == FileManager.default.temporaryDirectory.resolvingSymlinksInPath().path
+        return isOurs ? folder : nil
+    }
+
+    private static func discard(_ app: URL) {
+        if let folder = workDirectory(of: app) { try? FileManager.default.removeItem(at: folder) }
     }
 
     private static func unpack(download: URL, named name: String, expecting version: ReleaseVersion, in workDirectory: URL) throws -> URL {
@@ -466,11 +550,8 @@ final class Updater {
     // deletes the work folder (download, unpacked copy and the old app).
     private func replace(_ destination: URL, with newApp: URL, fallback: URL) {
         let fileManager = FileManager.default
-        // newApp is <work folder>/extracted/Tuckaway.app.
+        let isOurWorkDirectory = Self.workDirectory(of: newApp) != nil
         let workDirectory = newApp.deletingLastPathComponent().deletingLastPathComponent()
-        let isOurWorkDirectory = workDirectory.lastPathComponent.hasPrefix(Self.workDirectoryPrefix)
-            && workDirectory.deletingLastPathComponent().resolvingSymlinksInPath().path
-                == fileManager.temporaryDirectory.resolvingSymlinksInPath().path
         let backup = workDirectory.appendingPathComponent("Previous.app")
         // Measured before anything moves: afterwards the running app's own path
         // is the one being checked, and would always match itself.

@@ -143,7 +143,8 @@
 "No hidden icons" = "Aucune icône masquée";
 "Hidden icons" = "Icônes masquées";
 "No matches" = "Aucun résultat";
-"An update is being installed" = "Une mise à jour est en cours d’installation";
+"Downloading Tuckaway %@…" = "Téléchargement de Tuckaway %@…";
+"Installing Tuckaway %@…" = "Installation de Tuckaway %@…";
 "Tuckaway will relaunch when it’s done." = "Tuckaway redémarrera une fois l’installation terminée.";
 "Export Settings…" = "Exporter les réglages…";
 "Import Settings…" = "Importer les réglages…";

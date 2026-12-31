@@ -143,7 +143,8 @@
 "No hidden icons" = "No hidden icons";
 "Hidden icons" = "Hidden icons";
 "No matches" = "No matches";
-"An update is being installed" = "An update is being installed";
+"Downloading Tuckaway %@…" = "Downloading Tuckaway %@…";
+"Installing Tuckaway %@…" = "Installing Tuckaway %@…";
 "Tuckaway will relaunch when it’s done." = "Tuckaway will relaunch when it’s done.";
 "Export Settings…" = "Export Settings…";
 "Import Settings…" = "Import Settings…";

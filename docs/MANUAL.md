@@ -251,7 +251,8 @@ The direct-download build updates itself from
 - **When a newer version exists**, you can choose:
   - **Install and Relaunch:** downloads `Tuckaway.dmg`, checks the bundle ID,
     the version and the code signature, replaces the app in place and reopens
-    it. If anything fails, the old copy stays.
+    it. A window shows how far it is; **Cancel** works until the app is
+    replaced. If anything fails, the old copy stays.
   - **Later:** asks again on the next check.
   - **Skip This Version:** no more automatic prompts for that version. A manual
     check still offers it.

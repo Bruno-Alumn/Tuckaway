@@ -141,7 +141,8 @@
 "No hidden icons" = "Không có biểu tượng bị ẩn";
 "Hidden icons" = "Các biểu tượng bị ẩn";
 "No matches" = "Không có kết quả";
-"An update is being installed" = "Đang cài đặt bản cập nhật";
+"Downloading Tuckaway %@…" = "Đang tải về Tuckaway %@…";
+"Installing Tuckaway %@…" = "Đang cài đặt Tuckaway %@…";
 "Tuckaway will relaunch when it’s done." = "Tuckaway sẽ khởi động lại khi hoàn tất.";
 "Export Settings…" = "Xuất cài đặt…";
 "Import Settings…" = "Nhập cài đặt…";

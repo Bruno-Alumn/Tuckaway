@@ -143,7 +143,8 @@
 "No hidden icons" = "Gizli simge yok";
 "Hidden icons" = "Gizli simgeler";
 "No matches" = "Sonuç yok";
-"An update is being installed" = "Bir güncelleme yükleniyor";
+"Downloading Tuckaway %@…" = "Tuckaway %@ indiriliyor…";
+"Installing Tuckaway %@…" = "Tuckaway %@ yükleniyor…";
 "Tuckaway will relaunch when it’s done." = "Tuckaway işlem bitince yeniden başlatılacak.";
 "Export Settings…" = "Ayarları Dışa Aktar…";
 "Import Settings…" = "Ayarları İçe Aktar…";

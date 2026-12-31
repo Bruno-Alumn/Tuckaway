@@ -143,7 +143,8 @@
 "No hidden icons" = "Nema skrivenih ikona";
 "Hidden icons" = "Skrivene ikone";
 "No matches" = "Nema rezultata";
-"An update is being installed" = "Instalira se ažuriranje";
+"Downloading Tuckaway %@…" = "Preuzimanje aplikacije Tuckaway %@…";
+"Installing Tuckaway %@…" = "Instaliranje aplikacije Tuckaway %@…";
 "Tuckaway will relaunch when it’s done." = "Tuckaway će se ponovno pokrenuti kad završi.";
 "Export Settings…" = "Izvezi postavke…";
 "Import Settings…" = "Uvezi postavke…";

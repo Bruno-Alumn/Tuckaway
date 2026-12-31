@@ -132,6 +132,121 @@ final class UpdaterCheckTests: XCTestCase {
     }
 }
 
+final class UpdaterInstallTests: XCTestCase {
+    private var finish: ((URL?, URLResponse?, Error?) -> Void)?
+    private var progress = Progress(totalUnitCount: 100)
+    private var prepared: () throws -> URL = { throw Updater.UpdateError.invalidArchive }
+    private var alerts: [NSAlert] = []
+    private var whileAlertIsOpen: () -> Void = {}
+    private var shown: [UpdateProgressWindowController] = []
+    private var swapped: [URL] = []
+    private var updater: Updater!
+    private var defaults: TestDefaults!
+    private var release = Data()
+    private let ok = HTTPURLResponse(url: Updater.latestReleaseURL, statusCode: 200, httpVersion: nil, headerFields: nil)
+
+    override func setUp() {
+        super.setUp()
+        defaults = TestDefaults("UpdaterInstall")
+        Preferences.store = defaults.defaults
+        release = Data(##"{"tag_name": "v999.0", "html_url": "https://example.com", "draft": false, "prerelease": false, "body": "\n### Fixed\n- Less.\n### Added\n- More.", "assets": [{"name": "Tuckaway.dmg", "size": 1, "browser_download_url": "https://example.com/Tuckaway.dmg"}]}"##.utf8)
+        updater = Updater(fetch: { [unowned self] in $1(release, ok, nil) }, deliver: { $0() },
+                          present: { [unowned self] in
+                              alerts.append($0)
+                              whileAlertIsOpen()
+                              // Install; anything after that, Cancel.
+                              return alerts.count == 1 ? .alertFirstButtonReturn : .alertSecondButtonReturn
+                          }, bringForward: {},
+                          download: { [unowned self] in finish = $1; return progress },
+                          prepare: { [unowned self] _, _, _ in try prepared() },
+                          showProgress: { [unowned self] in shown.append($0) },
+                          swap: { [unowned self] in swapped.append($1) })
+    }
+
+    override func tearDown() {
+        Preferences.store = .standard
+        defaults.remove()
+        super.tearDown()
+    }
+
+    private func cancelButton(_ view: NSView?) -> NSButton? {
+        guard let view else { return nil }
+        if let button = view as? NSButton, button.title == "Cancel".localized { return button }
+        return view.subviews.lazy.compactMap { self.cancelButton($0) }.first
+    }
+
+    // A folder like the one the real thing makes.
+    private func workFolder() throws -> (folder: URL, app: URL) {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("TuckawayUpdate-Test-\(UUID().uuidString)")
+        let app = folder.appendingPathComponent("extracted/Tuckaway.app")
+        try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
+        return (folder, app)
+    }
+
+    func testTheOfferShowsWhatIsNewFirst() throws {
+        updater.checkForUpdates()
+        let scroll = try XCTUnwrap(alerts.first?.accessoryView as? NSScrollView)
+        XCTAssertEqual((scroll.documentView as? NSTextView)?.string, "Added\n•\tMore.\nFixed\n•\tLess.")
+        XCTAssertLessThan(scroll.frame.height, 200, "no taller than a short release needs")
+    }
+
+    func testAnInstallShowsWhatItIsDoingUntilTheSwap() throws {
+        updater.checkForUpdates()
+        XCTAssertEqual(shown.map(\.title), [String(format: "Downloading Tuckaway %@…".localized, "999.0")])
+        updater.checkForUpdates()
+        XCTAssertEqual(shown.count, 2, "asked again: the same window, and no message")
+        XCTAssertTrue(shown[0] === shown[1])
+        XCTAssertEqual(alerts.count, 1)
+        XCTAssertNil(shown[0].fraction)
+        shown[0].show(fraction: 0.6)
+        XCTAssertEqual(shown[0].fraction, 0.6)
+        shown[0].showInstalling()
+        shown[0].show(fraction: 0.9)
+        XCTAssertNil(shown[0].fraction, "a late report about the download")
+        XCTAssertEqual(shown[0].title, String(format: "Installing Tuckaway %@…".localized, "999.0"))
+        let app = URL(fileURLWithPath: "/nowhere/extracted/Tuckaway.app")
+        prepared = { app }
+        finish?(app, ok, nil)
+        XCTAssertEqual(swapped, [app])
+        XCTAssertNil(updater.installing)
+    }
+
+    func testAFailedInstallSaysSoAndCanBeTriedAgain() {
+        whileAlertIsOpen = { [unowned self] in if alerts.count == 2 { XCTAssertNil(updater.installing, "the message is alone") } }
+        updater.checkForUpdates()
+        finish?(nil, nil, URLError(.timedOut))
+        XCTAssertEqual(alerts.last?.messageText, "The update couldn’t be installed".localized)
+        XCTAssertEqual(alerts.count, 2)
+        updater.checkForUpdates()
+        XCTAssertEqual(alerts.count, 3, "offered again")
+    }
+
+    func testCancellingStopsTheDownloadWithoutAMessage() throws {
+        updater.checkForUpdates()
+        try XCTUnwrap(cancelButton(shown[0].window?.contentView)).performClick(nil)
+        XCTAssertTrue(progress.isCancelled)
+        XCTAssertNil(updater.installing)
+        finish?(nil, nil, URLError(.cancelled))
+        XCTAssertEqual(alerts.count, 1)
+    }
+
+    // Cancelled while the copy was being checked: the installed app stays, and
+    // the copy goes.
+    func testCancellingLateThrowsTheCopyAway() throws {
+        let (folder, app) = try workFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        updater.checkForUpdates()
+        prepared = { [unowned self] in
+            cancelButton(shown[0].window?.contentView)?.performClick(nil)
+            return app
+        }
+        finish?(app, ok, nil)
+        XCTAssertEqual(swapped, [])
+        XCTAssertEqual(alerts.count, 1)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
+    }
+}
+
 private extension Process {
     // waitUntilExit runs the run loop, in which macOS 15 frees status items of
     // earlier tests and crashes.
