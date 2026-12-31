@@ -253,7 +253,7 @@ flowchart TD
   - **General** is a SwiftUI grouped `Form` (`GeneralSettingsView`) bound
     straight to `Preferences`. **Check Your Setup** feeds `SetupCheck` the
     values the app already holds (permissions, whether the separate bar is on,
-    how many icons are hidden, whether the engine has read a layout, whether the
+    how many icons are hidden, whether the engine has read a layout or failed to, whether the
     arrow is reachable by `MenuBarRescue.isReachable`) and shows the returned issues;
     `SetupCheck` decides nothing else, so the reasons are unit-tested.
   - **Menu Bar Items** (`MenuBarItemManagerViewController`) lists items through

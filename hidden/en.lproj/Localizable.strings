@@ -93,6 +93,8 @@
 "No manageable menu bar items were found." = "No manageable menu bar items were found.";
 "Drop items here" = "Drop items here";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "Couldn’t place %@ exactly; the lists show where it ended up.";
+"Couldn’t place %@ exactly." = "Couldn’t place %@ exactly.";
+"The menu bar couldn’t be read, so the lists may be wrong. Refresh to try again." = "The menu bar couldn’t be read, so the lists may be wrong. Refresh to try again.";
 "No answer from %@, so some icons may be missing. Refresh to try again." = "No answer from %@, so some icons may be missing. Refresh to try again.";
 "Unknown" = "Unknown";
 
@@ -267,6 +269,8 @@
 "Everything looks right." = "Everything looks right.";
 "Tuckaway hasn’t read your menu bar since it last changed, so it can’t tell whether anything hides." = "Tuckaway hasn’t read your menu bar since it last changed, so it can’t tell whether anything hides.";
 "Show and hide your icons with the arrow, then check again." = "Show and hide your icons with the arrow, then check again.";
+"Tuckaway couldn’t read your menu bar the last time it tried, so your icons can’t be hidden." = "Tuckaway couldn’t read your menu bar the last time it tried, so your icons can’t be hidden.";
+"Leave full screen if an app is in it, show and hide your icons with the arrow, then check again. If that doesn’t help, reopen Tuckaway." = "Leave full screen if an app is in it, show and hide your icons with the arrow, then check again. If that doesn’t help, reopen Tuckaway.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway can’t see your menu bar icons without Device Control and Data Access.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "The separate hidden-items bar needs Screen Recording to capture the icons.";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "The separate hidden-items bar needs Accessibility access to click its icons.";

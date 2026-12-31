@@ -355,6 +355,7 @@ final class GeneralSettingsModel: ObservableObject {
             hiddenIconCount: controller?.hiddenIconCountForSetupCheck ?? 0,
             layoutIsReadable: controller?.layoutIsReadableForSetupCheck,
             isArrowOnScreen: controller?.isArrowOnScreenForSetupCheck ?? true,
+            didLayoutReadFail: controller?.didLayoutReadFailForSetupCheck == true,
             placesNeedLocation: self?.profilePlaces.isEmpty == false && controller?.locationAccessDenied == true,
             usesMenuBarClicks: Preferences.clickEmptyMenuBarToToggle || Preferences.scrollMenuBarToToggle
                 || Preferences.collapseOnWindowClick,
@@ -365,7 +366,7 @@ final class GeneralSettingsModel: ObservableObject {
     // Fixes an issue where the app can do it without a detour.
     func fix(_ issue: SetupCheck.Issue) {
         switch issue {
-        case .layoutUnread:
+        case .layoutUnread, .layoutReadFailed:
             break
         case .hidingUnavailable:
             statusBarController?.openMacOS27Notice()
@@ -1266,6 +1267,8 @@ struct GeneralSettingsView: View {
             return "Hold ⌘ and drag an icon to the left of the arrow.".localized
         case .layoutUnread:
             return "Show and hide your icons with the arrow, then check again.".localized
+        case .layoutReadFailed:
+            return "Leave full screen if an app is in it, show and hide your icons with the arrow, then check again. If that doesn’t help, reopen Tuckaway.".localized
         case .arrowOffScreen:
             return "Repair puts the arrow back near the right side of the bar.".localized
         case .missingLocation:
@@ -1280,7 +1283,7 @@ struct GeneralSettingsView: View {
     private static func fixTitle(of issue: SetupCheck.Issue) -> String? {
         switch issue {
         case .hidingUnavailable: return "Learn More".localized
-        case .missingAccessibility, .layoutUnread: return nil
+        case .missingAccessibility, .layoutUnread, .layoutReadFailed: return nil
         case .missingScreenRecording, .separateBarCannotClick, .menuBarClicksNeedAccess: return "Open Settings…".localized
         case .nothingToHide: return "Menu Bar Items…".localized
         case .arrowOffScreen: return "Repair".localized
@@ -1543,6 +1546,8 @@ private extension SetupCheck.Issue {
             return "Every icon is on the visible side, so collapsing hides nothing.".localized
         case .layoutUnread:
             return "Tuckaway hasn’t read your menu bar since it last changed, so it can’t tell whether anything hides.".localized
+        case .layoutReadFailed:
+            return "Tuckaway couldn’t read your menu bar the last time it tried, so your icons can’t be hidden.".localized
         case .arrowOffScreen:
             return "The arrow is off screen, so there is no way to open Tuckaway's menu.".localized
         case .missingLocation:

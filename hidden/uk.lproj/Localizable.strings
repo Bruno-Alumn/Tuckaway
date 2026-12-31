@@ -93,6 +93,8 @@
 "No manageable menu bar items were found." = "Не знайдено елементів смуги меню, якими можна керувати.";
 "Drop items here" = "Перетягніть елементи сюди";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "Не вдалося точно розмістити %@; списки показують, де опинився елемент.";
+"Couldn’t place %@ exactly." = "Не вдалося точно розмістити %@.";
+"The menu bar couldn’t be read, so the lists may be wrong. Refresh to try again." = "Не вдалося прочитати смугу меню, тож списки можуть бути неправильними. Оновіть, щоб спробувати ще раз.";
 "No answer from %@, so some icons may be missing. Refresh to try again." = "Немає відповіді від: %@, тож деяких значків може бракувати. Оновіть, щоб спробувати ще раз.";
 "Unknown" = "Невідомо";
 
@@ -267,6 +269,8 @@
 "Everything looks right." = "Усе виглядає правильно.";
 "Tuckaway hasn’t read your menu bar since it last changed, so it can’t tell whether anything hides." = "Tuckaway не читав вашу смугу меню з моменту останньої зміни, тому не знає, чи щось ховається.";
 "Show and hide your icons with the arrow, then check again." = "Покажіть і сховайте значки стрілкою, а потім перевірте ще раз.";
+"Tuckaway couldn’t read your menu bar the last time it tried, so your icons can’t be hidden." = "Під час останньої спроби Tuckaway не зміг прочитати вашу смугу меню, тому значки не можна сховати.";
+"Leave full screen if an app is in it, show and hide your icons with the arrow, then check again. If that doesn’t help, reopen Tuckaway." = "Вийдіть із повноекранного режиму, якщо його використовує програма, покажіть і сховайте значки стрілкою, а потім перевірте ще раз. Якщо це не допоможе, відкрийте Tuckaway знову.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway не бачить значків смуги меню без дозволу «Керування пристроями й доступ до даних».";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Окремій смузі прихованих значків потрібен «Запис екрана».";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "Окремій смузі прихованих значків потрібен доступ до функції «Доступність», щоб натискати її значки.";

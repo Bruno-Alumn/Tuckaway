@@ -1957,7 +1957,106 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(bar.ids(.hidden), 1)
         manager.refreshButton.target.map { _ = ($0 as! NSObject).perform(manager.refreshButton.action) }
         bar.endWithoutABar()
-        XCTAssertEqual(manager.statusLabel.stringValue, "No manageable menu bar items were found.".localized, "the user asked")
+        XCTAssertEqual(manager.statusLabel.stringValue, Self.unread, "the user asked")
+    }
+
+    private static let unread = "The menu bar couldn’t be read, so the lists may be wrong. Refresh to try again.".localized
+
+    // It said the lists show where the icon is, while they showed where it was dropped.
+    func testAFailedMoveSaysWhereTheIconIsOnlyOnceThatIsKnown() {
+        let post = VoiceOver.post
+        defer { VoiceOver.post = post }
+        var said: [String] = []
+        VoiceOver.post = { said.append($0) }
+        let bar = HeldReadings(), manager = bar.manager, a = managedItem("a", x: 0)
+        let failed = String(format: "Couldn’t place %@ exactly.".localized, a.primaryName)
+        let known = String(format: "Couldn’t place %@ exactly; the lists show where it ended up.".localized, a.primaryName)
+        func failAMove() {
+            manager.movesInFlight = 1
+            manager.moveDidFail(a)
+            XCTAssertTrue(manager.statusLabel.stringValue.hasPrefix(failed))
+            XCTAssertNotEqual(manager.statusLabel.stringValue, known)
+            XCTAssertEqual(said, [failed])
+            manager.moveDidFinish()
+        }
+        manager.viewDidAppear()
+        defer { manager.viewWillDisappear() }
+        bar.end([a.moved(to: .visible)])
+        failAMove()
+        bar.end([a])
+        XCTAssertEqual([bar.ids(.hidden), bar.ids(.visible)], [1, 0])
+        XCTAssertEqual(manager.statusLabel.stringValue, known)
+        XCTAssertEqual(said, [failed], "the rows say the rest")
+        XCTAssertEqual(bar.started, 2)
+
+        // Its app hangs.
+        said = []
+        failAMove()
+        bar.end([managedItem("b", x: 50)], busyApps: ["Busy"])
+        XCTAssertTrue(manager.statusLabel.stringValue.hasPrefix(failed + " "))
+        XCTAssertTrue(manager.statusLabel.stringValue.contains("Busy"))
+
+        // The bar can't be read, then it can.
+        said = []
+        failAMove()
+        bar.endWithoutABar()
+        XCTAssertEqual(manager.statusLabel.stringValue, failed + " " + String(format: "No answer from %@, so some icons may be missing. Refresh to try again.".localized, "Busy"))
+        XCTAssertEqual(bar.started, 5, "a second try")
+        bar.end([a])
+        XCTAssertEqual(manager.statusLabel.stringValue, known)
+
+        // Nor the second time.
+        said = []
+        failAMove()
+        bar.endWithoutABar()
+        bar.endWithoutABar()
+        XCTAssertEqual(bar.started, 7, "not over and over")
+        XCTAssertEqual(manager.statusLabel.stringValue, failed + " " + Self.unread)
+        XCTAssertEqual(said, [failed, Self.unread])
+
+        // A move that works says nothing, whatever the reading.
+        manager.moveFailure = nil
+        manager.statusLabel.stringValue = ""
+        manager.movesInFlight = 1
+        manager.moveDidFinish()
+        bar.endWithoutABar()
+        XCTAssertEqual(manager.statusLabel.stringValue, "")
+        XCTAssertEqual(bar.started, 8)
+
+        // Every failure gets its second try.
+        said = []
+        failAMove()
+        bar.endWithoutABar()
+        XCTAssertEqual(bar.started, 10)
+        bar.end([a])
+    }
+
+    // Reading the bar opens it.
+    func testAFailedMoveIsNotReadAgainOnceMenuBarItemsIsLeft() {
+        let bar = HeldReadings(), manager = bar.manager, a = managedItem("a", x: 0)
+        manager.viewDidAppear()
+        bar.end([a])
+        manager.movesInFlight = 1
+        manager.moveDidFail(a)
+        manager.moveDidFinish()
+        manager.viewWillDisappear()
+        bar.endWithoutABar()
+        XCTAssertEqual(bar.started, 2)
+    }
+
+    // The refresh was asked for before the move failed.
+    func testARefreshThatCantReadTheBarAfterAFailedMoveTriesAgainOpenly() {
+        let bar = HeldReadings(), manager = bar.manager, a = managedItem("a", x: 0)
+        manager.viewDidAppear()
+        defer { manager.viewWillDisappear() }
+        manager.moveDidFail(a)
+        bar.endWithoutABar()
+        XCTAssertEqual(bar.started, 2)
+        XCTAssertFalse(manager.refreshButton.isEnabled)
+        bar.endWithoutABar()
+        XCTAssertTrue(manager.refreshButton.isEnabled)
+        XCTAssertTrue(manager.statusLabel.stringValue.hasSuffix(Self.unread))
+        XCTAssertEqual(bar.started, 2)
     }
 
     // One the user asked for ends with a status, so it starts again instead.

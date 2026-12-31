@@ -93,6 +93,8 @@
 "No manageable menu bar items were found." = "لم يتم العثور على عناصر في شريط القوائم يمكن إدارتها.";
 "Drop items here" = "أفلت العناصر هنا";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "تعذر وضع %@ بدقة؛ تعرض القوائم المكان الذي استقر فيه.";
+"Couldn’t place %@ exactly." = "تعذر وضع %@ بدقة.";
+"The menu bar couldn’t be read, so the lists may be wrong. Refresh to try again." = "تعذرت قراءة شريط القوائم، لذا قد تكون القوائم غير صحيحة. حدّث للمحاولة مجددًا.";
 "No answer from %@, so some icons may be missing. Refresh to try again." = "لا استجابة من %@، لذا قد تنقص بعض الأيقونات. حدّث للمحاولة مجددًا.";
 "Unknown" = "غير معروف";
 
@@ -267,6 +269,8 @@
 "Everything looks right." = "يبدو أن كل شيء سليم.";
 "Tuckaway hasn’t read your menu bar since it last changed, so it can’t tell whether anything hides." = "لم يقرأ Tuckaway شريط القوائم منذ آخر تغيير فيه، لذلك لا يمكنه معرفة ما إذا كان أي شيء يُخفى.";
 "Show and hide your icons with the arrow, then check again." = "أظهر أيقوناتك ثم أخفها باستخدام السهم، ثم تحقق مرة أخرى.";
+"Tuckaway couldn’t read your menu bar the last time it tried, so your icons can’t be hidden." = "تعذر على Tuckaway قراءة شريط القوائم في آخر محاولة، لذلك لا يمكن إخفاء أيقوناتك.";
+"Leave full screen if an app is in it, show and hide your icons with the arrow, then check again. If that doesn’t help, reopen Tuckaway." = "اخرج من وضع ملء الشاشة إذا كان أحد التطبيقات يستخدمه، وأظهر أيقوناتك ثم أخفها باستخدام السهم، ثم تحقق مرة أخرى. إذا لم يُجدِ ذلك، فأعد فتح Tuckaway.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "لا يستطيع Tuckaway رؤية أيقونات شريط القوائم دون «التحكم في الأجهزة والوصول إلى البيانات».";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "يحتاج شريط العناصر المخفية المنفصل إلى «تسجيل الشاشة» لالتقاط الأيقونات.";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "يحتاج شريط العناصر المخفية المنفصل إلى إذن تسهيلات الاستخدام للنقر على أيقوناته.";

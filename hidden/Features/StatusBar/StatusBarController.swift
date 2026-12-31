@@ -2670,6 +2670,14 @@ extension StatusBarController {
         #endif
     }
 
+    var didLayoutReadFailForSetupCheck: Bool {
+        #if HIDDENBAR_NATIVE_VISIBILITY
+        return (menuBarEngine as? NativeVisibilityEngine)?.didLastReadFail == true
+        #else
+        return false
+        #endif
+    }
+
     var isArrowOnScreenForSetupCheck: Bool {
         MenuBarRescue.isReachable(arrowFrame: btnExpandCollapse.button?.window?.frame,
                                   screenFrames: NSScreen.screens.map(\.frame))

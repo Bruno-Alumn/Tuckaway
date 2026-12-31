@@ -197,8 +197,8 @@ Under the menu bar picture at the top of General, **Check Your Setup** runs the
 checks that explain a bar that hides nothing, or another feature that doesn't work. On macOS 27: the App Store version
 (which can't hide there), a missing Device Control and Data Access grant, Screen
 Recording off while the separate hidden-items bar is on, every icon on the
-visible side, and icons Tuckaway hasn't read since the bar last
-changed, so it can't tell. On macOS 13–26, where hiding needs no permission: the arrow off
+visible side, a menu bar Tuckaway couldn't read, and icons it hasn't read since the
+bar last changed, so it can't tell. On macOS 13–26, where hiding needs no permission: the arrow off
 screen, and missing permissions for the separate bar, or for clicking or scrolling
 the menu bar and clicking into a window. On every version: Launch at login being on
 while Tuckaway is turned off in macOS's Login Items. Each finding says what to do, and where Tuckaway can do it itself
@@ -226,6 +226,7 @@ so every icon can be moved; both go back to normal when you close it.
   works from the keyboard and with VoiceOver.
 - Use the refresh button after you change the menu bar yourself, or when a message
   says an app didn't answer: its icons are missing from the lists until it does.
+  The same goes for one that says the menu bar couldn't be read.
 - Needs Accessibility permission (**Device Control and Data Access** on macOS 27).
   Without it, a **Grant Access** button shows instead of the lists. They appear
   when you come back to Tuckaway after allowing it.

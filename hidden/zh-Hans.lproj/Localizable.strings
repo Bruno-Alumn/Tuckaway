@@ -91,6 +91,8 @@
 "No manageable menu bar items were found." = "未找到可管理的菜单栏项目。";
 "Drop items here" = "将项目拖到此处";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "无法将 %@ 放到确切位置；列表中显示了它的实际位置。";
+"Couldn’t place %@ exactly." = "无法将 %@ 放到确切位置。";
+"The menu bar couldn’t be read, so the lists may be wrong. Refresh to try again." = "无法读取菜单栏，列表可能不准确。请刷新重试。";
 "No answer from %@, so some icons may be missing. Refresh to try again." = "%@没有响应，可能缺少部分图标。请刷新重试。";
 "Unknown" = "未知";
 
@@ -265,6 +267,8 @@
 "Everything looks right." = "一切看起来都正常。";
 "Tuckaway hasn’t read your menu bar since it last changed, so it can’t tell whether anything hides." = "自菜单栏上次变化以来，Tuckaway 尚未读取它，因此无法判断是否有图标会被隐藏。";
 "Show and hide your icons with the arrow, then check again." = "用箭头显示再隐藏图标，然后重新检查。";
+"Tuckaway couldn’t read your menu bar the last time it tried, so your icons can’t be hidden." = "Tuckaway 上次尝试时无法读取菜单栏，因此无法隐藏图标。";
+"Leave full screen if an app is in it, show and hide your icons with the arrow, then check again. If that doesn’t help, reopen Tuckaway." = "如果有 App 处于全屏模式，请先退出全屏，用箭头显示再隐藏图标，然后重新检查。如果仍然无效，请重新打开 Tuckaway。";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "没有“设备控制和数据访问”，Tuckaway 无法读取菜单栏图标。";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "独立图标条需要“录屏”才能截取图标。";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "独立图标条需要辅助功能权限才能点按其中的图标。";
