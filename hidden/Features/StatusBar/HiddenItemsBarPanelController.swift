@@ -343,6 +343,7 @@ final class HiddenItemsBarView: NSView {
     private var items: [HiddenItemsBarItem] = []
     private var itemRects: [CGRect] = []
     private var clickHandler: ((CGFloat) -> Void)?
+    private var isControlPress = false
     var menuProvider: ((HiddenItemsBarItem) -> NSMenu?)?
     // Replaced by tests, where a menu would wait for the user.
     var popUp: (NSMenu, NSEvent, NSView) -> Void = NSMenu.popUpContextMenu
@@ -492,10 +493,15 @@ final class HiddenItemsBarView: NSView {
         }
     }
 
+    override func mouseDown(with event: NSEvent) {
+        isControlPress = event.modifierFlags.contains(.control)
+    }
+
     override func mouseUp(with event: NSEvent) {
         guard !items.isEmpty else { return }
-        // A Control-click is a right-click, but arrives here.
-        if menuProvider != nil, event.modifierFlags.contains(.control) { return showMenu(with: event) }
+        // A Control-click is a right-click, but arrives here. Control may be let go
+        // of before the button.
+        if menuProvider != nil, isControlPress || event.modifierFlags.contains(.control) { return showMenu(with: event) }
 
         let location = convert(event.locationInWindow, from: nil)
         let rects = itemRects.isEmpty ? layoutItemRects() : itemRects

@@ -74,7 +74,7 @@ shows right now and switches to it; a name already in use is refused (use
 collapsed, or **Use the Arrow** to go back to your ⌘-dragged layout. Expanding
 still shows everything. New apps are still asked about, and Keep Visible adds
 them to the active profile. The active profile is remembered across restarts;
-**Delete Profile** removes one. Profiles are included in the exported settings file.
+**Delete Profile** removes one after asking. Profiles are included in the exported settings file.
 
 **When a Display Is Connected** picks a profile to switch to while a second
 display is attached, including with the MacBook closed; unplugging it switches

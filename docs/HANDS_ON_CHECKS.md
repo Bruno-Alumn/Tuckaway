@@ -107,6 +107,10 @@ Things learned on 2026-11-05 in a macOS 27.2 VM (terminal-mac):
   that pass found Dock and WindowManager listed, fixed in #170; the shortcut
   still works under the new name, and a taken name shows "A profile named
   “Late” already exists.").
+- **Delete Profile in the arrow's menu**: the question comes to the front, also with
+  another app active, and **Cancel** keeps the profile.
+- **Control-click in the separate bar**, also letting go of Control before the
+  button, shows the icon's menu; a plain click right after opens the icon.
 - **Schedule…** (checked 2026-11-05 in the VM: a 00:52–00:54 window switched
   the profile on within 3 s of 00:52 and back to the arrow within 4 s of
   00:54; the row shows "00:52 – 00:54"). Still to check: pick another

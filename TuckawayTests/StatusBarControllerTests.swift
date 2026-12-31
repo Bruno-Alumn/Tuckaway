@@ -1062,6 +1062,27 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(Preferences.areSeparatorsHidden, separatorsHidden)
     }
 
+    func testAVoiceOverPressJustAfterAClickInSettingsOnlyShowsOrHides() throws {
+        launch()
+        let separatorsHidden = Preferences.areSeparatorsHidden
+        func press(after style: NSWindow.StyleMask) throws {
+            let window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 50, height: 50), styleMask: style, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            let event = try XCTUnwrap(NSEvent.mouseEvent(with: .leftMouseUp, location: .zero, modifierFlags: [], timestamp: 99.5,
+                                                         windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 0))
+            XCTAssertTrue(event.window === window)
+            currentEvent = event
+            liveFlags = [.control, .option]
+            controller.btnExpandCollapsePressed(sender: try XCTUnwrap(controller.toggleItem.button))
+        }
+        try press(after: .titled)
+        XCTAssertEqual(engine.state, .expanded)
+        XCTAssertEqual(Preferences.areSeparatorsHidden, separatorsHidden)
+        // The menu bar's own window has no title bar.
+        try press(after: .borderless)
+        XCTAssertNotEqual(Preferences.areSeparatorsHidden, separatorsHidden)
+    }
+
     func testAnOptionClickStillTogglesTheSeparators() throws {
         launch()
         let separatorsHidden = Preferences.areSeparatorsHidden
@@ -1205,6 +1226,16 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(controller.alwaysHiddenItem?.button?.accessibilityLabel(), "Always-hidden separator".localized)
     }
 
+    func testFindHiddenIconBeepsInPresentationMode() throws {
+        try XCTSkipUnless(StatusBarController.supportsHiddenIconSearch)
+        launch()
+        controller.showHiddenIconSearch()
+        XCTAssertEqual(beeps, 0)
+        controller.togglePresentationMode()
+        controller.showHiddenIconSearch()
+        XCTAssertEqual(beeps, 1)
+    }
+
     func testFindHiddenIconSaysWhichIconIsSelected() throws {
         let post = VoiceOver.post
         defer { VoiceOver.post = post }
@@ -1307,6 +1338,26 @@ final class StatusBarControllerTests: XCTestCase {
         view.menuProvider = { _ in nil }
         try click(.control)
         XCTAssertEqual([clicks, menus], [2, 1], "as a right-click there")
+    }
+
+    func testControlCountsFromThePressInTheSeparateBar() throws {
+        let view = HiddenItemsBarView(frame: NSRect(x: 0, y: 0, width: 200, height: 40))
+        var clicks = 0, menus = 0
+        view.popUp = { _, _, _ in menus += 1 }
+        view.menuProvider = { _ in NSMenu() }
+        view.configure(items: [HiddenItemsBarItem(image: NSImage(size: NSSize(width: 20, height: 20)), sourceRect: .zero, windowNumber: 0)]) { _ in clicks += 1 }
+        let icon = try XCTUnwrap(view.layoutItemRects().first)
+        func send(_ type: NSEvent.EventType, _ flags: NSEvent.ModifierFlags = []) throws {
+            let event = try XCTUnwrap(NSEvent.mouseEvent(with: type, location: CGPoint(x: icon.midX, y: icon.midY), modifierFlags: flags,
+                                                         timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 0))
+            type == .leftMouseDown ? view.mouseDown(with: event) : view.mouseUp(with: event)
+        }
+        try send(.leftMouseDown, .control)
+        try send(.leftMouseUp)
+        XCTAssertEqual([clicks, menus], [0, 1], "Control was let go of first")
+        try send(.leftMouseDown)
+        try send(.leftMouseUp)
+        XCTAssertEqual([clicks, menus], [1, 1], "an ordinary click after it")
     }
 
     // Its clicks go to where the icons were.
@@ -2028,6 +2079,28 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertNotNil(active)
         controller.deleteProfile(named: active!)
         XCTAssertEqual(store.profiles.active, active == "One" ? "Two" : "One")
+    }
+
+    // One slip in the menu lost it, with its schedule, place and shortcut.
+    func testDeletingAProfileFromTheMenuAsksFirst() throws {
+        let confirm = GeneralSettingsModel.confirmDeletingProfile
+        defer { GeneralSettingsModel.confirmDeletingProfile = confirm }
+        var asked: [String] = [], answer = false
+        GeneralSettingsModel.confirmDeletingProfile = { asked.append($0); return answer }
+        launch()
+        let store = UserDefaultsMenuBarProfilesStore(defaults: Preferences.store)
+        store.profiles = MenuBarProfiles(profiles: ["One": ["a"], "Two": ["b"]])
+        func deleteTwo() throws {
+            let profiles = try XCTUnwrap(controller.getContextMenu().item(withTitle: "Profiles".localized)?.submenu)
+            let item = try XCTUnwrap(profiles.item(withTitle: "Delete Profile".localized)?.submenu?.item(withTitle: "Two"))
+            XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(item.action), to: item.target, from: item))
+        }
+        try deleteTwo()
+        XCTAssertEqual(asked, ["Two"])
+        XCTAssertEqual(store.profiles.names, ["One", "Two"])
+        answer = true
+        try deleteTwo()
+        XCTAssertEqual(store.profiles.names, ["One"])
     }
 
     func testDeletingAnotherProfileKeepsTheOneTheUserPicked() {

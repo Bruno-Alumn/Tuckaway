@@ -70,6 +70,8 @@ final class ExpandCollapseActionTests: XCTestCase {
         XCTAssertTrue(isClick(at: 0, lastPress: 0), "without a time there is nothing to go by")
         XCTAssertFalse(isClick(at: 90))
         XCTAssertFalse(isClick(lastPress: 100), "VoiceOver, after a click on the arrow")
+        XCTAssertFalse(ExpandCollapseActionResolver.isClick(.leftMouseUp, inTitledWindow: true, at: 100, lastPress: nil, now: 100.1),
+                       "VoiceOver, after a click in Settings")
         XCTAssertFalse(isClick(.keyUp))
         XCTAssertFalse(isClick(.systemDefined))
     }

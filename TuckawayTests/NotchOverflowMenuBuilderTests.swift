@@ -108,6 +108,16 @@ final class NotchOverflowMenuBuilderTests: XCTestCase {
         XCTAssertEqual(item?.title, "FallbackApp", "an empty AX title must fall back to the owning app's name")
     }
 
+    // Given extras whose AX title is only a space or a placeholder
+    // When building their menu items
+    // Then they're named after the app instead of showing as an empty line
+    func test_extraWithATitleThatSaysNothing_fallsBackToAppName() {
+        for title in [" ", "\n", "-", "Item-0"] {
+            let menu = controller.buildOverflowMenu(extras: [makeExtra(appName: "FallbackApp", x: 900, title: title)], boundary: 500)
+            XCTAssertEqual(menu.items.first { $0.representedObject is MenuBarExtraInfo }?.title, "FallbackApp", title)
+        }
+    }
+
     // Given a hidden extra
     // When building its menu item
     // Then it's distinguished by a warning glyph and bold weight, not color
