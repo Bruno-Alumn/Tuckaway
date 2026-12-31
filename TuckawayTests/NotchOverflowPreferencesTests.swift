@@ -26,7 +26,7 @@ final class NotchOverflowPreferencesTests: XCTestCase {
     }
 
     override func tearDown() {
-        Preferences.store = .standard
+        Preferences.store = Preferences.ownStore
         defaults.remove()
         super.tearDown()
     }

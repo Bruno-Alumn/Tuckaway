@@ -11,7 +11,7 @@ import UniformTypeIdentifiers
 struct SettingsBackupFlow {
     // All replaced by tests, which must not open panels, change the settings of
     // the copy the developer uses, or relaunch.
-    var defaults = UserDefaults.standard
+    var defaults = Preferences.store
     var chooseDestination = Self.askWhereToSave
     var chooseFile = Self.askWhichFile
     var confirmReplacing = Self.askBeforeReplacing

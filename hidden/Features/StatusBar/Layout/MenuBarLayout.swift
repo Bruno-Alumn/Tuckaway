@@ -372,7 +372,7 @@ final class UserDefaultsNewMenuBarAppStore: NewMenuBarAppStore {
     private static let pendingKey = "pendingMenuBarApps"
     private static let keptKey = "keptVisibleMenuBarApps"
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults) {
         self.defaults = defaults
     }
 
@@ -790,7 +790,7 @@ final class UserDefaultsMenuBarProfilesStore {
     // Everything that describes a switch in progress rather than a choice.
     static let switchKeys = [chosenKey, switchesKey, scheduleStartKey] + switchedKeys.values + beforeKeys.values
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults) {
         self.defaults = defaults
     }
 

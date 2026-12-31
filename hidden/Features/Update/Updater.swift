@@ -404,7 +404,7 @@ final class Updater {
     // to reset the app's own entries. See StaleGrantReset.
     static func resetStaleGrantsAfterSigningChange() {
         guard isSupported, let bundleID = Bundle.main.bundleIdentifier else { return }
-        let defaults = UserDefaults.standard
+        let defaults = Preferences.store
         let certificate = signingCertificate()
         let recorded = defaults.string(forKey: UserDefaults.Key.lastSigningCertificate)
         let developerID = isDeveloperIDSigned()

@@ -201,7 +201,7 @@ final class StatusBarControllerTests: XCTestCase {
         delays = []
         autoCollapse = nil
         Preferences.store.removePersistentDomain(forName: Self.suiteName)
-        Preferences.store = .standard
+        Preferences.store = Preferences.ownStore
         // AppKit keeps item positions in the app's own settings, which this
         // process shares with the installed copy.
         for key in UserDefaults.standard.dictionaryRepresentation().keys where key.contains(Self.autosavePrefix) {

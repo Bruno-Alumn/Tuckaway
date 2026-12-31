@@ -199,7 +199,7 @@ class PreferencesViewController: NSViewController {
             appDelegate.findHotKey = HotKey(keyCombo: combo)
         case .profile(let name):
             // Deleted from the arrow's menu while recording.
-            guard UserDefaultsMenuBarProfilesStore().profiles.profiles[name] != nil else { return NSSound.beep() }
+            guard UserDefaultsMenuBarProfilesStore(defaults: Preferences.store).profiles.profiles[name] != nil else { return NSSound.beep() }
             Preferences.profileShortcuts[name] = newGlobalKeybind
             appDelegate.registerProfileHotKeys()
         }

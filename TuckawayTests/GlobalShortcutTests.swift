@@ -15,7 +15,7 @@ final class GlobalShortcutTests: XCTestCase {
 
     override func tearDown() {
         GlobalKeybindPreferences.currentCharacter = currentCharacter
-        Preferences.store = .standard
+        Preferences.store = Preferences.ownStore
         ownDefaults.remove()
         super.tearDown()
     }
@@ -50,7 +50,7 @@ final class GlobalShortcutTests: XCTestCase {
         let defaults = TestDefaults("Shortcuts")
         Preferences.store = defaults.defaults
         defer {
-            Preferences.store = .standard
+            Preferences.store = Preferences.ownStore
             defaults.remove()
         }
         Preferences.globalKey = shortcut(flags: 1 << 8)
@@ -79,7 +79,7 @@ final class GlobalShortcutTests: XCTestCase {
         let defaults = TestDefaults("Shortcuts"), previousCenter = PreferencesViewController.keyboardLayoutCenter
         Preferences.store = defaults.defaults
         defer {
-            Preferences.store = .standard
+            Preferences.store = Preferences.ownStore
             defaults.remove()
             PreferencesViewController.keyboardLayoutCenter = previousCenter
         }
@@ -194,7 +194,7 @@ final class GlobalShortcutTests: XCTestCase {
         let defaults = TestDefaults("Shortcuts")
         Preferences.store = defaults.defaults
         defer {
-            Preferences.store = .standard
+            Preferences.store = Preferences.ownStore
             defaults.remove()
         }
         var beeps = 0

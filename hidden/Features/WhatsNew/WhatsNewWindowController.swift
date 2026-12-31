@@ -36,7 +36,7 @@ final class WhatsNewWindowController: NSWindowController {
     // comes back for the same release.
     static func showIfNeeded(isFirstLaunch: Bool,
                              running: String? = Bundle.main.releaseVersionNumber,
-                             defaults: UserDefaults = .standard) {
+                             defaults: UserDefaults = Preferences.store) {
         let plan = WhatsNew.plan(notes: bundledNotes(), running: running,
                                  lastSeen: defaults.string(forKey: didShowKey),
                                  isFirstLaunch: isFirstLaunch)
