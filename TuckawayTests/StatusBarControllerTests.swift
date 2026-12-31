@@ -1060,11 +1060,14 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertTrue(search.moreAbove.isHidden && search.moreBelow.isHidden, "one match needs no arrows")
 
         // The keyboard was somewhere else, such as on a row.
-        search.show(entries: (1...20).map { .init(name: "a\($0)", icon: nil, frame: .zero) }, below: .zero, on: screen) { _ in }
+        try editor().deleteBackward(nil)
+        try editor().deleteBackward(nil)
+        XCTAssertEqual(search.rowTitles.count, 8)
         panel.makeFirstResponder(nil)
         XCTAssertFalse(panel.firstResponder is NSTextView)
         try scrollDown()
-        XCTAssertNoThrow(try editor())
+        XCTAssertEqual(try editor().string, "a")
+        XCTAssertEqual(try editor().selectedRange(), NSRange(location: 1, length: 0))
     }
 
     func testWhatsNewKeepsTheEmphasisAndDropsTheMarks() {
