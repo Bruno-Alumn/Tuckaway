@@ -80,6 +80,9 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
         }
     }
     private(set) var layout: MenuBarLayout?
+    // Unlike no layout, which is normal once an app has opened: the last try
+    // found no place for the arrow or an icon, so nothing hides.
+    private(set) var didLastReadFail = false
     // The hidden section's icons from the last unrestricted read. While peeking
     // they show at the same frames: the bar is anchored on the arrow's side, and
     // only the always-hidden icons, further out, stay hidden.
@@ -555,11 +558,15 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
             return refreshShownApps(superseded: superseded, body)
         }
         guard let arrow = items?.toggleItem,
-              let boundary = itemFrame(arrow) else { return body(nil) }
+              let boundary = itemFrame(arrow) else {
+            didLastReadFail = true
+            return body(nil)
+        }
         let alwaysHiddenFrame = alwaysHiddenEnabled ? items?.alwaysHiddenItem.flatMap(itemFrame) : nil
         let isLTR = self.isLTR()
         read(with: inventory.snapshot, superseded: superseded) { [weak self] inventory in
             guard let self = self else { return false }
+            self.didLastReadFail = true
             // Read while the bar wasn't showing, every app looks iconless and
             // would be hidden. The last real read is the better guess; a new
             // app is found on the next one.
@@ -570,6 +577,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
                     return false
                 }
                 self.layout = last
+                self.didLastReadFail = false
                 // A profile may have changed while there was no layout.
                 self.refreshHiddenItems()
                 body(self.effectiveLayout ?? last)
@@ -593,6 +601,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
             hanging.merge(self.hangingHiddenApps) { $1 }
             self.hangingHiddenApps = hanging.filter { unreadable.contains($0.key) }
             self.layout = layout
+            self.didLastReadFail = false
             self.lastShownLayout = layout
             let found = self.newApps.tracker.observe(layout, unreadable: unreadable)
             self.unreadNewApps = unreadable.subtracting(self.newApps.tracker.known ?? [])

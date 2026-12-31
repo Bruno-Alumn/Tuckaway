@@ -350,6 +350,7 @@ final class NativeVisibilityEngineTests: XCTestCase {
         engine.collapse { _ in }
 
         XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.visible"])
+        XCTAssertFalse(engine.didLastReadFail)
     }
 
     func testAReadWhileTheMenuBarIsntShowingWithNoEarlierLayoutHidesNothing() {
@@ -361,6 +362,30 @@ final class NativeVisibilityEngineTests: XCTestCase {
 
         XCTAssertEqual(results, [.unavailable])
         XCTAssertTrue(visibility.requests.isEmpty)
+    }
+
+    // Check Your Setup tells a bar that can't be read from one that has changed.
+    func testAReadThatFailsIsRememberedUntilOneWorks() {
+        let engine = makeEngine(), all = inventory.items
+        XCTAssertFalse(engine.didLastReadFail, "not tried yet")
+        inventory.items = []
+        inventory.lastSnapshotMissedMenuBar = true
+        engine.collapse { _ in }
+        XCTAssertTrue(engine.didLastReadFail)
+        engine.invalidateLayout()
+        XCTAssertTrue(engine.didLastReadFail, "an app opening fixes nothing")
+        inventory.items = all
+        inventory.lastSnapshotMissedMenuBar = false
+        engine.collapse { _ in }
+        XCTAssertFalse(engine.didLastReadFail)
+        visibility.succeed(0)
+        engine.invalidateLayout()
+        XCTAssertNil(engine.layout)
+        XCTAssertFalse(engine.didLastReadFail)
+        // An icon on no display.
+        inventory.items = all.map { MenuBarInventoryItem(bundleIdentifier: $0.bundleIdentifier, frame: $0.frame.offsetBy(dx: 0, dy: 50_000)) }
+        engine.collapse { _ in }
+        XCTAssertTrue(engine.didLastReadFail)
     }
 
     func testAlwaysHiddenSeparatorFollowsTheSectionSetting() {

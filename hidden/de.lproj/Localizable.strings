@@ -93,6 +93,8 @@
 "No manageable menu bar items were found." = "Keine verwaltbaren Menüleistenobjekte gefunden.";
 "Drop items here" = "Objekte hierher ziehen";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "%@ konnte nicht genau platziert werden. Die Listen zeigen die tatsächliche Position.";
+"Couldn’t place %@ exactly." = "%@ konnte nicht genau platziert werden.";
+"The menu bar couldn’t be read, so the lists may be wrong. Refresh to try again." = "Die Menüleiste konnte nicht gelesen werden, daher stimmen die Listen eventuell nicht. Aktualisiere, um es erneut zu versuchen.";
 "No answer from %@, so some icons may be missing. Refresh to try again." = "Keine Antwort von %@, daher fehlen eventuell Symbole. Aktualisiere, um es erneut zu versuchen.";
 "Unknown" = "Unbekannt";
 
@@ -263,6 +265,8 @@
 "Everything looks right." = "Alles sieht richtig aus.";
 "Tuckaway hasn’t read your menu bar since it last changed, so it can’t tell whether anything hides." = "Tuckaway hat deine Menüleiste seit der letzten Änderung nicht gelesen und weiß daher nicht, ob etwas ausgeblendet wird.";
 "Show and hide your icons with the arrow, then check again." = "Blende deine Symbole mit dem Pfeil ein und wieder aus und prüfe dann erneut.";
+"Tuckaway couldn’t read your menu bar the last time it tried, so your icons can’t be hidden." = "Tuckaway konnte deine Menüleiste beim letzten Versuch nicht lesen, daher lassen sich deine Symbole nicht ausblenden.";
+"Leave full screen if an app is in it, show and hide your icons with the arrow, then check again. If that doesn’t help, reopen Tuckaway." = "Beende den Vollbildmodus, falls eine App ihn nutzt, blende deine Symbole mit dem Pfeil ein und wieder aus und prüfe dann erneut. Hilft das nicht, öffne Tuckaway neu.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway kann deine Menüleistensymbole ohne „Gerätesteuerung und Datenzugriff“ nicht sehen.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Für die separate Leiste mit ausgeblendeten Symbolen ist „Bildschirmaufnahme“ nötig.";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "Die separate Leiste mit ausgeblendeten Symbolen benötigt Zugriff auf Bedienungshilfen, um ihre Symbole anzuklicken.";

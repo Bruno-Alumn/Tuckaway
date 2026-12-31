@@ -91,6 +91,8 @@
 "No manageable menu bar items were found." = "Không tìm thấy mục thanh menu nào có thể quản lý.";
 "Drop items here" = "Thả mục vào đây";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "Không thể đặt %@ đúng vị trí; danh sách cho biết vị trí thực tế của mục đó.";
+"Couldn’t place %@ exactly." = "Không thể đặt %@ đúng vị trí.";
+"The menu bar couldn’t be read, so the lists may be wrong. Refresh to try again." = "Không đọc được thanh menu nên danh sách có thể không đúng. Làm mới để thử lại.";
 "No answer from %@, so some icons may be missing. Refresh to try again." = "%@ không phản hồi nên có thể thiếu một số biểu tượng. Làm mới để thử lại.";
 "Unknown" = "Không xác định";
 
@@ -261,6 +263,8 @@
 "Everything looks right." = "Mọi thứ có vẻ đúng.";
 "Tuckaway hasn’t read your menu bar since it last changed, so it can’t tell whether anything hides." = "Tuckaway chưa đọc lại thanh menu của bạn từ lần thay đổi gần nhất nên không biết có gì được ẩn hay không.";
 "Show and hide your icons with the arrow, then check again." = "Hiện rồi ẩn các biểu tượng bằng mũi tên, sau đó kiểm tra lại.";
+"Tuckaway couldn’t read your menu bar the last time it tried, so your icons can’t be hidden." = "Tuckaway không đọc được thanh menu của bạn trong lần thử gần nhất nên không thể ẩn các biểu tượng.";
+"Leave full screen if an app is in it, show and hide your icons with the arrow, then check again. If that doesn’t help, reopen Tuckaway." = "Thoát chế độ toàn màn hình nếu có ứng dụng đang dùng, hiện rồi ẩn các biểu tượng bằng mũi tên, sau đó kiểm tra lại. Nếu vẫn không được, hãy mở lại Tuckaway.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway không thể thấy các biểu tượng thanh menu nếu thiếu “Điều khiển thiết bị và truy cập dữ liệu”.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Thanh biểu tượng ẩn riêng cần “Ghi màn hình”.";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "Thanh biểu tượng ẩn riêng cần quyền truy cập Trợ năng để bấm vào các biểu tượng của nó.";

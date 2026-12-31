@@ -31,6 +31,9 @@ struct SetupCheck {
         // macOS 27: the icons haven't been read since Tuckaway opened, or since
         // an app opened or the displays changed, so whether anything hides isn't known.
         case layoutUnread
+        // macOS 27: the last try at reading them found no place for the arrow or
+        // an icon, so nothing hides.
+        case layoutReadFailed
         // The arrow was left off screen (macOS 13–26); repairing it puts it back.
         case arrowOffScreen
         // A profile has a place, but Location access is denied, so it never
@@ -50,6 +53,7 @@ struct SetupCheck {
         // Nil where the sections aren't read at all.
         let layoutIsReadable: Bool?
         let isArrowOnScreen: Bool
+        var didLayoutReadFail = false
         var placesNeedLocation = false
         var usesMenuBarClicks = false
         var isLoginItemOff = false
@@ -82,7 +86,7 @@ struct SetupCheck {
             issues.append(.nothingToHide)
         }
         if inputs.layoutIsReadable == false {
-            issues.append(.layoutUnread)
+            issues.append(inputs.didLayoutReadFail ? .layoutReadFailed : .layoutUnread)
         }
         if inputs.placesNeedLocation {
             issues.append(.missingLocation)

@@ -93,6 +93,8 @@
 "No manageable menu bar items were found." = "Nessun elemento gestibile trovato nella barra dei menu.";
 "Drop items here" = "Trascina gli elementi qui";
 "Couldn’t place %@ exactly; the lists show where it ended up." = "Impossibile posizionare %@ con precisione; gli elenchi mostrano dove si trova.";
+"Couldn’t place %@ exactly." = "Impossibile posizionare %@ con precisione.";
+"The menu bar couldn’t be read, so the lists may be wrong. Refresh to try again." = "Impossibile leggere la barra dei menu: gli elenchi potrebbero essere errati. Aggiorna per riprovare.";
 "No answer from %@, so some icons may be missing. Refresh to try again." = "Nessuna risposta da %@: alcune icone potrebbero mancare. Aggiorna per riprovare.";
 "Unknown" = "Sconosciuto";
 
@@ -263,6 +265,8 @@
 "Everything looks right." = "Sembra tutto a posto.";
 "Tuckaway hasn’t read your menu bar since it last changed, so it can’t tell whether anything hides." = "Tuckaway non ha letto la barra dei menu dall’ultima modifica, quindi non può sapere se qualcosa viene nascosto.";
 "Show and hide your icons with the arrow, then check again." = "Mostra e nascondi le icone con la freccia, poi controlla di nuovo.";
+"Tuckaway couldn’t read your menu bar the last time it tried, so your icons can’t be hidden." = "Tuckaway non è riuscito a leggere la barra dei menu all’ultimo tentativo, quindi le icone non possono essere nascoste.";
+"Leave full screen if an app is in it, show and hide your icons with the arrow, then check again. If that doesn’t help, reopen Tuckaway." = "Esci dal tutto schermo se un’app lo usa, mostra e nascondi le icone con la freccia, poi controlla di nuovo. Se non basta, riapri Tuckaway.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway non può vedere le icone della barra dei menu senza «Controllo del dispositivo e accesso ai dati».";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "La barra separata delle icone nascoste richiede «Registrazione schermo».";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "La barra separata delle icone nascoste ha bisogno dell’accesso ad Accessibilità per fare clic sulle sue icone.";
