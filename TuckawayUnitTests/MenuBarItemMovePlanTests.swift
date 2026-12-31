@@ -198,9 +198,12 @@ final class AccessibilityAnswerTests: XCTestCase {
         XCTAssertEqual(limits, [0.25])
         guard case .nothing = ask([.nothing]) else { return XCTFail("has no icons") }
         XCTAssertEqual(limits, [0.25])
-        guard case .value(2) = ask([.busy, .value(2)]) else { return XCTFail("answered late") }
+        guard case .value(2) = ask([.busy(1), .value(2)]) else { return XCTFail("answered late") }
         XCTAssertEqual(limits, [0.25, 1])
-        guard case .busy = ask([.busy, .busy]) else { return XCTFail("never answered") }
+        guard case .busy(nil) = ask([.busy(nil), .busy(nil)]) else { return XCTFail("never answered") }
+        // What it did say is kept.
+        guard case .busy(3) = ask([.busy(3), .busy(nil)]) else { return XCTFail("said something at first") }
+        guard case .busy(4) = ask([.busy(3), .busy(4)]) else { return XCTFail("said more later") }
     }
 }
 

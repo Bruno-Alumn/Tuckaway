@@ -77,6 +77,9 @@ final class MenuBarItemManagerViewController: NSViewController {
         let bundleIdentifier: String?
         let name: String
         let icon: NSImage?
+        // Others are mostly helpers without icons, so they get one try and aren't
+        // named when they don't answer.
+        let isAppBundle: Bool
     }
 
     private enum Drag {
@@ -105,6 +108,8 @@ final class MenuBarItemManagerViewController: NSViewController {
     lazy var rescan: () -> Void = { [weak self] in self?.refresh() }
     private var itemsBySection: [MenuBarSection: [ManagedMenuBarItem]] = [:]
     private var busyApps: [String] = []
+    // Said until the next move or refresh. Set by tests.
+    var moveFailure: String?
     private var layout: MenuBarManagementLayout?
     private var isScanning = false
     // Asked for during a scan, by leaving and coming back.
@@ -438,14 +443,14 @@ final class MenuBarItemManagerViewController: NSViewController {
             self.layout = layout
             let ownPID = ProcessInfo.processInfo.processIdentifier
             let apps = NSWorkspace.shared.runningApplications
-                // Only app bundles own icons; helpers would be asked for nothing.
-                .filter { $0.processIdentifier != ownPID && $0.bundleURL?.pathExtension == "app" }
+                .filter { $0.processIdentifier != ownPID }
                 .map {
                     AppSnapshot(
                         pid: $0.processIdentifier,
                         bundleIdentifier: $0.bundleIdentifier,
                         name: $0.localizedName ?? "Unknown".localized,
-                        icon: $0.icon
+                        icon: $0.icon,
+                        isAppBundle: $0.bundleURL?.pathExtension == "app"
                     )
                 }
 
@@ -472,7 +477,9 @@ final class MenuBarItemManagerViewController: NSViewController {
         var perApp = [AccessibilityAnswer<[ManagedMenuBarItem]>](repeating: .nothing, count: apps.count)
         let lock = NSLock()
         DispatchQueue.concurrentPerform(iterations: apps.count) { index in
-            let answer = AccessibilityAnswer.asking { scanItems(of: apps[index], layout: layout, kept: kept, limit: $0) }
+            let answer = AccessibilityAnswer.asking(limits: apps[index].isAppBundle ? [0.25, 1] : [0.25]) {
+                scanItems(of: apps[index], layout: layout, kept: kept, limit: $0)
+            }
             lock.lock()
             perApp[index] = answer
             lock.unlock()
@@ -481,7 +488,9 @@ final class MenuBarItemManagerViewController: NSViewController {
         for (app, answer) in zip(apps, perApp) {
             switch answer {
             case .value(let items): scan.items += items
-            case .busy: scan.busyApps.append(app.name)
+            case .busy(let items):
+                scan.items += items ?? []
+                if app.isAppBundle { scan.busyApps.append(app.name) }
             case .nothing: break
             }
         }
@@ -493,36 +502,36 @@ final class MenuBarItemManagerViewController: NSViewController {
     private static func scanItems(of app: AppSnapshot, layout: MenuBarManagementLayout, kept: Set<String>,
                                   limit: Float) -> AccessibilityAnswer<[ManagedMenuBarItem]> {
         var found: [ManagedMenuBarItem] = []
-        let axApp = AXUIElementCreateApplication(app.pid)
-        let asked = ProcessInfo.processInfo.systemUptime
-        var extrasValue: AnyObject?
-        // The limit holds for one element, not for those read from it.
-        AXUIElementSetMessagingTimeout(axApp, limit)
-        let extrasError = AXUIElementCopyAttributeValue(axApp, "AXExtrasMenuBar" as CFString, &extrasValue)
-        guard extrasError == .success, let extras = extrasValue, CFGetTypeID(extras) == AXUIElementGetTypeID()
-        else { return AccessibilityAnswer(extrasError, took: ProcessInfo.processInfo.systemUptime - asked, limit: limit) }
-
-        let bar = extras as! AXUIElement
-        AXUIElementSetMessagingTimeout(bar, limit)
-        var childrenValue: AnyObject?
-        let childrenError = AXUIElementCopyAttributeValue(bar, kAXChildrenAttribute as CFString, &childrenValue)
-        // It answered just now, so this isn't a helper that never does.
-        if childrenError == .cannotComplete { return .busy }
-        guard childrenError == .success, let children = childrenValue as? [AXUIElement] else { return .nothing }
-
-        for (index, element) in children.enumerated() {
+        var isBusy = false
+        func read(_ attribute: String, of element: AXUIElement) -> AnyObject? {
+            guard !isBusy else { return nil }
+            // The limit holds for one element, not for those read from it. Moving
+            // an icon reads it again, with the usual one.
             AXUIElementSetMessagingTimeout(element, limit)
-            var positionValue: AnyObject?
-            if AXUIElementCopyAttributeValue(element, kAXPositionAttribute as CFString, &positionValue) == .cannotComplete { return .busy }
-            guard let position = point(from: positionValue),
-                  let size = sizeAttribute(kAXSizeAttribute as CFString, of: element),
+            defer { AXUIElementSetMessagingTimeout(element, 0) }
+            let asked = ProcessInfo.processInfo.systemUptime
+            var value: AnyObject?
+            let error = AXUIElementCopyAttributeValue(element, attribute as CFString, &value)
+            if error == .success { return value }
+            if case .busy = AccessibilityAnswer<Never>(error, took: ProcessInfo.processInfo.systemUptime - asked, limit: limit) {
+                isBusy = true
+            }
+            return nil
+        }
+
+        guard let extras = read("AXExtrasMenuBar", of: AXUIElementCreateApplication(app.pid)),
+              CFGetTypeID(extras) == AXUIElementGetTypeID(),
+              let children = read(kAXChildrenAttribute, of: extras as! AXUIElement) as? [AXUIElement]
+        else { return isBusy ? .busy(nil) : .nothing }
+
+        for (index, element) in children.enumerated() where !isBusy {
+            guard let position = point(from: read(kAXPositionAttribute, of: element)),
+                  let size = size(from: read(kAXSizeAttribute, of: element)),
                   size.width > 2, size.height > 2
             else { continue }
-            let title = stringAttribute(kAXTitleAttribute as CFString, of: element)
-                ?? stringAttribute(kAXDescriptionAttribute as CFString, of: element)
+            let title = read(kAXTitleAttribute, of: element) as? String
+                ?? read(kAXDescriptionAttribute, of: element) as? String
                 ?? ""
-            // Moving it reads it again, with the usual limit.
-            AXUIElementSetMessagingTimeout(element, 0)
             let isLTR = Constant.isUsingLTRLanguage
             let section = app.bundleIdentifier.map(kept.contains) == true ? .visible
                 : MenuBarSection.of(centerX: MenuBarLayoutResolver.x(of: CGRect(origin: position, size: size),
@@ -544,7 +553,7 @@ final class MenuBarItemManagerViewController: NSViewController {
                 section: section
             ))
         }
-        return .value(found)
+        return isBusy ? .busy(found) : .value(found)
     }
 
     func apply(found: [ManagedMenuBarItem], busyApps: [String] = [], accessibilityTrusted: Bool, onlyIfChanged: Bool = false) {
@@ -577,16 +586,19 @@ final class MenuBarItemManagerViewController: NSViewController {
         // below, or once the user is back.
         let allowedMeanwhile = found.isEmpty && accessibilityTrusted && !accessView.isHidden
         if !allowedMeanwhile { showAccess(needed: found.isEmpty && !accessibilityTrusted) }
-        // A quiet re-check keeps any message a failed move just showed, unless
-        // which apps are missing from the lists has changed.
+        // A quiet re-check keeps any message a failed move just showed.
         let busyChanged = busyApps != self.busyApps
         self.busyApps = busyApps
         if !onlyIfChanged || found.isEmpty || busyChanged {
-            statusLabel.stringValue = found.isEmpty && busyApps.isEmpty
+            let status = found.isEmpty && busyApps.isEmpty
                 ? "No manageable menu bar items were found.".localized
                 : idleStatus
+            if !onlyIfChanged { moveFailure = nil }
+            statusLabel.stringValue = [moveFailure, status].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
         }
-        if found.isEmpty || !busyApps.isEmpty, !onlyIfChanged, !allowedMeanwhile { announceStatus() }
+        if onlyIfChanged ? busyChanged && !busyApps.isEmpty : (found.isEmpty || !busyApps.isEmpty) && !allowedMeanwhile {
+            announceStatus()
+        }
         endScan()
         if allowedMeanwhile, isShown { accessMayHaveChanged() }
     }
@@ -621,21 +633,10 @@ final class MenuBarItemManagerViewController: NSViewController {
         return AXValueGetValue(value as! AXValue, .cgPoint, &point) ? point : nil
     }
 
-    private static func sizeAttribute(_ attribute: CFString, of element: AXUIElement) -> CGSize? {
-        var value: AnyObject?
-        guard AXUIElementCopyAttributeValue(element, attribute, &value) == .success,
-              let rawValue = value,
-              CFGetTypeID(rawValue) == AXValueGetTypeID()
-        else { return nil }
-        let axValue = rawValue as! AXValue
+    private static func size(from value: AnyObject?) -> CGSize? {
+        guard let value, CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
         var size = CGSize.zero
-        return AXValueGetValue(axValue, .cgSize, &size) ? size : nil
-    }
-
-    private static func stringAttribute(_ attribute: CFString, of element: AXUIElement) -> String? {
-        var value: AnyObject?
-        guard AXUIElementCopyAttributeValue(element, attribute, &value) == .success else { return nil }
-        return value as? String
+        return AXValueGetValue(value as! AXValue, .cgSize, &size) ? size : nil
     }
 
     private func section(of table: NSTableView) -> MenuBarSection {
@@ -716,6 +717,7 @@ final class MenuBarItemManagerViewController: NSViewController {
         }
         updateCounts()
         // An earlier move's failure says nothing about this one.
+        moveFailure = nil
         statusLabel.stringValue = idleStatus
         // With no action the bar stays as it is, and so will the list.
         if action != .none {
@@ -777,7 +779,9 @@ final class MenuBarItemManagerViewController: NSViewController {
             DispatchQueue.main.async {
                 guard let self else { return }
                 if !settled {
-                    self.statusLabel.stringValue = String(format: "Couldn’t place %@ exactly; the lists show where it ended up.".localized, item.primaryName)
+                    let failure = String(format: "Couldn’t place %@ exactly; the lists show where it ended up.".localized, item.primaryName)
+                    self.moveFailure = failure
+                    self.statusLabel.stringValue = failure
                     VoiceOver.announce(self.statusLabel.stringValue)
                 }
                 self.moveDidFinish()
