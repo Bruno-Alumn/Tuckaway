@@ -106,7 +106,7 @@ enum WhatsNew {
     static let maxFixes = 10
 
     // What's new comes before what was fixed, whichever way the changelog has it.
-    private static let sectionOrder = ["Security", "Added", "Changed", "Fixed"]
+    private static let sectionOrder = ["Security", "What's new", "Added", "Changed", "Fixed"]
 
     static func lines(_ notes: [ReleaseNotes]) -> [Line] {
         notes.flatMap { note in
@@ -114,17 +114,25 @@ enum WhatsNew {
         }
     }
 
-    private static func lines(_ body: String) -> [Line] {
+    // "## Fixed" and "### Fixed", but not "#437 is fixed".
+    static func heading(_ line: String) -> String? {
+        let line = line.trimmingCharacters(in: .whitespaces)
+        let title = line.drop { $0 == "#" }
+        guard line.hasPrefix("#"), title.first?.isWhitespace ?? true else { return nil }
+        return title.trimmingCharacters(in: .whitespaces)
+    }
+
+    static func lines(_ body: String) -> [Line] {
         var sections: [(title: String?, lines: [Line])] = [(nil, [])]
         var continues = false
         for line in body.components(separatedBy: "\n").map({ $0.trimmingCharacters(in: .whitespaces) }) {
             let last = sections.count - 1
             if line.isEmpty {
                 continues = false
-            } else if line.hasPrefix("#") {
-                sections.append((line.drop { $0 == "#" }.trimmingCharacters(in: .whitespaces), []))
+            } else if let heading = heading(line) {
+                sections.append((heading.isEmpty ? nil : heading, []))
                 continues = false
-            } else if line.hasPrefix("- ") {
+            } else if line.hasPrefix("- ") || line.hasPrefix("* ") {
                 sections[last].lines.append(.item(String(line.dropFirst(2))))
                 continues = true
             } else if continues, let wrapped = sections[last].lines.popLast() {
@@ -138,6 +146,11 @@ enum WhatsNew {
                 continues = true
             }
         }
+        // "Signed with…" after the last list is about the whole release.
+        var closing: [Line] = []
+        if case .text? = sections[sections.count - 1].lines.last, sections[sections.count - 1].lines.count > 1 {
+            closing = [sections[sections.count - 1].lines.removeLast()]
+        }
         // Sections with other names keep their place after these.
         func rank(_ title: String?) -> Int {
             title.map { sectionOrder.firstIndex(of: $0) ?? sectionOrder.count } ?? -1
@@ -150,6 +163,6 @@ enum WhatsNew {
                 // "1 more" would take the line that fix fits on.
                 let shown = left > 1 ? section.lines.prefix(maxFixes) + [.moreFixes(left)] : section.lines
                 return (section.title.map { [.section($0)] } ?? []) + shown
-            }
+            } + closing
     }
 }

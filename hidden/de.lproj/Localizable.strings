@@ -143,7 +143,8 @@
 "No hidden icons" = "Keine ausgeblendeten Symbole";
 "Hidden icons" = "Ausgeblendete Symbole";
 "No matches" = "Keine Treffer";
-"An update is being installed" = "Ein Update wird installiert";
+"Downloading Tuckaway %@…" = "Tuckaway %@ wird geladen …";
+"Installing Tuckaway %@…" = "Tuckaway %@ wird installiert …";
 "Tuckaway will relaunch when it’s done." = "Tuckaway startet neu, sobald es fertig ist.";
 "Export Settings…" = "Einstellungen exportieren…";
 "Import Settings…" = "Einstellungen importieren…";

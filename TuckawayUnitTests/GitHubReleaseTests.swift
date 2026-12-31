@@ -157,34 +157,34 @@ final class GitHubReleaseTests: XCTestCase {
         - **Rearranging icons is smoother.** See the [changelog](https://example.com).
         - `Updater` cleans up.
         """
-        XCTAssertEqual(GitHubRelease.updateNotes(fromMarkdown: body),
-                       "Fixes\n\n• Rearranging icons is smoother. See the changelog.\n• Updater cleans up.")
+        XCTAssertEqual(GitHubRelease.notes(fromMarkdown: body),
+                       [.section("Fixes"), .item("**Rearranging icons is smoother.** See the [changelog](https://example.com)."), .item("`Updater` cleans up.")])
     }
 
     func testUpdateNotesPreserveIssueReferencesAtLineStart() {
-        let body = "#437 Native hiding\ncontinues here.\n\n## Fixed\n\n- Clock clicks."
-        XCTAssertEqual(GitHubRelease.updateNotes(fromMarkdown: body),
-                       "#437 Native hiding\ncontinues here.\n\nFixed\n\n• Clock clicks.")
+        let body = "#437 Native hiding\r\ncontinues here.\r\n\r\n## Fixed\r\n\r\n* Clock clicks."
+        XCTAssertEqual(GitHubRelease.notes(fromMarkdown: body),
+                       [.text("#437 Native hiding continues here."), .section("Fixed"), .item("Clock clicks.")])
     }
 
-    func testUpdateNotesCutAtAParagraph() {
-        let body = "First paragraph.\n\nSecond paragraph that does not fit."
-        XCTAssertEqual(GitHubRelease.updateNotes(fromMarkdown: body, limit: 30), "First paragraph.…")
-        XCTAssertEqual(GitHubRelease.updateNotes(fromMarkdown: "A very long single paragraph", limit: 6), "A very…")
+    // Release 2.0.2's own order: its fixes came first, and its last line is
+    // about the whole release.
+    func testUpdateNotesStartWithWhatIsNew() {
+        let fixes = (1...30).map { "- Fix \($0)" }.joined(separator: "\n")
+        let notes = GitHubRelease.notes(fromMarkdown: "### Fixed\n\(fixes)\n\n### Changed\n- Faster.\n\nSigned.")
+        XCTAssertEqual(notes.prefix(3), [.section("Changed"), .item("Faster."), .section("Fixed")])
+        XCTAssertEqual(notes.suffix(3), [.item("Fix 10"), .moreFixes(20), .text("Signed.")])
+        XCTAssertEqual(GitHubRelease.notes(fromMarkdown: "### Fixed\n\(fixes)\n\nSigned.").suffix(2), [.moreFixes(20), .text("Signed.")])
     }
 
-    // A list is one paragraph; a long one used to leave only its heading.
-    func testUpdateNotesKeepTheListItemsThatFit() {
-        let body = "## Fixed\n\n" + (1...50).map { "- Item \($0)" }.joined(separator: "\n")
-        XCTAssertEqual(GitHubRelease.updateNotes(fromMarkdown: body, limit: 26), "Fixed\n\n• Item 1\n• Item 2…")
-        XCTAssertEqual(GitHubRelease.updateNotes(fromMarkdown: body, limit: 25), "Fixed\n\n• Item 1\n• Item 2…")
-        XCTAssertEqual(GitHubRelease.updateNotes(fromMarkdown: body, limit: 24), "Fixed\n\n• Item 1\n• Item 2…")
-        XCTAssertEqual(GitHubRelease.updateNotes(fromMarkdown: body, limit: 23), "Fixed\n\n• Item 1…")
+    // 1.7.0 was written this way.
+    func testWhatsNewSectionComesBeforeFixes() {
+        XCTAssertEqual(GitHubRelease.notes(fromMarkdown: "## Fixed\n- A\n## What's new\n- B").first, .section("What's new"))
     }
 
-    func testUpdateNotesAreNilWhenNothingIsLeft() {
-        XCTAssertNil(GitHubRelease.updateNotes(fromMarkdown: ""))
-        XCTAssertNil(GitHubRelease.updateNotes(fromMarkdown: "## Download\n\nGet the DMG."))
+    func testUpdateNotesAreEmptyWhenNothingIsLeft() {
+        XCTAssertEqual(GitHubRelease.notes(fromMarkdown: ""), [])
+        XCTAssertEqual(GitHubRelease.notes(fromMarkdown: "## Download\n\nGet the DMG."), [])
     }
 }
 

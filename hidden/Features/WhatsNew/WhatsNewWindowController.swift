@@ -11,8 +11,7 @@ final class WhatsNewWindowController: NSWindowController {
     private static var sharedInstance: WhatsNewWindowController?
     private static let didShowKey = "lastSeenWhatsNewVersion"
 
-    private let bodyView = NSScrollView()
-    private let textView = NSTextView()
+    private let (bodyView, textView) = WhatsNewWindowController.notesView()
 
     private init(title: String) {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 380),
@@ -59,18 +58,26 @@ final class WhatsNewWindowController: NSWindowController {
         return WhatsNew.parse(text)
     }
 
+    // Also used by the update alert.
+    static func notesView() -> (scroll: NSScrollView, text: NSTextView) {
+        let scroll = NSScrollView(), text = NSTextView()
+        text.isEditable = false
+        text.isSelectable = true
+        text.drawsBackground = false
+        text.autoresizingMask = .width
+        text.isVerticallyResizable = true
+        text.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
+        text.textContainerInset = NSSize(width: 12, height: 10)
+        scroll.documentView = text
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        scroll.borderType = .noBorder
+        scroll.drawsBackground = false
+        return (scroll, text)
+    }
+
     private func buildUI() {
         guard let content = window?.contentView else { return }
-
-        textView.isEditable = false
-        textView.isSelectable = true
-        textView.drawsBackground = false
-        textView.textContainerInset = NSSize(width: 12, height: 10)
-        bodyView.documentView = textView
-        bodyView.hasVerticalScroller = true
-        bodyView.autohidesScrollers = true
-        bodyView.borderType = .noBorder
-        bodyView.drawsBackground = false
 
         let done = NSButton(title: "Done".localized, target: self, action: #selector(closeWindow))
         let all = NSButton(title: "All Release Notes".localized, target: self, action: #selector(openReleases))

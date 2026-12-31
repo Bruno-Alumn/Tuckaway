@@ -141,7 +141,8 @@
 "No hidden icons" = "没有隐藏的图标";
 "Hidden icons" = "隐藏的图标";
 "No matches" = "无匹配结果";
-"An update is being installed" = "正在安装更新";
+"Downloading Tuckaway %@…" = "正在下载 Tuckaway %@…";
+"Installing Tuckaway %@…" = "正在安装 Tuckaway %@…";
 "Tuckaway will relaunch when it’s done." = "完成后 Tuckaway 将重新启动。";
 "Export Settings…" = "导出设置…";
 "Import Settings…" = "导入设置…";

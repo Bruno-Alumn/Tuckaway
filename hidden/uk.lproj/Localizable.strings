@@ -143,7 +143,8 @@
 "No hidden icons" = "Немає прихованих значків";
 "Hidden icons" = "Приховані значки";
 "No matches" = "Нічого не знайдено";
-"An update is being installed" = "Встановлюється оновлення";
+"Downloading Tuckaway %@…" = "Завантаження Tuckaway %@…";
+"Installing Tuckaway %@…" = "Встановлення Tuckaway %@…";
 "Tuckaway will relaunch when it’s done." = "Tuckaway перезапуститься, коли все буде готово.";
 "Export Settings…" = "Експортувати параметри…";
 "Import Settings…" = "Імпортувати параметри…";
