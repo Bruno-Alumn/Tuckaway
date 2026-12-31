@@ -269,6 +269,8 @@
 
 /* What's New after an update */
 "What's New in Tuckaway %@" = "Novosti u Tuckawayju %@";
+"More fixes: %d" = "Ostali ispravci: %d";
+"All Release Notes" = "Sve bilješke o izdanjima";
 "Done" = "Gotovo";
 "%d icons" = "Ikona: %d";
 

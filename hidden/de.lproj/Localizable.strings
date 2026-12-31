@@ -269,6 +269,8 @@
 
 /* What's New after an update */
 "What's New in Tuckaway %@" = "Neu in Tuckaway %@";
+"More fixes: %d" = "Weitere Fehlerbehebungen: %d";
+"All Release Notes" = "Alle Versionshinweise";
 "Done" = "Fertig";
 "%d icons" = "%d Symbole";
 

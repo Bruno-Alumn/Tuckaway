@@ -267,6 +267,8 @@
 
 /* What's New after an update */
 "What's New in Tuckaway %@" = "Tuckaway %@ の新機能";
+"More fixes: %d" = "その他の修正：%d件";
+"All Release Notes" = "すべてのリリースノート";
 "Done" = "完了";
 "%d icons" = "アイコン %d 個";
 

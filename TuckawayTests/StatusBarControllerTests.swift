@@ -1018,6 +1018,32 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(opened, "Icon 2")
     }
 
+    // And with the mouse.
+    func testFindHiddenIconScrollsAListfulAtATime() throws {
+        let search = HiddenIconSearchController()
+        search.present = { _ in }
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        search.show(entries: (1...20).map { .init(name: "\($0)", icon: nil, frame: .zero) }, below: .zero, on: screen) { _ in }
+        var seen = [search.rowTitles]
+        for step in [search.showBelow, search.showBelow, search.showBelow, search.showAbove, search.showAbove, search.showAbove] {
+            step()
+            seen.append(search.rowTitles)
+        }
+        XCTAssertEqual(seen, [1...8, 9...16, 13...20, 13...20, 5...12, 1...8, 1...8].map { $0.map(String.init) })
+    }
+
+    func testWhatsNewKeepsTheEmphasisAndDropsTheMarks() {
+        let text = WhatsNewWindowController.attributedText([.section("Added"), .item("**Bold**: use `brew`, see [here](https://example.com)."), .moreFixes(83)])
+        XCTAssertEqual(text.string, "Added\n•\tBold: use brew, see here.\n" + String(format: "More fixes: %d".localized, 83) + "\n")
+        func isBold(_ word: String) -> Bool {
+            let font = text.attribute(.font, at: (text.string as NSString).range(of: word).location, effectiveRange: nil) as? NSFont
+            return font?.fontDescriptor.symbolicTraits.contains(.bold) == true
+        }
+        XCTAssertTrue(isBold("Bold"))
+        XCTAssertFalse(isBold("brew"))
+        XCTAssertNotNil(text.attribute(.link, at: (text.string as NSString).range(of: "here").location, effectiveRange: nil))
+    }
+
     // Tab moves the keyboard to a row, where the search field no longer sees Esc.
     func testEscClosesFindHiddenIconFromARow() throws {
         let search = HiddenIconSearchController()

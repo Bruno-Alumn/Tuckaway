@@ -47,7 +47,7 @@ final class WhatsNewWindowController: NSWindowController {
         let title = String(format: "What's New in Tuckaway %@".localized, running ?? "")
         let controller = sharedInstance ?? WhatsNewWindowController(title: title)
         controller.window?.title = title
-        controller.setText(WhatsNew.plainText(plan.show))
+        controller.setText(attributedText(WhatsNew.lines(plan.show)))
         controller.window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
@@ -66,8 +66,6 @@ final class WhatsNewWindowController: NSWindowController {
         textView.isSelectable = true
         textView.drawsBackground = false
         textView.textContainerInset = NSSize(width: 12, height: 10)
-        textView.isRichText = false
-        textView.font = .systemFont(ofSize: NSFont.systemFontSize)
         bodyView.documentView = textView
         bodyView.hasVerticalScroller = true
         bodyView.autohidesScrollers = true
@@ -75,26 +73,79 @@ final class WhatsNewWindowController: NSWindowController {
         bodyView.drawsBackground = false
 
         let done = NSButton(title: "Done".localized, target: self, action: #selector(closeWindow))
+        let all = NSButton(title: "All Release Notes".localized, target: self, action: #selector(openReleases))
+        all.bezelStyle = .rounded
         done.keyEquivalent = "\r"
         done.bezelStyle = .rounded
 
         bodyView.translatesAutoresizingMaskIntoConstraints = false
         done.translatesAutoresizingMaskIntoConstraints = false
+        all.translatesAutoresizingMaskIntoConstraints = false
         content.addSubview(bodyView)
+        content.addSubview(all)
         content.addSubview(done)
         NSLayoutConstraint.activate([
             bodyView.topAnchor.constraint(equalTo: content.topAnchor),
             bodyView.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             bodyView.trailingAnchor.constraint(equalTo: content.trailingAnchor),
             bodyView.bottomAnchor.constraint(equalTo: done.topAnchor, constant: -10),
+            all.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
+            all.centerYAnchor.constraint(equalTo: done.centerYAnchor),
             done.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -16),
             done.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -14),
         ])
     }
 
-    func setText(_ text: String) {
-        textView.string = text
+    func setText(_ text: NSAttributedString) {
+        textView.textStorage?.setAttributedString(text)
         textView.scrollToBeginningOfDocument(nil)
+    }
+
+    static func attributedText(_ lines: [WhatsNew.Line]) -> NSAttributedString {
+        let text = NSMutableAttributedString()
+        for line in lines {
+            let style = NSMutableParagraphStyle()
+            style.paragraphSpacing = 6
+            style.paragraphSpacingBefore = 0
+            var size = NSFont.systemFontSize, weight = NSFont.Weight.regular, color = NSColor.labelColor
+            var prefix = "", markdown: String
+            switch line {
+            case .release(let heading):
+                (size, weight, markdown) = (NSFont.systemFontSize + 3, .bold, heading)
+                style.paragraphSpacingBefore = text.length == 0 ? 0 : 16
+            case .section(let title):
+                (weight, markdown) = (.bold, title)
+                style.paragraphSpacingBefore = text.length == 0 ? 0 : 10
+            case .item(let item):
+                (prefix, markdown) = ("•\t", item)
+                style.headIndent = 14
+                style.tabStops = [NSTextTab(textAlignment: .natural, location: 14)]
+            case .text(let plain):
+                markdown = plain
+            case .moreFixes(let count):
+                (color, markdown) = (.secondaryLabelColor, String(format: "More fixes: %d".localized, count))
+                style.headIndent = 14
+                style.firstLineHeadIndent = 14
+            }
+            let paragraph = NSMutableAttributedString(string: prefix)
+            let inline = (try? AttributedString(markdown: markdown, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
+                ?? AttributedString(markdown)
+            for run in inline.runs {
+                let isStrong = run.inlinePresentationIntent?.contains(.stronglyEmphasized) == true
+                var attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: size, weight: isStrong ? .semibold : weight)]
+                attributes[.link] = run.link
+                paragraph.append(NSAttributedString(string: String(inline[run.range].characters), attributes: attributes))
+            }
+            paragraph.append(NSAttributedString(string: "\n"))
+            let whole = NSRange(location: 0, length: paragraph.length)
+            paragraph.addAttributes([.paragraphStyle: style, .foregroundColor: color], range: whole)
+            text.append(paragraph)
+        }
+        return text
+    }
+
+    @objc private func openReleases() {
+        NSWorkspace.shared.open(URL(string: "https://github.com/Bruno-Alumn/Tuckaway/releases")!)
     }
 
     @objc private func closeWindow() {

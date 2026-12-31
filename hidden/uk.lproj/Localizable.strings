@@ -269,6 +269,8 @@
 
 /* What's New after an update */
 "What's New in Tuckaway %@" = "Що нового в Tuckaway %@";
+"More fixes: %d" = "Інші виправлення: %d";
+"All Release Notes" = "Усі примітки до випусків";
 "Done" = "Готово";
 "%d icons" = "Значків: %d";
 

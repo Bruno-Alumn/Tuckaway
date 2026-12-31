@@ -89,33 +89,67 @@ enum WhatsNew {
                     show: Array(shown.sorted { $0.version > $1.version }.prefix(maxReleases)))
     }
 
-    // Markdown's headings, emphasis and code marks read as noise in a native
-    // window, so the notes are shown as changelog text: headings on their own
-    // line, list items with a bullet. With more than one release, each starts
-    // with its heading.
-    static func plainText(_ notes: [ReleaseNotes]) -> String {
-        let sections = notes.map { note in
-            notes.count > 1 ? note.heading + "\n\n" + note.body : note.body
-        }
-        return plainText(sections.joined(separator: "\n\n"))
+    enum Line: Equatable {
+        // "v1.9.0 (2026-12-01)", when several releases are shown.
+        case release(String)
+        // "Added"
+        case section(String)
+        // Both with their inline Markdown.
+        case item(String)
+        case text(String)
+        // How many fixes were left out.
+        case moreFixes(Int)
     }
 
-    static func plainText(_ markdown: String) -> String {
-        // Blank lines separate sections, so they have to survive: `split` alone
-        // would drop them and run the sections together.
-        markdown.components(separatedBy: "\n").map { line -> String in
-            let trimmed = line.trimmingCharacters(in: .whitespaces)
-            if trimmed.hasPrefix("#") {
-                return trimmed.drop { $0 == "#" }.trimmingCharacters(in: .whitespaces)
-            }
-            if trimmed.hasPrefix("- ") {
-                return "• " + trimmed.dropFirst(2)
-            }
-            return trimmed
+    // A release can fix a hundred small things; the first ones matter most, and
+    // the release page has the rest.
+    static let maxFixes = 10
+
+    // What's new comes before what was fixed, whichever way the changelog has it.
+    private static let sectionOrder = ["Security", "Added", "Changed", "Fixed"]
+
+    static func lines(_ notes: [ReleaseNotes]) -> [Line] {
+        notes.flatMap { note in
+            (notes.count > 1 ? [.release(note.heading)] : []) + lines(note.body)
         }
-        .joined(separator: "\n")
-        .replacingOccurrences(of: "**", with: "")
-        .replacingOccurrences(of: "`", with: "")
-        .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func lines(_ body: String) -> [Line] {
+        var sections: [(title: String?, lines: [Line])] = [(nil, [])]
+        var continues = false
+        for line in body.components(separatedBy: "\n").map({ $0.trimmingCharacters(in: .whitespaces) }) {
+            let last = sections.count - 1
+            if line.isEmpty {
+                continues = false
+            } else if line.hasPrefix("#") {
+                sections.append((line.drop { $0 == "#" }.trimmingCharacters(in: .whitespaces), []))
+                continues = false
+            } else if line.hasPrefix("- ") {
+                sections[last].lines.append(.item(String(line.dropFirst(2))))
+                continues = true
+            } else if continues, let wrapped = sections[last].lines.popLast() {
+                switch wrapped {
+                case .item(let text): sections[last].lines.append(.item(text + " " + line))
+                case .text(let text): sections[last].lines.append(.text(text + " " + line))
+                default: break
+                }
+            } else {
+                sections[last].lines.append(.text(line))
+                continues = true
+            }
+        }
+        // Sections with other names keep their place after these.
+        func rank(_ title: String?) -> Int {
+            title.map { sectionOrder.firstIndex(of: $0) ?? sectionOrder.count } ?? -1
+        }
+        return sections.enumerated()
+            .sorted { (rank($0.element.title), $0.offset) < (rank($1.element.title), $1.offset) }
+            .flatMap { _, section -> [Line] in
+                guard !section.lines.isEmpty else { return [] }
+                let left = section.title == "Fixed" ? section.lines.count - maxFixes : 0
+                // "1 more" would take the line that fix fits on.
+                let shown = left > 1 ? section.lines.prefix(maxFixes) + [.moreFixes(left)] : section.lines
+                return (section.title.map { [.section($0)] } ?? []) + shown
+            }
     }
 }

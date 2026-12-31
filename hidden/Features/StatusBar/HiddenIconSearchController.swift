@@ -23,7 +23,11 @@ final class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindo
 
     private let panel: SearchPanel
     private let searchField = NSSearchField()
+    private let content = NSStackView()
     private let rows = NSStackView()
+    // Shown when there are more matches than rows, like the arrows of a long menu.
+    private lazy var moreAbove = moreButton("chevron.compact.up", #selector(showAbove))
+    private lazy var moreBelow = moreButton("chevron.compact.down", #selector(showBelow))
     private let emptyLabel = NSTextField(labelWithString: "")
     private var entries: [Entry] = []
     // Every match; the list shows `maxRows` of them, from `firstRow`.
@@ -67,11 +71,13 @@ final class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindo
         emptyLabel.textColor = .secondaryLabelColor
         emptyLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
 
-        let content = NSStackView(views: [searchField, rows, emptyLabel])
+        content.setViews([searchField, moreAbove, rows, moreBelow, emptyLabel], in: .leading)
         content.orientation = .vertical
         content.alignment = .leading
         content.spacing = 8
         content.edgeInsets = NSEdgeInsets(top: 10, left: 10, bottom: 10, right: 10)
+        content.setCustomSpacing(0, after: moreAbove)
+        content.setCustomSpacing(0, after: rows)
         background.addSubview(content)
         content.translatesAutoresizingMaskIntoConstraints = false
         searchField.translatesAutoresizingMaskIntoConstraints = false
@@ -81,6 +87,8 @@ final class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindo
             content.trailingAnchor.constraint(equalTo: background.trailingAnchor),
             content.topAnchor.constraint(equalTo: background.topAnchor),
             content.bottomAnchor.constraint(equalTo: background.bottomAnchor),
+            // Said here too: without rows, nothing else would keep the right margin.
+            content.widthAnchor.constraint(equalToConstant: Self.width),
             searchField.widthAnchor.constraint(equalToConstant: Self.width - 20),
             rows.widthAnchor.constraint(equalTo: searchField.widthAnchor),
         ])
@@ -126,6 +134,13 @@ final class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindo
         for (index, entry) in matches.enumerated().dropFirst(firstRow).prefix(Self.maxRows) {
             rows.addArrangedSubview(row(for: entry, index: index))
         }
+        rows.isHidden = matches.isEmpty
+        // Both keep their place, so the rows don't jump while scrolling.
+        let fits = matches.count <= Self.maxRows
+        [moreAbove, moreBelow].forEach { $0.isHidden = fits }
+        content.setCustomSpacing(fits ? 8 : 0, after: searchField)
+        moreAbove.alphaValue = firstRow > 0 ? 1 : 0
+        moreBelow.alphaValue = firstRow + Self.maxRows < matches.count ? 1 : 0
         emptyLabel.isHidden = !matches.isEmpty
         if !entries.isEmpty {
             emptyLabel.stringValue = "No matches".localized
@@ -140,16 +155,17 @@ final class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindo
     }
 
     private func row(for entry: Entry, index: Int) -> NSView {
-        let button = NSButton(title: entry.name, image: entry.icon ?? NSImage(), target: self, action: #selector(rowClicked(_:)))
+        let button = RowButton(title: entry.name, image: entry.icon ?? NSImage(), target: self, action: #selector(rowClicked(_:)))
         button.tag = index
         button.isBordered = false
         button.imagePosition = entry.icon == nil ? .noImage : .imageLeading
         button.imageScaling = .scaleProportionallyDown
         button.alignment = .natural
+        button.lineBreakMode = .byTruncatingTail
         button.wantsLayer = true
         button.layer?.cornerRadius = 5
         button.layer?.backgroundColor = index == selection ? NSColor.selectedContentBackgroundColor.cgColor : nil
-        button.contentTintColor = index == selection ? .alternateSelectedControlTextColor : nil
+        button.contentTintColor = index == selection ? .alternateSelectedControlTextColor : .labelColor
         button.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
             button.heightAnchor.constraint(equalToConstant: Self.rowHeight),
@@ -157,6 +173,31 @@ final class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindo
         ])
         button.image?.size = NSSize(width: 18, height: 18)
         return button
+    }
+
+    private func moreButton(_ symbol: String, _ action: Selector) -> NSButton {
+        let button = NSButton(image: NSImage(systemSymbolName: symbol, accessibilityDescription: nil) ?? NSImage(), target: self, action: action)
+        button.isBordered = false
+        button.refusesFirstResponder = true
+        // The arrow keys reach every match; VoiceOver has no use for these.
+        button.setAccessibilityElement(false)
+        button.translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            button.heightAnchor.constraint(equalToConstant: 12),
+            button.widthAnchor.constraint(equalToConstant: Self.width - 20),
+        ])
+        return button
+    }
+
+    // A listful at a time.
+    @objc func showAbove() {
+        selection = max(firstRow - Self.maxRows, 0)
+        update()
+    }
+
+    @objc func showBelow() {
+        selection = min(firstRow + 2 * Self.maxRows, matches.count) - 1
+        update()
     }
 
     @objc private func rowClicked(_ sender: NSButton) {
@@ -211,6 +252,20 @@ final class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindo
     // Clicking anywhere else closes it, like a menu.
     func windowDidResignKey(_ notification: Notification) {
         hide()
+    }
+}
+
+// Room between the highlight's edge and the icon.
+private final class RowButton: NSButton {
+    private final class Cell: NSButtonCell {
+        override func drawInterior(withFrame cellFrame: NSRect, in controlView: NSView) {
+            super.drawInterior(withFrame: cellFrame.insetBy(dx: 5, dy: 0), in: controlView)
+        }
+    }
+
+    override class var cellClass: AnyClass? {
+        get { Cell.self }
+        set {}
     }
 }
 
