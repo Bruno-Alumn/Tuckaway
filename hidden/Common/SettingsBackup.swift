@@ -74,8 +74,12 @@ enum SettingsBackup {
         guard fileFormat <= format else { throw ImportError.newerFormat }
         let values = cleaned(plist.filter { keys.contains($0.key) })
         // Importing nothing would put every setting back to its default.
-        guard !values.isEmpty else { throw ImportError.notTuckawaySettings }
+        guard values.values.contains(where: { !isEmptyList($0) }) else { throw ImportError.notTuckawaySettings }
         return values
+    }
+
+    private static func isEmptyList(_ value: Any) -> Bool {
+        (value as? [Any])?.isEmpty ?? (value as? [String: Any])?.isEmpty ?? false
     }
 
     // The file may have been edited by hand. One wrong entry made a whole list
@@ -119,7 +123,7 @@ enum SettingsBackup {
         if let data = plist["profileShortcuts"] as? Data {
             let shortcuts = ((try? JSONDecoder().decode([String: Shortcut].self, from: data)) ?? [:]).compactMapValues(\.keys)
             let kept = MenuBarProfiles(profiles: profiles).names.filter { shortcuts[$0].map(isFree) ?? false }
-            values["profileShortcuts"] = try? JSONEncoder().encode(shortcuts.filter { kept.contains($0.key) })
+            values["profileShortcuts"] = kept.isEmpty ? nil : try? JSONEncoder().encode(shortcuts.filter { kept.contains($0.key) })
         }
         return values
     }

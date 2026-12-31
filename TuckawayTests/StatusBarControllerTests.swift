@@ -1979,9 +1979,12 @@ final class StatusBarControllerTests: XCTestCase {
         for _ in 0..<3 { XCTAssertEqual(model.appNamesSorted(inProfile: "Work"), ["Alpha", "Beta"]) }
         XCTAssertEqual(model.namedApps(inProfile: "Work").map(\.bundle), ["com.b", "com.a"])
         XCTAssertEqual(lookups, 2)
+        model.lookUpAppName = { $0 }
+        model.cameBack()
+        XCTAssertEqual(model.appNamesSorted(inProfile: "Work"), ["com.a", "com.b"], "removed while Tuckaway was in the background")
         UserDefaultsMenuBarProfilesStore(defaults: suite.defaults).profiles = MenuBarProfiles(profiles: ["Work": ["com.a"]])
         model.refreshProfiles()
-        XCTAssertEqual(model.appNamesSorted(inProfile: "Work"), ["Beta"])
+        XCTAssertEqual(model.appNamesSorted(inProfile: "Work"), ["com.a"])
     }
 
     func testCancellingAllowMovingIconsIsNotAFailure() {

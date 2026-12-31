@@ -74,6 +74,9 @@ final class SettingsBackupFlowTests: XCTestCase {
             // Importing it would have put every setting back to its default.
             ("no settings", try plist([SettingsBackup.formatKey: 1]), other),
             ("none usable", try plist([SettingsBackup.formatKey: 1, "isAutoHide": "maybe", "unknown": 1] as [String: Any]), other),
+            ("only lists without a usable entry", try plist([
+                SettingsBackup.formatKey: 1, "menuBarProfiles": ["Work": 5], "keptVisibleMenuBarApps": [42],
+                "menuBarProfileApps": ["Work": "com.a"], "profileShortcuts": Data("{}".utf8)] as [String: Any]), other),
             ("newer", try plist([SettingsBackup.formatKey: 99, "hoverToExpand": true] as [String: Any]), newer),
         ]
         for (name, data, message) in cases {
