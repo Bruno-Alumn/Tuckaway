@@ -204,8 +204,6 @@ before merging.
 - **The App Store binary still names MenuBarAgent's settings folder**
   (`Group Containers/com.apple.MenuBar`, in `MenuBarLayoutStore`). It isn't private
   API and nothing opens it there, so `check-app-store-binary.sh` doesn't look for it.
-- **The separate bar on macOS 13–26 can't be cancelled while it opens** (about
-  0.3 s, `expandHiddenItemsBar`): a display change in that moment isn't noticed.
 - **Which windows keep a hidden icon showing** (macOS 27, `MenuBarIconWindow`) is
   a rule not yet measured in real apps: a normal-level window counts as the icon's
   only if its top is within 40 pt below it, it overlaps the icon sideways, and it's

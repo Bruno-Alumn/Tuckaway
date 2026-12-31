@@ -93,12 +93,15 @@ class StatusBarController: MenuBarItemProvider {
     //MARK: - Notch Overflow
     private var notchOverflowController = NotchOverflowController()
     private lazy var hiddenItemsBarController = environment.makeSeparateBar()
-    private let hiddenItemsCaptureShieldController = HiddenItemsBarCaptureShieldController()
+    private lazy var hiddenItemsCaptureShieldController = environment.makeCaptureShield()
     private let hiddenItemsSeparatorOverlayController = HiddenItemsBarSeparatorOverlayController()
     private lazy var hiddenItemsFreezeController = environment.makeFreeze()
-    // Bumped by every expand and collapse, so a macOS 27 capture or click that
-    // is still in flight doesn't act on a bar the user has since changed.
-    private var nativeHiddenItemsRequest = 0
+    // Bumped by every expand and collapse, so a capture, or on macOS 27 a click,
+    // that is still in flight doesn't act on a bar the user has since changed.
+    private var hiddenItemsRequest = 0
+    // Before macOS 27: the menu bar opens and hides again while the separate bar
+    // is made, so its state says nothing about what the user wants.
+    private var isOpeningSeparateBar = false
     private var nativeMenuWatchTimer: Timer?
     // Fires at the start of every minute while any profile has a schedule.
     private var profileScheduleTimer: Timer?
@@ -167,6 +170,11 @@ class StatusBarController: MenuBarItemProvider {
 
     private var isSeparateHiddenItemsBarVisible: Bool {
         hiddenItemsBarController.isVisible
+    }
+
+    // Open, being made, or an icon of it is.
+    private var isSeparateBarInUse: Bool {
+        isSeparateHiddenItemsBarVisible || isOpeningSeparateBar || hiddenSectionPeeker?.isPeeking == true
     }
 
     private var isMenuBarGeometryReady: Bool {
@@ -460,7 +468,7 @@ class StatusBarController: MenuBarItemProvider {
     }
 
     private var isShowingHiddenIcons: Bool {
-        !isCollapsed || isSeparateHiddenItemsBarVisible || hiddenSectionPeeker?.isPeeking == true
+        !isCollapsed || isSeparateBarInUse
     }
 
     func handleMenuBarClick() {
@@ -557,7 +565,7 @@ class StatusBarController: MenuBarItemProvider {
     @objc private func handleLockOrSleep() {
         guard Preferences.collapseWhenLocked,
               ExpandCollapseActionResolver.shouldCollapseOnLock(
-                isCollapsed: isCollapsed, isSeparateBarVisible: isSeparateHiddenItemsBarVisible,
+                isCollapsed: isCollapsed, isSeparateBarVisible: isSeparateHiddenItemsBarVisible || isOpeningSeparateBar,
                 isPeeking: hiddenSectionPeeker?.isPeeking == true, isManagingItems: isManagingItems) else { return }
         collapseMenuBar()
     }
@@ -587,9 +595,12 @@ class StatusBarController: MenuBarItemProvider {
     // Returns whether the bar was hidden, or about to be, before the change.
     @discardableResult
     private func invalidateNativeLayoutAfterEnvironmentChange() -> Bool {
+        // The separator engine keeps its state below, and this one was only for
+        // the picture.
+        if isOpeningSeparateBar { collapseMenuBar() }
         // A capture or click in flight would wait on an answer that the
         // engine now drops, leaving the still image over a live bar.
-        endNativeHiddenItemsRequest()
+        endHiddenItemsRequest()
         // Its icons may have moved or their app be gone, and a click in it goes
         // to where they were.
         let closesRow = isSeparateHiddenItemsBarVisible
@@ -841,7 +852,7 @@ class StatusBarController: MenuBarItemProvider {
     private func expandCollapseFromShortcut() {
         guard !isToggle else { return }
         let wasPresenting = isPresenting, wasCollapsed = isCollapsed
-        let wasShowingRow = isSeparateHiddenItemsBarVisible || hiddenSectionPeeker?.isPeeking == true
+        let wasShowingRow = isSeparateBarInUse
         announcesCollapse = !wasPresenting && !wasCollapsed
         expandCollapseIfNeeded()
         if wasPresenting {
@@ -868,7 +879,7 @@ class StatusBarController: MenuBarItemProvider {
         if isPresenting {
             // The arrow is the one icon left, so it ends presentation mode.
             togglePresentationMode()
-        } else if isSeparateHiddenItemsBarVisible || hiddenSectionPeeker?.isPeeking == true {
+        } else if isSeparateBarInUse {
             collapseMenuBar()
         } else if isCollapsed && usesSeparateHiddenItemsBar {
             showHiddenItemsBar()
@@ -890,7 +901,7 @@ class StatusBarController: MenuBarItemProvider {
     func prepareForItemManagement(completion: @escaping (MenuBarManagementLayout?) -> Void) {
         isManagingItems = true
         // It goes back to how the user left it, also after the lists are read again.
-        if collapseSupervisor.isCollapsePending || menuBarEngine.state.isCollapsedOrCollapsing { hidesAfterManaging = true }
+        if collapseSupervisor.isCollapsePending || menuBarEngine.state.isCollapsedOrCollapsing || isOpeningSeparateBar { hidesAfterManaging = true }
         // Icons can't be moved while its restriction is held.
         if isPresenting { togglePresentationMode() }
         expandMenubar(force: true)
@@ -939,7 +950,7 @@ class StatusBarController: MenuBarItemProvider {
         hiddenItemsCaptureShieldController.hide()
         hiddenItemsBarController.hide()
         hiddenItemsSeparatorOverlayController.hide()
-        endNativeHiddenItemsRequest()
+        endHiddenItemsRequest()
         guard menuBarEngine.isArrangementValid && !self.isCollapsed else {
             announcesCollapse = false
             // The separate bar shows the expanded arrow while it is open.
@@ -1085,7 +1096,7 @@ class StatusBarController: MenuBarItemProvider {
         hiddenItemsCaptureShieldController.hide()
         hiddenItemsBarController.hide()
         hiddenItemsSeparatorOverlayController.hide()
-        endNativeHiddenItemsRequest()
+        endHiddenItemsRequest()
         menuBarEngine.expand()
         if let button = btnExpandCollapse.button {
             button.image = Assets.collapseImage
@@ -1515,8 +1526,9 @@ extension StatusBarController {
         if isTemporarilyExpandedForConfigurationDrag { configurationDragCollapseWorkItem?.cancel() }
         guard usesSeparateHiddenItemsBar,
               !Preferences.areSeparatorsHidden,
-              isCollapsed else { return }
+              isCollapsed || isOpeningSeparateBar else { return }
         configurationDragCollapseWorkItem?.cancel()
+        endHiddenItemsRequest()
         hiddenItemsCaptureShieldController.hide()
         hiddenItemsBarController.hide()
         hiddenItemsSeparatorOverlayController.hide()
@@ -1541,9 +1553,9 @@ extension StatusBarController {
 //MARK: - Separate hidden items bar
 extension StatusBarController {
     private enum SeparateBarTiming {
-        static let shieldSettleDelay: DispatchTimeInterval = .milliseconds(40)
-        static let captureDelay: DispatchTimeInterval = .milliseconds(80)
-        static let showDelayAfterCollapse: DispatchTimeInterval = .milliseconds(160)
+        static let shieldSettleDelay: TimeInterval = 0.04
+        static let captureDelay: TimeInterval = 0.08
+        static let showDelayAfterCollapse: TimeInterval = 0.16
     }
 
     private func expandHiddenItemsBar() {
@@ -1559,14 +1571,17 @@ extension StatusBarController {
         guard let geometry = currentExpandCollapseGeometry() else { return }
 
         timer?.invalidate()
+        hiddenItemsRequest += 1
+        let request = hiddenItemsRequest
+        isOpeningSeparateBar = true
         hiddenItemsCaptureShieldController.show(
             on: geometry.screen,
             near: geometry.frame,
             covering: btnSeparate.button?.window?.frame
         )
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + SeparateBarTiming.shieldSettleDelay) { [weak self] in
-            guard let self = self else { return }
+        environment.after(SeparateBarTiming.shieldSettleDelay, DispatchWorkItem { [weak self] in
+            guard let self, request == self.hiddenItemsRequest else { return }
             guard self.usesSeparateHiddenItemsBar else {
                 self.restoreInlineMenuBarAfterInvalidSeparatePosition()
                 return
@@ -1574,16 +1589,16 @@ extension StatusBarController {
             self.menuBarEngine.expand()
             self.btnExpandCollapse.button?.image = Assets.collapseImage
 
-            DispatchQueue.main.asyncAfter(deadline: .now() + SeparateBarTiming.captureDelay) { [weak self] in
-                guard let self = self else { return }
+            self.environment.after(SeparateBarTiming.captureDelay, DispatchWorkItem { [weak self] in
+                guard let self, request == self.hiddenItemsRequest else { return }
                 guard self.usesSeparateHiddenItemsBar,
-                      let capture = self.captureExpandedHiddenItems() else {
+                      let capture = self.environment.hiddenItemsCapture?() ?? self.captureExpandedHiddenItems() else {
                     self.restoreInlineMenuBarAfterInvalidSeparatePosition()
                     return
                 }
 
                 self.menuBarEngine.collapse { [weak self] result in
-                    guard let self else { return }
+                    guard let self, request == self.hiddenItemsRequest else { return }
                     guard case .collapsed = result else {
                         self.restoreInlineMenuBarAfterInvalidSeparatePosition()
                         return
@@ -1592,8 +1607,9 @@ extension StatusBarController {
                         NSApp.setActivationPolicy(.accessory)
                         NSApp.deactivate()
                     }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + SeparateBarTiming.showDelayAfterCollapse) { [weak self] in
-                        guard let self = self else { return }
+                    self.environment.after(SeparateBarTiming.showDelayAfterCollapse, DispatchWorkItem { [weak self] in
+                        guard let self, request == self.hiddenItemsRequest else { return }
+                        self.isOpeningSeparateBar = false
                         self.hiddenItemsCaptureShieldController.hide()
                         guard self.usesSeparateHiddenItemsBar && self.menuBarEngine.isArrangementValid else {
                             self.restoreInlineMenuBarAfterInvalidSeparatePosition()
@@ -1613,18 +1629,19 @@ extension StatusBarController {
                         )
                         self.btnExpandCollapse.button?.image = Assets.collapseImage
                         self.autoCollapseIfNeeded()
-                    }
+                    })
                 }
-            }
-        }
+            })
+        })
     }
 
     private func canCaptureScreenForSeparatePanel() -> Bool {
-        CGPreflightScreenCaptureAccess()
+        environment.canCaptureScreen()
     }
 
     func restoreInlineMenuBarAfterInvalidSeparatePosition() {
         timer?.invalidate()
+        endHiddenItemsRequest()
         hiddenItemsCaptureShieldController.hide()
         hiddenItemsBarController.hide()
         hiddenItemsSeparatorOverlayController.hide()
@@ -1940,8 +1957,9 @@ extension StatusBarController {
         static let menuLongOpen: TimeInterval = 10
     }
 
-    private func endNativeHiddenItemsRequest() {
-        nativeHiddenItemsRequest += 1
+    private func endHiddenItemsRequest() {
+        hiddenItemsRequest += 1
+        isOpeningSeparateBar = false
         nativeMenuWatchTimer?.invalidate()
         nativeMenuWatchTimer = nil
         hiddenItemsFreezeController.hide()
@@ -1970,39 +1988,39 @@ extension StatusBarController {
         }
 
         timer?.invalidate()
-        nativeHiddenItemsRequest += 1
-        let request = nativeHiddenItemsRequest
+        hiddenItemsRequest += 1
+        let request = hiddenItemsRequest
         let stripFrame = display.appKitRect(fromAccessibility: strip)
         MenuBarStripCapture.image(of: strip, on: display, excludingOwnWindows: false) { [weak self] still, _ in
-            guard let self, request == self.nativeHiddenItemsRequest else { return }
+            guard let self, request == self.hiddenItemsRequest else { return }
             if let still {
                 self.hiddenItemsFreezeController.show(still, frame: stripFrame)
                 // The whole capture takes well under a second. If an answer
                 // never comes, don't leave a picture over the live bar.
                 DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
-                    guard let self, request == self.nativeHiddenItemsRequest,
+                    guard let self, request == self.hiddenItemsRequest,
                           self.hiddenItemsFreezeController.isVisible else { return }
                     NSLog("SeparateBar: capture didn't finish; giving up")
-                    self.endNativeHiddenItemsRequest()
+                    self.endHiddenItemsRequest()
                 }
             }
             peeker.peekHiddenSection { [weak self] succeeded in
-                guard let self, request == self.nativeHiddenItemsRequest else { return }
+                guard let self, request == self.hiddenItemsRequest else { return }
                 guard succeeded else { return self.expandMenubar() }
                 DispatchQueue.main.asyncAfter(deadline: .now() + NativeSeparateBarTiming.reflowDelay) { [weak self] in
-                    guard let self, request == self.nativeHiddenItemsRequest else { return }
+                    guard let self, request == self.hiddenItemsRequest else { return }
                     // Where the icons are now, not where the last full read saw them.
                     peeker.refreshHiddenItemFrames(listed: []) { [weak self] fresh in
-                        guard let self, request == self.nativeHiddenItemsRequest else { return }
+                        guard let self, request == self.hiddenItemsRequest else { return }
                         let hiddenItems = fresh
                             .filter { display.accessibilityFrame.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) }
                             .sorted { $0.frame.minX < $1.frame.minX }
                         let freshStrip = MenuBarStripGeometry.strip(covering: hiddenItems.map(\.frame), menuBarHeight: menuBarHeight, on: display) ?? strip
                         MenuBarStripCapture.image(of: freshStrip, on: display, excludingOwnWindows: true) { [weak self] image, scale in
-                            guard let self, request == self.nativeHiddenItemsRequest else { return }
+                            guard let self, request == self.hiddenItemsRequest else { return }
                             peeker.endPeek()
                             DispatchQueue.main.asyncAfter(deadline: .now() + NativeSeparateBarTiming.reflowDelay) { [weak self] in
-                                guard let self, request == self.nativeHiddenItemsRequest else { return }
+                                guard let self, request == self.hiddenItemsRequest else { return }
                                 self.hiddenItemsFreezeController.hide()
                                 guard let image,
                                       let capture = self.nativeHiddenItemsCapture(from: image, scale: scale, strip: freshStrip,
@@ -2062,20 +2080,20 @@ extension StatusBarController {
         hiddenItemsBarController.hide()
         updateExpandIcon()
         timer?.invalidate()
-        nativeHiddenItemsRequest += 1
-        let request = nativeHiddenItemsRequest
+        hiddenItemsRequest += 1
+        let request = hiddenItemsRequest
         // Of a row still being made, which won't take it away any more.
         hiddenItemsFreezeController.hide()
         let owner = ownerPID(ofMenuBarItemAt: frame, among: listed)
         peeker.peekHiddenSection { [weak self] succeeded in
-            guard let self, request == self.nativeHiddenItemsRequest else { return }
+            guard let self, request == self.hiddenItemsRequest else { return }
             guard succeeded else { return self.expandMenubar() }
             self.environment.after(NativeSeparateBarTiming.reflowDelay, DispatchWorkItem { [weak self] in
-                guard let self, request == self.nativeHiddenItemsRequest else { return }
+                guard let self, request == self.hiddenItemsRequest else { return }
                 // The icon may have shifted since the row was captured; click
                 // where it is now.
                 peeker.refreshHiddenItemFrames(listed: listed) { [weak self] fresh in
-                    guard let self, request == self.nativeHiddenItemsRequest else { return }
+                    guard let self, request == self.hiddenItemsRequest else { return }
                     guard let target = MenuBarStripGeometry.currentFrame(ofItemAt: frame, in: listed, among: fresh) else {
                         // Its app quit, took the icon away, or is too busy to say where it is.
                         self.environment.beep()
@@ -2114,7 +2132,7 @@ extension StatusBarController {
         var lastCheck = start
         nativeMenuWatchTimer?.invalidate()
         let timer = Timer.scheduledAlsoDuringAlerts(withTimeInterval: NativeSeparateBarTiming.menuPollInterval, repeats: true) { [weak self] timer in
-            guard let self, request == self.nativeHiddenItemsRequest else { return timer.invalidate() }
+            guard let self, request == self.hiddenItemsRequest else { return timer.invalidate() }
             // A window left open (a player, say) doesn't need as close a watch
             // as a menu, and listing every window isn't free.
             let isLongOpen = Date().timeIntervalSince(start) > NativeSeparateBarTiming.menuLongOpen
@@ -2153,7 +2171,7 @@ extension StatusBarController {
               let screen = btnExpandCollapse.button?.window?.screen else { return }
         if hiddenIconSearch.isVisible { return hiddenIconSearch.hide() }
         // Close the separate bar properly, including a capture still in flight.
-        endNativeHiddenItemsRequest()
+        endHiddenItemsRequest()
         let listed = peeker.hiddenItems
         let entries = listed.sorted { $0.frame.minX < $1.frame.minX }.map { item -> HiddenIconSearchController.Entry in
             let app = item.bundleIdentifier.flatMap { NSRunningApplication.runningApplications(withBundleIdentifier: $0).first }
@@ -2581,7 +2599,7 @@ extension StatusBarController {
         let wasCollapsed = isCollapsed
         if presenting {
             timer?.invalidate()
-            endNativeHiddenItemsRequest()
+            endHiddenItemsRequest()
             hiddenItemsBarController.hide()
             hiddenIconSearch.hide()
             newAppPrompt.hide()
@@ -2606,7 +2624,7 @@ extension StatusBarController {
     private func showHiddenItemsBar() {
         // It would lie under the row, and keep the keyboard.
         hiddenIconSearch.hide()
-        if MenuBarEngineFactory.usesNativeVisibility {
+        if hiddenSectionPeeker != nil {
             showNativeHiddenItemsBar()
         } else {
             expandHiddenItemsBar()
@@ -2622,8 +2640,7 @@ extension StatusBarController {
     // With "Hover to expand" on, hovering opens the row instead of the bar,
     // and the row closes once the pointer has left both it and the menu bar.
     private func openHiddenItemsBarOnHover() {
-        guard !isSeparateHiddenItemsBarVisible, !hiddenIconSearch.isVisible, !hiddenItemsFreezeController.isVisible,
-              hiddenSectionPeeker?.isPeeking != true else { return }
+        guard !isSeparateBarInUse, !hiddenIconSearch.isVisible, !hiddenItemsFreezeController.isVisible else { return }
         showHiddenItemsBar()
         hoverRowLeaveTimer?.invalidate()
         var watch = HoverRowWatch(start: Date())
