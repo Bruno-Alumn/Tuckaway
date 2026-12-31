@@ -412,9 +412,15 @@ final class StatusBarControllerTests: XCTestCase {
         separateBar.isShown = true
         controller.handleCommandKeyEvent(try command(.command))
         XCTAssertEqual(engine.state, .expanded)
+        liveFlags = [.command, .shift]
         controller.toggleFromShortcut()
         XCTAssertEqual(engine.state, .collapsed)
-        XCTAssertFalse(separateBar.isShown)
+        // ⇧ goes up first.
+        controller.handleCommandKeyEvent(try command(.command))
+        XCTAssertEqual(engine.state, .collapsed)
+        controller.handleCommandKeyEvent(try command([]))
+        controller.handleCommandKeyEvent(try command(.command))
+        XCTAssertEqual(engine.state, .expanded, "a new press")
     }
 
     func testUnpluggingADisplayWaitsForMenuBarItemsToClose() {
