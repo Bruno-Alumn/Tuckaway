@@ -74,7 +74,6 @@
 "⭐️Always Hidden" = "⭐️始终隐藏";
 "Always Hidden" = "始终隐藏";
 "Hidden" = "隐藏";
-"Shown" = "显示";
 "Hold ⌘ and drag icons to the left of the arrow to hide them." = "按住 ⌘ 并将图标拖到箭头左侧即可隐藏。";
 "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "在 Mac 的菜单栏中，按住 ⌘ 并在区域之间\n拖动图标以配置 Tuckaway。";
 "Tuckaway needs Device Control and Data Access to hide icons." = "Tuckaway 需要“设备控制和数据访问”权限才能隐藏图标。";
@@ -260,6 +259,8 @@
 "Nothing hides? Check what's missing." = "什么都没隐藏？检查缺少了什么。";
 "Check Your Setup" = "检查设置";
 "Everything looks right." = "一切看起来都正常。";
+"Tuckaway hasn’t read your menu bar yet, so it can’t tell whether anything hides." = "Tuckaway 尚未读取菜单栏，因此无法判断是否有图标会被隐藏。";
+"Click the arrow to hide your icons, then check again." = "点按箭头隐藏图标，然后重新检查。";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "没有“设备控制和数据访问”，Tuckaway 无法读取菜单栏图标。";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "独立图标条需要“录屏”才能截取图标。";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "独立图标条需要辅助功能权限才能点按其中的图标。";
@@ -298,6 +299,7 @@
 "Profiles set to a place can't switch without Location access." = "没有位置访问权限，设为地点的配置文件无法切换。";
 "Turn Tuckaway on in Location Services, or stop using the profile at a place." = "在定位服务中打开 Tuckaway，或停止在地点使用该配置文件。";
 "Switched at this place" = "已在此地点切换";
+"Finding your location…" = "正在查找你的位置…";
 "Switched while %@ is open" = "已在 %@ 打开时切换";
 "Switched by its schedule" = "已按日程切换";
 "Switched for the connected display" = "已因连接显示器切换";

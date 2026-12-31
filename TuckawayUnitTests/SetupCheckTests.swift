@@ -104,8 +104,14 @@ final class SetupCheckTests: XCTestCase {
     func testNoHiddenIconsIsReportedOnlyOnceTheLayoutCanBeRead() {
         XCTAssertEqual(SetupCheck.issues(inputs(hiddenIcons: 0)), [.nothingToHide])
         XCTAssertEqual(SetupCheck.issues(inputs(hiddenIcons: 0, layoutReadable: nil)), [],
-                       "no layout read yet isn't a problem")
-        XCTAssertEqual(SetupCheck.issues(inputs(hiddenIcons: 0, layoutReadable: false)), [])
+                       "the sections aren't read there")
+    }
+
+    // It said everything looked right.
+    func testIconsThatHaventBeenReadAreNotCalledRight() {
+        XCTAssertEqual(SetupCheck.issues(inputs(hiddenIcons: 0, layoutReadable: false)), [.layoutUnread])
+        XCTAssertEqual(SetupCheck.issues(inputs(accessibility: false, layoutReadable: false)), [.missingAccessibility])
+        XCTAssertEqual(SetupCheck.issues(inputs(runsNativeHiding: false, layoutReadable: false)), [])
     }
 
     func testBothSectionProblemsAreReportedTogether() {

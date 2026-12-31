@@ -279,10 +279,36 @@ final class SettingsBackupTests: XCTestCase {
         let imported = try SettingsBackup.importable([
             SettingsBackup.formatKey: 1, "isAutoHide": "maybe", "notchOverflowEnabled": ["a"], "automaticallyChecksForUpdates": Data(),
             "hoverToExpand": 1, "collapseWhenLocked": false, "numberOfSecondForAutoHide": true, "menuBarSpacerCount": Double.nan,
-            "menuBarSpacerWidth": 12, "expandIconStyle": 3, "globalKey": "x", "menuBarProfiles": 5, "profileShortcuts": true])
+            "menuBarSpacerWidth": 16, "expandIconStyle": 3, "globalKey": "x", "menuBarProfiles": 5, "profileShortcuts": true])
         XCTAssertEqual(Set(imported.keys), ["hoverToExpand", "collapseWhenLocked", "menuBarSpacerWidth"])
         XCTAssertEqual(imported["hoverToExpand"] as? Bool, true)
         XCTAssertEqual(imported["collapseWhenLocked"] as? Bool, false)
+    }
+
+    // An arrow or a width Tuckaway doesn't have fell back to the default one, and a
+    // file with nothing else reset every setting.
+    func testChoicesTuckawayDoesntHaveAreDropped() throws {
+        let unknown: [String: Any] = ["expandIconStyle": "sparkles", "menuBarSpacerWidth": 12]
+        for (key, value) in unknown {
+            XCTAssertThrowsError(try SettingsBackup.importable([SettingsBackup.formatKey: 1, key: value]), key) {
+                XCTAssertEqual($0 as? SettingsBackup.ImportError, .notTuckawaySettings)
+            }
+        }
+        let imported = try SettingsBackup.importable(unknown.merging([SettingsBackup.formatKey: 1, "hoverToExpand": true]) { $1 })
+        XCTAssertEqual(imported as NSDictionary, ["hoverToExpand": true] as NSDictionary)
+        for value in [16.5, -16, 1e300, Double.infinity, Double.nan, "Standard", "", true] as [Any] {
+            XCTAssertThrowsError(try SettingsBackup.importable([SettingsBackup.formatKey: 1, "menuBarSpacerWidth": value, "expandIconStyle": value]), "\(value)")
+        }
+        for style in ExpandIconStyle.allCases {
+            let imported = try SettingsBackup.importable([SettingsBackup.formatKey: 1, "expandIconStyle": style.rawValue])
+            XCTAssertEqual(imported["expandIconStyle"] as? String, style.rawValue)
+        }
+        for width in MenuBarSpacers.Width.allCases {
+            for saved in [width.rawValue, Double(width.rawValue), "\(width.rawValue)"] as [Any] {
+                let imported = try SettingsBackup.importable([SettingsBackup.formatKey: 1, "menuBarSpacerWidth": saved])
+                XCTAssertEqual(imported["menuBarSpacerWidth"] as? Int, width.rawValue)
+            }
+        }
     }
 
     // What `defaults write` leaves without a type works while Tuckaway runs, so it
@@ -305,7 +331,7 @@ final class SettingsBackupTests: XCTestCase {
         let special: [String: Any] = [
             "globalKey": try JSONEncoder().encode(shortcut(4)), "presentationModeKey": try JSONEncoder().encode(shortcut(5)),
             "findHiddenIconKey": try JSONEncoder().encode(shortcut(6)), "profileShortcuts": try JSONEncoder().encode(["Work": shortcut(7)]),
-            "numberOfSecondForAutoHide": 15.0, "menuBarSpacerCount": 2, "menuBarSpacerWidth": 12.0, "expandIconStyle": "standard",
+            "numberOfSecondForAutoHide": 15.0, "menuBarSpacerCount": 2, "menuBarSpacerWidth": 16.0, "expandIconStyle": "standard",
             "keptVisibleMenuBarApps": ["com.a"], "menuBarProfiles": work, "activeMenuBarProfile": "Work", "displayMenuBarProfile": "Work",
             "menuBarProfileSchedules": ["Work": [540, 1020]], "menuBarProfileApps": ["Work": "com.b"],
             "menuBarProfilePlaces": ["Work": [52.0, 4.0, 200.0]], "menuBarProfilePlaceLabels": ["Work": "Office"],

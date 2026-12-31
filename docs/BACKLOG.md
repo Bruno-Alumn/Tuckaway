@@ -90,8 +90,7 @@ before merging.
   first: a wrong guess would break Arabic, which works now.
 - **Small gaps found 2026-12-26, not fixed.** With a hidden icon's menu open
   from the separate bar, a call that ends with a bar that can't be read hides
-  the icon under its menu (macOS 27). Check Your Setup drops "every icon is on
-  the visible side" while the bar can't be read. A click on the arrow handled
+  the icon under its menu (macOS 27). A click on the arrow handled
   2 s late or more loses Option and Control, and VoiceOver's press within 2 s
   of a click elsewhere in Tuckaway still counts as an Option-click. With
   Auto-collapse off, the bar stays open after Menu Bar Items if ⌘ was held over

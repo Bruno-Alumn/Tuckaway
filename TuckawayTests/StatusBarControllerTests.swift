@@ -1878,6 +1878,24 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(bar.started, 3)
     }
 
+    // The re-check after a move finds no place for the arrow now and then.
+    func testAQuietReadingWithoutABarKeepsWhatIsShown() {
+        let bar = HeldReadings(), manager = bar.manager
+        manager.viewDidAppear()
+        defer { manager.viewWillDisappear() }
+        bar.end([managedItem("a", x: 0)])
+        manager.movesInFlight = 1
+        manager.moveFailure = "a move failed"
+        manager.statusLabel.stringValue = "a move failed"
+        manager.moveDidFinish()
+        bar.endWithoutABar()
+        XCTAssertEqual(manager.statusLabel.stringValue, "a move failed")
+        XCTAssertEqual(bar.ids(.hidden), 1)
+        manager.refreshButton.target.map { _ = ($0 as! NSObject).perform(manager.refreshButton.action) }
+        bar.endWithoutABar()
+        XCTAssertEqual(manager.statusLabel.stringValue, "No manageable menu bar items were found.".localized, "the user asked")
+    }
+
     // One the user asked for ends with a status, so it starts again instead.
     func testARefreshThatAMoveOvertookStartsAgainOnceItEnds() {
         let bar = HeldReadings(), manager = bar.manager, a = managedItem("a", x: 0), moved = managedItem("a", x: 900, .visible)
@@ -2013,6 +2031,74 @@ final class StatusBarControllerTests: XCTestCase {
         UserDefaultsMenuBarProfilesStore(defaults: suite.defaults).profiles = MenuBarProfiles(profiles: ["Work": ["com.a"]])
         model.refreshProfiles()
         XCTAssertEqual(model.appNamesSorted(inProfile: "Work"), ["com.a"])
+    }
+
+    // The app a profile follows is named in its row and its menu.
+    func testAProfilesRowNamesTheAppItFollowsOnce() throws {
+        try XCTSkipUnless(StatusBarController.supportsPresentationMode)
+        let suite = TestDefaults("StatusBarControllerTests.summary"), store = Preferences.store
+        Preferences.store = suite.defaults
+        defer { Preferences.store = store; suite.remove() }
+        var profiles = MenuBarProfiles(profiles: ["Work": ["com.a"], "Home": []], appTriggers: ["Work": "com.b", "Home": "com.c"])
+        let saved = UserDefaultsMenuBarProfilesStore(defaults: suite.defaults)
+        saved.profiles = profiles
+        let model = GeneralSettingsModel()
+        var lookups: [String] = []
+        model.lookUpAppName = { lookups.append($0); return $0.uppercased() }
+        model.refreshProfiles()
+        let followed = String(format: "While %@ is open".localized, "COM.B")
+        for _ in 0..<3 {
+            XCTAssertEqual(model.summary(ofProfile: "Work"), "\(followed) · COM.A")
+            XCTAssertEqual(model.name(ofApp: "com.b"), "COM.B")
+        }
+        XCTAssertEqual(lookups.sorted(), ["com.a", "com.b"])
+        // In use because of it, which its row says next to the name.
+        profiles.appsChanged(running: ["com.b"])
+        saved.profiles = profiles
+        model.refreshProfiles()
+        XCTAssertNotNil(model.activeProfileReason)
+        XCTAssertEqual(model.summary(ofProfile: "Work"), "COM.A")
+        XCTAssertTrue(model.summary(ofProfile: "Home").contains("COM.C"))
+        // Picked by hand it says only that it's in use.
+        profiles.active = "Work"
+        saved.profiles = profiles
+        model.refreshProfiles()
+        XCTAssertNil(model.activeProfileReason)
+        XCTAssertEqual(model.summary(ofProfile: "Work"), "\(followed) · COM.A")
+    }
+
+    func testOnlyTheEndOfAnAppsNameIsItsExtension() {
+        XCTAssertEqual(["Mail.app", "Mail", "My.apple Notes", "Foo.app Helper.app"].map(GeneralSettingsModel.withoutExtension),
+                       ["Mail", "Mail", "My.apple Notes", "Foo.app Helper"])
+    }
+
+    // Finding the Mac can take half a minute, and nothing showed meanwhile.
+    func testAProfilesRowSaysTheLocationIsBeingFound() {
+        let post = VoiceOver.post
+        defer { VoiceOver.post = post }
+        VoiceOver.post = { _ in }
+        let model = GeneralSettingsModel()
+        var answers: [(CLLocation?) -> Void] = []
+        model.findLocation = { answers.append($0) }
+        model.chooseProfilePlace("Work")
+        XCTAssertEqual(model.locatingProfile, "Work")
+        model.chooseProfilePlace("Home")
+        answers[0](nil)
+        XCTAssertEqual(model.locatingProfile, "Home", "asked again for another one")
+        answers[1](nil)
+        XCTAssertNil(model.locatingProfile)
+    }
+
+    func testChangingAProfileThatIsGoneSaysSo() {
+        launch()
+        let store = UserDefaultsMenuBarProfilesStore(defaults: Preferences.store)
+        store.profiles = MenuBarProfiles(profiles: ["Work": ["a"]])
+        XCTAssertTrue(controller.setSchedule(ProfileSchedule(start: 1, end: 2), forProfile: "Work"))
+        XCTAssertTrue(controller.setAppTrigger("com.none", forProfile: "Work"))
+        let before = store.profiles
+        XCTAssertFalse(controller.setSchedule(ProfileSchedule(start: 1, end: 2), forProfile: "Gone"))
+        XCTAssertFalse(controller.setAppTrigger("com.none", forProfile: "Gone"))
+        XCTAssertEqual(store.profiles, before)
     }
 
     func testCancellingAllowMovingIconsIsNotAFailure() {

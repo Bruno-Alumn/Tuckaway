@@ -28,8 +28,8 @@ enum SettingsBackup {
     // What each plain setting holds; any other is on or off. A value that can't be
     // read as that turns the setting off, not to its default, so it's dropped.
     private static let shortcutKeys = ["globalKey", "presentationModeKey", "findHiddenIconKey"]
-    private static let numberKeys: Set = ["numberOfSecondForAutoHide", "menuBarSpacerCount", "menuBarSpacerWidth"]
-    private static let stringKeys: Set = ["expandIconStyle", "activeMenuBarProfile", "displayMenuBarProfile"]
+    private static let numberKeys: Set = ["numberOfSecondForAutoHide", "menuBarSpacerCount"]
+    private static let stringKeys: Set = ["activeMenuBarProfile", "displayMenuBarProfile"]
     private static let collectionKeys: Set = [
         "keptVisibleMenuBarApps", "menuBarProfiles", "profileShortcuts", "menuBarProfileSchedules",
         "menuBarProfileApps", "menuBarProfilePlaces", "menuBarProfilePlaceLabels",
@@ -130,7 +130,14 @@ enum SettingsBackup {
 
     private static func plain(_ value: Any, for key: String) -> Any? {
         if shortcutKeys.contains(key) { return value as? Data }
+        // An arrow Tuckaway doesn't have, perhaps from a later version, would only
+        // fall back to the default one.
+        if key == "expandIconStyle" { return (value as? String).flatMap(ExpandIconStyle.init)?.rawValue }
         if stringKeys.contains(key) { return value as? String }
+        if key == "menuBarSpacerWidth" {
+            let points = (value as? NSNumber)?.doubleValue ?? (value as? String).flatMap(Double.init)
+            return points.flatMap(Int.init(exactly:)).flatMap(MenuBarSpacers.Width.init)?.rawValue
+        }
         // `defaults write` without a type stores text, which UserDefaults converts.
         if let text = value as? String {
             if numberKeys.contains(key) { return Double(text).flatMap { $0.isFinite ? $0 : nil } }

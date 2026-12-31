@@ -170,6 +170,15 @@ final class GlobalShortcutTests: XCTestCase {
         layoutIsReadable = true
         model.recheckSetup()
         XCTAssertEqual(said.dropFirst(2), ["Everything looks right.".localized], "now they are")
+        // Asked while they aren't, the answer is that, and what they show is news.
+        layoutIsReadable = false
+        model.runSetupCheck()
+        XCTAssertEqual(model.setupIssues, [.layoutUnread])
+        model.recheckSetup()
+        XCTAssertEqual(said.count, 3)
+        layoutIsReadable = true
+        model.recheckSetup()
+        XCTAssertEqual(said.dropFirst(3), ["Everything looks right.".localized])
     }
 
     // It stopped listening without a word.

@@ -2112,9 +2112,7 @@ extension StatusBarController {
         case .place(let label):
             return label.map { String(format: "Switched at %@".localized, $0) } ?? "Switched at this place".localized
         case .app(let bundle):
-            let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle)
-            let name = url.map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") } ?? bundle
-            return String(format: "Switched while %@ is open".localized, name)
+            return String(format: "Switched while %@ is open".localized, GeneralSettingsModel.appName(bundle))
         case .schedule:
             return "Switched by its schedule".localized
         case .display:
@@ -2256,11 +2254,15 @@ extension StatusBarController {
                                           location: (lastLocation ?? profileLocation.lastKnown).map(MenuBarProfiles.Location.init))
     }
 
-    func setAppTrigger(_ bundle: String?, forProfile name: String) {
+    // Returns whether that profile is still there, as setPlace does.
+    @discardableResult
+    func setAppTrigger(_ bundle: String?, forProfile name: String) -> Bool {
         var profiles = profilesStore.profiles
+        guard profiles.profiles[name] != nil else { return false }
         profiles.setAppTrigger(bundle, for: name, now: triggerConditions())
         applyProfiles(profiles)
         applyAppTriggeredProfile()
+        return true
     }
 
     // "At a Place": follows the Mac's location while any profile has a place.
@@ -2318,11 +2320,14 @@ extension StatusBarController {
         return true
     }
 
-    func setSchedule(_ schedule: ProfileSchedule?, forProfile name: String) {
+    @discardableResult
+    func setSchedule(_ schedule: ProfileSchedule?, forProfile name: String) -> Bool {
         var profiles = profilesStore.profiles
+        guard profiles.profiles[name] != nil else { return false }
         profiles.setSchedule(schedule, for: name, now: triggerConditions())
         applyProfiles(profiles)
         updateProfileSchedule()
+        return true
     }
 
     var activeProfileName: String? {
@@ -2654,8 +2659,7 @@ extension StatusBarController {
         (menuBarEngine as? HiddenSectionPeeking)?.hiddenItems.count ?? 0
     }
 
-    // Nil before the engine's first full read: no layout yet says nothing
-    // about where the icons are.
+    // False until the engine has read the icons, and again after a display change.
     var layoutIsReadableForSetupCheck: Bool? {
         #if HIDDENBAR_NATIVE_VISIBILITY
         guard let engine = menuBarEngine as? NativeVisibilityEngine else { return nil }

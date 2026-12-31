@@ -76,7 +76,6 @@
 "⭐️Always Hidden" = "⭐️Her Zaman Gizli";
 "Always Hidden" = "Her Zaman Gizli";
 "Hidden" = "Gizli";
-"Shown" = "Gösterilen";
 "Hold ⌘ and drag icons to the left of the arrow to hide them." = "Simgeleri gizlemek için ⌘ tuşunu basılı tutup okun soluna sürükleyin.";
 "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "Tuckaway’i yapılandırmak için Mac’inizin menü çubuğunda ⌘ tuşunu basılı tutun\nve simgeleri bölümler arasında sürükleyin.";
 "Tuckaway needs Device Control and Data Access to hide icons." = "Tuckaway’in simgeleri gizlemek için “Aygıt Denetimi ve Veri Erişimi” iznine ihtiyacı var.";
@@ -262,6 +261,8 @@
 "Nothing hides? Check what's missing." = "Hiçbir şey gizlenmiyor mu? Eksik olanı kontrol edin.";
 "Check Your Setup" = "Kurulumu denetle";
 "Everything looks right." = "Her şey doğru görünüyor.";
+"Tuckaway hasn’t read your menu bar yet, so it can’t tell whether anything hides." = "Tuckaway menü çubuğunuzu henüz okumadı, bu yüzden bir şeyin gizlenip gizlenmediğini bilemiyor.";
+"Click the arrow to hide your icons, then check again." = "Simgelerinizi gizlemek için oka tıklayın, ardından yeniden denetleyin.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "Tuckaway, “Aygıt Denetimi ve Veri Erişimi” olmadan menü çubuğu simgelerinizi göremez.";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "Ayrı gizli simge çubuğu simgeleri yakalamak için “Ekran Kaydı” ister.";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "Ayrı gizli simge çubuğunun simgelerine tıklayabilmesi için Erişilebilirlik iznine ihtiyacı var.";
@@ -300,6 +301,7 @@
 "Profiles set to a place can't switch without Location access." = "Bir konuma bağlı profiller konum erişimi olmadan geçiş yapamaz.";
 "Turn Tuckaway on in Location Services, or stop using the profile at a place." = "Konum Servisleri’nde Tuckaway’i açın ya da profili bir konumda kullanmayı durdurun.";
 "Switched at this place" = "Bu konumda geçildi";
+"Finding your location…" = "Konumunuz bulunuyor…";
 "Switched while %@ is open" = "%@ açıkken geçildi";
 "Switched by its schedule" = "Zamanlamasına göre geçildi";
 "Switched for the connected display" = "Bağlı ekran için geçildi";

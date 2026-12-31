@@ -76,7 +76,6 @@
 "⭐️Always Hidden" = "⭐️مخفية دائمًا";
 "Always Hidden" = "مخفية دائمًا";
 "Hidden" = "مخفية";
-"Shown" = "ظاهرة";
 "Hold ⌘ and drag icons to the left of the arrow to hide them." = "اضغط مطولًا على ⌘ واسحب الأيقونات إلى يمين السهم لإخفائها.";
 "In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway." = "في شريط القوائم على Mac، اضغط مطولًا على ⌘ واسحب الأيقونات\nبين الأقسام لتكوين Tuckaway.";
 "Tuckaway needs Device Control and Data Access to hide icons." = "يحتاج Tuckaway إلى «التحكم في الأجهزة والوصول إلى البيانات» لإخفاء الأيقونات.";
@@ -262,6 +261,8 @@
 "Nothing hides? Check what's missing." = "لا يختفي شيء؟ تحقّق مما ينقص.";
 "Check Your Setup" = "تحقّق من الإعداد";
 "Everything looks right." = "يبدو أن كل شيء سليم.";
+"Tuckaway hasn’t read your menu bar yet, so it can’t tell whether anything hides." = "لم يقرأ Tuckaway شريط القوائم بعد، لذلك لا يمكنه معرفة ما إذا كان أي شيء يُخفى.";
+"Click the arrow to hide your icons, then check again." = "انقر على السهم لإخفاء أيقوناتك، ثم تحقق مرة أخرى.";
 "Tuckaway can't see your menu bar icons without Device Control and Data Access." = "لا يستطيع Tuckaway رؤية أيقونات شريط القوائم دون «التحكم في الأجهزة والوصول إلى البيانات».";
 "The separate hidden-items bar needs Screen Recording to capture the icons." = "يحتاج شريط العناصر المخفية المنفصل إلى «تسجيل الشاشة» لالتقاط الأيقونات.";
 "The separate hidden-items bar needs Accessibility access to click its icons." = "يحتاج شريط العناصر المخفية المنفصل إلى إذن تسهيلات الاستخدام للنقر على أيقوناته.";
@@ -300,6 +301,7 @@
 "Profiles set to a place can't switch without Location access." = "لا يمكن للملفات الشخصية المرتبطة بمكان أن تتبدل دون الوصول إلى الموقع.";
 "Turn Tuckaway on in Location Services, or stop using the profile at a place." = "شغّل Tuckaway في خدمات الموقع، أو أوقف استخدام الملف الشخصي في مكان.";
 "Switched at this place" = "تم التبديل في هذا المكان";
+"Finding your location…" = "جارٍ تحديد موقعك…";
 "Switched while %@ is open" = "تم التبديل ما دام %@ مفتوحًا";
 "Switched by its schedule" = "تم التبديل حسب الجدول";
 "Switched for the connected display" = "تم التبديل للشاشة المتصلة";
