@@ -458,14 +458,15 @@ final class MenuBarItemManagerViewController: NSViewController {
         }
         read { [weak self] scan in
             guard let self else { return }
+            // A drop that landed while scanning makes this result stale, and so does one
+            // before the user left and came back.
+            if self.movesInFlight > 0 || self.needsQuietRefresh || self.needsRefresh {
+                if !quiet && self.isShown { self.needsOpenRescan = true }
+                return self.endScan()
+            }
             guard let scan else {
                 self.statusLabel.stringValue = "No manageable menu bar items were found.".localized
                 if !quiet { self.announceStatus() }
-                return self.endScan()
-            }
-            // A drop that landed while scanning makes this result stale.
-            if self.movesInFlight > 0 || self.needsQuietRefresh {
-                if !quiet && self.isShown { self.needsOpenRescan = true }
                 return self.endScan()
             }
             self.apply(found: scan.items, busyApps: scan.busyApps, accessibilityTrusted: self.isTrusted(), onlyIfChanged: quiet)
