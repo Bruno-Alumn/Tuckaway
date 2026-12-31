@@ -2447,24 +2447,13 @@ extension StatusBarController {
         }
     }
 
-    private func nameProfile(keeping apps: [String]) {
-        let alert = NSAlert()
-        alert.messageText = "Name this profile".localized
-        alert.informativeText = "It keeps the apps that are visible right now.".localized
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
-        field.setAccessibilityLabel(alert.messageText)
-        alert.accessoryView = field
-        alert.addButton(withTitle: "Save".localized)
-        alert.addButton(withTitle: "Cancel".localized)
-        alert.window.initialFirstResponder = field
-        NSApp.activate(ignoringOtherApps: true)
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { return }
+    func nameProfile(keeping apps: [String]) {
         // Replacing one is what Use Current Layout is for.
-        guard profilesStore.profiles.profiles[name] == nil else {
-            return GeneralSettingsModel.inform(String(format: "A profile named “%@” already exists.".localized, name))
-        }
+        guard let name = GeneralSettingsModel.askForProfileName("Name this profile".localized,
+                                                                detail: "It keeps the apps that are visible right now.".localized,
+                                                                button: "Save".localized,
+                                                                isTaken: { self.profilesStore.profiles.profiles[$0] != nil })
+        else { return }
         addProfile(name, keeping: apps)
     }
 

@@ -1345,7 +1345,10 @@ final class StatusBarControllerTests: XCTestCase {
         var clicks = 0, menus = 0
         view.popUp = { _, _, _ in menus += 1 }
         view.menuProvider = { _ in NSMenu() }
-        view.configure(items: [HiddenItemsBarItem(image: NSImage(size: NSSize(width: 20, height: 20)), sourceRect: .zero, windowNumber: 0)]) { _ in clicks += 1 }
+        func show() {
+            view.configure(items: [HiddenItemsBarItem(image: NSImage(size: NSSize(width: 20, height: 20)), sourceRect: .zero, windowNumber: 0)]) { _ in clicks += 1 }
+        }
+        show()
         let icon = try XCTUnwrap(view.layoutItemRects().first)
         func send(_ type: NSEvent.EventType, _ flags: NSEvent.ModifierFlags = []) throws {
             let event = try XCTUnwrap(NSEvent.mouseEvent(with: type, location: CGPoint(x: icon.midX, y: icon.midY), modifierFlags: flags,
@@ -1358,6 +1361,15 @@ final class StatusBarControllerTests: XCTestCase {
         try send(.leftMouseDown)
         try send(.leftMouseUp)
         XCTAssertEqual([clicks, menus], [1, 1], "an ordinary click after it")
+        // Not for a release whose press went elsewhere, or for other icons.
+        try send(.leftMouseDown, .control)
+        try send(.leftMouseUp)
+        try send(.leftMouseUp)
+        XCTAssertEqual([clicks, menus], [2, 2])
+        try send(.leftMouseDown, .control)
+        show()
+        try send(.leftMouseUp)
+        XCTAssertEqual([clicks, menus], [3, 2])
     }
 
     // Its clicks go to where the icons were.
@@ -2079,6 +2091,61 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertNotNil(active)
         controller.deleteProfile(named: active!)
         XCTAssertEqual(store.profiles.active, active == "One" ? "Two" : "One")
+    }
+
+    // Return right after picking it in the menu deleted it.
+    func testReturnAndEscapeKeepTheProfile() throws {
+        let alert = GeneralSettingsModel.deletionAlert("One")
+        XCTAssertTrue(alert.messageText.contains("One"))
+        // Before AppKit takes the default button's key over.
+        XCTAssertEqual(alert.buttons.map(\.keyEquivalent), ["", "\r"])
+        let target = ButtonLog()
+        alert.buttons.forEach {
+            $0.target = target
+            $0.action = #selector(ButtonLog.pressed(_:))
+        }
+        alert.layout()
+        func press(_ characters: String, _ keyCode: UInt16) throws {
+            let event = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                                                       characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: keyCode))
+            _ = alert.window.performKeyEquivalent(with: event)
+        }
+        try press("\u{1b}", 53)
+        XCTAssertEqual(target.titles, ["Cancel".localized])
+        try press("a", 0)
+        XCTAssertEqual(target.titles.count, 1)
+        XCTAssertEqual(alert.buttons.first?.title, "Delete".localized, "the answer that deletes")
+    }
+
+    private final class ButtonLog: NSObject {
+        var titles: [String] = []
+        @objc func pressed(_ sender: NSButton) { titles.append(sender.title) }
+    }
+
+    // It closed, and the name was gone.
+    func testAnEmptyOrTakenProfileNameIsAskedForAgain() {
+        let request = GeneralSettingsModel.requestName
+        defer { GeneralSettingsModel.requestName = request }
+        var answers: [String?] = [], asked: [[String]] = []
+        GeneralSettingsModel.requestName = { _, detail, _, typed in
+            asked.append([detail, typed])
+            return answers.isEmpty ? nil : answers.removeFirst()
+        }
+        launch()
+        let store = UserDefaultsMenuBarProfilesStore(defaults: Preferences.store)
+        store.profiles = MenuBarProfiles(profiles: ["One": ["a"]])
+        let detail = "It keeps the apps that are visible right now.".localized
+        let taken = String(format: "A profile named “%@” already exists.".localized, "One")
+        answers = [" ", " One ", nil]
+        controller.nameProfile(keeping: ["b"])
+        XCTAssertEqual(asked, [[detail, ""], [detail, ""], [taken, "One"]])
+        XCTAssertEqual(store.profiles.profiles, ["One": ["a"]], "cancelled")
+        answers = ["One", "Two "]
+        controller.nameProfile(keeping: ["b"])
+        XCTAssertEqual(store.profiles.profiles, ["One": ["a"], "Two": ["b"]])
+        // Renaming one to its own name changes nothing, and isn't a clash.
+        answers = ["One"]
+        XCTAssertEqual(GeneralSettingsModel.askForProfileName("", button: "", current: "One", isTaken: { _ in true }), "One")
     }
 
     // One slip in the menu lost it, with its schedule, place and shortcut.

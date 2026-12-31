@@ -370,6 +370,7 @@ final class HiddenItemsBarView: NSView {
         itemRects = []
         self.clickHandler = clickHandler
         accessibilityItems = nil
+        isControlPress = false
         hideName()
         needsDisplay = true
     }
@@ -498,6 +499,7 @@ final class HiddenItemsBarView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
+        defer { isControlPress = false }
         guard !items.isEmpty else { return }
         // A Control-click is a right-click, but arrives here. Control may be let go
         // of before the button.
