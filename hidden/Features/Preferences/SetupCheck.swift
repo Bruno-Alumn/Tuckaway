@@ -39,6 +39,8 @@ struct SetupCheck {
         // A profile has a place, but Location access is denied, so it never
         // switches.
         case missingLocation
+        // The same, but macOS hasn't asked yet: the profile came from another Mac.
+        case locationNotAsked
         // Launch at login is on, but switched off in macOS's Login Items.
         case loginItemOff
     }
@@ -55,6 +57,7 @@ struct SetupCheck {
         let isArrowOnScreen: Bool
         var didLayoutReadFail = false
         var placesNeedLocation = false
+        var isLocationUnasked = false
         var usesMenuBarClicks = false
         var isLoginItemOff = false
     }
@@ -91,7 +94,7 @@ struct SetupCheck {
             issues.append(.nothingToHide)
         }
         if inputs.placesNeedLocation {
-            issues.append(.missingLocation)
+            issues.append(inputs.isLocationUnasked ? .locationNotAsked : .missingLocation)
         }
         return issues
     }

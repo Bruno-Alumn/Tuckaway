@@ -17,6 +17,8 @@
 
 ### Fixed
 - **An app kept visible can be hidden again in Menu Bar Items** after **Allow Moving Icons…** (macOS 27): its icon moved, but the app stayed visible and its row jumped back. An icon dropped next to one you had just moved into Visible could also land on its wrong side.
+- **Moving an icon into Visible next to one of macOS's own**, such as Wi-Fi, works after **Allow Moving Icons…** (macOS 27); it always failed. An app with several icons no longer has them dragged about once they're in place, icons of programs that aren't apps can be moved, and dropping an icon next to an app that also has one in Always Hidden no longer puts it there.
+- **A profile used at a place never switched after importing settings on another Mac**, as macOS hadn't asked for Location access. **Check Your Setup** now says so and asks. Finding your location for a second place no longer fails on a Mac that hasn't moved.
 - **Check Your Setup** said everything looks right when it hadn't read your icons since they last changed (macOS 27). It now says so, and what to do. It also says when the menu bar couldn't be read, and no longer says nothing hides when your hidden icons are all in Always Hidden.
 - **Renaming a profile** while Tuckaway finds your location for it no longer loses the place.
 - **Importing a file without a single usable setting** put everything back to its default. It's now refused. An arrow style or spacer width Tuckaway doesn't have is left out.

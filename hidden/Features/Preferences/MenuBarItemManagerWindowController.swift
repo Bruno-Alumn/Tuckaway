@@ -16,6 +16,8 @@ struct ManagedMenuBarItem {
     // The app's other icons when one row stands for all of them (macOS 27,
     // see MenuBarItemGrouping), left to right. They move with `element`.
     var siblings: [AXUIElement] = []
+    // Some of those are in a more hidden section than the one it's listed in.
+    var isSplit = false
 
     var elements: [AXUIElement] { [element] + siblings }
 
@@ -720,6 +722,7 @@ final class MenuBarItemManagerViewController: NSViewController {
         return groups.map { group in
             var row = group.items[0].moved(to: group.section)
             row.siblings = group.items.dropFirst().map(\.element)
+            row.isSplit = group.items.contains { $0.section != group.section }
             return row
         }
     }
@@ -789,7 +792,11 @@ final class MenuBarItemManagerViewController: NSViewController {
         let lookup = Dictionary(allItems.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let destination = destinationIDs.compactMap { $0 == item.id ? movedItem : lookup[$0] }
         let onHiddenSideOfArrow = visibleByName(in: destination.filter { $0.id != item.id })
-        let anchor = MenuBarItemMovePlan.anchor(for: item.id, in: destinationIDs, excluding: onHiddenSideOfArrow)
+        let anchor = MenuBarItemMovePlan.anchor(for: item.id, in: destinationIDs, excluding: onHiddenSideOfArrow,
+                                                split: Set(destination.filter(\.isSplit).map(\.id)), isLTR: Constant.isUsingLTRLanguage)
+        // By the arrow or the separator: into another list, or, kept by name, from
+        // the hidden side.
+        let changesSide = item.section != toSection || !visibleByName(in: [item]).isEmpty
         let anchorElement: AXUIElement? = {
             switch anchor {
             case .before(let id): return lookup[id]?.element
@@ -841,35 +848,34 @@ final class MenuBarItemManagerViewController: NSViewController {
         // An empty list has no neighbour; aim at Tuckaway's own boundary item
         // instead: the always-hidden separator for Always Hidden, the separator
         // (or, on macOS 27, the arrow) for Hidden, the arrow for Visible.
+        let edge = (side: toSection.emptyListSide(isLTR: Constant.isUsingLTRLanguage),
+                    autosaveName: toSection == .alwaysHidden ? "hiddenbar_terminate" : "hiddenbar_expandcollapse")
         let side: MenuBarDropSide
-        switch anchor {
-        case .before: side = .before
-        case .after: side = .after
-        case .emptyList: side = toSection.emptyListSide(isLTR: Constant.isUsingLTRLanguage)
-        }
-        // Each icon lands next to the anchor in turn; after it, the last one
-        // placed has to go first to keep the app's icons in order.
-        let elements = side == .after ? item.elements.reversed() : item.elements
         let anchorNames: [String]
-        let anchorAutosaveName: String?
         switch anchor {
-        case .before(let id), .after(let id):
+        case .before(let id):
+            side = .before
             anchorNames = lookup[id].map { Self.appNames(of: $0.element) } ?? []
-            anchorAutosaveName = nil
+        case .after(let id):
+            side = .after
+            anchorNames = lookup[id].map { Self.appNames(of: $0.element) } ?? []
         case .emptyList:
-            anchorNames = Self.appNames(of: nil)
-            anchorAutosaveName = toSection == .alwaysHidden ? "hiddenbar_terminate" : "hiddenbar_expandcollapse"
+            side = edge.side
+            anchorNames = []
         }
+        let placements = MenuBarItemMovePlan.placements(of: item.elements, side, of: anchorElement)
         let movingNames = Self.appNames(of: item.element)
         moveInBar { [weak self] in
             // Rewriting MenuBarAgent's order places the whole app at once; the
             // drags below then only check it, or take over if it didn't land.
-            if Self.writePosition(of: movingNames, side, of: anchorNames, autosaveName: anchorAutosaveName) {
-                Self.waitForMove(of: item.element, from: item.position)
+            // Read now: an earlier move may have placed it since the last scan.
+            let origin = MenuBarItemDragger.frame(of: item.element)?.origin ?? item.position
+            if Self.writePosition(of: movingNames, side, of: anchorNames, orBeside: changesSide || anchorNames.isEmpty ? edge : nil) {
+                Self.waitForMove(of: item.element, from: origin)
             }
             var settled = true
-            for element in elements {
-                settled = MenuBarItemDragger.move(element, side, of: anchorElement) {
+            for placement in placements {
+                settled = MenuBarItemDragger.move(placement.element, side, of: placement.anchor) {
                     DispatchQueue.main.sync {
                         let layout = (NSApp.delegate as? AppDelegate)?.statusBarController.currentManagementLayout()
                         return layout?.boundaryFrame(of: toSection)
@@ -920,14 +926,16 @@ final class MenuBarItemManagerViewController: NSViewController {
     }
 
     private static func writePosition(of movingNames: [String], _ side: MenuBarDropSide, of anchorNames: [String],
-                                      autosaveName: String?) -> Bool {
+                                      orBeside edge: (side: MenuBarDropSide, autosaveName: String)?) -> Bool {
         let store = MenuBarLayoutStore.shared
         guard store.hasAccess, let table = store.table() else { return false }
         let moving = MenuBarPositionPlan.keys(in: table, forAppsNamed: movingNames)
-        var anchor = MenuBarPositionPlan.keys(in: table, forAppsNamed: anchorNames)
-        if let autosaveName { anchor = anchor.filter { $0.hasSuffix("::" + autosaveName) } }
+        let anchor = MenuBarPositionPlan.keys(in: table, forAppsNamed: anchorNames)
+        let own = MenuBarPositionPlan.keys(in: table, forAppsNamed: appNames(of: nil))
         guard !moving.isEmpty, Set(moving).isDisjoint(with: anchor),
-              let weights = MenuBarPositionPlan.weights(moving: moving, side, of: anchor, in: table)
+              let weights = MenuBarPositionPlan.weights(moving: moving, side, of: anchor, orBeside: edge.map { edge in
+                  (edge.side, own.filter { $0.hasSuffix("::" + edge.autosaveName) })
+              }, in: table)
         else { return false }
         return store.write(weights)
     }

@@ -308,6 +308,7 @@
 "Within %@ of a place" = "Trong phạm vi %@ quanh một nơi";
 "Profiles set to a place can't switch without Location access." = "Hồ sơ gắn với một nơi không thể chuyển nếu không có quyền truy cập vị trí.";
 "Turn Tuckaway on in Location Services, or stop using the profile at a place." = "Bật Tuckaway trong Dịch vụ định vị, hoặc ngừng dùng hồ sơ tại một nơi.";
+"Allow it when macOS asks, or stop using the profile at a place." = "Cho phép khi macOS hỏi, hoặc ngừng dùng hồ sơ tại một nơi.";
 "Switched at this place" = "Đã chuyển tại nơi này";
 "Finding your location…" = "Đang tìm vị trí của bạn…";
 "Switched while %@ is open" = "Đã chuyển khi %@ đang mở";

@@ -310,6 +310,7 @@
 "Within %@ of a place" = "У межах %@ від місця";
 "Profiles set to a place can't switch without Location access." = "Профілі, прив’язані до місця, не можуть перемикатися без доступу до розташування.";
 "Turn Tuckaway on in Location Services, or stop using the profile at a place." = "Увімкніть Tuckaway у Службах локації або припиніть використовувати профіль у місці.";
+"Allow it when macOS asks, or stop using the profile at a place." = "Дозвольте, коли macOS запитає, або припиніть використовувати профіль у місці.";
 "Switched at this place" = "Увімкнено в цьому місці";
 "Finding your location…" = "Визначення вашого розташування…";
 "Switched while %@ is open" = "Увімкнено, поки відкрито %@";

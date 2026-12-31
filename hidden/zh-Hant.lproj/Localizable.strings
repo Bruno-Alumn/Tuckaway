@@ -308,6 +308,7 @@
 "Within %@ of a place" = "距離地點 %@ 以內";
 "Profiles set to a place can't switch without Location access." = "沒有位置取用權限，設為地點的設定檔無法切換。";
 "Turn Tuckaway on in Location Services, or stop using the profile at a place." = "在定位服務中開啟 Tuckaway，或停止在地點使用該設定檔。";
+"Allow it when macOS asks, or stop using the profile at a place." = "在 macOS 詢問時允許，或停止在地點使用該設定檔。";
 "Switched at this place" = "已在此地點切換";
 "Finding your location…" = "正在尋找你的位置…";
 "Switched while %@ is open" = "已在 %@ 開啟時切換";
