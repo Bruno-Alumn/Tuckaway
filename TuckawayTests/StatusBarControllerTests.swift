@@ -857,6 +857,9 @@ final class StatusBarControllerTests: XCTestCase {
         displaysChange()
         engine.canCollapse = true
         performDelays()
+        // Nothing is being hidden now.
+        postToWorkspace(NSWorkspace.didWakeNotification)
+        performDelays()
         postToWorkspace(NSWorkspace.activeSpaceDidChangeNotification)
         performDelays()
         XCTAssertEqual(engine.state, .expanded)
@@ -1005,6 +1008,18 @@ final class StatusBarControllerTests: XCTestCase {
         engine.canCollapse = true
         XCTAssertEqual(delays.last?.delay, CollapseSupervisor.settleDelay)
         fireLastDelay()
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
+    func testWithAutoCollapseItsTimerRetriesAHideThatFailsAfterAWake() throws {
+        Preferences.isAutoHide = true
+        launch()
+        engine.canCollapse = false
+        postToWorkspace(NSWorkspace.didWakeNotification)
+        for _ in 0..<3 { performDelays() }
+        XCTAssertEqual(engine.collapses, 1, "not twice")
+        engine.canCollapse = true
+        try XCTUnwrap(autoCollapse)()
         XCTAssertEqual(engine.state, .collapsed)
     }
 
