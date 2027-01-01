@@ -689,7 +689,14 @@ class StatusBarController: MenuBarItemProvider {
             // Due to hide, soon or once Menu Bar Items closes, counts as hidden.
             guard isCollapsedOrCollapsing || collapseSupervisor.isCollapsePending || isOpeningSeparateBar || force
                     || hidesAfterManaging else {
-                if !didExpandForExternalDisplay { wasOpenBeforeExternalDisplay = true }
+                // Nobody left it open if the hide at launch is still due, or ⌘ opened it.
+                if !isLaunchHideOver || isExpandedForCommand {
+                    wasOpenBeforeExternalDisplay = false
+                    // A hide asked for earlier doesn't end this display's hold.
+                    isHideAsked = false
+                } else if !didExpandForExternalDisplay {
+                    wasOpenBeforeExternalDisplay = true
+                }
                 didExpandForExternalDisplay = true
                 timer?.invalidate()
                 return
@@ -1055,6 +1062,7 @@ class StatusBarController: MenuBarItemProvider {
     private func keepOpen() {
         collapseSupervisor.cancelCollapseSoon()
         collapseSupervisor.forgetFailures()
+        isHideOwedDespiteDisplay = false
         finishLaunch()
         autoCollapseIfNeeded()
     }

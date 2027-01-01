@@ -19,6 +19,7 @@
 - **Hiding a menu bar that an external display keeps open** ("Expand with an external display") now also works if an app opens, the Mac wakes or the resolution changes just then, or if it fails in a full-screen Space and you leave it. The bar stayed open.
 - **Holding ⌘ over the menu bar while it's hiding** keeps the icons there, so you can drag them (macOS 27). They hid under the pointer. Turning on "Expand with an external display" just then also opens the bar.
 - **Hiding the bar right after Tuckaway starts** works the first time with "Expand with an external display" on. If something had stopped the hide at launch, such as a display connecting, the bar opened again at once.
+- **Unplugging an external display** hides the bar again with "Expand with an external display" on, also if the display connected while you held ⌘ over a hidden menu bar. The bar stayed open.
 - **An icon opened from the separate bar or Find Hidden Icon** stays while its menu is open, also when a call ends meanwhile and the menu bar can't be read (macOS 27). It hid 2 seconds later.
 - **Picking an icon whose app doesn't answer**, from **Find Hidden Icon** or the separate bar, no longer clicks another app's icon if the menu bar shifted meanwhile (macOS 27). Tuckaway beeps instead.
 - **Naming a profile** with a name that's taken, or none, asks again and keeps what you typed. It closed, and nothing was saved.
