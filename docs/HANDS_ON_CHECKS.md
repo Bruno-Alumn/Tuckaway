@@ -150,6 +150,9 @@ Things learned on 2026-11-05 in a macOS 27.2 VM (terminal-mac):
   made-up events.
 - **Unplugging a display with "Expand with an external display" on**: the bar
   hides about two seconds later, and with Menu Bar Items open only once it closes.
+- **Hiding the bar with a display holding it open**: with a full-screen app in
+  front, hide it with the shortcut, then leave the full-screen Space. It is hidden
+  about two seconds later, and stays hidden.
 - **Screen notices that change nothing**: with icons hidden, play an HDR video or
   switch HDR on, change the brightness, and show or resize the Dock. The bar and the
   separate bar stay as they are. Changing the resolution still re-reads the icons.

@@ -125,9 +125,12 @@ class StatusBarController: MenuBarItemProvider {
     var newAppAnswer: NewAppAnswerUndo?
     private var activeExpandCollapseFrame: CGRect?
     private var activeStatusItemScreen: NSScreen?
-    private var didExpandForExternalDisplay = false
+    private var didExpandForExternalDisplay = false { didSet { isHideOwedDespiteDisplay = false } }
     // It was open already, so it doesn't hide because the display goes.
     private var wasOpenBeforeExternalDisplay = false
+    // The user hid it all the same, and that was cut short or failed: trying again
+    // is fine. The display holds it until it's hidden.
+    private var isHideOwedDespiteDisplay = false
     private var externalDisplays: Set<CGDirectDisplayID>
     private var screenLayout: [StatusBarEnvironment.ScreenLayout] = []
     private var alwaysHiddenWorkItem: DispatchWorkItem?
@@ -585,14 +588,15 @@ class StatusBarController: MenuBarItemProvider {
         collapseSupervisor.hooks = CollapseSupervisor.Hooks(
             isUserBusy: { [weak self] in self.map { $0.isMouseInMenuBar || $0.isMouseInSeparateBar || $0.isMouseButtonDown || $0.isPickedIconInUse } ?? false },
             isHeldOpen: { [weak self] in
-                guard let self, !self.didExpandForExternalDisplay else { return true }
+                guard let self, !self.didExpandForExternalDisplay || self.isHideOwedDespiteDisplay else { return true }
                 // Asked when it's time to hide, so that is owed once Menu Bar Items closes.
                 if self.isManagingItems { self.hidesAfterManaging = true }
                 return self.isManagingItems
             },
             requestCollapse: { [weak self] in self?.collapseMenuBar() },
             startAutoCollapse: { [weak self] in self?.autoCollapseIfNeeded() },
-            isAutoCollapseOn: { Preferences.isAutoHide },
+            // It doesn't run while a display holds the bar.
+            isAutoCollapseOn: { [weak self] in Preferences.isAutoHide && self?.didExpandForExternalDisplay != true },
             updateArrow: { [weak self] in
                 guard let self else { return }
                 // Opened before it finished hiding, so a later hide isn't the shortcut's.
@@ -606,6 +610,7 @@ class StatusBarController: MenuBarItemProvider {
     // Returns whether the bar was hidden, or about to be, before the change.
     @discardableResult
     private func invalidateNativeLayoutAfterEnvironmentChange() -> Bool {
+        rememberHideDespiteDisplay()
         // The separator engine keeps its state below, and this one was only for
         // the picture.
         if isOpeningSeparateBar { collapseMenuBar() }
@@ -653,6 +658,12 @@ class StatusBarController: MenuBarItemProvider {
         }
         alwaysHiddenWorkItem = workItem
         environment.after(delay, workItem)
+    }
+
+    // Before a hide under way is cut short. Auto-collapse waits for the display, so
+    // the user asked for this one.
+    private func rememberHideDespiteDisplay() {
+        if menuBarEngine.state == .calibrating { isHideOwedDespiteDisplay = didExpandForExternalDisplay }
     }
 
     private func applyExternalDisplayPreference(force: Bool = false, displaysChanged: Bool = false) {
@@ -914,8 +925,7 @@ class StatusBarController: MenuBarItemProvider {
         isManagingItems = true
         // It goes back to how the user left it, also after the lists are read again.
         if collapseSupervisor.isCollapsePending || menuBarEngine.state.isCollapsedOrCollapsing || isOpeningSeparateBar { hidesAfterManaging = true }
-        // The user was hiding a bar that a display held open, and that counts.
-        if menuBarEngine.state == .calibrating { didExpandForExternalDisplay = false }
+        rememberHideDespiteDisplay()
         // Icons can't be moved while its restriction is held.
         if isPresenting { togglePresentationMode() }
         expandMenubar(force: true)
@@ -973,7 +983,8 @@ class StatusBarController: MenuBarItemProvider {
             return
         }
 
-        collapseSupervisor.collapse()
+        let wasHeldOpen = didExpandForExternalDisplay
+        collapseSupervisor.collapse { [weak self] in self?.isHideOwedDespiteDisplay = wasHeldOpen }
     }
 
     // Nothing was hidden (the engine cannot hide on this system, or is waiting for

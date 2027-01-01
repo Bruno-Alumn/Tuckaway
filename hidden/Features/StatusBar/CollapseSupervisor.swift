@@ -63,7 +63,8 @@ final class CollapseSupervisor {
         NotificationCenter.default.removeObserver(self)
     }
 
-    func collapse() {
+    // `didFail` isn't called for one that's cut short.
+    func collapse(didFail: @escaping () -> Void = {}) {
         let isHidingAgain = self.isHidingAgain
         engine.collapse { [weak self] result in
             guard let self else { return }
@@ -74,6 +75,7 @@ final class CollapseSupervisor {
                 self.hooks.didCollapse()
             case .unavailable:
                 self.failures += 1
+                didFail()
                 self.hooks.didFailToCollapse()
                 // With Auto-collapse on, its timer tries again.
                 if isHidingAgain, self.failures < Self.maxFailures, !self.hooks.isAutoCollapseOn() {
