@@ -529,6 +529,66 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(engine.state, .collapsed)
     }
 
+    // With auto-collapse off it stayed open.
+    func testABarHiddenInMenuBarItemsIsHiddenAfterHoldingCommandOverIt() throws {
+        func command(_ flags: NSEvent.ModifierFlags) throws {
+            controller.handleCommandKeyEvent(try XCTUnwrap(NSEvent.keyEvent(
+                with: .flagsChanged, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0,
+                context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 55)))
+        }
+        Preferences.isAutoHide = false
+        // ⌘ goes up before Menu Bar Items closes, or after.
+        for releasesFirst in [true, false] {
+            engine = FakeEngine()
+            launch()
+            controller.prepareForItemManagement { _ in }
+            controller.expandCollapseIfNeeded()
+            isMouseInMenuBar = true
+            try command(.command)
+            XCTAssertEqual(engine.state, .expanded)
+            delays = []
+            if releasesFirst { try command([]) }
+            XCTAssertTrue(delays.isEmpty, "not under the icons being arranged")
+            controller.endItemManagement()
+            if !releasesFirst { try command([]) }
+            isMouseInMenuBar = false
+            fireLastDelay()
+            XCTAssertEqual(engine.state, .collapsed)
+        }
+        // Shown with the arrow after that, it stays.
+        controller.prepareForItemManagement { _ in }
+        controller.expandCollapseIfNeeded()
+        isMouseInMenuBar = true
+        try command(.command)
+        try command([])
+        controller.expandCollapseIfNeeded()
+        controller.expandCollapseIfNeeded()
+        delays = []
+        controller.endItemManagement()
+        for (_, work) in delays where !work.isCancelled { work.perform() }
+        XCTAssertEqual(engine.state, .expanded)
+    }
+
+    // The lists are read again before the icons are: the display held it open again.
+    func testABarADisplayHeldOpenIsHiddenAfterMenuBarItemsIfTheUserHidIt() {
+        Preferences.isAutoHide = false
+        Preferences.expandWhenExternalDisplayConnected = true
+        externalDisplays = [2]
+        launch()
+        XCTAssertEqual(engine.state, .expanded)
+        controller.prepareForItemManagement { _ in }
+        engine.isReadingIcons = true
+        controller.expandCollapseIfNeeded()
+        XCTAssertEqual(engine.state, .calibrating)
+        controller.prepareForItemManagement { _ in }
+        XCTAssertEqual(engine.state, .expanded)
+        engine.isReadingIcons = false
+        delays = []
+        controller.endItemManagement()
+        fireLastDelay()
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
     func testAnOpenBarStaysOpenAfterMenuBarItems() {
         launch()
         controller.expandCollapseIfNeeded()
@@ -1713,11 +1773,8 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertFalse(freeze.isShown)
     }
 
-    // The engine opens the bar when a call ends and the icons can't be read. It hid
-    // again 2 s later, with the icon whose menu was open.
-    func testAPickedIconsMenuKeepsTheBarOpen() throws {
-        Preferences.isAutoHide = true
-        Preferences.autoCollapseOnFocusChange = true
+    // Clicked, and its menu is watched for.
+    private func pickAHiddenIcon() -> PeekingEngine {
         let engine = PeekingEngine()
         engine.canPeek = true
         engine.hiddenItems = [MenuBarInventoryItem(bundleIdentifier: "a", frame: CGRect(x: 100, y: 0, width: 20, height: 20))]
@@ -1726,6 +1783,15 @@ final class StatusBarControllerTests: XCTestCase {
         launch()
         controller.openHiddenIcon(at: engine.hiddenItems[0].frame, listed: engine.hiddenItems)
         fireLastDelay()
+        return engine
+    }
+
+    // The engine opens the bar when a call ends and the icons can't be read. It hid
+    // again 2 s later, with the icon whose menu was open.
+    func testAPickedIconsMenuKeepsTheBarOpen() throws {
+        Preferences.isAutoHide = true
+        Preferences.autoCollapseOnFocusChange = true
+        let engine = pickAHiddenIcon()
         XCTAssertEqual(clicks.count, 1)
         let watch = try XCTUnwrap(controller.nativeMenuWatchTimer)
         delays = []
@@ -1754,18 +1820,39 @@ final class StatusBarControllerTests: XCTestCase {
 
     // The arrow still hides it.
     func testAClickOnTheArrowHidesABarWithAPickedIconsMenuOpen() {
-        let engine = PeekingEngine()
-        engine.canPeek = true
-        engine.hiddenItems = [MenuBarInventoryItem(bundleIdentifier: "a", frame: CGRect(x: 100, y: 0, width: 20, height: 20))]
-        self.engine = engine
-        canClickIcons = true
-        launch()
-        controller.openHiddenIcon(at: engine.hiddenItems[0].frame, listed: engine.hiddenItems)
-        fireLastDelay()
+        let engine = pickAHiddenIcon()
         engine.state = .expanded
         controller.expandCollapseIfNeeded()
         XCTAssertEqual(engine.state, .collapsed)
         XCTAssertNil(controller.nativeMenuWatchTimer)
+    }
+
+    func testClickingAWindowDoesntHideAPickedIconsMenuButLockingDoes() {
+        Preferences.collapseWhenLocked = true
+        let engine = pickAHiddenIcon()
+        engine.state = .expanded
+        controller.handleWindowClick()
+        // Also what was due before.
+        for _ in 0..<3 {
+            let due = delays
+            delays = []
+            for (_, work) in due where !work.isCancelled { work.perform() }
+        }
+        XCTAssertTrue(hitTests.isEmpty)
+        XCTAssertEqual(engine.state, .expanded)
+        postToWorkspace(NSWorkspace.screensDidSleepNotification)
+        XCTAssertEqual(engine.state, .collapsed)
+        XCTAssertNil(controller.nativeMenuWatchTimer)
+    }
+
+    func testAnotherPickEndsTheWatchOnTheFirstOnesMenu() throws {
+        let engine = pickAHiddenIcon()
+        let watch = try XCTUnwrap(controller.nativeMenuWatchTimer)
+        controller.openHiddenIcon(at: engine.hiddenItems[0].frame, listed: engine.hiddenItems)
+        XCTAssertFalse(watch.isValid)
+        fireLastDelay()
+        XCTAssertEqual(controller.nativeMenuWatchTimer?.isValid, true)
+        XCTAssertEqual(clicks.count, 2)
     }
 
     func testFindGivesWayToTheSeparateBar() {

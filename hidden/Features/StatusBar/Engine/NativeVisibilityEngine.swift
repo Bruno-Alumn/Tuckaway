@@ -268,9 +268,9 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
             // An icon both have in the same place must hold in both, or none of its
             // app's does: one of two can't be told from the other.
             let listedPlaces = self.places(of: unreadable, in: listed, asked: bundles, besides: answered)
-            let doubtful = Set(before.filter { listed.contains($0) && !listedPlaces.contains($0) }.map(\.bundleIdentifier))
+            let doubtful = Set(before.filter { listed.contains($0) && !listedPlaces.contains($0) }.compactMap(\.bundleIdentifier))
             let places = self.places(of: unreadable, in: before, asked: bundles, besides: answered)
-                .filter { !doubtful.contains($0.bundleIdentifier) } + listedPlaces.filter(isShownSince)
+                .filter { item in !(item.bundleIdentifier.map(doubtful.contains) ?? false) } + listedPlaces.filter(isShownSince)
             guard !answered.isEmpty else { return completion(places) }
             let fresh = (places
                          + answered.filter { item in !(item.bundleIdentifier.map(unreadable.contains) ?? false) })

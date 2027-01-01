@@ -914,6 +914,8 @@ class StatusBarController: MenuBarItemProvider {
         isManagingItems = true
         // It goes back to how the user left it, also after the lists are read again.
         if collapseSupervisor.isCollapsePending || menuBarEngine.state.isCollapsedOrCollapsing || isOpeningSeparateBar { hidesAfterManaging = true }
+        // The user was hiding a bar that a display held open, and that counts.
+        if menuBarEngine.state == .calibrating { didExpandForExternalDisplay = false }
         // Icons can't be moved while its restriction is held.
         if isPresenting { togglePresentationMode() }
         expandMenubar(force: true)
@@ -1507,7 +1509,12 @@ extension StatusBarController {
                   event.type == .leftMouseUp || !isMouseButtonDown
             else { return }
             isExpandedForCommand = false
-            if !isCollapsed && !isManagingItems { collapseSupervisor.collapseSoon(after: 1) }
+            // The user had hidden it.
+            if isManagingItems {
+                hidesAfterManaging = true
+            } else if !isCollapsed {
+                collapseSupervisor.collapseSoon(after: 1)
+            }
             return
         }
         guard !isCommandFromShortcut, event.type != .leftMouseUp, ExpandCollapseActionResolver.isOnlyCommand(flags),
@@ -1583,8 +1590,7 @@ extension StatusBarController {
         guard let geometry = currentExpandCollapseGeometry() else { return }
 
         timer?.invalidate()
-        hiddenItemsRequest += 1
-        let request = hiddenItemsRequest
+        let request = startHiddenItemsRequest()
         isOpeningSeparateBar = true
         hiddenItemsCaptureShieldController.show(
             on: geometry.screen,
@@ -1969,11 +1975,17 @@ extension StatusBarController {
         static let menuLongOpen: TimeInterval = 10
     }
 
-    private func endHiddenItemsRequest() {
-        hiddenItemsRequest += 1
-        isOpeningSeparateBar = false
+    // The menu of an icon picked before no longer counts.
+    private func startHiddenItemsRequest() -> Int {
         nativeMenuWatchTimer?.invalidate()
         nativeMenuWatchTimer = nil
+        hiddenItemsRequest += 1
+        return hiddenItemsRequest
+    }
+
+    private func endHiddenItemsRequest() {
+        _ = startHiddenItemsRequest()
+        isOpeningSeparateBar = false
         hiddenItemsFreezeController.hide()
         hiddenSectionPeeker?.endPeek()
     }
@@ -2000,8 +2012,7 @@ extension StatusBarController {
         }
 
         timer?.invalidate()
-        hiddenItemsRequest += 1
-        let request = hiddenItemsRequest
+        let request = startHiddenItemsRequest()
         let stripFrame = display.appKitRect(fromAccessibility: strip)
         MenuBarStripCapture.image(of: strip, on: display, excludingOwnWindows: false) { [weak self] still, _ in
             guard let self, request == self.hiddenItemsRequest else { return }
@@ -2092,8 +2103,7 @@ extension StatusBarController {
         hiddenItemsBarController.hide()
         updateExpandIcon()
         timer?.invalidate()
-        hiddenItemsRequest += 1
-        let request = hiddenItemsRequest
+        let request = startHiddenItemsRequest()
         // Of a row still being made, which won't take it away any more.
         hiddenItemsFreezeController.hide()
         let owner = ownerPID(ofMenuBarItemAt: frame, among: listed)

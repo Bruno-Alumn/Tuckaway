@@ -15,6 +15,7 @@
 - **Delete Profile** in the arrow's menu asks first, as in Settings. One wrong click deleted a profile with its schedule, place and shortcut. In both places, Return now cancels.
 - **Import** of settings: Return cancels the question before your settings are replaced. A second Return after choosing the file replaced them all.
 - **The separate bar before macOS 27** can be taken back while it opens. Clicking the arrow just then opened the menu bar instead. Opening Menu Bar Items, connecting a display or switching apps could end with the wrong bar open or the icons hidden again.
+- **A menu bar you hid while Menu Bar Items is open** is hidden again when you close it, also after holding ⌘ over the menu bar, or when an external display had kept it open. With Auto-collapse off, it stayed open.
 - **An icon opened from the separate bar or Find Hidden Icon** stays while its menu is open, also when a call ends meanwhile and the menu bar can't be read (macOS 27). It hid 2 seconds later.
 - **Picking an icon whose app doesn't answer**, from **Find Hidden Icon** or the separate bar, no longer clicks another app's icon if the menu bar shifted meanwhile (macOS 27). Tuckaway beeps instead.
 - **Naming a profile** with a name that's taken, or none, asks again and keeps what you typed. It closed, and nothing was saved.
