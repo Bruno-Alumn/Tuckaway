@@ -885,12 +885,16 @@ final class StatusBarControllerTests: XCTestCase {
         }
     }
 
-    // A launch in a full-screen Space fails to hide too, before any display.
+    // The one that failed was before the display.
     func testAHideStoppedAfterAnEarlierOneFailedIsntTriedAgain() {
         Preferences.isAutoHide = false
         Preferences.expandWhenExternalDisplayConnected = true
-        engine.canCollapse = false
         launch()
+        controller.expandCollapseIfNeeded()
+        performDelays()
+        engine.canCollapse = false
+        controller.expandCollapseIfNeeded()
+        performDelays()
         externalDisplays = [2]
         displaysChange()
         engine.canCollapse = true
@@ -898,6 +902,25 @@ final class StatusBarControllerTests: XCTestCase {
         controller.expandCollapseIfNeeded()
         controller.showHideSeparatorsAndAlwayHideArea()
         engine.isReadingIcons = false
+        postToWorkspace(NSWorkspace.activeSpaceDidChangeNotification)
+        performDelays()
+        XCTAssertEqual(engine.state, .expanded)
+    }
+
+    func testTurningTheExternalDisplayOptionOnDuringAHideThatFailsHoldsTheBar() {
+        Preferences.isAutoHide = false
+        externalDisplays = [2]
+        launch()
+        controller.expandCollapseIfNeeded()
+        performDelays()
+        engine.isReadingIcons = true
+        controller.expandCollapseIfNeeded()
+        Preferences.expandWhenExternalDisplayConnected = true
+        engine.canCollapse = false
+        engine.finishReading()
+        engine.canCollapse = true
+        engine.isReadingIcons = false
+        performDelays()
         postToWorkspace(NSWorkspace.activeSpaceDidChangeNotification)
         performDelays()
         XCTAssertEqual(engine.state, .expanded)
