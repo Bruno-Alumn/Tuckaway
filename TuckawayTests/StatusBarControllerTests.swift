@@ -958,6 +958,134 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(engine.state, .expanded)
     }
 
+    // The user hides the bar before Tuckaway does at launch, and stops that.
+    func testAHideStoppedBeforeTheOneAtLaunchKeepsTheBarOpen() throws {
+        func command(_ flags: NSEvent.ModifierFlags) throws {
+            controller.handleCommandKeyEvent(try XCTUnwrap(NSEvent.keyEvent(
+                with: .flagsChanged, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0,
+                context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 55)))
+        }
+        let stops: [() throws -> Void] = [
+            { self.controller.showHideSeparatorsAndAlwayHideArea() },
+            {
+                self.isMouseInMenuBar = true
+                try command(.command)
+                self.controller.toggleFromShortcut()
+                try command([])
+                self.isMouseInMenuBar = false
+            },
+        ]
+        Preferences.expandWhenExternalDisplayConnected = true
+        for display in [[2], []] as [Set<CGDirectDisplayID>] {
+            for (number, stop) in stops.enumerated() {
+                Preferences.isAutoHide = false
+                externalDisplays = display
+                engine = FakeEngine()
+                launch(collapsed: false)
+                engine.isReadingIcons = true
+                controller.expandCollapseIfNeeded()
+                XCTAssertEqual(engine.state, .calibrating)
+                try stop()
+                engine.isReadingIcons = false
+                for _ in 0...21 { performDelays() }
+                XCTAssertEqual(engine.state, .expanded, "\(display) \(number)")
+                XCTAssertEqual(engine.collapses, 1, "\(display) \(number)")
+                Preferences.isAutoHide = true
+                autoCollapse?()
+                XCTAssertEqual(engine.state, display.isEmpty ? .collapsed : .expanded, "\(display) \(number)")
+            }
+        }
+    }
+
+    // Cut short or held up by ⌘, it's still the user's.
+    func testAHideTheUserAskedForBeforeTheOneAtLaunchStays() throws {
+        func command(_ flags: NSEvent.ModifierFlags) throws {
+            controller.handleCommandKeyEvent(try XCTUnwrap(NSEvent.keyEvent(
+                with: .flagsChanged, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0,
+                context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 55)))
+        }
+        let interruptions: [() throws -> Void] = [
+            {},
+            { self.postToWorkspace(NSWorkspace.didWakeNotification) },
+            {
+                self.isMouseInMenuBar = true
+                try command(.command)
+                try command([])
+                self.isMouseInMenuBar = false
+            },
+        ]
+        Preferences.isAutoHide = false
+        Preferences.expandWhenExternalDisplayConnected = true
+        externalDisplays = [2]
+        for (number, interrupt) in interruptions.enumerated() {
+            engine = FakeEngine()
+            launch(collapsed: false)
+            engine.isReadingIcons = true
+            controller.expandCollapseIfNeeded()
+            try interrupt()
+            engine.isReadingIcons = false
+            engine.finishReading()
+            for _ in 0...21 { performDelays() }
+            XCTAssertEqual(engine.state, .collapsed, "\(number)")
+        }
+    }
+
+    func testABarShownAgainBeforeTheHideAtLaunchStaysOpen() {
+        Preferences.isAutoHide = false
+        launch(collapsed: false)
+        controller.expandCollapseIfNeeded()
+        delays.filter { $0.delay == StatusBarController.rapidClickDelay }.forEach { $0.work.perform() }
+        controller.expandCollapseIfNeeded()
+        XCTAssertEqual(engine.state, .expanded)
+        for _ in 0...21 { performDelays() }
+        XCTAssertEqual(engine.state, .expanded)
+    }
+
+    // ⌘ goes down in one Space and the shortcut follows in the next.
+    func testAShortcutStopsARetryThatIsWaiting() throws {
+        Preferences.isAutoHide = false
+        launch()
+        controller.expandCollapseIfNeeded()
+        performDelays()
+        engine.canCollapse = false
+        controller.expandCollapseIfNeeded()
+        performDelays()
+        engine.canCollapse = true
+        engine.isReadingIcons = true
+        controller.expandCollapseIfNeeded()
+        isMouseInMenuBar = true
+        controller.handleCommandKeyEvent(try XCTUnwrap(NSEvent.keyEvent(
+            with: .flagsChanged, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: 0,
+            context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 55)))
+        postToWorkspace(NSWorkspace.activeSpaceDidChangeNotification)
+        controller.toggleFromShortcut()
+        isMouseInMenuBar = false
+        engine.isReadingIcons = false
+        performDelays()
+        XCTAssertEqual(engine.state, .expanded)
+    }
+
+    // After that many failures its timer doesn't start when the bar opens.
+    func testAutoCollapseGoesOnAfterTheSeparatorsStopAHide() throws {
+        Preferences.isAutoHide = true
+        launch()
+        controller.expandCollapseIfNeeded()
+        engine.canCollapse = false
+        for _ in 0..<CollapseSupervisor.maxFailures {
+            performDelays()
+            controller.expandCollapseIfNeeded()
+        }
+        performDelays()
+        engine.isReadingIcons = true
+        controller.expandCollapseIfNeeded()
+        autoCollapse = nil
+        controller.showHideSeparatorsAndAlwayHideArea()
+        engine.isReadingIcons = false
+        engine.canCollapse = true
+        try XCTUnwrap(autoCollapse)()
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
     // It only beeps.
     func testSeparatorsThatCantBeHiddenDontStopAHide() {
         Preferences.isAutoHide = false
