@@ -1041,6 +1041,63 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(engine.state, .expanded)
     }
 
+    // The separators are hidden at launch too, which opens an open bar again.
+    func testTheTimerAtLaunchDoesntStopTheUsersHide() throws {
+        Preferences.isAutoHide = false
+        Preferences.areSeparatorsHidden = true
+        // It's the first one, or the bar was hidden and shown before.
+        for isFirst in [true, false] {
+            engine = FakeEngine()
+            launch(collapsed: false)
+            let timer = try XCTUnwrap(delays.last { $0.delay == 1 }).work
+            func toggle() {
+                delays.filter { $0.delay == StatusBarController.rapidClickDelay }.forEach { $0.work.perform() }
+                controller.expandCollapseIfNeeded()
+            }
+            if !isFirst { toggle(); toggle() }
+            engine.isReadingIcons = true
+            toggle()
+            XCTAssertEqual(engine.state, .calibrating)
+            timer.perform()
+            // It waits for macOS to place the items.
+            for _ in 0...21 { delays.last { $0.delay == 0.25 }?.work.perform() }
+            XCTAssertEqual(engine.state, .calibrating, "\(isFirst)")
+            XCTAssertEqual(engine.alwaysHidden?.separatorHidden, true)
+            engine.finishReading()
+            XCTAssertEqual(engine.state, .collapsed, "\(isFirst)")
+        }
+    }
+
+    func testTheTimerAtLaunchWaitsForCommand() throws {
+        func command(_ flags: NSEvent.ModifierFlags) throws {
+            controller.handleCommandKeyEvent(try XCTUnwrap(NSEvent.keyEvent(
+                with: .flagsChanged, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0,
+                context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 55)))
+        }
+        Preferences.isAutoHide = false
+        // It fires with ⌘ down, or in the second after.
+        for release in [false, true] {
+            engine = FakeEngine()
+            launch(collapsed: false)
+            let timer = try XCTUnwrap(delays.last { $0.delay == 1 }).work
+            engine.isReadingIcons = true
+            controller.expandCollapseIfNeeded()
+            isMouseInMenuBar = true
+            try command(.command)
+            engine.isReadingIcons = false
+            if release { try command([]) }
+            timer.perform()
+            // It waits for macOS to place the items.
+            for _ in 0...21 { delays.last { $0.delay == 0.25 }?.work.perform() }
+            XCTAssertEqual(engine.state, .expanded, "\(release)")
+            XCTAssertEqual(engine.collapses, 1, "\(release)")
+            if !release { try command([]) }
+            isMouseInMenuBar = false
+            delays.last { $0.delay == 1 }?.work.perform()
+            XCTAssertEqual(engine.state, .collapsed, "\(release)")
+        }
+    }
+
     // ⌘ goes down in one Space and the shortcut follows in the next.
     func testAShortcutStopsARetryThatIsWaiting() throws {
         Preferences.isAutoHide = false

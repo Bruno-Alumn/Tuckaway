@@ -317,8 +317,9 @@ class StatusBarController: MenuBarItemProvider {
                     if !self.isLaunchHideOver { self.hidesAfterManaging = true }
                     return
                 }
-                if Preferences.areSeparatorsHidden { self.hideSeparators() }
-                guard !self.isLaunchHideOver else { return }
+                if Preferences.areSeparatorsHidden { self.hideSeparators(stopsHide: false) }
+                // ⌘ holds the bar open, or it's waiting to hide: that hide is to come.
+                guard !self.isLaunchHideOver, !self.isExpandedForCommand, !self.collapseSupervisor.isCollapsePending else { return }
                 self.collapseMenuBar()
             } else {
                 self.collapseWhenGeometryReady(attempt: attempt + 1)
@@ -869,12 +870,12 @@ class StatusBarController: MenuBarItemProvider {
         menuBarEngine.updateAlwaysHiddenSection(enabled: Preferences.alwaysHiddenSectionEnabled, separatorHidden: false)
     }
     
-    private func hideSeparators() {
+    private func hideSeparators(stopsHide: Bool = true) {
         guard self.isBtnAlwaysHiddenValidPosition else {return}
         
         Preferences.areSeparatorsHidden = true
         
-        if !self.isCollapsed {
+        if stopsHide ? !isCollapsed : !isCollapsedOrCollapsing {
             menuBarEngine.expand()
         }
         menuBarEngine.updateAlwaysHiddenSection(enabled: Preferences.alwaysHiddenSectionEnabled, separatorHidden: true)
