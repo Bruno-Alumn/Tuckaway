@@ -314,6 +314,8 @@ class StatusBarController: MenuBarItemProvider {
                     return
                 }
                 if Preferences.areSeparatorsHidden { self.hideSeparators() }
+                // A display that connected meanwhile may hold it already.
+                if self.hasCollapsedSinceLaunch && self.didExpandForExternalDisplay { return }
                 self.collapseMenuBar()
             } else {
                 self.collapseWhenGeometryReady(attempt: attempt + 1)
@@ -840,11 +842,13 @@ class StatusBarController: MenuBarItemProvider {
     @objc func showHideSeparatorsAndAlwayHideArea() {
         // The always-hidden separator isn't where it can hide anything. A hidden bar
         // opens below, which is an answer already.
-        let isHidden = isCollapsed || isOpeningSeparateBar
+        let isHidden = isCollapsed || isOpeningSeparateBar, wasHiding = isCollapsedOrCollapsing
         if !Preferences.areSeparatorsHidden, !isBtnAlwaysHiddenValidPosition, !isHidden { environment.beep() }
         Preferences.areSeparatorsHidden ? self.showSeparators() : self.hideSeparators()
         
         if isHidden { expandMenubar(force: true) }
+        // It may have stopped the hide at launch.
+        if wasHiding { finishLaunch() }
     }
     
     private func showSeparators() {
@@ -874,6 +878,7 @@ class StatusBarController: MenuBarItemProvider {
         isCommandFromShortcut = environment.liveModifierFlags().contains(.command)
         guard isExpandedForCommand, !didCommandCloseRow, !isCollapsed, !isPresenting else { return expandCollapseFromShortcut() }
         isExpandedForCommand = false
+        isHideOwedDespiteDisplay = false
         // ⌘ may have stopped the hide at launch, and now it stays open.
         finishLaunch()
         autoCollapseIfNeeded()
@@ -907,7 +912,7 @@ class StatusBarController: MenuBarItemProvider {
         // Without Accessibility the collapse below cannot hide anything; show
         // the preferences, which explain what is missing, rather than no-op.
         if !isCollapsed && environment.isAccessibilityMissing() {
-            Util.showPrefWindow()
+            environment.showPreferences()
         }
         if isPresenting {
             // The arrow is the one icon left, so it ends presentation mode.
@@ -924,7 +929,8 @@ class StatusBarController: MenuBarItemProvider {
                 expandMenubar()
             } else {
                 // The one at launch opens the bar again for a display, not this one.
-                hasCollapsedSinceLaunch = true
+                // Nor one that can't hide anything yet.
+                if menuBarEngine.isArrangementValid, !environment.isAccessibilityMissing() { hasCollapsedSinceLaunch = true }
                 collapseMenuBar()
             }
         }
@@ -940,7 +946,7 @@ class StatusBarController: MenuBarItemProvider {
     func prepareForItemManagement(completion: @escaping (MenuBarManagementLayout?) -> Void) {
         isManagingItems = true
         // It goes back to how the user left it, also after the lists are read again.
-        if collapseSupervisor.isCollapsePending || menuBarEngine.state.isCollapsedOrCollapsing || isOpeningSeparateBar { hidesAfterManaging = true }
+        if collapseSupervisor.isCollapsePending || isCollapsedOrCollapsing || isOpeningSeparateBar { hidesAfterManaging = true }
         rememberHideDespiteDisplay()
         // Icons can't be moved while its restriction is held.
         if isPresenting { togglePresentationMode() }

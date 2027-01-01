@@ -75,6 +75,7 @@ struct StatusBarEnvironment {
     var isMouseButtonDown = { NSEvent.pressedMouseButtons != 0 }
     var externalDisplays = Self.externalDisplays
     var screenLayout = { NSScreen.screens.map(ScreenLayout.init) }
+    var showPreferences: () -> Void = { Util.showPrefWindow() }
     var isAccessibilityMissing = { Util.isAccessibilityPermissionMissing }
     // Clicking an icon for the user needs Accessibility with either engine.
     var canClickIcons = { AXIsProcessTrusted() }
