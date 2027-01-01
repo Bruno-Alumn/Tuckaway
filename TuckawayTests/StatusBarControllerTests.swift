@@ -41,16 +41,19 @@ final class StatusBarControllerTests: XCTestCase {
             if !isReadingIcons { finishReading() }
         }
         func finishReading() {
+            guard let answer else { return }
+            self.answer = nil
             state = canCollapse ? .collapsed : .expanded
-            answer?(canCollapse ? .collapsed : .unavailable)
+            answer(canCollapse ? .collapsed : .unavailable)
         }
         func expand() {
             expands += 1
+            answer = nil
             state = .expanded
             if startsPresentingOnExpand { startsPresentingOnExpand = false; isPresenting = true }
         }
         func updateAlwaysHiddenSection(enabled: Bool, separatorHidden: Bool) { alwaysHidden = (enabled, separatorHidden) }
-        func invalidateLayout() { invalidations += 1; state = .expanded }
+        func invalidateLayout() { invalidations += 1; answer = nil; state = .expanded }
         func setPresenting(_ presenting: Bool) {
             isPresenting = presenting
             if !presenting && opensAfterPresenting { state = .expanded }
@@ -787,8 +790,8 @@ final class StatusBarControllerTests: XCTestCase {
     }
 
     // Held open by the display that was there at launch.
-    private func launchWithADisplay() {
-        Preferences.isAutoHide = false
+    private func launchWithADisplay(autoCollapse: Bool = false) {
+        Preferences.isAutoHide = autoCollapse
         Preferences.expandWhenExternalDisplayConnected = true
         externalDisplays = [2]
         engine = FakeEngine()
@@ -926,20 +929,42 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(engine.state, .expanded)
     }
 
-    func testAHideThatFailsAgainAfterAFullScreenSpaceKeepsTheDisplaysHold() {
-        launchWithADisplay()
-        engine.canCollapse = false
-        controller.expandCollapseIfNeeded()
-        performDelays()
-        postToWorkspace(NSWorkspace.activeSpaceDidChangeNotification)
-        let collapses = engine.collapses
-        for _ in 0..<CollapseSupervisor.maxFailures + 1 { performDelays() }
-        XCTAssertEqual(engine.collapses, collapses + CollapseSupervisor.maxFailures)
-        engine.canCollapse = true
-        externalDisplays = []
-        displaysChange()
-        performDelays()
-        XCTAssertEqual(engine.state, .collapsed)
+    // Auto-collapse waits for the display, so it doesn't try again instead.
+    func testAHideThatKeepsFailingIsTriedAgainAndLeavesTheDisplaysHold() {
+        for isCutShort in [true, false] {
+            for autoCollapse in [true, false] {
+                launchWithADisplay(autoCollapse: autoCollapse)
+                engine.canCollapse = false
+                engine.isReadingIcons = isCutShort
+                controller.expandCollapseIfNeeded()
+                engine.isReadingIcons = false
+                postToWorkspace(isCutShort ? NSWorkspace.didWakeNotification : NSWorkspace.activeSpaceDidChangeNotification)
+                let collapses = engine.collapses
+                for _ in 0..<CollapseSupervisor.maxFailures + 1 { performDelays() }
+                XCTAssertEqual(engine.collapses, collapses + CollapseSupervisor.maxFailures, "\(isCutShort) \(autoCollapse)")
+                XCTAssertEqual(engine.state, .expanded)
+                engine.canCollapse = true
+                externalDisplays = []
+                displaysChange()
+                performDelays()
+                XCTAssertEqual(engine.state, .collapsed, "\(isCutShort) \(autoCollapse)")
+            }
+        }
+    }
+
+    func testAHideThatFailsOnceAfterAFullScreenSpaceSucceedsTheNextTime() {
+        for autoCollapse in [true, false] {
+            launchWithADisplay(autoCollapse: autoCollapse)
+            engine.canCollapse = false
+            controller.expandCollapseIfNeeded()
+            performDelays()
+            postToWorkspace(NSWorkspace.activeSpaceDidChangeNotification)
+            performDelays()
+            XCTAssertEqual(engine.state, .expanded)
+            engine.canCollapse = true
+            performDelays()
+            XCTAssertEqual(engine.state, .collapsed, "\(autoCollapse)")
+        }
     }
 
     // It couldn't be hidden, so unplugging the display still does that.
