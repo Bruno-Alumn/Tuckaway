@@ -917,23 +917,77 @@ final class StatusBarControllerTests: XCTestCase {
     private func stopAHideAfterAnEarlierOneFailed(_ stop: () throws -> Void) throws {
         Preferences.isAutoHide = false
         Preferences.expandWhenExternalDisplayConnected = true
-        launch()
-        controller.expandCollapseIfNeeded()
-        performDelays()
+        for display in [[2], []] as [Set<CGDirectDisplayID>] {
+            externalDisplays = []
+            engine = FakeEngine()
+            launch()
+            controller.expandCollapseIfNeeded()
+            performDelays()
+            engine.canCollapse = false
+            controller.expandCollapseIfNeeded()
+            performDelays()
+            externalDisplays = display
+            displaysChange()
+            engine.canCollapse = true
+            engine.isReadingIcons = true
+            controller.expandCollapseIfNeeded()
+            try stop()
+            XCTAssertEqual(engine.state, .expanded, "\(display)")
+            engine.isReadingIcons = false
+            performDelays()
+            postToWorkspace(NSWorkspace.activeSpaceDidChangeNotification)
+            performDelays()
+            XCTAssertEqual(engine.state, .expanded, "\(display)")
+        }
+    }
+
+    // The hide before failed while the display held the bar.
+    func testAHideStoppedAfterOneFailedUnderADisplayIsntTriedAgain() {
+        launchWithADisplay()
         engine.canCollapse = false
         controller.expandCollapseIfNeeded()
         performDelays()
-        externalDisplays = [2]
-        displaysChange()
         engine.canCollapse = true
         engine.isReadingIcons = true
         controller.expandCollapseIfNeeded()
-        try stop()
-        XCTAssertEqual(engine.state, .expanded)
+        controller.showHideSeparatorsAndAlwayHideArea()
         engine.isReadingIcons = false
+        performDelays()
         postToWorkspace(NSWorkspace.activeSpaceDidChangeNotification)
         performDelays()
         XCTAssertEqual(engine.state, .expanded)
+    }
+
+    // It only beeps.
+    func testSeparatorsThatCantBeHiddenDontStopAHide() {
+        Preferences.isAutoHide = false
+        Preferences.alwaysHiddenSectionEnabled = true
+        Preferences.areSeparatorsHidden = false
+        Preferences.expandWhenExternalDisplayConnected = true
+        externalDisplays = [2]
+        engine.isAlwaysHiddenSeparatorPlaced = false
+        engine.isReadingIcons = true
+        launch()
+        controller.showHideSeparatorsAndAlwayHideArea()
+        XCTAssertEqual(engine.state, .calibrating)
+    }
+
+    func testLockingDuringLaunchDoesntOpenTheBarForADisplay() {
+        Preferences.isAutoHide = false
+        Preferences.collapseWhenLocked = true
+        Preferences.expandWhenExternalDisplayConnected = true
+        externalDisplays = [2]
+        // Before the hide at launch, or during it.
+        for isHiding in [false, true] {
+            engine = FakeEngine()
+            engine.isReadingIcons = isHiding
+            launch(collapsed: isHiding)
+            postToWorkspace(NSWorkspace.screensDidSleepNotification)
+            engine.finishReading()
+            XCTAssertEqual(engine.state, .collapsed, "\(isHiding)")
+            for _ in 0...21 { performDelays() }
+            XCTAssertEqual(engine.state, .collapsed, "\(isHiding)")
+        }
     }
 
     func testTurningTheExternalDisplayOptionOnDuringAHideOpensTheBar() {
@@ -1102,21 +1156,31 @@ final class StatusBarControllerTests: XCTestCase {
     }
 
     // An app that just opened made the bar wait to hide, before the hide at launch.
-    func testADisplayThatConnectsBeforeTheHideAtLaunchHoldsABarWaitingToHide() throws {
+    func testADisplayHoldsABarWaitingToHideBeforeTheHideAtLaunch() throws {
         let finder = try XCTUnwrap(NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first)
         Preferences.isAutoHide = false
         Preferences.autoCollapseOnFocusChange = true
-        Preferences.expandWhenExternalDisplayConnected = true
         appAge = 1
-        launch(collapsed: false)
-        NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didActivateApplicationNotification, object: NSWorkspace.shared,
-                                                   userInfo: [NSWorkspace.applicationUserInfoKey: finder])
-        externalDisplays = [2]
-        displaysChange()
-        for _ in 0...21 { performDelays() }
-        XCTAssertEqual(engine.state, .expanded)
-        controller.expandCollapseIfNeeded()
-        XCTAssertEqual(engine.state, .collapsed)
+        // The display connects, or the option is turned on.
+        for connects in [true, false] {
+            Preferences.expandWhenExternalDisplayConnected = connects
+            externalDisplays = connects ? [] : [2]
+            engine = FakeEngine()
+            launch(collapsed: false)
+            NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didActivateApplicationNotification, object: NSWorkspace.shared,
+                                                       userInfo: [NSWorkspace.applicationUserInfoKey: finder])
+            if connects {
+                externalDisplays = [2]
+                displaysChange()
+            } else {
+                Preferences.expandWhenExternalDisplayConnected = true
+            }
+            for _ in 0...21 { performDelays() }
+            XCTAssertEqual(engine.state, .expanded, "\(connects)")
+            XCTAssertEqual(engine.collapses, 0, "\(connects)")
+            controller.expandCollapseIfNeeded()
+            XCTAssertEqual(engine.state, .collapsed, "\(connects)")
+        }
     }
 
     // The screen locks before the user hides it.

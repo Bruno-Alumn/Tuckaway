@@ -589,6 +589,13 @@ class StatusBarController: MenuBarItemProvider {
               ExpandCollapseActionResolver.shouldCollapseOnLock(
                 isCollapsed: isCollapsed, isSeparateBarVisible: isSeparateHiddenItemsBarVisible || isOpeningSeparateBar,
                 isPeeking: hiddenSectionPeeker?.isPeeking == true, isManagingItems: isManagingItems) else { return }
+        hideForGood()
+    }
+
+    // The hide at launch opens the bar again for a display, but not the user's or
+    // the lock screen's. One that can't hide anything yet doesn't count.
+    private func hideForGood() {
+        if menuBarEngine.isArrangementValid, !environment.isAccessibilityMissing() { hasCollapsedSinceLaunch = true }
         collapseMenuBar()
     }
 
@@ -676,9 +683,10 @@ class StatusBarController: MenuBarItemProvider {
 
     private func applyExternalDisplayPreference(force: Bool = false, displaysChanged: Bool = false) {
         if Preferences.expandWhenExternalDisplayConnected && !environment.externalDisplays().isEmpty {
-            // Due to hide once Menu Bar Items closes counts as hidden.
-            guard isCollapsedOrCollapsing || isOpeningSeparateBar || force || hidesAfterManaging else {
-                if !didExpandForExternalDisplay { wasOpenBeforeExternalDisplay = !collapseSupervisor.isCollapsePending }
+            // Due to hide, soon or once Menu Bar Items closes, counts as hidden.
+            guard isCollapsedOrCollapsing || collapseSupervisor.isCollapsePending || isOpeningSeparateBar || force
+                    || hidesAfterManaging else {
+                if !didExpandForExternalDisplay { wasOpenBeforeExternalDisplay = true }
                 didExpandForExternalDisplay = true
                 timer?.invalidate()
                 return
@@ -847,8 +855,7 @@ class StatusBarController: MenuBarItemProvider {
         Preferences.areSeparatorsHidden ? self.showSeparators() : self.hideSeparators()
         
         if isHidden { expandMenubar(force: true) }
-        // It may have stopped the hide at launch.
-        if wasHiding { finishLaunch() }
+        if wasHiding, !isCollapsedOrCollapsing { keepOpen() }
     }
     
     private func showSeparators() {
@@ -878,9 +885,7 @@ class StatusBarController: MenuBarItemProvider {
         isCommandFromShortcut = environment.liveModifierFlags().contains(.command)
         guard isExpandedForCommand, !didCommandCloseRow, !isCollapsed, !isPresenting else { return expandCollapseFromShortcut() }
         isExpandedForCommand = false
-        isHideOwedDespiteDisplay = false
-        // ⌘ may have stopped the hide at launch, and now it stays open.
-        finishLaunch()
+        keepOpen()
         autoCollapseIfNeeded()
         VoiceOver.announce("Icons are shown".localized)
     }
@@ -928,10 +933,7 @@ class StatusBarController: MenuBarItemProvider {
             if isCollapsed {
                 expandMenubar()
             } else {
-                // The one at launch opens the bar again for a display, not this one.
-                // Nor one that can't hide anything yet.
-                if menuBarEngine.isArrangementValid, !environment.isAccessibilityMissing() { hasCollapsedSinceLaunch = true }
-                collapseMenuBar()
+                hideForGood()
             }
         }
         environment.after(Self.rapidClickDelay, DispatchWorkItem { [weak self] in
@@ -1044,6 +1046,12 @@ class StatusBarController: MenuBarItemProvider {
         } else {
             finishLaunch()
         }
+    }
+
+    // The user stopped a hide, maybe the one at launch: nothing is owed any more.
+    private func keepOpen() {
+        collapseSupervisor.forgetFailures()
+        finishLaunch()
     }
 
     private func finishLaunch() {
