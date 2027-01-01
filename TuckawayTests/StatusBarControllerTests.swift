@@ -28,7 +28,7 @@ final class StatusBarControllerTests: XCTestCase {
         // As the native engine does when it has no layout to return to.
         var opensAfterPresenting = false
 
-        let isArrangementValid = true
+        var isArrangementValid = true
         var isAlwaysHiddenSeparatorPlaced = true
         // Still reading the icons, until the bar opens again.
         var isReadingIcons = false
@@ -255,6 +255,7 @@ final class StatusBarControllerTests: XCTestCase {
         environment.isMouseButtonDown = { [unowned self] in isMouseButtonDown }
         environment.externalDisplays = { [unowned self] in externalDisplays }
         environment.isAccessibilityMissing = { [unowned self] in isAccessibilityMissing }
+        environment.showPreferences = {}
         environment.currentEvent = { [unowned self] in currentEvent }
         environment.liveModifierFlags = { [unowned self] in liveFlags }
         environment.uptime = { [unowned self] in uptime }
@@ -892,28 +893,376 @@ final class StatusBarControllerTests: XCTestCase {
     }
 
     // The one that failed was before the display.
-    func testAHideStoppedAfterAnEarlierOneFailedIsntTriedAgain() {
+    func testAHideStoppedAfterAnEarlierOneFailedIsntTriedAgain() throws {
+        try stopAHideAfterAnEarlierOneFailed { self.controller.showHideSeparatorsAndAlwayHideArea() }
+    }
+
+    func testAHideStoppedByAShortcutWithCommandIsntTriedAgain() throws {
+        func command(_ flags: NSEvent.ModifierFlags) throws {
+            controller.handleCommandKeyEvent(try XCTUnwrap(NSEvent.keyEvent(
+                with: .flagsChanged, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0,
+                context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 55)))
+        }
+        try stopAHideAfterAnEarlierOneFailed {
+            self.isMouseInMenuBar = true
+            try command(.command)
+            self.liveFlags = .command
+            self.controller.toggleFromShortcut()
+            self.liveFlags = []
+            try command([])
+            self.isMouseInMenuBar = false
+        }
+    }
+
+    private func stopAHideAfterAnEarlierOneFailed(_ stop: () throws -> Void) throws {
         Preferences.isAutoHide = false
         Preferences.expandWhenExternalDisplayConnected = true
-        launch()
-        controller.expandCollapseIfNeeded()
-        performDelays()
+        for display in [[2], []] as [Set<CGDirectDisplayID>] {
+            externalDisplays = []
+            engine = FakeEngine()
+            launch()
+            controller.expandCollapseIfNeeded()
+            performDelays()
+            engine.canCollapse = false
+            controller.expandCollapseIfNeeded()
+            performDelays()
+            externalDisplays = display
+            displaysChange()
+            engine.canCollapse = true
+            engine.isReadingIcons = true
+            controller.expandCollapseIfNeeded()
+            try stop()
+            XCTAssertEqual(engine.state, .expanded, "\(display)")
+            engine.isReadingIcons = false
+            performDelays()
+            postToWorkspace(NSWorkspace.activeSpaceDidChangeNotification)
+            performDelays()
+            XCTAssertEqual(engine.state, .expanded, "\(display)")
+        }
+    }
+
+    // The hide before failed while the display held the bar.
+    func testAHideStoppedAfterOneFailedUnderADisplayIsntTriedAgain() {
+        launchWithADisplay()
         engine.canCollapse = false
         controller.expandCollapseIfNeeded()
         performDelays()
-        externalDisplays = [2]
-        displaysChange()
         engine.canCollapse = true
         engine.isReadingIcons = true
         controller.expandCollapseIfNeeded()
         controller.showHideSeparatorsAndAlwayHideArea()
         engine.isReadingIcons = false
+        performDelays()
         postToWorkspace(NSWorkspace.activeSpaceDidChangeNotification)
         performDelays()
         XCTAssertEqual(engine.state, .expanded)
     }
 
-    func testTurningTheExternalDisplayOptionOnDuringAHideThatFailsHoldsTheBar() {
+    // The user hides the bar before Tuckaway does at launch, and stops that.
+    func testAHideStoppedBeforeTheOneAtLaunchKeepsTheBarOpen() throws {
+        func command(_ flags: NSEvent.ModifierFlags) throws {
+            controller.handleCommandKeyEvent(try XCTUnwrap(NSEvent.keyEvent(
+                with: .flagsChanged, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0,
+                context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 55)))
+        }
+        let stops: [() throws -> Void] = [
+            { self.controller.showHideSeparatorsAndAlwayHideArea() },
+            {
+                self.isMouseInMenuBar = true
+                try command(.command)
+                self.controller.toggleFromShortcut()
+                try command([])
+                self.isMouseInMenuBar = false
+            },
+        ]
+        Preferences.expandWhenExternalDisplayConnected = true
+        for display in [[2], []] as [Set<CGDirectDisplayID>] {
+            for (number, stop) in stops.enumerated() {
+                Preferences.isAutoHide = false
+                externalDisplays = display
+                engine = FakeEngine()
+                launch(collapsed: false)
+                engine.isReadingIcons = true
+                controller.expandCollapseIfNeeded()
+                XCTAssertEqual(engine.state, .calibrating)
+                try stop()
+                engine.isReadingIcons = false
+                for _ in 0...21 { performDelays() }
+                XCTAssertEqual(engine.state, .expanded, "\(display) \(number)")
+                XCTAssertEqual(engine.collapses, 1, "\(display) \(number)")
+                Preferences.isAutoHide = true
+                autoCollapse?()
+                XCTAssertEqual(engine.state, display.isEmpty ? .collapsed : .expanded, "\(display) \(number)")
+            }
+        }
+    }
+
+    // Cut short or held up by ⌘, it's still the user's.
+    func testAHideTheUserAskedForBeforeTheOneAtLaunchStays() throws {
+        func command(_ flags: NSEvent.ModifierFlags) throws {
+            controller.handleCommandKeyEvent(try XCTUnwrap(NSEvent.keyEvent(
+                with: .flagsChanged, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0,
+                context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 55)))
+        }
+        let interruptions: [() throws -> Void] = [
+            {},
+            { self.postToWorkspace(NSWorkspace.didWakeNotification) },
+            {
+                self.isMouseInMenuBar = true
+                try command(.command)
+                try command([])
+                self.isMouseInMenuBar = false
+            },
+        ]
+        Preferences.isAutoHide = false
+        Preferences.expandWhenExternalDisplayConnected = true
+        externalDisplays = [2]
+        for (number, interrupt) in interruptions.enumerated() {
+            engine = FakeEngine()
+            launch(collapsed: false)
+            engine.isReadingIcons = true
+            controller.expandCollapseIfNeeded()
+            try interrupt()
+            engine.isReadingIcons = false
+            engine.finishReading()
+            for _ in 0...21 { performDelays() }
+            XCTAssertEqual(engine.state, .collapsed, "\(number)")
+        }
+    }
+
+    func testABarShownAgainBeforeTheHideAtLaunchStaysOpen() {
+        Preferences.isAutoHide = false
+        launch(collapsed: false)
+        controller.expandCollapseIfNeeded()
+        delays.filter { $0.delay == StatusBarController.rapidClickDelay }.forEach { $0.work.perform() }
+        controller.expandCollapseIfNeeded()
+        XCTAssertEqual(engine.state, .expanded)
+        for _ in 0...21 { performDelays() }
+        XCTAssertEqual(engine.state, .expanded)
+    }
+
+    // The separators are hidden at launch too, which opens an open bar again.
+    func testTheTimerAtLaunchDoesntStopTheUsersHide() throws {
+        Preferences.isAutoHide = false
+        Preferences.areSeparatorsHidden = true
+        // It's the first one, or the bar was hidden and shown before.
+        for isFirst in [true, false] {
+            engine = FakeEngine()
+            launch(collapsed: false)
+            let timer = try XCTUnwrap(delays.last { $0.delay == 1 }).work
+            func toggle() {
+                delays.filter { $0.delay == StatusBarController.rapidClickDelay }.forEach { $0.work.perform() }
+                controller.expandCollapseIfNeeded()
+            }
+            if !isFirst { toggle(); toggle() }
+            engine.isReadingIcons = true
+            toggle()
+            XCTAssertEqual(engine.state, .calibrating)
+            timer.perform()
+            // It waits for macOS to place the items.
+            for _ in 0...21 { delays.last { $0.delay == 0.25 }?.work.perform() }
+            XCTAssertEqual(engine.state, .calibrating, "\(isFirst)")
+            XCTAssertEqual(engine.alwaysHidden?.separatorHidden, true)
+            engine.finishReading()
+            XCTAssertEqual(engine.state, .collapsed, "\(isFirst)")
+        }
+    }
+
+    func testTheTimerAtLaunchWaitsForCommand() throws {
+        func command(_ flags: NSEvent.ModifierFlags) throws {
+            controller.handleCommandKeyEvent(try XCTUnwrap(NSEvent.keyEvent(
+                with: .flagsChanged, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0,
+                context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 55)))
+        }
+        Preferences.isAutoHide = false
+        // It fires with ⌘ down, or in the second after.
+        for release in [false, true] {
+            engine = FakeEngine()
+            launch(collapsed: false)
+            let timer = try XCTUnwrap(delays.last { $0.delay == 1 }).work
+            engine.isReadingIcons = true
+            controller.expandCollapseIfNeeded()
+            isMouseInMenuBar = true
+            try command(.command)
+            engine.isReadingIcons = false
+            if release { try command([]) }
+            timer.perform()
+            // It waits for macOS to place the items.
+            for _ in 0...21 { delays.last { $0.delay == 0.25 }?.work.perform() }
+            XCTAssertEqual(engine.state, .expanded, "\(release)")
+            XCTAssertEqual(engine.collapses, 1, "\(release)")
+            if !release { try command([]) }
+            isMouseInMenuBar = false
+            delays.last { $0.delay == 1 }?.work.perform()
+            XCTAssertEqual(engine.state, .collapsed, "\(release)")
+        }
+    }
+
+    // The display came before the hide at launch, so nobody had left the bar open.
+    func testUnpluggingADisplayThatConnectedAfterAHideFailedAtLaunchHidesTheBar() throws {
+        Preferences.isAutoHide = false
+        Preferences.expandWhenExternalDisplayConnected = true
+        // Leaving a full-screen Space tries the failed hide again, or only the timer does.
+        for isRetried in [true, false] {
+            externalDisplays = []
+            engine = FakeEngine()
+            launch(collapsed: false)
+            let timer = try XCTUnwrap(delays.last { $0.delay == 1 }).work
+            engine.canCollapse = false
+            controller.expandCollapseIfNeeded()
+            externalDisplays = [2]
+            displaysChange()
+            engine.canCollapse = true
+            delays = []
+            if isRetried { postToWorkspace(NSWorkspace.activeSpaceDidChangeNotification) }
+            let retry = delays.last?.work
+            XCTAssertEqual(retry != nil, isRetried)
+            timer.perform()
+            for _ in 0...21 { delays.last { $0.delay == 0.25 }?.work.perform() }
+            retry?.perform()
+            XCTAssertEqual(engine.state, .expanded, "\(isRetried)")
+            externalDisplays = []
+            displaysChange()
+            delays.last { $0.delay == CollapseSupervisor.settleDelay }?.work.perform()
+            XCTAssertEqual(engine.state, .collapsed, "\(isRetried)")
+        }
+    }
+
+    func testUnpluggingADisplayThatConnectedUnderCommandHidesTheBar() throws {
+        func command(_ flags: NSEvent.ModifierFlags) throws {
+            controller.handleCommandKeyEvent(try XCTUnwrap(NSEvent.keyEvent(
+                with: .flagsChanged, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0,
+                context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 55)))
+        }
+        Preferences.isAutoHide = false
+        Preferences.expandWhenExternalDisplayConnected = true
+        // During a hide before the one at launch, or with the bar hidden since.
+        for isAtLaunch in [true, false] {
+            externalDisplays = []
+            engine = FakeEngine()
+            launch(collapsed: !isAtLaunch)
+            let timer = delays.last { $0.delay == 1 }?.work
+            if isAtLaunch {
+                engine.isReadingIcons = true
+                controller.expandCollapseIfNeeded()
+            }
+            isMouseInMenuBar = true
+            try command(.command)
+            engine.isReadingIcons = false
+            externalDisplays = [2]
+            displaysChange()
+            timer?.perform()
+            for _ in 0...21 { delays.last { $0.delay == 0.25 }?.work.perform() }
+            XCTAssertEqual(engine.state, .expanded, "\(isAtLaunch)")
+            try command([])
+            isMouseInMenuBar = false
+            performDelays()
+            XCTAssertEqual(engine.state, .expanded, "\(isAtLaunch)")
+            externalDisplays = []
+            displaysChange()
+            performDelays()
+            XCTAssertEqual(engine.state, .collapsed, "\(isAtLaunch)")
+        }
+    }
+
+    // The stopped hide isn't owed when Menu Bar Items closes later.
+    func testAHideTheSeparatorsStoppedLeavesTheDisplaysHold() {
+        launchWithADisplay()
+        engine.canCollapse = false
+        controller.expandCollapseIfNeeded()
+        engine.canCollapse = true
+        engine.isReadingIcons = true
+        controller.expandCollapseIfNeeded()
+        controller.showHideSeparatorsAndAlwayHideArea()
+        engine.isReadingIcons = false
+        isAccessibilityMissing = true
+        NotificationCenter.default.post(name: .accessibilityPermissionChanged, object: nil)
+        controller.prepareForItemManagement { _ in }
+        isAccessibilityMissing = false
+        NotificationCenter.default.post(name: .accessibilityPermissionChanged, object: nil)
+        controller.endItemManagement()
+        performDelays()
+        XCTAssertEqual(engine.state, .expanded)
+    }
+
+    // ⌘ goes down in one Space and the shortcut follows in the next.
+    func testAShortcutStopsARetryThatIsWaiting() throws {
+        Preferences.isAutoHide = false
+        launch()
+        controller.expandCollapseIfNeeded()
+        performDelays()
+        engine.canCollapse = false
+        controller.expandCollapseIfNeeded()
+        performDelays()
+        engine.canCollapse = true
+        engine.isReadingIcons = true
+        controller.expandCollapseIfNeeded()
+        isMouseInMenuBar = true
+        controller.handleCommandKeyEvent(try XCTUnwrap(NSEvent.keyEvent(
+            with: .flagsChanged, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: 0,
+            context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 55)))
+        postToWorkspace(NSWorkspace.activeSpaceDidChangeNotification)
+        controller.toggleFromShortcut()
+        isMouseInMenuBar = false
+        engine.isReadingIcons = false
+        performDelays()
+        XCTAssertEqual(engine.state, .expanded)
+    }
+
+    // After that many failures its timer doesn't start when the bar opens.
+    func testAutoCollapseGoesOnAfterTheSeparatorsStopAHide() throws {
+        Preferences.isAutoHide = true
+        launch()
+        controller.expandCollapseIfNeeded()
+        engine.canCollapse = false
+        for _ in 0..<CollapseSupervisor.maxFailures {
+            performDelays()
+            controller.expandCollapseIfNeeded()
+        }
+        performDelays()
+        engine.isReadingIcons = true
+        controller.expandCollapseIfNeeded()
+        autoCollapse = nil
+        controller.showHideSeparatorsAndAlwayHideArea()
+        engine.isReadingIcons = false
+        engine.canCollapse = true
+        try XCTUnwrap(autoCollapse)()
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
+    // It only beeps.
+    func testSeparatorsThatCantBeHiddenDontStopAHide() {
+        Preferences.isAutoHide = false
+        Preferences.alwaysHiddenSectionEnabled = true
+        Preferences.areSeparatorsHidden = false
+        Preferences.expandWhenExternalDisplayConnected = true
+        externalDisplays = [2]
+        engine.isAlwaysHiddenSeparatorPlaced = false
+        engine.isReadingIcons = true
+        launch()
+        controller.showHideSeparatorsAndAlwayHideArea()
+        XCTAssertEqual(engine.state, .calibrating)
+    }
+
+    func testLockingDuringLaunchDoesntOpenTheBarForADisplay() {
+        Preferences.isAutoHide = false
+        Preferences.collapseWhenLocked = true
+        Preferences.expandWhenExternalDisplayConnected = true
+        externalDisplays = [2]
+        // Before the hide at launch, or during it.
+        for isHiding in [false, true] {
+            engine = FakeEngine()
+            engine.isReadingIcons = isHiding
+            launch(collapsed: isHiding)
+            postToWorkspace(NSWorkspace.screensDidSleepNotification)
+            engine.finishReading()
+            XCTAssertEqual(engine.state, .collapsed, "\(isHiding)")
+            for _ in 0...21 { performDelays() }
+            XCTAssertEqual(engine.state, .collapsed, "\(isHiding)")
+        }
+    }
+
+    func testTurningTheExternalDisplayOptionOnDuringAHideOpensTheBar() {
         Preferences.isAutoHide = false
         externalDisplays = [2]
         launch()
@@ -922,13 +1271,213 @@ final class StatusBarControllerTests: XCTestCase {
         engine.isReadingIcons = true
         controller.expandCollapseIfNeeded()
         Preferences.expandWhenExternalDisplayConnected = true
-        engine.canCollapse = false
+        XCTAssertEqual(engine.state, .expanded)
         engine.finishReading()
-        engine.canCollapse = true
         engine.isReadingIcons = false
         performDelays()
         postToWorkspace(NSWorkspace.activeSpaceDidChangeNotification)
         performDelays()
+        XCTAssertEqual(engine.state, .expanded)
+        Preferences.expandWhenExternalDisplayConnected = false
+        XCTAssertEqual(engine.state, .collapsed, "the user was hiding it")
+    }
+
+    // The icons hid under the pointer.
+    func testHoldingCommandOverABarThatIsHidingOpensItUntilItsLetGo() throws {
+        func command(_ flags: NSEvent.ModifierFlags) throws {
+            controller.handleCommandKeyEvent(try XCTUnwrap(NSEvent.keyEvent(
+                with: .flagsChanged, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0,
+                context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 55)))
+        }
+        // With a display holding it, the user's hide still counts.
+        for display in [[], [2]] as [Set<CGDirectDisplayID>] {
+            isMouseInMenuBar = false
+            launchWithADisplay()
+            if display.isEmpty {
+                Preferences.expandWhenExternalDisplayConnected = false
+                controller.expandCollapseIfNeeded()
+                performDelays()
+            }
+            XCTAssertEqual(engine.state, .expanded)
+            engine.isReadingIcons = true
+            controller.expandCollapseIfNeeded()
+            performDelays()
+            isMouseInMenuBar = true
+            try command(.command)
+            engine.finishReading()
+            performDelays()
+            XCTAssertEqual(engine.state, .expanded, "\(display)")
+            engine.isReadingIcons = false
+            try command([])
+            isMouseInMenuBar = false
+            performDelays()
+            XCTAssertEqual(engine.state, .collapsed, "\(display)")
+        }
+        isMouseInMenuBar = true
+        controller.expandCollapseIfNeeded()
+        performDelays()
+        engine.isReadingIcons = true
+        controller.expandCollapseIfNeeded()
+        performDelays()
+        try command(.command)
+        controller.toggleFromShortcut()
+        XCTAssertEqual(engine.state, .expanded, "a shortcut with ⌘ in it")
+    }
+
+    // The user's first hide was taken for the one at launch, and the bar opened
+    // again for the display.
+    func testAfterTheHideAtLaunchIsStoppedTheUsersHideStays() throws {
+        func command(_ flags: NSEvent.ModifierFlags) throws {
+            controller.handleCommandKeyEvent(try XCTUnwrap(NSEvent.keyEvent(
+                with: .flagsChanged, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0,
+                context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 55)))
+        }
+        let stops: [(name: String, holdsAtLaunch: Bool, stop: () throws -> Void)] = [
+            ("option", false, { Preferences.expandWhenExternalDisplayConnected = true }),
+            ("display", true, { self.externalDisplays = [2, 3]; self.displaysChange() }),
+            ("shortcut", true, {
+                self.isMouseInMenuBar = true
+                try command(.command)
+                self.controller.toggleFromShortcut()
+                try command([])
+                self.isMouseInMenuBar = false
+            }),
+        ]
+        Preferences.isAutoHide = false
+        for (name, holdsAtLaunch, stop) in stops {
+            Preferences.expandWhenExternalDisplayConnected = holdsAtLaunch
+            externalDisplays = [2]
+            engine = FakeEngine()
+            engine.isReadingIcons = true
+            launch()
+            XCTAssertEqual(engine.state, .calibrating, name)
+            try stop()
+            engine.isReadingIcons = false
+            performDelays()
+            XCTAssertEqual(engine.state, .expanded, name)
+            // The display holds it from here on.
+            let collapses = engine.collapses
+            Preferences.isAutoHide = true
+            autoCollapse?()
+            XCTAssertEqual(engine.collapses, collapses, name)
+            XCTAssertEqual(engine.state, .expanded, name)
+            Preferences.isAutoHide = false
+            controller.expandCollapseIfNeeded()
+            performDelays()
+            XCTAssertEqual(engine.state, .collapsed, name)
+        }
+    }
+
+    func testAfterTheSeparatorsStopTheHideAtLaunchTheUsersHideStays() {
+        Preferences.isAutoHide = false
+        Preferences.expandWhenExternalDisplayConnected = true
+        externalDisplays = [2]
+        engine.isReadingIcons = true
+        launch()
+        controller.showHideSeparatorsAndAlwayHideArea()
+        XCTAssertEqual(engine.state, .expanded)
+        engine.isReadingIcons = false
+        // The display holds it from here on.
+        controller.handleWindowClick()
+        performDelays()
+        XCTAssertTrue(hitTests.isEmpty)
+        Preferences.collapseWhenLocked = true
+        postToWorkspace(NSWorkspace.screensDidSleepNotification)
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
+    // ⌘ let go: a hide of its own follows, unless the user is first.
+    func testTheUsersHideRightAfterCommandStoppedTheOneAtLaunchStays() throws {
+        func command(_ flags: NSEvent.ModifierFlags) throws {
+            controller.handleCommandKeyEvent(try XCTUnwrap(NSEvent.keyEvent(
+                with: .flagsChanged, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0,
+                context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 55)))
+        }
+        Preferences.isAutoHide = false
+        Preferences.expandWhenExternalDisplayConnected = true
+        externalDisplays = [2]
+        engine.isReadingIcons = true
+        launch()
+        isMouseInMenuBar = true
+        try command(.command)
+        try command([])
+        engine.isReadingIcons = false
+        controller.expandCollapseIfNeeded()
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
+    // It couldn't hide anything, so the one that can still opens the bar for the display.
+    func testAClickThatCantHideYetLeavesTheDisplaysHoldAtLaunch() {
+        Preferences.isAutoHide = false
+        Preferences.expandWhenExternalDisplayConnected = true
+        externalDisplays = [2]
+        for lacksAccess in [true, false] {
+            engine = FakeEngine()
+            engine.canCollapse = false
+            engine.isArrangementValid = lacksAccess
+            isAccessibilityMissing = lacksAccess
+            launch(collapsed: false)
+            controller.expandCollapseIfNeeded()
+            engine.canCollapse = true
+            engine.isArrangementValid = true
+            isAccessibilityMissing = false
+            for _ in 0...21 { performDelays() }
+            XCTAssertEqual(engine.state, .expanded, "\(lacksAccess)")
+            XCTAssertGreaterThan(engine.collapses, 0, "\(lacksAccess)")
+        }
+    }
+
+    // An app that just opened made the bar wait to hide, before the hide at launch.
+    func testADisplayHoldsABarWaitingToHideBeforeTheHideAtLaunch() throws {
+        let finder = try XCTUnwrap(NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first)
+        Preferences.isAutoHide = false
+        Preferences.autoCollapseOnFocusChange = true
+        appAge = 1
+        // The display connects, or the option is turned on.
+        for connects in [true, false] {
+            Preferences.expandWhenExternalDisplayConnected = connects
+            externalDisplays = connects ? [] : [2]
+            engine = FakeEngine()
+            launch(collapsed: false)
+            NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.didActivateApplicationNotification, object: NSWorkspace.shared,
+                                                       userInfo: [NSWorkspace.applicationUserInfoKey: finder])
+            if connects {
+                externalDisplays = [2]
+                displaysChange()
+            } else {
+                Preferences.expandWhenExternalDisplayConnected = true
+            }
+            for _ in 0...21 { performDelays() }
+            XCTAssertEqual(engine.state, .expanded, "\(connects)")
+            XCTAssertEqual(engine.collapses, 0, "\(connects)")
+            controller.expandCollapseIfNeeded()
+            XCTAssertEqual(engine.state, .collapsed, "\(connects)")
+        }
+    }
+
+    // The screen locks before the user hides it.
+    func testAfterTheOptionStopsTheHideAtLaunchLockingHidesTheBar() {
+        Preferences.isAutoHide = false
+        Preferences.collapseWhenLocked = true
+        externalDisplays = [2]
+        engine.isReadingIcons = true
+        launch()
+        Preferences.expandWhenExternalDisplayConnected = true
+        XCTAssertEqual(engine.state, .expanded)
+        engine.isReadingIcons = false
+        postToWorkspace(NSWorkspace.screensDidSleepNotification)
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
+    // The hide at launch comes later, and isn't the user's.
+    func testADisplayThatConnectsBeforeTheHideAtLaunchHoldsTheBar() {
+        Preferences.isAutoHide = false
+        Preferences.expandWhenExternalDisplayConnected = true
+        launch(collapsed: false)
+        externalDisplays = [2]
+        displaysChange()
+        for _ in 0...21 { performDelays() }
+        XCTAssertEqual(engine.collapses, 1)
         XCTAssertEqual(engine.state, .expanded)
     }
 

@@ -130,6 +130,11 @@ final class CollapseSupervisor {
         collapseSoon()
     }
 
+    // The user wants the bar open after all.
+    func forgetFailures() {
+        failures = 0
+    }
+
     // Each call restarts the wait.
     func collapseSoon(after delay: TimeInterval = CollapseSupervisor.settleDelay) {
         pending?.cancel()
