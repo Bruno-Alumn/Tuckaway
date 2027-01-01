@@ -128,8 +128,8 @@ class StatusBarController: MenuBarItemProvider {
     private var didExpandForExternalDisplay = false
     // It was open already, so it doesn't hide because the display goes.
     private var wasOpenBeforeExternalDisplay = false
-    // The last hide was asked for all the same; if it failed, it's still owed.
-    private var isHiddenDespiteDisplay = false
+    // The user hid it all the same and that failed, so trying again is fine.
+    private var isHideOwedDespiteDisplay = false
     private var externalDisplays: Set<CGDirectDisplayID>
     private var screenLayout: [StatusBarEnvironment.ScreenLayout] = []
     private var alwaysHiddenWorkItem: DispatchWorkItem?
@@ -549,7 +549,6 @@ class StatusBarController: MenuBarItemProvider {
     @objc private func handleSpaceChange() {
         // The separator engine only fails once it has given up for good.
         guard menuBarEngine is PresentationModeProviding, !environment.isAccessibilityMissing() else { return }
-        if isHiddenDespiteDisplay { didExpandForExternalDisplay = false }
         collapseSupervisor.retryAfterFailure()
     }
 
@@ -588,7 +587,7 @@ class StatusBarController: MenuBarItemProvider {
         collapseSupervisor.hooks = CollapseSupervisor.Hooks(
             isUserBusy: { [weak self] in self.map { $0.isMouseInMenuBar || $0.isMouseInSeparateBar || $0.isMouseButtonDown || $0.isPickedIconInUse } ?? false },
             isHeldOpen: { [weak self] in
-                guard let self, !self.didExpandForExternalDisplay else { return true }
+                guard let self, !self.didExpandForExternalDisplay || self.isHideOwedDespiteDisplay else { return true }
                 // Asked when it's time to hide, so that is owed once Menu Bar Items closes.
                 if self.isManagingItems { self.hidesAfterManaging = true }
                 return self.isManagingItems
@@ -659,15 +658,15 @@ class StatusBarController: MenuBarItemProvider {
         environment.after(delay, workItem)
     }
 
-    // Before a hide under way is cut short. Nothing hides by itself while a display
-    // holds the bar open, so it was the user's or the lock screen's, and counts.
+    // Before a hide under way is cut short. Once hidden, the display would have let
+    // go too. Auto-collapse waits for the display, so the user asked for this one.
     private func letGoOfDisplayIfHiding() {
         if menuBarEngine.state == .calibrating { didExpandForExternalDisplay = false }
     }
 
     private func applyExternalDisplayPreference(force: Bool = false, displaysChanged: Bool = false) {
         if Preferences.expandWhenExternalDisplayConnected && !environment.externalDisplays().isEmpty {
-            isHiddenDespiteDisplay = false
+            isHideOwedDespiteDisplay = false
             // Due to hide once Menu Bar Items closes counts as hidden.
             guard isCollapsed || isOpeningSeparateBar || force || hidesAfterManaging else {
                 if !didExpandForExternalDisplay { wasOpenBeforeExternalDisplay = !collapseSupervisor.isCollapsePending }
@@ -983,8 +982,8 @@ class StatusBarController: MenuBarItemProvider {
             return
         }
 
-        isHiddenDespiteDisplay = didExpandForExternalDisplay
-        collapseSupervisor.collapse()
+        let wasHeldOpen = didExpandForExternalDisplay
+        collapseSupervisor.collapse { [weak self] in self?.isHideOwedDespiteDisplay = wasHeldOpen }
     }
 
     // Nothing was hidden (the engine cannot hide on this system, or is waiting for

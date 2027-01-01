@@ -32,13 +32,17 @@ final class StatusBarControllerTests: XCTestCase {
         var isAlwaysHiddenSeparatorPlaced = true
         // Still reading the icons, until the bar opens again.
         var isReadingIcons = false
+        private var answer: ((CollapseResult) -> Void)?
 
         func collapse(completion: @escaping (CollapseResult) -> Void) {
             collapses += 1
             state = .calibrating
-            guard !isReadingIcons else { return }
+            answer = completion
+            if !isReadingIcons { finishReading() }
+        }
+        func finishReading() {
             state = canCollapse ? .collapsed : .expanded
-            completion(canCollapse ? .collapsed : .unavailable)
+            answer?(canCollapse ? .collapsed : .unavailable)
         }
         func expand() {
             expands += 1
@@ -853,6 +857,66 @@ final class StatusBarControllerTests: XCTestCase {
         postToWorkspace(NSWorkspace.activeSpaceDidChangeNotification)
         performDelays()
         XCTAssertEqual(engine.state, .expanded)
+    }
+
+    // Nothing failed, so there is nothing to try again and the display goes on
+    // holding the bar: unplugging it hides the bar.
+    func testSwitchingSpacesDoesntEndADisplaysHold() {
+        // Showing the separators stops the hide, or it fails only afterwards.
+        for isStopped in [true, false] {
+            launchWithADisplay()
+            engine.isReadingIcons = true
+            controller.expandCollapseIfNeeded()
+            if isStopped { controller.showHideSeparatorsAndAlwayHideArea() }
+            postToWorkspace(NSWorkspace.activeSpaceDidChangeNotification)
+            if !isStopped {
+                engine.canCollapse = false
+                engine.finishReading()
+            }
+            XCTAssertEqual(engine.state, .expanded)
+            engine.isReadingIcons = false
+            engine.canCollapse = true
+            performDelays()
+            XCTAssertEqual(engine.state, .expanded)
+            externalDisplays = []
+            displaysChange()
+            performDelays()
+            XCTAssertEqual(engine.state, .collapsed)
+        }
+    }
+
+    // A launch in a full-screen Space fails to hide too, before any display.
+    func testAHideStoppedAfterAnEarlierOneFailedIsntTriedAgain() {
+        Preferences.isAutoHide = false
+        Preferences.expandWhenExternalDisplayConnected = true
+        engine.canCollapse = false
+        launch()
+        externalDisplays = [2]
+        displaysChange()
+        engine.canCollapse = true
+        engine.isReadingIcons = true
+        controller.expandCollapseIfNeeded()
+        controller.showHideSeparatorsAndAlwayHideArea()
+        engine.isReadingIcons = false
+        postToWorkspace(NSWorkspace.activeSpaceDidChangeNotification)
+        performDelays()
+        XCTAssertEqual(engine.state, .expanded)
+    }
+
+    func testAHideThatFailsAgainAfterAFullScreenSpaceKeepsTheDisplaysHold() {
+        launchWithADisplay()
+        engine.canCollapse = false
+        controller.expandCollapseIfNeeded()
+        performDelays()
+        postToWorkspace(NSWorkspace.activeSpaceDidChangeNotification)
+        let collapses = engine.collapses
+        for _ in 0..<CollapseSupervisor.maxFailures + 1 { performDelays() }
+        XCTAssertEqual(engine.collapses, collapses + CollapseSupervisor.maxFailures)
+        engine.canCollapse = true
+        externalDisplays = []
+        displaysChange()
+        performDelays()
+        XCTAssertEqual(engine.state, .collapsed)
     }
 
     // It couldn't be hidden, so unplugging the display still does that.
