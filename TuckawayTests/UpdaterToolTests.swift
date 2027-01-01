@@ -144,17 +144,6 @@ final class UpdaterCheckTests: XCTestCase {
     }
 }
 
-private extension Process {
-    // waitUntilExit runs the run loop, in which macOS 15 frees status items of
-    // earlier tests and crashes.
-    func runToEnd() throws {
-        let ended = DispatchSemaphore(value: 0)
-        terminationHandler = { _ in ended.signal() }
-        try run()
-        ended.wait()
-    }
-}
-
 final class UpdaterRelaunchScriptTests: XCTestCase {
     private var folder: URL!
 

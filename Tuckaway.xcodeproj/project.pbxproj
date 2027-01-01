@@ -48,6 +48,7 @@
 		AABBDD1122334455667788C2 /* HiddenIconSearchController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AABBDD1122334455667788C1 /* HiddenIconSearchController.swift */; };
 		AABBDD1122334455667788B2 /* NewMenuBarAppPromptController.swift in Sources */ = {isa = PBXBuildFile; fileRef = AABBDD1122334455667788B1 /* NewMenuBarAppPromptController.swift */; };
 		929113F521F9D04100173149 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 929113F421F9D04100173149 /* AppDelegate.swift */; };
+		51A6E006000000000000000D /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A6E006000000000000000C /* main.swift */; };
 		929113F921F9D04200173149 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 929113F821F9D04200173149 /* Assets.xcassets */; };
 		929113FC21F9D04200173149 /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 929113FA21F9D04200173149 /* Main.storyboard */; };
 		92C5057F21FEC24C0084719A /* ServiceManagement.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 92C5057E21FEC24C0084719A /* ServiceManagement.framework */; };
@@ -109,6 +110,13 @@
 		51A6E0010000000000000001 /* SingleInstance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A6E0010000000000000003 /* SingleInstance.swift */; };
 		160B7980C8A44829A864BBA6 /* AutoStart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A329E615845473D946DA3C2 /* AutoStart.swift */; };
 		51A6E0010000000000000002 /* SingleInstance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A6E0010000000000000003 /* SingleInstance.swift */; };
+		51A6E0060000000000000002 /* TestRun.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A6E0060000000000000001 /* TestRun.swift */; };
+		51A6E0060000000000000003 /* TestRun.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A6E0060000000000000001 /* TestRun.swift */; };
+		51A6E0060000000000000005 /* LiveInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A6E0060000000000000004 /* LiveInput.swift */; };
+		51A6E0060000000000000006 /* LiveInput.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A6E0060000000000000004 /* LiveInput.swift */; };
+		51A6E0060000000000000008 /* TestIsolationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A6E0060000000000000007 /* TestIsolationTests.swift */; };
+		51A6E0060000000000000009 /* TestIsolationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A6E0060000000000000007 /* TestIsolationTests.swift */; };
+		51A6E006000000000000000B /* TestRunTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A6E006000000000000000A /* TestRunTests.swift */; };
 		9B1765C0B5634CFABD06A916 /* AutoStartTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F013C3E5499B4EA7B816F7A8 /* AutoStartTests.swift */; };
 		51A6E0010000000000000004 /* SingleInstanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51A6E0010000000000000005 /* SingleInstanceTests.swift */; };
 		C77AA0462E20000500B4A001 /* CoordinateSpace.swift in Sources */ = {isa = PBXBuildFile; fileRef = C77AA0072E20000500B4A001 /* CoordinateSpace.swift */; };
@@ -191,6 +199,7 @@
 		9220587D22127050008A8B03 /* Hidden.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = Hidden.entitlements; path = Hidden/Hidden.entitlements; sourceTree = "<group>"; };
 		929113F121F9D04100173149 /* Tuckaway.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Tuckaway.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		929113F421F9D04100173149 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		51A6E006000000000000000C /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		929113F821F9D04200173149 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		929113FB21F9D04200173149 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
 		929113FD21F9D04200173149 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -266,6 +275,10 @@
 		B2C3D4E5F60718293A4B5C13 /* LocalizationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalizationTests.swift; sourceTree = "<group>"; };
 		9A329E615845473D946DA3C2 /* AutoStart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoStart.swift; sourceTree = "<group>"; };
 		51A6E0010000000000000003 /* SingleInstance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SingleInstance.swift; sourceTree = "<group>"; };
+		51A6E0060000000000000001 /* TestRun.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestRun.swift; sourceTree = "<group>"; };
+		51A6E0060000000000000004 /* LiveInput.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveInput.swift; sourceTree = "<group>"; };
+		51A6E0060000000000000007 /* TestIsolationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestIsolationTests.swift; sourceTree = "<group>"; };
+		51A6E006000000000000000A /* TestRunTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestRunTests.swift; sourceTree = "<group>"; };
 		F013C3E5499B4EA7B816F7A8 /* AutoStartTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AutoStartTests.swift; sourceTree = "<group>"; };
 		51A6E0010000000000000005 /* SingleInstanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SingleInstanceTests.swift; sourceTree = "<group>"; };
 		C77AA0072E20000500B4A001 /* CoordinateSpace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoordinateSpace.swift; sourceTree = "<group>"; };
@@ -475,6 +488,8 @@
 				AABBDD11223344556677880A /* ClockDateSetting.swift */,
 				9A329E615845473D946DA3C2 /* AutoStart.swift */,
 				51A6E0010000000000000003 /* SingleInstance.swift */,
+				51A6E0060000000000000001 /* TestRun.swift */,
+				51A6E0060000000000000004 /* LiveInput.swift */,
 			);
 			path = Common;
 			sourceTree = "<group>";
@@ -512,6 +527,7 @@
 				9267D3212201A49200EFFCE2 /* Common */,
 				92C97B89220049B30007559C /* Views */,
 				929113F421F9D04100173149 /* AppDelegate.swift */,
+				51A6E006000000000000000C /* main.swift */,
 				929113F821F9D04200173149 /* Assets.xcassets */,
 				929113FA21F9D04200173149 /* Main.storyboard */,
 				929113FD21F9D04200173149 /* Info.plist */,
@@ -574,6 +590,8 @@
 				A1B2C3D4E5F6071829304A03 /* GitHubReleaseTests.swift */,
 				C77AA0032E20000600B4A001 /* WhatsNewTests.swift */,
 				5EAD0FA112E2000000000001 /* TestDefaults.swift */,
+				51A6E0060000000000000007 /* TestIsolationTests.swift */,
+				51A6E006000000000000000A /* TestRunTests.swift */,
 				C77AA0082E20000500B4A001 /* CoordinateSpaceTests.swift */,
 				C77AA0082E20000400B4A001 /* NewAppAnswerUndoTests.swift */,
 				C77AA0082E20000200B4A001 /* MenuBarRescueTests.swift */,
@@ -757,6 +775,7 @@
 				0C57EC38D13980EBF7C9BBDA /* NotchOverflowMenuBuilderTests.swift in Sources */,
 				70F996B8AD634F42175AE89C /* NotchOverflowPreferencesTests.swift in Sources */,
 				5EAD0FA112E2000000000003 /* TestDefaults.swift in Sources */,
+				51A6E0060000000000000009 /* TestIsolationTests.swift in Sources */,
 				C3D4E5F6071829304A5B6C07 /* LaunchPreferencesTests.swift in Sources */,
                 AABBDD112233445566778801 /* GlobalShortcutTests.swift in Sources */,
                 AABBDD1122334455667788A1 /* UpdaterToolTests.swift in Sources */,
@@ -796,9 +815,12 @@
 				51A6E0030000000000000001 /* VoiceOver.swift in Sources */,
 				51A6E0050000000000000001 /* RunLoop+MainQueue.swift in Sources */,
 				929113F521F9D04100173149 /* AppDelegate.swift in Sources */,
+				51A6E006000000000000000D /* main.swift in Sources */,
 				92C97B88220032ED0007559C /* Util.swift in Sources */,
 				83E0D6A1FA184019932AECA5 /* AutoStart.swift in Sources */,
 				51A6E0010000000000000001 /* SingleInstance.swift in Sources */,
+				51A6E0060000000000000002 /* TestRun.swift in Sources */,
+				51A6E0060000000000000005 /* LiveInput.swift in Sources */,
 				B2C3D4E5F60718293A4B5C04 /* MenuBarItemMovePlan.swift in Sources */,
 				AABBDD1122334455667788F2 /* MenuBarAppRestarter.swift in Sources */,
 				AABBDD11223344556677881B /* ActivityReveal.swift in Sources */,
@@ -853,6 +875,8 @@
 				19328C7514E6412887ECA950 /* AccessibilityPermissionTransition.swift in Sources */,
 				160B7980C8A44829A864BBA6 /* AutoStart.swift in Sources */,
 				51A6E0010000000000000002 /* SingleInstance.swift in Sources */,
+				51A6E0060000000000000003 /* TestRun.swift in Sources */,
+				51A6E0060000000000000006 /* LiveInput.swift in Sources */,
 				2CEFC27766BCEA39CD11079F /* MenuBarEngineTests.swift in Sources */,
 				B12AD86D3E924502860225CC /* ExpandCollapseActionTests.swift in Sources */,
 				F4FE7BA98A404F7BA30694C2 /* AccessibilityPermissionTransitionTests.swift in Sources */,
@@ -871,6 +895,8 @@
 				C77AA0132E20000600B4A001 /* WhatsNew.swift in Sources */,
 				C77AA0142E20000600B4A001 /* WhatsNewTests.swift in Sources */,
 				5EAD0FA112E2000000000002 /* TestDefaults.swift in Sources */,
+				51A6E0060000000000000008 /* TestIsolationTests.swift in Sources */,
+				51A6E006000000000000000B /* TestRunTests.swift in Sources */,
 				C77AA0472E20000500B4A001 /* CoordinateSpace.swift in Sources */,
 				C77AA0482E20000500B4A001 /* CoordinateSpaceTests.swift in Sources */,
 				C77AA0372E20000400B4A001 /* NewAppAnswerUndo.swift in Sources */,
@@ -1367,6 +1393,7 @@
 					"HIDDENBAR_NATIVE_VISIBILITY=1",
 				);
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSPrincipalClass = UnitTestBundle;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -1390,6 +1417,7 @@
 					"HIDDENBAR_NATIVE_VISIBILITY=1",
 				);
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSPrincipalClass = UnitTestBundle;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -1409,6 +1437,7 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSPrincipalClass = UnitTestBundle;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -1427,6 +1456,7 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSPrincipalClass = UnitTestBundle;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",

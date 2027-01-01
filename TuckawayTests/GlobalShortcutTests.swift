@@ -238,6 +238,45 @@ final class GlobalShortcutTests: XCTestCase {
         XCTAssertEqual(beeps, 1)
     }
 
+    // Not with macOS, which would take the keys from whoever runs the tests.
+    private func recordRegistered(_ body: () throws -> Void) rethrows -> [[UInt32]] {
+        let register = AppDelegate.register
+        defer { AppDelegate.register = register }
+        var registered: [[UInt32]] = [], shortcuts: [UnregisteredShortcut] = []
+        AppDelegate.register = {
+            registered.append([$0.carbonKeyCode, $0.carbonModifiers])
+            shortcuts.append(UnregisteredShortcut())
+            return shortcuts[shortcuts.count - 1]
+        }
+        try body()
+        XCTAssertFalse(shortcuts.contains { $0.keyDownHandler == nil }, "takes the keys but does nothing")
+        return registered
+    }
+
+    func testSavedShortcutsAreRegisteredAtLaunch() {
+        Preferences.globalKey = shortcut(keyCode: 4, flags: 1 << 8)
+        Preferences.presentationModeKey = shortcut(keyCode: 5, flags: 1 << 11)
+        Preferences.findHiddenIconKey = shortcut(keyCode: 6, flags: 1 << 12)
+        UserDefaultsMenuBarProfilesStore(defaults: Preferences.store).profiles = MenuBarProfiles(profiles: ["Work": ["a"]])
+        Preferences.profileShortcuts = ["Work": shortcut(keyCode: 38, flags: 1 << 8), "Deleted": shortcut(keyCode: 40, flags: 1 << 8)]
+        let registered = recordRegistered { AppDelegate().setupHotKey() }
+        XCTAssertEqual(registered, StatusBarController.supportsPresentationMode
+                       ? [[4, 1 << 8], [5, 1 << 11], [6, 1 << 12], [38, 1 << 8]] : [[4, 1 << 8]])
+    }
+
+    func testARecordedShortcutIsSavedAndRegistered() throws {
+        let appDelegate = try XCTUnwrap(NSApp.delegate as? AppDelegate)
+        defer { appDelegate.hotKey = nil }
+        let registered = try recordRegistered {
+            PreferencesViewController().updateGlobalShortcut(try XCTUnwrap(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [.command, .option], timestamp: 0, windowNumber: 0, context: nil,
+                characters: "h", charactersIgnoringModifiers: "h", isARepeat: false, keyCode: 4)))
+        }
+        XCTAssertEqual(registered, [[4, (1 << 8) | (1 << 11)]])
+        XCTAssertEqual(Preferences.globalKey?.keyCode, 4)
+        XCTAssertNotNil(appDelegate.hotKey?.keyDownHandler)
+    }
+
     func testASavedShortcutIsShownAndSaid() {
         let post = VoiceOver.post
         defer { VoiceOver.post = post }

@@ -23,7 +23,7 @@ struct TestDefaults {
         defaults.removePersistentDomain(forName: suiteName)
     }
 
-    private static let preferences = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
+    fileprivate static let preferences = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("Preferences")
 
     // Older than any one test run, so a run going on in parallel keeps its files.
@@ -38,4 +38,36 @@ struct TestDefaults {
             }
         }
     }()
+}
+
+/// A settings file, read by another process. In the one that tried, a write macOS
+/// refused still reads back.
+struct SettingsFile {
+    let url: URL
+
+    init(_ domain: String) {
+        url = TestDefaults.preferences.appendingPathComponent("\(domain).plist")
+    }
+
+    func keys() throws -> Set<String> {
+        let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: copy) }
+        let defaults = Process()
+        defaults.executableURL = URL(fileURLWithPath: "/usr/bin/defaults")
+        // By path: by name it reads the container of an App Store copy, if there is one.
+        defaults.arguments = ["export", url.path, copy.path]
+        try defaults.runToEnd()
+        return Set(NSDictionary(contentsOf: copy)?.allKeys as? [String] ?? [])
+    }
+}
+
+extension Process {
+    /// waitUntilExit runs the run loop, in which macOS 15 frees status items of
+    /// earlier tests and crashes.
+    func runToEnd() throws {
+        let ended = DispatchSemaphore(value: 0)
+        terminationHandler = { _ in ended.signal() }
+        try run()
+        ended.wait()
+    }
 }

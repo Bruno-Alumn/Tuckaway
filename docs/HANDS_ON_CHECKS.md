@@ -65,6 +65,9 @@ Things learned on 2026-11-05 in a macOS 27.2 VM (terminal-mac):
 
 ## Unreleased
 
+- **Starting Tuckaway**, which begins in `main.swift` now: the first start opens
+  Settings, opening it again while it runs leaves one arrow, and it comes back after
+  an update and after importing settings. Only the tests have started it that way.
 - **Undo a new-app answer** (the question itself was checked 2026-11-03 by
   removing an app from `knownMenuBarApps`): install or relaunch an app that
   wasn't in the menu bar before, answer **Hide** on its question, then Control-click the arrow

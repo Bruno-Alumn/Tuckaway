@@ -61,7 +61,7 @@ final class SystemMenuBarClock: MenuBarClockProviding {
         DispatchQueue.global(qos: .userInteractive).asyncAfter(deadline: .now() + Self.liftDelay) {
             let clocks = Self.clocks()
             if let clock = clocks.first(where: { $0.frame.contains(location) }) ?? clocks.first {
-                AXUIElementPerformAction(clock.element, kAXPressAction as CFString)
+                LiveInput.press(clock.element)
             }
             DispatchQueue.main.async(execute: completion)
         }
@@ -69,7 +69,7 @@ final class SystemMenuBarClock: MenuBarClockProviding {
 
     private func updateMonitor() {
         if onClick != nil, monitor == nil {
-            monitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { [weak self] event in
+            monitor = LiveInput.addGlobalMonitor(for: [.leftMouseDown, .leftMouseUp]) { [weak self] event in
                 self?.handle(event)
             }
         } else if onClick == nil, let monitor = monitor {

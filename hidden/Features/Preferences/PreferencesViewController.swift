@@ -106,7 +106,7 @@ class PreferencesViewController: NSViewController {
 
     private func startShortcutMonitor() {
         guard shortcutMonitor == nil else { return }
-        shortcutMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [weak self] event in
+        shortcutMonitor = LiveInput.addLocalMonitor(for: [.keyDown, .flagsChanged]) { [weak self] event in
             guard let self, self.listening, self.view.window?.isKeyWindow == true else { return event }
             if event.type == .flagsChanged {
                 self.updateModiferFlags(event)
@@ -188,15 +188,15 @@ class PreferencesViewController: NSViewController {
         case .toggle:
             appDelegate.hotKey = nil
             Preferences.globalKey = newGlobalKeybind
-            appDelegate.hotKey = HotKey(keyCombo: combo)
+            appDelegate.hotKey = AppDelegate.register(combo)
         case .presentation:
             appDelegate.presentationHotKey = nil
             Preferences.presentationModeKey = newGlobalKeybind
-            appDelegate.presentationHotKey = HotKey(keyCombo: combo)
+            appDelegate.presentationHotKey = AppDelegate.register(combo)
         case .find:
             appDelegate.findHotKey = nil
             Preferences.findHiddenIconKey = newGlobalKeybind
-            appDelegate.findHotKey = HotKey(keyCombo: combo)
+            appDelegate.findHotKey = AppDelegate.register(combo)
         case .profile(let name):
             // Deleted from the arrow's menu while recording.
             guard UserDefaultsMenuBarProfilesStore(defaults: Preferences.store).profiles.profiles[name] != nil else { return NSSound.beep() }

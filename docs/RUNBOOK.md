@@ -37,6 +37,33 @@ xcodebuild -project 'Tuckaway.xcodeproj' -scheme 'Tuckaway' \
   -configuration Debug-Direct CODE_SIGNING_ALLOWED=NO test
 ```
 
+It is safe to run next to an installed Tuckaway. Most tests run inside the app and
+share its bundle ID, so before the first one `TestRun.isolate()` has macOS refuse
+the test process:
+
+- writing any settings but its own (`TuckawayUnitTests.*`), or anything else in
+  `~/Library` outside Xcode's `Developer`;
+- making keys, clicks or the alert sound, opening or quitting apps, and changing
+  login items;
+- asking for Accessibility or for the Mac's location, in the installed copy's name;
+- reaching the process that draws the menu bar, which also hides its icons.
+
+If macOS can't be told to, the run ends with "Tests stopped" and no test runs.
+Rules like these don't cover taking shortcuts, watching input and VoiceOver
+announcements, so `AppDelegate.register`, `LiveInput` and `VoiceOver.post` do
+nothing in tests, and `TestRunTests` fails if other code does any of it.
+
+The test app is also background-only, so an installed copy doesn't open the menu
+bar for a moment to find its icon, as it does when other apps start. Copies up to
+2.1.0 still take it for another Tuckaway, and quit if they are started during a run.
+
+Don't run the tests of an older branch without `hidden/Common/TestRun.swift`:
+they can change the installed copy's settings. To see what a run tried:
+
+```sh
+/usr/bin/log show --last 5m --predicate 'eventMessage BEGINSWITH "Sandbox: Tuckaway("'
+```
+
 Also verify against the real menu bar:
 
 1. **Truth signal (macOS 26 and earlier)**: the separator's AX size.
