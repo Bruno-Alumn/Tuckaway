@@ -1007,8 +1007,10 @@ final class StatusBarControllerTests: XCTestCase {
             performDelays()
             XCTAssertEqual(engine.state, .expanded, name)
             // The display holds it from here on.
+            let collapses = engine.collapses
             Preferences.isAutoHide = true
             autoCollapse?()
+            XCTAssertEqual(engine.collapses, collapses, name)
             XCTAssertEqual(engine.state, .expanded, name)
             Preferences.isAutoHide = false
             controller.expandCollapseIfNeeded()
