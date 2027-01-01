@@ -776,6 +776,98 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(engine.state, .expanded, "a second one connecting does")
     }
 
+    private func performDelays() {
+        let due = delays
+        delays = []
+        for (_, work) in due where !work.isCancelled { work.perform() }
+    }
+
+    // Held open by the display that was there at launch.
+    private func launchWithADisplay() {
+        Preferences.isAutoHide = false
+        Preferences.expandWhenExternalDisplayConnected = true
+        externalDisplays = [2]
+        engine = FakeEngine()
+        launch()
+        XCTAssertEqual(engine.state, .expanded)
+    }
+
+    // The display's hold counted again, and it stayed open.
+    func testHidingABarADisplayHoldsOpenCountsIfItsCutShort() throws {
+        let finder = try XCTUnwrap(NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first)
+        let changes: [() -> Void] = [
+            { self.postToWorkspace(NSWorkspace.didWakeNotification) },
+            { self.controller.runningApplicationsChanged(launched: [finder]) },
+            { self.displaysChange() },
+        ]
+        for (number, change) in changes.enumerated() {
+            // Nobody hid it.
+            launchWithADisplay()
+            change()
+            performDelays()
+            XCTAssertEqual(engine.state, .expanded, "\(number)")
+
+            engine.isReadingIcons = true
+            controller.expandCollapseIfNeeded()
+            XCTAssertEqual(engine.state, .calibrating)
+            change()
+            XCTAssertEqual(engine.state, .expanded)
+            engine.isReadingIcons = false
+            performDelays()
+            XCTAssertEqual(engine.state, .collapsed, "\(number)")
+        }
+    }
+
+    func testADisplayThatConnectsWhileTheBarHidesOpensIt() {
+        launchWithADisplay()
+        engine.isReadingIcons = true
+        controller.expandCollapseIfNeeded()
+        engine.isReadingIcons = false
+        externalDisplays = [2, 3]
+        displaysChange()
+        performDelays()
+        XCTAssertEqual(engine.state, .expanded)
+    }
+
+    func testLeavingAFullScreenSpaceHidesABarADisplayHeldOpen() {
+        launchWithADisplay()
+        engine.canCollapse = false
+        controller.expandCollapseIfNeeded()
+        XCTAssertEqual(engine.state, .expanded)
+        engine.canCollapse = true
+        performDelays()
+        postToWorkspace(NSWorkspace.activeSpaceDidChangeNotification)
+        performDelays()
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
+    // The hide that failed came before the display that connected.
+    func testLeavingAFullScreenSpaceKeepsABarADisplayHoldsOpen() {
+        launchWithADisplay()
+        engine.canCollapse = false
+        controller.expandCollapseIfNeeded()
+        externalDisplays = [2, 3]
+        displaysChange()
+        engine.canCollapse = true
+        performDelays()
+        postToWorkspace(NSWorkspace.activeSpaceDidChangeNotification)
+        performDelays()
+        XCTAssertEqual(engine.state, .expanded)
+    }
+
+    // It couldn't be hidden, so unplugging the display still does that.
+    func testUnpluggingADisplayHidesABarThatCouldntBeHidden() {
+        launchWithADisplay()
+        engine.canCollapse = false
+        controller.expandCollapseIfNeeded()
+        engine.canCollapse = true
+        postToWorkspace(NSWorkspace.didWakeNotification)
+        externalDisplays = []
+        displaysChange()
+        performDelays()
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
     func testLeavingAFullScreenSpaceRetriesACollapseThatFailedThere() {
         launch(collapsed: false)
         delays = []

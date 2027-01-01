@@ -236,7 +236,9 @@ flowchart TD
   every deliberate way to open it calls that. While Menu Bar Items is open
   nothing hides; the controller's `hidesAfterManaging` remembers to do it
   afterwards, and the window waits for its last icon move before it ends item
-  management. The controller passes in
+  management. A bar held open by an external display isn't hidden again either,
+  unless the user's own hide was cut short or failed: that ends the hold
+  (`letGoOfDisplayIfHiding`, `isHiddenDespiteDisplay`). The controller passes in
   its side as closures and the delay is injected, so the unit tests play these
   races against the real `NativeVisibilityEngine` without waiting.
 - **`StatusBarEnvironment`** (`Features/StatusBar`): what the controller takes

@@ -128,6 +128,8 @@ class StatusBarController: MenuBarItemProvider {
     private var didExpandForExternalDisplay = false
     // It was open already, so it doesn't hide because the display goes.
     private var wasOpenBeforeExternalDisplay = false
+    // The last hide was asked for all the same; if it failed, it's still owed.
+    private var isHiddenDespiteDisplay = false
     private var externalDisplays: Set<CGDirectDisplayID>
     private var screenLayout: [StatusBarEnvironment.ScreenLayout] = []
     private var alwaysHiddenWorkItem: DispatchWorkItem?
@@ -547,6 +549,7 @@ class StatusBarController: MenuBarItemProvider {
     @objc private func handleSpaceChange() {
         // The separator engine only fails once it has given up for good.
         guard menuBarEngine is PresentationModeProviding, !environment.isAccessibilityMissing() else { return }
+        if isHiddenDespiteDisplay { didExpandForExternalDisplay = false }
         collapseSupervisor.retryAfterFailure()
     }
 
@@ -606,6 +609,7 @@ class StatusBarController: MenuBarItemProvider {
     // Returns whether the bar was hidden, or about to be, before the change.
     @discardableResult
     private func invalidateNativeLayoutAfterEnvironmentChange() -> Bool {
+        letGoOfDisplayIfHiding()
         // The separator engine keeps its state below, and this one was only for
         // the picture.
         if isOpeningSeparateBar { collapseMenuBar() }
@@ -655,8 +659,15 @@ class StatusBarController: MenuBarItemProvider {
         environment.after(delay, workItem)
     }
 
+    // Before a hide under way is cut short. Nothing hides by itself while a display
+    // holds the bar open, so it was the user's or the lock screen's, and counts.
+    private func letGoOfDisplayIfHiding() {
+        if menuBarEngine.state == .calibrating { didExpandForExternalDisplay = false }
+    }
+
     private func applyExternalDisplayPreference(force: Bool = false, displaysChanged: Bool = false) {
         if Preferences.expandWhenExternalDisplayConnected && !environment.externalDisplays().isEmpty {
+            isHiddenDespiteDisplay = false
             // Due to hide once Menu Bar Items closes counts as hidden.
             guard isCollapsed || isOpeningSeparateBar || force || hidesAfterManaging else {
                 if !didExpandForExternalDisplay { wasOpenBeforeExternalDisplay = !collapseSupervisor.isCollapsePending }
@@ -914,8 +925,7 @@ class StatusBarController: MenuBarItemProvider {
         isManagingItems = true
         // It goes back to how the user left it, also after the lists are read again.
         if collapseSupervisor.isCollapsePending || menuBarEngine.state.isCollapsedOrCollapsing || isOpeningSeparateBar { hidesAfterManaging = true }
-        // The user was hiding a bar that a display held open, and that counts.
-        if menuBarEngine.state == .calibrating { didExpandForExternalDisplay = false }
+        letGoOfDisplayIfHiding()
         // Icons can't be moved while its restriction is held.
         if isPresenting { togglePresentationMode() }
         expandMenubar(force: true)
@@ -973,6 +983,7 @@ class StatusBarController: MenuBarItemProvider {
             return
         }
 
+        isHiddenDespiteDisplay = didExpandForExternalDisplay
         collapseSupervisor.collapse()
     }
 
