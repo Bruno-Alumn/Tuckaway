@@ -682,6 +682,8 @@ class StatusBarController: MenuBarItemProvider {
                 return
             }
             hidesAfterManaging = false
+            // This may have stopped the hide at launch, which did no more than this.
+            hasCollapsedSinceLaunch = true
             didExpandForExternalDisplay = true
             wasOpenBeforeExternalDisplay = false
             expandMenubar(force: true)
@@ -872,6 +874,8 @@ class StatusBarController: MenuBarItemProvider {
         isCommandFromShortcut = environment.liveModifierFlags().contains(.command)
         guard isExpandedForCommand, !didCommandCloseRow, !isCollapsed, !isPresenting else { return expandCollapseFromShortcut() }
         isExpandedForCommand = false
+        // ⌘ may have stopped the hide at launch, and now it stays open.
+        finishLaunch()
         autoCollapseIfNeeded()
         VoiceOver.announce("Icons are shown".localized)
     }
@@ -916,7 +920,13 @@ class StatusBarController: MenuBarItemProvider {
             // The separator is on the arrow's other side, so nothing can hide.
             // Check Your Setup says so.
             if !isCollapsed, !menuBarEngine.isArrangementValid { environment.beep() }
-            isCollapsed ? expandMenubar() : collapseMenuBar()
+            if isCollapsed {
+                expandMenubar()
+            } else {
+                // The one at launch opens the bar again for a display, not this one.
+                hasCollapsedSinceLaunch = true
+                collapseMenuBar()
+            }
         }
         environment.after(Self.rapidClickDelay, DispatchWorkItem { [weak self] in
             self?.isToggle = false
@@ -1026,9 +1036,14 @@ class StatusBarController: MenuBarItemProvider {
         if hasCollapsedSinceLaunch {
             didExpandForExternalDisplay = false
         } else {
-            hasCollapsedSinceLaunch = true
-            applyExternalDisplayPreference()
+            finishLaunch()
         }
+    }
+
+    private func finishLaunch() {
+        guard !hasCollapsedSinceLaunch else { return }
+        hasCollapsedSinceLaunch = true
+        applyExternalDisplayPreference()
     }
 
     // If collapsing hides the only control that can reopen the bar, undo it,
@@ -1563,7 +1578,7 @@ extension StatusBarController {
         if isTemporarilyExpandedForConfigurationDrag { configurationDragCollapseWorkItem?.cancel() }
         guard usesSeparateHiddenItemsBar,
               !Preferences.areSeparatorsHidden,
-              isCollapsedOrCollapsing || isOpeningSeparateBar else { return }
+              isCollapsed || isOpeningSeparateBar else { return }
         configurationDragCollapseWorkItem?.cancel()
         endHiddenItemsRequest()
         hiddenItemsCaptureShieldController.hide()

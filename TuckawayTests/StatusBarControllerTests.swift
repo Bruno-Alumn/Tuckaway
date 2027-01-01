@@ -975,19 +975,84 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(engine.state, .expanded, "a shortcut with ⌘ in it")
     }
 
-    func testDraggingAnIconWhileTheBarIsHidingOpensIt() throws {
+    // The user's first hide was taken for the one at launch, and the bar opened
+    // again for the display.
+    func testAfterTheHideAtLaunchIsStoppedTheUsersHideStays() throws {
+        func command(_ flags: NSEvent.ModifierFlags) throws {
+            controller.handleCommandKeyEvent(try XCTUnwrap(NSEvent.keyEvent(
+                with: .flagsChanged, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0,
+                context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 55)))
+        }
+        let stops: [(name: String, holdsAtLaunch: Bool, stop: () throws -> Void)] = [
+            ("option", false, { Preferences.expandWhenExternalDisplayConnected = true }),
+            ("display", true, { self.externalDisplays = [2, 3]; self.displaysChange() }),
+            ("shortcut", true, {
+                self.isMouseInMenuBar = true
+                try command(.command)
+                self.controller.toggleFromShortcut()
+                try command([])
+                self.isMouseInMenuBar = false
+            }),
+        ]
         Preferences.isAutoHide = false
-        Preferences.areSeparatorsHidden = false
-        Preferences.showHiddenItemsInSeparateBar = true
-        launch(collapsed: false)
-        isMouseInMenuBar = true
+        for (name, holdsAtLaunch, stop) in stops {
+            Preferences.expandWhenExternalDisplayConnected = holdsAtLaunch
+            externalDisplays = [2]
+            engine = FakeEngine()
+            engine.isReadingIcons = true
+            launch()
+            XCTAssertEqual(engine.state, .calibrating, name)
+            try stop()
+            engine.isReadingIcons = false
+            performDelays()
+            XCTAssertEqual(engine.state, .expanded, name)
+            // The display holds it from here on.
+            Preferences.isAutoHide = true
+            autoCollapse?()
+            XCTAssertEqual(engine.state, .expanded, name)
+            Preferences.isAutoHide = false
+            controller.expandCollapseIfNeeded()
+            performDelays()
+            XCTAssertEqual(engine.state, .collapsed, name)
+        }
+    }
+
+    func testAfterTheSeparatorsStopTheHideAtLaunchTheUsersHideStays() {
+        Preferences.isAutoHide = false
+        Preferences.expandWhenExternalDisplayConnected = true
+        externalDisplays = [2]
         engine.isReadingIcons = true
+        launch()
+        controller.showHideSeparatorsAndAlwayHideArea()
+        XCTAssertEqual(engine.state, .expanded)
+        engine.isReadingIcons = false
         controller.expandCollapseIfNeeded()
-        XCTAssertEqual(engine.state, .calibrating)
-        controller.handleConfigurationDragEvent(try XCTUnwrap(NSEvent.mouseEvent(
-            with: .leftMouseDragged, location: .zero, modifierFlags: .command, timestamp: 100, windowNumber: 0, context: nil,
-            eventNumber: 0, clickCount: 1, pressure: 0)))
-        engine.finishReading()
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
+    // The screen locks before the user hides it.
+    func testAfterTheOptionStopsTheHideAtLaunchLockingHidesTheBar() {
+        Preferences.isAutoHide = false
+        Preferences.collapseWhenLocked = true
+        externalDisplays = [2]
+        engine.isReadingIcons = true
+        launch()
+        Preferences.expandWhenExternalDisplayConnected = true
+        XCTAssertEqual(engine.state, .expanded)
+        engine.isReadingIcons = false
+        postToWorkspace(NSWorkspace.screensDidSleepNotification)
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
+    // The hide at launch comes later, and isn't the user's.
+    func testADisplayThatConnectsBeforeTheHideAtLaunchHoldsTheBar() {
+        Preferences.isAutoHide = false
+        Preferences.expandWhenExternalDisplayConnected = true
+        launch(collapsed: false)
+        externalDisplays = [2]
+        displaysChange()
+        for _ in 0...21 { performDelays() }
+        XCTAssertEqual(engine.collapses, 1)
         XCTAssertEqual(engine.state, .expanded)
     }
 
