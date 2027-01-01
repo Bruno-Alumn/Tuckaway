@@ -167,6 +167,12 @@ class StatusBarController: MenuBarItemProvider {
         return menuBarEngine.state == .collapsed
     }
 
+    // Reading the icons before hiding them can take a second or more. What opens a
+    // hidden bar stops that too, or the icons go away all the same.
+    private var isCollapsedOrCollapsing: Bool {
+        return menuBarEngine.state.isCollapsedOrCollapsing
+    }
+
     private var usesSeparateHiddenItemsBar: Bool {
         return Preferences.showHiddenItemsInSeparateBar
     }
@@ -669,7 +675,7 @@ class StatusBarController: MenuBarItemProvider {
     private func applyExternalDisplayPreference(force: Bool = false, displaysChanged: Bool = false) {
         if Preferences.expandWhenExternalDisplayConnected && !environment.externalDisplays().isEmpty {
             // Due to hide once Menu Bar Items closes counts as hidden.
-            guard isCollapsed || isOpeningSeparateBar || force || hidesAfterManaging else {
+            guard isCollapsedOrCollapsing || isOpeningSeparateBar || force || hidesAfterManaging else {
                 if !didExpandForExternalDisplay { wasOpenBeforeExternalDisplay = !collapseSupervisor.isCollapsePending }
                 didExpandForExternalDisplay = true
                 timer?.invalidate()
@@ -983,8 +989,8 @@ class StatusBarController: MenuBarItemProvider {
             return
         }
 
-        let wasHeldOpen = didExpandForExternalDisplay
-        collapseSupervisor.collapse { [weak self] in self?.isHideOwedDespiteDisplay = wasHeldOpen }
+        // No display can come to hold it meanwhile: that stops the hide.
+        collapseSupervisor.collapse { [weak self] in self?.isHideOwedDespiteDisplay = true }
     }
 
     // Nothing was hidden (the engine cannot hide on this system, or is waiting for
@@ -1529,11 +1535,12 @@ extension StatusBarController {
             return
         }
         guard !isCommandFromShortcut, event.type != .leftMouseUp, ExpandCollapseActionResolver.isOnlyCommand(flags),
-              isCollapsed, isMouseInMenuBar, !isMouseButtonDown, !isPresenting
+              isCollapsedOrCollapsing, isMouseInMenuBar, !isMouseButtonDown, !isPresenting
         else { return }
+        rememberHideDespiteDisplay()
         isExpandedForCommand = true
-        didCommandCloseRow = isShowingHiddenIcons
-        expandMenubar()
+        didCommandCloseRow = isSeparateBarInUse
+        expandMenubar(force: true)
     }
 
     func handleConfigurationDragEvent(_ event: NSEvent) {
@@ -1556,7 +1563,7 @@ extension StatusBarController {
         if isTemporarilyExpandedForConfigurationDrag { configurationDragCollapseWorkItem?.cancel() }
         guard usesSeparateHiddenItemsBar,
               !Preferences.areSeparatorsHidden,
-              isCollapsed || isOpeningSeparateBar else { return }
+              isCollapsedOrCollapsing || isOpeningSeparateBar else { return }
         configurationDragCollapseWorkItem?.cancel()
         endHiddenItemsRequest()
         hiddenItemsCaptureShieldController.hide()

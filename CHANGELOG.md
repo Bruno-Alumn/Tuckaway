@@ -17,6 +17,7 @@
 - **The separate bar before macOS 27** can be taken back while it opens. Clicking the arrow just then opened the menu bar instead. Opening Menu Bar Items, connecting a display or switching apps could end with the wrong bar open or the icons hidden again.
 - **A menu bar you hid while Menu Bar Items is open** is hidden again when you close it, also after holding ⌘ over the menu bar, or when an external display had kept it open. With Auto-collapse off, it stayed open.
 - **Hiding a menu bar that an external display keeps open** ("Expand with an external display") now also works if an app opens, the Mac wakes or the resolution changes just then, or if it fails in a full-screen Space and you leave it. The bar stayed open.
+- **Holding ⌘ over the menu bar while it's hiding** keeps the icons there, so you can drag them (macOS 27). They hid under the pointer. Turning on "Expand with an external display" just then also opens the bar.
 - **An icon opened from the separate bar or Find Hidden Icon** stays while its menu is open, also when a call ends meanwhile and the menu bar can't be read (macOS 27). It hid 2 seconds later.
 - **Picking an icon whose app doesn't answer**, from **Find Hidden Icon** or the separate bar, no longer clicks another app's icon if the menu bar shifted meanwhile (macOS 27). Tuckaway beeps instead.
 - **Naming a profile** with a name that's taken, or none, asks again and keeps what you typed. It closed, and nothing was saved.

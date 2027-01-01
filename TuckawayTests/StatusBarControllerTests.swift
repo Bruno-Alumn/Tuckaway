@@ -913,7 +913,7 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(engine.state, .expanded)
     }
 
-    func testTurningTheExternalDisplayOptionOnDuringAHideThatFailsHoldsTheBar() {
+    func testTurningTheExternalDisplayOptionOnDuringAHideOpensTheBar() {
         Preferences.isAutoHide = false
         externalDisplays = [2]
         launch()
@@ -922,13 +922,72 @@ final class StatusBarControllerTests: XCTestCase {
         engine.isReadingIcons = true
         controller.expandCollapseIfNeeded()
         Preferences.expandWhenExternalDisplayConnected = true
-        engine.canCollapse = false
+        XCTAssertEqual(engine.state, .expanded)
         engine.finishReading()
-        engine.canCollapse = true
         engine.isReadingIcons = false
         performDelays()
         postToWorkspace(NSWorkspace.activeSpaceDidChangeNotification)
         performDelays()
+        XCTAssertEqual(engine.state, .expanded)
+        Preferences.expandWhenExternalDisplayConnected = false
+        XCTAssertEqual(engine.state, .collapsed, "the user was hiding it")
+    }
+
+    // The icons hid under the pointer.
+    func testHoldingCommandOverABarThatIsHidingOpensItUntilItsLetGo() throws {
+        func command(_ flags: NSEvent.ModifierFlags) throws {
+            controller.handleCommandKeyEvent(try XCTUnwrap(NSEvent.keyEvent(
+                with: .flagsChanged, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0,
+                context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 55)))
+        }
+        // With a display holding it, the user's hide still counts.
+        for display in [[], [2]] as [Set<CGDirectDisplayID>] {
+            isMouseInMenuBar = false
+            launchWithADisplay()
+            if display.isEmpty {
+                Preferences.expandWhenExternalDisplayConnected = false
+                controller.expandCollapseIfNeeded()
+                performDelays()
+            }
+            XCTAssertEqual(engine.state, .expanded)
+            engine.isReadingIcons = true
+            controller.expandCollapseIfNeeded()
+            performDelays()
+            isMouseInMenuBar = true
+            try command(.command)
+            engine.finishReading()
+            performDelays()
+            XCTAssertEqual(engine.state, .expanded, "\(display)")
+            engine.isReadingIcons = false
+            try command([])
+            isMouseInMenuBar = false
+            performDelays()
+            XCTAssertEqual(engine.state, .collapsed, "\(display)")
+        }
+        isMouseInMenuBar = true
+        controller.expandCollapseIfNeeded()
+        performDelays()
+        engine.isReadingIcons = true
+        controller.expandCollapseIfNeeded()
+        performDelays()
+        try command(.command)
+        controller.toggleFromShortcut()
+        XCTAssertEqual(engine.state, .expanded, "a shortcut with ⌘ in it")
+    }
+
+    func testDraggingAnIconWhileTheBarIsHidingOpensIt() throws {
+        Preferences.isAutoHide = false
+        Preferences.areSeparatorsHidden = false
+        Preferences.showHiddenItemsInSeparateBar = true
+        launch(collapsed: false)
+        isMouseInMenuBar = true
+        engine.isReadingIcons = true
+        controller.expandCollapseIfNeeded()
+        XCTAssertEqual(engine.state, .calibrating)
+        controller.handleConfigurationDragEvent(try XCTUnwrap(NSEvent.mouseEvent(
+            with: .leftMouseDragged, location: .zero, modifierFlags: .command, timestamp: 100, windowNumber: 0, context: nil,
+            eventNumber: 0, clickCount: 1, pressure: 0)))
+        engine.finishReading()
         XCTAssertEqual(engine.state, .expanded)
     }
 

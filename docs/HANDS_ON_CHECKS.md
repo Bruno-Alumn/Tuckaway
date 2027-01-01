@@ -153,6 +153,9 @@ Things learned on 2026-11-05 in a macOS 27.2 VM (terminal-mac):
 - **Hiding the bar with a display holding it open**: with a full-screen app in
   front, hide it with the shortcut, then leave the full-screen Space. It is hidden
   about two seconds later, and stays hidden.
+- **⌘ while the bar is hiding** (macOS 27): click the arrow to hide the icons, move
+  into the menu bar and hold ⌘ at once. The icons stay, can be dragged, and hide
+  about a second after you let go.
 - **Screen notices that change nothing**: with icons hidden, play an HDR video or
   switch HDR on, change the brightness, and show or resize the Dock. The bar and the
   separate bar stay as they are. Changing the resolution still re-reads the icons.
