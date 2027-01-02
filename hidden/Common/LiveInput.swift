@@ -37,10 +37,12 @@ enum LiveInput {
     static func setAccessoryActivationPolicy(activate: Bool? = nil) {
         guard !TestRun.isActive else { return }
         NSApp.setActivationPolicy(.accessory)
-        switch activate {
-        case true: NSApp.activate(ignoringOtherApps: true)
-        case false: NSApp.deactivate()
-        case nil: break
+        if let activate {
+            if activate {
+                NSApp.activate(ignoringOtherApps: true)
+            } else {
+                NSApp.deactivate()
+            }
         }
     }
 }
