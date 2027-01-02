@@ -62,6 +62,27 @@ final class StatusBarControllerTests: XCTestCase {
         func readVisibleApps(completion: @escaping ([String]?) -> Void) { completion(visibleApps) }
     }
 
+    // One that can also suspend native restrictions while ⌘ is held to drag icons.
+    private final class CommandDragEngine: FakeEngine, CommandDragSuspending {
+        var isHoldingRestriction = false
+        private(set) var isCommandDragSuspended = false
+        var suspendCalls = 0
+        var resumeCalls = 0
+
+        func suspendRestrictionForCommandDrag() {
+            suspendCalls += 1
+            isCommandDragSuspended = true
+            isHoldingRestriction = false
+        }
+
+        func resumeRestrictionAfterCommandDrag() {
+            guard isCommandDragSuspended else { return }
+            resumeCalls += 1
+            isCommandDragSuspended = false
+            isHoldingRestriction = true
+        }
+    }
+
     // One that can also reveal icons, as the macOS 27 engine does.
     private final class RevealingEngine: FakeEngine, ActivityRevealing, HiddenAppReporting {
         var appsWatchedForActivity: Set<String> { [] }
@@ -86,6 +107,16 @@ final class StatusBarControllerTests: XCTestCase {
             asked.append(listed)
             whileReading()
             completion(hiddenItems)
+        }
+    }
+
+    // One that can also show the frontmost app's icon, as the macOS 27 engine does.
+    private final class ActiveAppEngine: FakeEngine, ActiveAppShowing {
+        var activeApp: String?
+        var activeAppHistory: [String?] = []
+        func setActiveApp(_ bundle: String?) {
+            activeApp = bundle
+            activeAppHistory.append(bundle)
         }
     }
 
@@ -188,6 +219,7 @@ final class StatusBarControllerTests: XCTestCase {
     private var arrowFrame: CGRect?
     private var appAge: TimeInterval?
     private var accessibilityRequests = 0
+    private var preferencesOpened = 0
     private var canClickIcons = false
     private var isAccessibilityMissing = false
     // In place of a monitor of the user's input. Keeps its handler until stopped
@@ -225,6 +257,7 @@ final class StatusBarControllerTests: XCTestCase {
         arrowFrame = nil
         appAge = nil
         accessibilityRequests = 0
+        preferencesOpened = 0
         canClickIcons = false
         clicks = []
         uptime = 100
@@ -240,6 +273,7 @@ final class StatusBarControllerTests: XCTestCase {
         engine = nil
         delays = []
         autoCollapse = nil
+        inputMonitors = []
         Preferences.store.removePersistentDomain(forName: Self.suiteName)
         Preferences.store = Preferences.ownStore
         super.tearDown()
@@ -265,7 +299,7 @@ final class StatusBarControllerTests: XCTestCase {
         environment.isMouseButtonDown = { [unowned self] in isMouseButtonDown }
         environment.externalDisplays = { [unowned self] in externalDisplays }
         environment.isAccessibilityMissing = { [unowned self] in isAccessibilityMissing }
-        environment.showPreferences = {}
+        environment.showPreferences = { [unowned self] in preferencesOpened += 1 }
         environment.currentEvent = { [unowned self] in currentEvent }
         func watch(_ handler: Any) -> InputMonitor {
             let monitor = InputMonitor(handler: handler)
@@ -4159,9 +4193,13 @@ final class StatusBarControllerTests: XCTestCase {
             XCTAssertEqual(manager.calls, ["stop", "ask"])
             manager.calls = []
             manager.status = .authorizedAlways
-            let told = expectation(forNotification: .locationPermissionChanged, object: nil)
+            var told = false
+            let token = NotificationCenter.default.addObserver(forName: .locationPermissionChanged, object: nil, queue: nil) { _ in
+                told = true
+            }
+            defer { NotificationCenter.default.removeObserver(token) }
             monitor.locationManagerDidChangeAuthorization(manager)
-            wait(for: [told], timeout: 0)
+            XCTAssertTrue(told)
             XCTAssertEqual(manager.calls, isMonitoring ? ["start"] : ["stop", "request"])
         }
     }
@@ -4420,6 +4458,163 @@ final class StatusBarControllerTests: XCTestCase {
         delegate.pauseHotKeys(false)
         XCTAssertEqual(delegate.profileHotKeys.map(\.isPaused), [false])
         delegate.pauseHotKeys(true)
+    }
+
+    func testDeletingAndRenamingAProfileUpdatesItsShortcut() {
+        launch()
+        let workKey = GlobalKeybindPreferences(function: false, control: false, command: true, shift: false, option: false, capsLock: false,
+                                               carbonFlags: 1 << 8, characters: "w", keyCode: 13)
+        let homeKey = GlobalKeybindPreferences(function: false, control: false, command: true, shift: false, option: false, capsLock: false,
+                                               carbonFlags: 1 << 8, characters: "h", keyCode: 4)
+        let store = UserDefaultsMenuBarProfilesStore(defaults: Preferences.store)
+        store.profiles = MenuBarProfiles(profiles: ["Work": ["com.a"], "Home": ["com.b"]])
+        Preferences.profileShortcuts = ["Work": workKey, "Home": homeKey]
+
+        // A rejected rename leaves existing shortcuts untouched.
+        XCTAssertFalse(controller.renameProfile("Work", to: "Home"))
+        XCTAssertEqual(Preferences.profileShortcuts["Work"]?.isSameCombo(as: workKey), true)
+        XCTAssertEqual(Preferences.profileShortcuts["Home"]?.isSameCombo(as: homeKey), true)
+
+        // Renaming to the same name keeps the shortcut under that name.
+        XCTAssertTrue(controller.renameProfile("Work", to: "Work"))
+        XCTAssertEqual(Preferences.profileShortcuts["Work"]?.isSameCombo(as: workKey), true)
+
+        // Renaming migrates the shortcut to the new profile name without disturbing others.
+        XCTAssertTrue(controller.renameProfile("Work", to: "Office"))
+        XCTAssertNil(Preferences.profileShortcuts["Work"])
+        XCTAssertEqual(Preferences.profileShortcuts["Office"]?.isSameCombo(as: workKey), true)
+        XCTAssertEqual(Preferences.profileShortcuts["Home"]?.isSameCombo(as: homeKey), true)
+
+        // Deleting a profile prunes only its own shortcut.
+        controller.deleteProfile(named: "Office")
+        XCTAssertNil(Preferences.profileShortcuts["Office"])
+        XCTAssertEqual(Preferences.profileShortcuts["Home"]?.isSameCombo(as: homeKey), true)
+    }
+
+    func testClickingTheArrowWithoutAccessibilityOpensPreferences() {
+        isAccessibilityMissing = true
+        engine.canCollapse = false
+        launch(collapsed: false)
+        XCTAssertEqual(preferencesOpened, 0)
+
+        // Clicking the arrow while expanded and missing Accessibility opens preferences instead of silently failing.
+        controller.expandCollapseIfNeeded()
+        XCTAssertEqual(preferencesOpened, 1)
+        XCTAssertEqual(engine.state, .expanded)
+
+        // Expanding a collapsed bar does not open preferences.
+        engine.state = .collapsed
+        controller.expandCollapseIfNeeded()
+        XCTAssertEqual(preferencesOpened, 1)
+        XCTAssertEqual(engine.state, .expanded)
+
+        // Once Accessibility is granted, collapsing no longer opens preferences.
+        isAccessibilityMissing = false
+        engine.canCollapse = true
+        controller.expandCollapseIfNeeded()
+        XCTAssertEqual(preferencesOpened, 1)
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
+    func testActiveAppIconKeepsPreviousAppWhenTuckawayActivatesAndClearsWhenDisabled() throws {
+        let finder = try XCTUnwrap(NSWorkspace.shared.runningApplications.first { $0.bundleIdentifier == "com.apple.finder" })
+        XCTAssertEqual(NSRunningApplication.current.bundleIdentifier, Bundle.main.bundleIdentifier)
+        let activeEngine = ActiveAppEngine()
+        engine = activeEngine
+        Preferences.showActiveAppIcon = true
+        launch()
+
+        // Activating another app passes its bundle identifier to the engine.
+        NSWorkspace.shared.notificationCenter.post(
+            name: NSWorkspace.didActivateApplicationNotification, object: NSWorkspace.shared,
+            userInfo: [NSWorkspace.applicationUserInfoKey: finder])
+        XCTAssertEqual(activeEngine.activeApp, "com.apple.finder")
+
+        // Tuckaway itself coming forward keeps the previous app's icon shown.
+        let callsBeforeSelfActivation = activeEngine.activeAppHistory.count
+        NSWorkspace.shared.notificationCenter.post(
+            name: NSWorkspace.didActivateApplicationNotification, object: NSWorkspace.shared,
+            userInfo: [NSWorkspace.applicationUserInfoKey: NSRunningApplication.current])
+        XCTAssertEqual(activeEngine.activeApp, "com.apple.finder")
+        XCTAssertEqual(activeEngine.activeAppHistory.count, callsBeforeSelfActivation)
+
+        // Turning the setting off clears the active app icon to nil.
+        Preferences.showActiveAppIcon = false
+        XCTAssertNil(activeEngine.activeApp)
+        XCTAssertEqual(activeEngine.activeAppHistory.count, callsBeforeSelfActivation + 1)
+
+        // While disabled, subsequent app activations continue to keep the active app cleared.
+        NSWorkspace.shared.notificationCenter.post(
+            name: NSWorkspace.didActivateApplicationNotification, object: NSWorkspace.shared,
+            userInfo: [NSWorkspace.applicationUserInfoKey: finder])
+        XCTAssertNil(activeEngine.activeApp)
+    }
+
+    func testCommandDragSuspendsAndResumesAlwaysHiddenWhileExpanded() throws {
+        func command(_ flags: NSEvent.ModifierFlags) throws -> NSEvent {
+            try XCTUnwrap(NSEvent.keyEvent(with: .flagsChanged, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0,
+                                           context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 55))
+        }
+        Preferences.alwaysHiddenSectionEnabled = true
+        Preferences.areSeparatorsHidden = true
+        let dragEngine = CommandDragEngine()
+        engine = dragEngine
+        launch()
+        controller.expandCollapseIfNeeded()
+        dragEngine.isHoldingRestriction = true
+        delays = []
+        isMouseInMenuBar = true
+
+        controller.handleCommandKeyEvent(try command(.command))
+        XCTAssertEqual(dragEngine.suspendCalls, 1)
+        XCTAssertTrue(dragEngine.isCommandDragSuspended)
+        XCTAssertEqual(dragEngine.state, .expanded)
+
+        controller.handleCommandKeyEvent(try command([]))
+        XCTAssertEqual(dragEngine.resumeCalls, 0, "waits for settle delay before re-hiding Always Hidden")
+        isMouseInMenuBar = false
+        performDelays()
+        XCTAssertEqual(dragEngine.resumeCalls, 1)
+        XCTAssertFalse(dragEngine.isCommandDragSuspended)
+    }
+
+    func testCommandDragSuspendsWhenCollapsedWithHiddenSeparators() throws {
+        func command(_ flags: NSEvent.ModifierFlags) throws -> NSEvent {
+            try XCTUnwrap(NSEvent.keyEvent(with: .flagsChanged, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0,
+                                           context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 55))
+        }
+        Preferences.alwaysHiddenSectionEnabled = true
+        Preferences.areSeparatorsHidden = true
+        let dragEngine = CommandDragEngine()
+        engine = dragEngine
+        launch()
+        dragEngine.isHoldingRestriction = true
+        isMouseInMenuBar = true
+
+        controller.handleCommandKeyEvent(try command(.command))
+        XCTAssertEqual(dragEngine.suspendCalls, 1)
+        XCTAssertEqual(dragEngine.state, .expanded)
+
+        controller.handleCommandKeyEvent(try command([]))
+        isMouseInMenuBar = false
+        performDelays()
+        XCTAssertEqual(dragEngine.state, .collapsed)
+    }
+
+    func testLockingWhileHeldOpenByExternalDisplayRestoresHoldOnWake() {
+        Preferences.expandWhenExternalDisplayConnected = true
+        Preferences.collapseWhenLocked = true
+        launch()
+        externalDisplays = [2]
+        displaysChange()
+        XCTAssertEqual(engine.state, .expanded)
+
+        postToWorkspace(NSWorkspace.screensDidSleepNotification)
+        XCTAssertEqual(engine.state, .collapsed)
+
+        postToWorkspace(NSWorkspace.didWakeNotification)
+        performDelays()
+        XCTAssertEqual(engine.state, .expanded, "external display hold is restored after wake while still docked")
     }
 
     // MARK: Memory

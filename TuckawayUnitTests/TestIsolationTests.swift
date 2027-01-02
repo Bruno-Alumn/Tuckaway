@@ -44,6 +44,69 @@ final class TestIsolationTests: XCTestCase {
         XCTAssertEqual(writeErrno, EPERM)
     }
 
+    func testProtectedLibraryPathsCannotBeReadOrWritten() {
+        let library = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
+
+        // ByHost preferences for Tuckaway can neither be read nor written.
+        let byHostPath = library.appendingPathComponent("Preferences/ByHost/com.brunoalumn.tuckaway.test.plist").path
+        let byHostReadFD = open(byHostPath, O_RDONLY)
+        let byHostReadErrno = errno
+        if byHostReadFD >= 0 { close(byHostReadFD) }
+        XCTAssertEqual(byHostReadFD, -1, "ByHost settings file must not be readable")
+        XCTAssertTrue(byHostReadErrno == EPERM || byHostReadErrno == ENOENT, "unexpected errno \(byHostReadErrno)")
+        let byHostWriteFD = open(byHostPath, O_WRONLY | O_CREAT, 0o600)
+        let byHostWriteErrno = errno
+        if byHostWriteFD >= 0 {
+            close(byHostWriteFD)
+            unlink(byHostPath)
+        }
+        XCTAssertEqual(byHostWriteFD, -1, "ByHost settings file must not be writable")
+        XCTAssertEqual(byHostWriteErrno, EPERM)
+
+        // The App Store container can neither be read nor written.
+        let containerDir = library.appendingPathComponent("Containers/com.brunoalumn.tuckaway")
+        let containerFile = containerDir.appendingPathComponent("TuckawayTestMustNotWrite.\(UUID().uuidString)")
+        let containerReadFD = open(containerDir.path, O_RDONLY)
+        let containerReadErrno = errno
+        if containerReadFD >= 0 { close(containerReadFD) }
+        XCTAssertEqual(containerReadFD, -1, "container must not be readable")
+        XCTAssertTrue(containerReadErrno == EPERM || containerReadErrno == ENOENT, "unexpected errno \(containerReadErrno)")
+        let containerFileReadFD = open(containerFile.path, O_RDONLY)
+        let containerFileReadErrno = errno
+        if containerFileReadFD >= 0 { close(containerFileReadFD) }
+        XCTAssertEqual(containerFileReadFD, -1, "container file must not be readable")
+        XCTAssertTrue(containerFileReadErrno == EPERM || containerFileReadErrno == ENOENT, "unexpected errno \(containerFileReadErrno)")
+        let containerWriteFD = open(containerFile.path, O_WRONLY | O_CREAT, 0o600)
+        let containerWriteErrno = errno
+        if containerWriteFD >= 0 {
+            close(containerWriteFD)
+            unlink(containerFile.path)
+        }
+        XCTAssertEqual(containerWriteFD, -1, "container file must not be writable")
+        XCTAssertTrue(containerWriteErrno == EPERM || containerWriteErrno == ENOENT, "unexpected errno \(containerWriteErrno)")
+        let containerMkdir = mkdir(containerDir.path, 0o700)
+        let containerMkdirErrno = errno
+        if containerMkdir == 0 { rmdir(containerDir.path) }
+        XCTAssertEqual(containerMkdir, -1, "container directory must not be creatable")
+        XCTAssertTrue(containerMkdirErrno == EPERM || containerMkdirErrno == EEXIST || containerMkdirErrno == ENOENT,
+                      "unexpected errno \(containerMkdirErrno)")
+        if FileManager.default.fileExists(atPath: containerDir.deletingLastPathComponent().path) {
+            XCTAssertTrue(containerWriteErrno == EPERM || containerMkdirErrno == EPERM,
+                          "expected EPERM on container write (\(containerWriteErrno)) or mkdir (\(containerMkdirErrno))")
+        }
+
+        // General ~/Library paths outside the allowed test locations cannot be written.
+        let appSupportPath = library.appendingPathComponent("Application Support/TuckawayTestMustNotWrite.\(UUID().uuidString)").path
+        let appSupportWriteFD = open(appSupportPath, O_WRONLY | O_CREAT, 0o600)
+        let appSupportWriteErrno = errno
+        if appSupportWriteFD >= 0 {
+            close(appSupportWriteFD)
+            unlink(appSupportPath)
+        }
+        XCTAssertEqual(appSupportWriteFD, -1, "Application Support must not be writable")
+        XCTAssertEqual(appSupportWriteErrno, EPERM)
+    }
+
     func testTheDevelopersMacIsOutOfReach() throws {
         typealias Check = @convention(c) (pid_t, UnsafePointer<CChar>, Int32) -> Int32
         typealias LookUp = @convention(c) (mach_port_t, UnsafePointer<CChar>, UnsafeMutablePointer<mach_port_t>) -> kern_return_t

@@ -15,6 +15,9 @@
 - **Settings**: the shortcuts have a section of their own, and explanations sit with the switch they're about. "Icons behind the notch" now says what it adds.
 
 ### Fixed
+- **Holding ⌘ to drag menu bar icons** now works when Always Hidden and "Hide separators" are both on (macOS 27), and releasing a ⌘-drag over Tuckaway's own icon no longer leaves the bar stuck open.
+- **Locking or sleeping while docked** with both "Collapse when locked" and "Expand with an external display" on now restores the expanded bar on wake while the external display is still connected.
+- **Notices under the arrow** (new app prompt and lost-arrow notice) now accept Return, Esc, and Tab for keyboard and VoiceOver users, show a subtle border in Dark Mode, and Settings recalculates its Tab key-view loop cleanly.
 - **Quitting Tuckaway during Restart Menu Bar Apps…**, also for an update or an import, left the apps it had just quit closed. It now opens them again first, which takes 10 seconds at most. Quit a second time to skip that.
 - **Delete Profile** in the arrow's menu asks first, as in Settings. One wrong click deleted a profile with its schedule, place and shortcut. In both places, Return now cancels.
 - **Import** of settings: Return cancels the question before your settings are replaced. A second Return after choosing the file replaced them all.

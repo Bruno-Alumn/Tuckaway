@@ -994,6 +994,123 @@ final class NativeVisibilityEngineTests: XCTestCase {
         visibility.succeed(visibility.requests.count - 1)
         XCTAssertEqual(visibility.requests.count, requestsBeforeNextCollapse + 1, "no stale second activation")
     }
+
+    // MARK: Command-drag suspension
+
+    func testCommandDragSuspendsAndResumesAlwaysHiddenRestrictionWhileExpanded() {
+        let engine = makeEngine()
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        let held = visibility.succeed(0)
+        XCTAssertEqual(engine.state, .expanded)
+        XCTAssertTrue(engine.isHoldingRestriction)
+        XCTAssertEqual(items.alwaysHiddenItem?.isVisible, false)
+        XCTAssertEqual(items.alwaysHiddenItem?.length, 0)
+
+        engine.suspendRestrictionForCommandDrag()
+        XCTAssertTrue(engine.isCommandDragSuspended)
+        XCTAssertFalse(engine.isHoldingRestriction)
+        XCTAssertTrue(held.isInvalidated)
+        XCTAssertEqual(engine.state, .expanded)
+        XCTAssertEqual(items.alwaysHiddenItem?.isVisible, true)
+        XCTAssertEqual(items.alwaysHiddenItem?.length, 20)
+
+        // Calling expand() while suspended must not re-apply the Always Hidden restriction.
+        let requestsWhileSuspended = visibility.requests.count
+        engine.expand()
+        XCTAssertEqual(visibility.requests.count, requestsWhileSuspended)
+        XCTAssertFalse(engine.isHoldingRestriction)
+        XCTAssertEqual(items.alwaysHiddenItem?.isVisible, true)
+
+        // Resuming re-reads the unrestricted bar (picking up moved icons) and hides the separator again.
+        inventory.items = [item("com.always", x: 1100), item("com.hidden", x: 900), item("com.visible", x: 1400)]
+        engine.resumeRestrictionAfterCommandDrag()
+        XCTAssertFalse(engine.isCommandDragSuspended)
+        XCTAssertEqual(visibility.requests.count, requestsWhileSuspended + 1)
+        XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.always", "com.visible"])
+        let resumed = visibility.succeed(visibility.requests.count - 1)
+        XCTAssertFalse(resumed.isInvalidated)
+        XCTAssertTrue(engine.isHoldingRestriction)
+        XCTAssertEqual(items.alwaysHiddenItem?.isVisible, false)
+        XCTAssertEqual(items.alwaysHiddenItem?.length, 0)
+    }
+
+    func testCommandDragWhileCollapsedWithHiddenSeparatorsRevealsAllAndResumesOnCollapse() {
+        let engine = makeEngine()
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        visibility.succeed(0)
+        engine.collapse { _ in }
+        let collapsed = visibility.succeed(1)
+        XCTAssertEqual(engine.state, .collapsed)
+        XCTAssertTrue(engine.isHoldingRestriction)
+        XCTAssertEqual(items.alwaysHiddenItem?.isVisible, false)
+
+        engine.suspendRestrictionForCommandDrag()
+        XCTAssertTrue(collapsed.isInvalidated)
+        XCTAssertFalse(engine.isHoldingRestriction)
+        XCTAssertEqual(items.alwaysHiddenItem?.isVisible, true)
+        XCTAssertEqual(items.alwaysHiddenItem?.length, 20)
+
+        let requests = visibility.requests.count
+        engine.expand()
+        XCTAssertEqual(engine.state, .expanded)
+        XCTAssertEqual(visibility.requests.count, requests, "expand while suspended leaves all icons draggable")
+        XCTAssertFalse(engine.isHoldingRestriction)
+        XCTAssertEqual(items.alwaysHiddenItem?.isVisible, true)
+
+        inventory.items = [item("com.always", x: 1450), item("com.hidden", x: 1100), item("com.visible", x: 1400)]
+        var results: [CollapseResult] = []
+        engine.collapse { results.append($0) }
+        XCTAssertFalse(engine.isCommandDragSuspended)
+        XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.always", "com.visible"])
+        visibility.succeed(visibility.requests.count - 1)
+        XCTAssertEqual(results, [.collapsed])
+        XCTAssertEqual(engine.state, .collapsed)
+        XCTAssertTrue(engine.isHoldingRestriction)
+        XCTAssertEqual(items.alwaysHiddenItem?.isVisible, false)
+        XCTAssertEqual(items.alwaysHiddenItem?.length, 0)
+    }
+
+    func testCommandDragSuspendAndResumeDirectlyWhileCollapsed() {
+        let engine = makeEngine()
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: false)
+        engine.collapse { _ in }
+        let collapsed = visibility.succeed(0)
+        XCTAssertTrue(engine.isHoldingRestriction)
+        XCTAssertEqual(items.alwaysHiddenItem?.isVisible, false)
+
+        engine.suspendRestrictionForCommandDrag()
+        XCTAssertTrue(engine.isCommandDragSuspended)
+        XCTAssertTrue(collapsed.isInvalidated)
+        XCTAssertFalse(engine.isHoldingRestriction)
+        XCTAssertEqual(engine.state, .collapsed)
+        XCTAssertEqual(items.alwaysHiddenItem?.isVisible, true)
+        XCTAssertEqual(items.alwaysHiddenItem?.length, 20)
+
+        // Capture ending while suspended must not re-activate a restriction mid-drag.
+        capture.set(true)
+        capture.set(false)
+        XCTAssertEqual(visibility.requests.count, 1)
+
+        engine.resumeRestrictionAfterCommandDrag()
+        XCTAssertFalse(engine.isCommandDragSuspended)
+        XCTAssertEqual(visibility.requests.count, 2)
+        XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.visible"])
+        visibility.succeed(1)
+        XCTAssertTrue(engine.isHoldingRestriction)
+        XCTAssertEqual(items.alwaysHiddenItem?.isVisible, false)
+        XCTAssertEqual(items.alwaysHiddenItem?.length, 0)
+    }
+
+    func testCommandDragDoesNotSuspendPresentationMode() {
+        let engine = makeEngine()
+        engine.setPresenting(true)
+        let presenting = visibility.succeed(0)
+
+        engine.suspendRestrictionForCommandDrag()
+        XCTAssertFalse(engine.isCommandDragSuspended)
+        XCTAssertFalse(presenting.isInvalidated)
+        XCTAssertTrue(engine.isHoldingRestriction)
+    }
 }
 
 // MARK: - Legacy engine

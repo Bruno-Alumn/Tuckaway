@@ -69,4 +69,51 @@ final class LaunchPreferencesTests: XCTestCase {
     func testShowingSettingsOnEveryLaunchIsOffByDefault() {
         XCTAssertEqual(AppDelegate.defaultPreferenceValues[UserDefaults.Key.isShowPreference] as? Bool, false)
     }
+
+    func testPopoverPanelsCanBecomeKeyAndExposeAccessibility() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let arrow = CGRect(x: screen.frame.maxX - 100, y: screen.frame.maxY - 24, width: 24, height: 24)
+
+        let prompt = NewMenuBarAppPromptController()
+        prompt.present = { _ in }
+        XCTAssertTrue(prompt.panelForTesting.canBecomeKey)
+        XCTAssertTrue(prompt.panelForTesting.autorecalculatesKeyViewLoop)
+        XCTAssertEqual(prompt.panelForTesting.accessibilityRole(), .popover)
+        XCTAssertFalse((prompt.panelForTesting.accessibilityLabel() ?? "").isEmpty)
+        XCTAssertTrue(prompt.panelForTesting.contentView is PopoverPanelBackgroundView)
+
+        var promptAnswer: Bool?
+        prompt.show(bundleIdentifier: "com.example.newapp", below: arrow, on: screen) { promptAnswer = $0 }
+        prompt.panelForTesting.cancelOperation(nil)
+        XCTAssertEqual(promptAnswer, false)
+
+        let notice = ArrowLostNoticeController()
+        notice.present = { _ in }
+        XCTAssertTrue(notice.panelForTesting.canBecomeKey)
+        XCTAssertTrue(notice.panelForTesting.autorecalculatesKeyViewLoop)
+        XCTAssertEqual(notice.panelForTesting.accessibilityRole(), .popover)
+        XCTAssertFalse((notice.panelForTesting.accessibilityLabel() ?? "").isEmpty)
+        XCTAssertTrue(notice.panelForTesting.contentView is PopoverPanelBackgroundView)
+
+        var dismissed = false
+        notice.show(below: arrow, on: screen, actions: .init(
+            repair: {}, openSettings: {}, quit: {}, notNow: { dismissed = true }))
+        notice.panelForTesting.cancelOperation(nil)
+        XCTAssertTrue(dismissed)
+
+        let search = HiddenIconSearchController()
+        search.present = { _ in }
+        XCTAssertTrue(search.panelForTesting.canBecomeKey)
+        XCTAssertTrue(search.panelForTesting.autorecalculatesKeyViewLoop)
+        XCTAssertEqual(search.panelForTesting.accessibilityRole(), .popover)
+        XCTAssertFalse((search.panelForTesting.accessibilityLabel() ?? "").isEmpty)
+        XCTAssertTrue(search.panelForTesting.contentView is PopoverPanelBackgroundView)
+    }
+
+    func testSettingsWindowRecalculatesKeyViewLoop() throws {
+        let storyboard = NSStoryboard(name: "Main", bundle: Bundle(for: PreferencesWindowController.self))
+        let controller = try XCTUnwrap(storyboard.instantiateController(withIdentifier: "MainWindow") as? PreferencesWindowController)
+        let window = try XCTUnwrap(controller.window)
+        XCTAssertTrue(window.autorecalculatesKeyViewLoop)
+    }
 }

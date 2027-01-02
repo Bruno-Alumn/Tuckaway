@@ -36,4 +36,28 @@ final class TestRunTests: XCTestCase {
         }
         XCTAssertEqual(found, guarded.map(\.files))
     }
+
+    func testIsActiveDuringTestRuns() {
+        XCTAssertTrue(TestRun.isActive)
+    }
+
+    // Spinning the run loop lets AppKit free earlier tests' status items mid-test,
+    // which crashes on macOS 15 CI.
+    func testNoTestSpinsTheRunLoop() throws {
+        let forbidden = #"RunLoop\.(current|main)\.run|\bwait\(for:"#
+        let thisFile = URL(fileURLWithPath: #filePath)
+        let project = thisFile.deletingLastPathComponent().deletingLastPathComponent()
+        var offenders: [String] = []
+        for folder in ["TuckawayTests", "TuckawayUnitTests"] {
+            let files = try XCTUnwrap(FileManager.default.enumerator(at: project.appendingPathComponent(folder), includingPropertiesForKeys: nil))
+            for case let file as URL in files where file.pathExtension == "swift" && file.lastPathComponent != thisFile.lastPathComponent {
+                let code = try String(contentsOf: file, encoding: .utf8).split(separator: "\n")
+                    .filter { !$0.drop { $0 == " " || $0 == "\t" }.hasPrefix("//") }.joined(separator: "\n")
+                if code.range(of: forbidden, options: .regularExpression) != nil {
+                    offenders.append(file.lastPathComponent)
+                }
+            }
+        }
+        XCTAssertEqual(offenders, [])
+    }
 }

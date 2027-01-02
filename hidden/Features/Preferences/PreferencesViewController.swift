@@ -95,8 +95,13 @@ class PreferencesViewController: NSViewController {
     }
 
     //MARK: - Global shortcut
-    // Recording goes through the window controller, which forwards keyDown and
-    // flagsChanged here while `listening` is set.
+    // A local monitor captures keyDown and flagsChanged while Settings is key;
+    // PreferencesWindowController forwards them as a fallback when no monitor
+    // is active (such as in tests).
+
+    var hasActiveShortcutMonitor: Bool {
+        shortcutMonitor != nil
+    }
 
     private func register(_ kind: ShortcutKind) {
         model.recordingKind = kind
@@ -1162,10 +1167,15 @@ struct GeneralSettingsView: View {
                                     Image(systemName: "checkmark.circle.fill")
                                         .foregroundStyle(.tint)
                                         .accessibilityHidden(true)
-                                    Text(verbatim: model.activeProfileReason ?? "In use".localized)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                    if model.activeProfileReason == nil {
+                                        Text(verbatim: "In use".localized)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
                                 }
+                            }
+                            if model.activeProfile == name, let reason = model.activeProfileReason {
+                                caption(reason)
                             }
                             Text(verbatim: model.summary(ofProfile: name))
                             refusal(.profile(name))
@@ -1265,19 +1275,17 @@ struct GeneralSettingsView: View {
             #endif
 
             Section {
-                HStack(alignment: .firstTextBaseline) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: "Settings file".localized)
-                        caption("Takes your options, shortcuts and profiles to another Mac.".localized)
-                    }
-                    Spacer()
-                    Group {
+                LabeledContent {
+                    HStack(spacing: 8) {
                         Button("Export…".localized) { SettingsBackupFlow().export() }
                             .accessibilityLabel(Text(verbatim: "\("Settings file".localized): \("Export…".localized)"))
                         Button("Import…".localized) { SettingsBackupFlow().importSettings() }
                             .accessibilityLabel(Text(verbatim: "\("Settings file".localized): \("Import…".localized)"))
                     }
                     .controlSize(.small)
+                } label: {
+                    Text(verbatim: "Settings file".localized)
+                    caption("Takes your options, shortcuts and profiles to another Mac.".localized)
                 }
             }
         }
@@ -1520,6 +1528,8 @@ struct GeneralSettingsView: View {
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(.secondary)
+                        .frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text(verbatim: "\(name): \("Clear".localized)"))
@@ -1554,7 +1564,7 @@ private struct MenuBarPreview: View {
     var body: some View {
         HStack(alignment: .top, spacing: 6) {
             if alwaysHidden {
-                section(["cloud", "headphones"], title: GeneralSettingsView.labelAlwaysHidden, style: .tertiary)
+                section(["cloud", "headphones"], title: GeneralSettingsView.labelAlwaysHidden, style: Color.secondary)
                 onIconRow(icon("seprated_1").foregroundStyle(.secondary))
             }
             section(alwaysHidden ? ["gamecontroller", "battery.100"] : ["cloud", "headphones", "gamecontroller"], title: "Hidden".localized, style: .secondary)
