@@ -211,12 +211,19 @@ enum MenuBarOrder {
                                  onHiddenSideOf arrowFrame: CGRect?, on arrowScreenFrame: CGRect?,
                                  isLTR: Bool = Constant.isUsingLTRLanguage) -> Bool? {
         guard let frame, let arrowFrame, frame.origin != .zero, arrowFrame.origin != .zero else { return nil }
-        if let screenFrame, let arrowScreenFrame, screenFrame.width > 0, arrowScreenFrame.width > 0 {
+        // On one display, or for a separator widened past the edge of its own (which
+        // reaches over the display next to it), the places compare as they are.
+        if let screenFrame, let arrowScreenFrame, screenFrame != arrowScreenFrame,
+           fits(frame, in: screenFrame), fits(arrowFrame, in: arrowScreenFrame) {
             let itemDistance = distanceFromArrowEdge(of: frame, on: screenFrame, isLTR: isLTR)
             let arrowDistance = distanceFromArrowEdge(of: arrowFrame, on: arrowScreenFrame, isLTR: isLTR)
             return itemDistance >= arrowDistance
         }
         return isLTR ? arrowFrame.origin.x >= frame.origin.x : frame.origin.x >= arrowFrame.origin.x
+    }
+
+    private static func fits(_ frame: CGRect, in screenFrame: CGRect) -> Bool {
+        frame.minX >= screenFrame.minX - 1 && frame.maxX <= screenFrame.maxX + 1
     }
 
     private static func isPlaced(_ item: CGPoint?, onHiddenSideOf boundary: CGPoint?,

@@ -191,6 +191,32 @@ final class SetupCheckTests: XCTestCase {
         XCTAssertFalse(MenuBarOrder.isMisplaced(.zero, on: laptop, onHiddenSideOf: arrow, on: laptop, isLTR: true))
     }
 
+    // Hiding widens the separator to twice the widest display, so its window reaches
+    // over the displays beside its own, and macOS says it's on one of those.
+    func testAWidenedSeparatorIsJudgedByItsOwnDisplay() {
+        let laptop = CGRect(x: 0, y: 0, width: 1512, height: 982)
+        let portrait = CGRect(x: -1080, y: 0, width: 1080, height: 1920)
+        let wide = CGRect(x: -3640, y: 0, width: 2560, height: 1440)
+        let arrow = CGRect(x: 1190, y: 958, width: 20, height: 24)
+        let widened = CGRect(x: 1190 - 5120, y: 958, width: 5120, height: 24)
+        for screen in [laptop, portrait, wide] {
+            XCTAssertTrue(MenuBarOrder.isItem(widened, on: screen, onHiddenSideOf: arrow, on: laptop, isLTR: true), "\(screen)")
+        }
+        // The always-hidden separator, pushed off its display by the other one.
+        let pushed = CGRect(x: widened.minX - 20, y: 958, width: 20, height: 24)
+        let farLeft = CGRect(x: -5560, y: 0, width: 1920, height: 1080)
+        XCTAssertTrue(MenuBarOrder.isItem(pushed, on: farLeft, onHiddenSideOf: widened, on: wide, isLTR: true))
+
+        let rtlLaptop = CGRect(x: 0, y: 0, width: 1512, height: 982)
+        let rtlPortrait = CGRect(x: 1512, y: 0, width: 1080, height: 1920)
+        let rtlWide = CGRect(x: 2592, y: 0, width: 2560, height: 1440)
+        let rtlArrow = CGRect(x: 302, y: 958, width: 20, height: 24)
+        let rtlWidened = CGRect(x: 322, y: 958, width: 5120, height: 24)
+        for screen in [rtlLaptop, rtlPortrait, rtlWide] {
+            XCTAssertTrue(MenuBarOrder.isItem(rtlWidened, on: screen, onHiddenSideOf: rtlArrow, on: rtlLaptop, isLTR: false), "\(screen)")
+        }
+    }
+
     // On 27 Tuckaway's own items always show, so a stale frame there isn't
     // reported as a lost arrow.
     func testMacOS27DoesntReportTheArrow() {
