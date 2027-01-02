@@ -44,7 +44,7 @@ final class TestRunTests: XCTestCase {
     // Spinning the run loop lets AppKit free earlier tests' status items mid-test,
     // which crashes on macOS 15 CI.
     func testNoTestSpinsTheRunLoop() throws {
-        let forbidden = #"RunLoop\.(current|main)\.run|\bwait\(for:"#
+        let forbidden = #"RunLoop\.(current|main)\.run|\bwait\(for:|\bwaitForExpectations\(|\bCFRunLoopRun"#
         let thisFile = URL(fileURLWithPath: #filePath)
         let project = thisFile.deletingLastPathComponent().deletingLastPathComponent()
         var offenders: [String] = []

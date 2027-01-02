@@ -4617,6 +4617,72 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(engine.state, .expanded, "external display hold is restored after wake while still docked")
     }
 
+    func testMenuBarItemsDuringCommandSettleDoesNotStrandCommandDragSuspension() throws {
+        func command(_ flags: NSEvent.ModifierFlags) throws -> NSEvent {
+            try XCTUnwrap(NSEvent.keyEvent(with: .flagsChanged, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0,
+                                           context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 55))
+        }
+        Preferences.alwaysHiddenSectionEnabled = true
+        Preferences.areSeparatorsHidden = true
+        let dragEngine = CommandDragEngine()
+        engine = dragEngine
+        launch()
+        controller.expandCollapseIfNeeded()
+        dragEngine.isHoldingRestriction = true
+        isMouseInMenuBar = true
+
+        controller.handleCommandKeyEvent(try command(.command))
+        XCTAssertTrue(dragEngine.isCommandDragSuspended)
+        controller.handleCommandKeyEvent(try command([]))
+        isMouseInMenuBar = false
+
+        // Opening Menu Bar Items within the 2s settle window cancels the pending timer;
+        // closing it must still resume Always Hidden instead of stranding suspension.
+        controller.prepareForItemManagement { _ in }
+        controller.endItemManagement()
+        XCTAssertFalse(dragEngine.isCommandDragSuspended)
+        XCTAssertEqual(dragEngine.alwaysHidden?.separatorHidden, true)
+    }
+
+    func testWakeWithExternalDisplayPreservesAlwaysHiddenSettleDelay() {
+        Preferences.expandWhenExternalDisplayConnected = true
+        Preferences.collapseWhenLocked = true
+        Preferences.alwaysHiddenSectionEnabled = true
+        Preferences.areSeparatorsHidden = true
+        launch()
+        externalDisplays = [2]
+        displaysChange()
+        postToWorkspace(NSWorkspace.screensDidSleepNotification)
+        XCTAssertEqual(engine.state, .collapsed)
+
+        delays = []
+        engine.alwaysHidden = nil
+        postToWorkspace(NSWorkspace.didWakeNotification)
+        XCTAssertEqual(engine.state, .expanded)
+        XCTAssertFalse(delays.isEmpty, "settle delay for Always Hidden must survive external-display expand")
+        performDelays()
+        XCTAssertEqual(engine.alwaysHidden?.separatorHidden, true)
+    }
+
+    func testLockedScreenStaysCollapsedAcrossDisplayWakeUntilUnlocked() {
+        Preferences.expandWhenExternalDisplayConnected = true
+        Preferences.collapseWhenLocked = true
+        launch()
+        externalDisplays = [2]
+        displaysChange()
+        XCTAssertEqual(engine.state, .expanded)
+
+        controller.handleScreenLocked()
+        XCTAssertEqual(engine.state, .collapsed)
+        postToWorkspace(NSWorkspace.screensDidSleepNotification)
+        postToWorkspace(NSWorkspace.screensDidWakeNotification)
+        performDelays()
+        XCTAssertEqual(engine.state, .collapsed, "must stay collapsed while screen is still locked")
+
+        controller.handleScreenUnlocked()
+        XCTAssertEqual(engine.state, .expanded, "restores external display hold once unlocked")
+    }
+
     // MARK: Memory
 
     // Every option that installs a monitor, timer or item, then gone.

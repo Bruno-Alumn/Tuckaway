@@ -47,21 +47,40 @@ final class TestIsolationTests: XCTestCase {
     func testProtectedLibraryPathsCannotBeReadOrWritten() {
         let library = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
 
+        func assertBlockedWrite(file: URL, parent: URL, label: String) {
+            let writeFD = open(file.path, O_WRONLY | O_CREAT, 0o600)
+            let writeErrno = errno
+            if writeFD >= 0 {
+                close(writeFD)
+                unlink(file.path)
+            }
+            XCTAssertEqual(writeFD, -1, "\(label) file must not be writable")
+            XCTAssertTrue(writeErrno == EPERM || writeErrno == ENOENT, "unexpected errno \(writeErrno) for \(label)")
+
+            let mkdirResult = mkdir(parent.path, 0o700)
+            let mkdirErrno = errno
+            if mkdirResult == 0 { rmdir(parent.path) }
+            XCTAssertEqual(mkdirResult, -1, "\(label) directory must not be creatable")
+            XCTAssertTrue(mkdirErrno == EPERM || mkdirErrno == EEXIST || mkdirErrno == ENOENT,
+                          "unexpected mkdir errno \(mkdirErrno) for \(label)")
+
+            if FileManager.default.fileExists(atPath: parent.path) {
+                XCTAssertEqual(writeErrno, EPERM, "\(label) write must fail with EPERM when parent exists")
+            } else if FileManager.default.fileExists(atPath: parent.deletingLastPathComponent().path) {
+                XCTAssertTrue(writeErrno == EPERM || mkdirErrno == EPERM,
+                              "expected EPERM on \(label) write (\(writeErrno)) or mkdir (\(mkdirErrno))")
+            }
+        }
+
         // ByHost preferences for Tuckaway can neither be read nor written.
-        let byHostPath = library.appendingPathComponent("Preferences/ByHost/com.brunoalumn.tuckaway.test.plist").path
-        let byHostReadFD = open(byHostPath, O_RDONLY)
+        let byHostDir = library.appendingPathComponent("Preferences/ByHost")
+        let byHostFile = byHostDir.appendingPathComponent("com.brunoalumn.tuckaway.test.plist")
+        let byHostReadFD = open(byHostFile.path, O_RDONLY)
         let byHostReadErrno = errno
         if byHostReadFD >= 0 { close(byHostReadFD) }
         XCTAssertEqual(byHostReadFD, -1, "ByHost settings file must not be readable")
         XCTAssertTrue(byHostReadErrno == EPERM || byHostReadErrno == ENOENT, "unexpected errno \(byHostReadErrno)")
-        let byHostWriteFD = open(byHostPath, O_WRONLY | O_CREAT, 0o600)
-        let byHostWriteErrno = errno
-        if byHostWriteFD >= 0 {
-            close(byHostWriteFD)
-            unlink(byHostPath)
-        }
-        XCTAssertEqual(byHostWriteFD, -1, "ByHost settings file must not be writable")
-        XCTAssertEqual(byHostWriteErrno, EPERM)
+        assertBlockedWrite(file: byHostFile, parent: byHostDir, label: "ByHost settings")
 
         // The App Store container can neither be read nor written.
         let containerDir = library.appendingPathComponent("Containers/com.brunoalumn.tuckaway")
@@ -76,35 +95,12 @@ final class TestIsolationTests: XCTestCase {
         if containerFileReadFD >= 0 { close(containerFileReadFD) }
         XCTAssertEqual(containerFileReadFD, -1, "container file must not be readable")
         XCTAssertTrue(containerFileReadErrno == EPERM || containerFileReadErrno == ENOENT, "unexpected errno \(containerFileReadErrno)")
-        let containerWriteFD = open(containerFile.path, O_WRONLY | O_CREAT, 0o600)
-        let containerWriteErrno = errno
-        if containerWriteFD >= 0 {
-            close(containerWriteFD)
-            unlink(containerFile.path)
-        }
-        XCTAssertEqual(containerWriteFD, -1, "container file must not be writable")
-        XCTAssertTrue(containerWriteErrno == EPERM || containerWriteErrno == ENOENT, "unexpected errno \(containerWriteErrno)")
-        let containerMkdir = mkdir(containerDir.path, 0o700)
-        let containerMkdirErrno = errno
-        if containerMkdir == 0 { rmdir(containerDir.path) }
-        XCTAssertEqual(containerMkdir, -1, "container directory must not be creatable")
-        XCTAssertTrue(containerMkdirErrno == EPERM || containerMkdirErrno == EEXIST || containerMkdirErrno == ENOENT,
-                      "unexpected errno \(containerMkdirErrno)")
-        if FileManager.default.fileExists(atPath: containerDir.deletingLastPathComponent().path) {
-            XCTAssertTrue(containerWriteErrno == EPERM || containerMkdirErrno == EPERM,
-                          "expected EPERM on container write (\(containerWriteErrno)) or mkdir (\(containerMkdirErrno))")
-        }
+        assertBlockedWrite(file: containerFile, parent: containerDir, label: "container")
 
         // General ~/Library paths outside the allowed test locations cannot be written.
-        let appSupportPath = library.appendingPathComponent("Application Support/TuckawayTestMustNotWrite.\(UUID().uuidString)").path
-        let appSupportWriteFD = open(appSupportPath, O_WRONLY | O_CREAT, 0o600)
-        let appSupportWriteErrno = errno
-        if appSupportWriteFD >= 0 {
-            close(appSupportWriteFD)
-            unlink(appSupportPath)
-        }
-        XCTAssertEqual(appSupportWriteFD, -1, "Application Support must not be writable")
-        XCTAssertEqual(appSupportWriteErrno, EPERM)
+        let appSupportDir = library.appendingPathComponent("Application Support")
+        let appSupportFile = appSupportDir.appendingPathComponent("TuckawayTestMustNotWrite.\(UUID().uuidString)")
+        assertBlockedWrite(file: appSupportFile, parent: appSupportDir, label: "Application Support")
     }
 
     func testTheDevelopersMacIsOutOfReach() throws {

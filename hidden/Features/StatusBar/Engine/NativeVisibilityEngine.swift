@@ -125,7 +125,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     private(set) var isCommandDragSuspended = false
 
     var isHoldingRestriction: Bool {
-        assertion != nil || (!isCommandDragSuspended && (activationsInFlight > 0 || (hidesAlwaysHiddenSection && readsInFlight > 0)))
+        assertion != nil || (!isCommandDragSuspended && (activationsInFlight > 0 || isPressingClock || (hidesAlwaysHiddenSection && readsInFlight > 0)))
     }
 
     init(items: MenuBarItemProvider,
@@ -257,6 +257,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
         guard !isPresenting else { return }
         isCommandDragSuspended = true
         isPeeking = false
+        if state == .calibrating { state = .expanded }
         revealAll()
     }
 

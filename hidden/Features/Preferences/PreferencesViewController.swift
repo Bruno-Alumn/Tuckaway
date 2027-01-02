@@ -1564,7 +1564,7 @@ private struct MenuBarPreview: View {
     var body: some View {
         HStack(alignment: .top, spacing: 6) {
             if alwaysHidden {
-                section(["cloud", "headphones"], title: GeneralSettingsView.labelAlwaysHidden, style: Color.secondary)
+                section(["cloud", "headphones"], title: GeneralSettingsView.labelAlwaysHidden, style: .secondary)
                 onIconRow(icon("seprated_1").foregroundStyle(.secondary))
             }
             section(alwaysHidden ? ["gamecontroller", "battery.100"] : ["cloud", "headphones", "gamecontroller"], title: "Hidden".localized, style: .secondary)
