@@ -32,7 +32,7 @@ final class LegacyLengthEngine: MenuBarEngine {
     init(items: MenuBarItemProvider,
          screenWidths: @escaping () -> [CGFloat] = { NSScreen.screens.map { $0.frame.width } },
          isMacOS27OrLater: Bool = ProcessInfo.processInfo.isMacOS27OrLater,
-         defaults: UserDefaults = .standard) {
+         defaults: UserDefaults) {
         self.isMacOS27OrLater = isMacOS27OrLater
         self.defaults = defaults
         self.items = items

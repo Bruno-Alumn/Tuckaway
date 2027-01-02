@@ -147,65 +147,6 @@ enum ExpandCollapseActionResolver {
     }
 }
 
-// Watches left clicks anywhere, including in Tuckaway's own windows. On macOS 27
-// an NSEvent global monitor can miss clicks entirely (seen in a macOS 27 VM,
-// where it reported none while an event tap saw every one), so a listen-only
-// event tap is used when Accessibility allows it, and NSEvent monitors
-// otherwise. The handler runs on the main thread.
-final class ClickObserver {
-    private let handler: () -> Void
-    private var tap: CFMachPort?
-    private var source: CFRunLoopSource?
-    private var monitors: [Any] = []
-
-    init(_ type: NSEvent.EventType, handler: @escaping () -> Void) {
-        self.handler = handler
-        let cgType: CGEventType = type == .leftMouseDown ? .leftMouseDown : .leftMouseUp
-        let callback: CGEventTapCallBack = { _, eventType, event, info in
-            guard let info else { return Unmanaged.passUnretained(event) }
-            let observer = Unmanaged<ClickObserver>.fromOpaque(info).takeUnretainedValue()
-            if eventType == .tapDisabledByTimeout || eventType == .tapDisabledByUserInput {
-                if let tap = observer.tap { CGEvent.tapEnable(tap: tap, enable: true) }
-            } else {
-                observer.handler()
-            }
-            return Unmanaged.passUnretained(event)
-        }
-        if let tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .tailAppendEventTap, options: .listenOnly,
-                                       eventsOfInterest: CGEventMask(1) << cgType.rawValue,
-                                       callback: callback, userInfo: Unmanaged.passUnretained(self).toOpaque()) {
-            self.tap = tap
-            source = CFMachPortCreateRunLoopSource(nil, tap, 0)
-            CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
-            CGEvent.tapEnable(tap: tap, enable: true)
-        } else {
-            let mask = NSEvent.EventTypeMask(rawValue: 1 << type.rawValue)
-            if let global = NSEvent.addGlobalMonitorForEvents(matching: mask, handler: { _ in handler() }) {
-                monitors.append(global)
-            }
-            if let local = NSEvent.addLocalMonitorForEvents(matching: mask, handler: { event in handler(); return event }) {
-                monitors.append(local)
-            }
-        }
-    }
-
-    func stop() {
-        if let tap {
-            CGEvent.tapEnable(tap: tap, enable: false)
-            if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
-            CFMachPortInvalidate(tap)
-        }
-        tap = nil
-        source = nil
-        monitors.forEach(NSEvent.removeMonitor)
-        monitors = []
-    }
-
-    deinit {
-        stop()
-    }
-}
-
 // When the row that hovering opened closes again: once the pointer has been
 // away from it for a moment. Checked a few times a second.
 struct HoverRowWatch {

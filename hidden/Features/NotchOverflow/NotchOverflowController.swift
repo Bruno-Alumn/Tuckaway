@@ -238,7 +238,7 @@ class NotchOverflowController: NSObject {
     let element = info.element
     DispatchQueue.global(qos: .userInitiated).async {
       AXUIElementSetMessagingTimeout(element, 1)
-      AXUIElementPerformAction(element, kAXPressAction as CFString)
+      LiveInput.press(element)
     }
   }
 

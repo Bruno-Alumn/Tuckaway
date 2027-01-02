@@ -12,8 +12,10 @@ enum VoiceOver {
         post(text)
     }
 
-    // Replaced by tests.
+    // Replaced by tests. Left alone there it says nothing: the developer may be
+    // using VoiceOver.
     static var post: (String) -> Void = { text in
+        guard !TestRun.isActive else { return }
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [
             .announcement: text,
             .priority: NSAccessibilityPriorityLevel.high.rawValue,

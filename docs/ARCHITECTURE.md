@@ -377,8 +377,9 @@ never garbage-collects those; see Apple TN3111). The helper app itself is gone.
 exclusive `flock` on `~/Library/Application Support/<bundle ID>/instance.lock`
 before it creates anything; the kernel releases it when the process ends. The
 list of running apps alone can't decide between copies that start together, but
-it is still checked, because versions before the lock don't take it. The app does
-nothing at launch when it only hosts unit tests.
+it is still checked, because versions before the lock don't take it. When the app
+only hosts tests it starts nothing, and can't reach the installed copy (see the
+[runbook](RUNBOOK.md#automated-and-behavioral-verification)).
 
 ## Security posture
 

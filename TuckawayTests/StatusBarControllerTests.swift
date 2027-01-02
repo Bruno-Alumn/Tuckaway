@@ -152,19 +152,18 @@ final class StatusBarControllerTests: XCTestCase {
     // Per process: two checkouts tested at once would change each other's settings.
     // TestDefaults sweeps files with this prefix once they are old.
     private static let suiteName = "TuckawayUnitTests.StatusBarController.\(ProcessInfo.processInfo.processIdentifier)"
-    // Per process too: AppKit saves positions in the settings all copies share.
-    private static let autosaveBase = "tuckaway_tests_"
-    private static let autosavePrefix = "\(autosaveBase)\(ProcessInfo.processInfo.processIdentifier)_"
+    // Not the names the installed copy's items have.
+    private static let autosavePrefix = "tuckaway_tests_"
 
-    // What a crashed run left behind; one still going keeps its own.
-    override class func setUp() {
-        super.setUp()
-        for key in UserDefaults.standard.dictionaryRepresentation().keys {
-            guard let base = key.range(of: autosaveBase) else { continue }
-            if let pid = pid_t(key[base.upperBound...].prefix { $0.isNumber }), kill(pid, 0) == 0 { continue }
-            UserDefaults.standard.removeObject(forKey: key)
+    // macOS forgets an item's saved position when it's removed.
+    private final class FakeStatusBar: NSStatusBar {
+        override func removeStatusItem(_ item: NSStatusItem) {
+            Preferences.store.removeObject(forKey: StatusBarControllerTests.positionKey(item.autosaveName))
+            super.removeStatusItem(item)
         }
     }
+
+    private static func positionKey(_ name: String) -> String { "NSStatusItem Preferred Position \(name)" }
 
     private var engine: FakeEngine!
     private var controller: StatusBarController!
@@ -188,6 +187,18 @@ final class StatusBarControllerTests: XCTestCase {
     private var accessibilityRequests = 0
     private var canClickIcons = false
     private var isAccessibilityMissing = false
+    // In place of a monitor of the user's input. Keeps its handler until stopped
+    // so testTheControllerIsFreed still catches a handler that retains self.
+    private final class InputMonitor: ClickObserving {
+        private var handler: Any?
+        var isStopped = false
+        init(handler: Any) { self.handler = handler }
+        func stop() {
+            isStopped = true
+            handler = nil
+        }
+    }
+    private var inputMonitors: [InputMonitor] = []
     private var currentEvent: NSEvent?
     private var hitTests: [(point: CGPoint, answer: (AccessibilityHit?) -> Void)] = []
     private var liveFlags: NSEvent.ModifierFlags = []
@@ -218,6 +229,7 @@ final class StatusBarControllerTests: XCTestCase {
         currentEvent = nil
         hitTests = []
         liveFlags = []
+        inputMonitors = []
     }
 
     override func tearDown() {
@@ -227,17 +239,12 @@ final class StatusBarControllerTests: XCTestCase {
         autoCollapse = nil
         Preferences.store.removePersistentDomain(forName: Self.suiteName)
         Preferences.store = Preferences.ownStore
-        // AppKit keeps item positions in the app's own settings, which this
-        // process shares with the installed copy.
-        for key in UserDefaults.standard.dictionaryRepresentation().keys where key.contains(Self.autosavePrefix) {
-            UserDefaults.standard.removeObject(forKey: key)
-        }
         super.tearDown()
     }
 
     private func environment(engine: MenuBarEngine) -> StatusBarEnvironment {
         var environment = StatusBarEnvironment()
-        environment.statusBar = NSStatusBar()
+        environment.statusBar = FakeStatusBar()
         environment.autosavePrefix = Self.autosavePrefix
         environment.makeEngine = { _ in engine }
         environment.after = { [unowned self] delay, work in
@@ -257,6 +264,15 @@ final class StatusBarControllerTests: XCTestCase {
         environment.isAccessibilityMissing = { [unowned self] in isAccessibilityMissing }
         environment.showPreferences = {}
         environment.currentEvent = { [unowned self] in currentEvent }
+        func watch(_ handler: Any) -> InputMonitor {
+            let monitor = InputMonitor(handler: handler)
+            inputMonitors.append(monitor)
+            return monitor
+        }
+        environment.addGlobalMonitor = { _, handler in watch(handler) }
+        environment.addLocalMonitor = { _, handler in watch(handler) }
+        environment.observeClicks = { _, handler in watch(handler) }
+        environment.removeMonitor = { ($0 as? InputMonitor)?.stop() }
         environment.liveModifierFlags = { [unowned self] in liveFlags }
         environment.uptime = { [unowned self] in uptime }
         environment.hitTest = { [unowned self] in hitTests.append(($0, $1)) }
@@ -2803,13 +2819,12 @@ final class StatusBarControllerTests: XCTestCase {
     func testTheAlwaysHiddenSeparatorComesBackWhereItWas() {
         Preferences.alwaysHiddenSectionEnabled = true
         launch()
-        let key = "NSStatusItem Preferred Position \(Self.autosavePrefix)hiddenbar_terminate"
-        defer { UserDefaults.standard.removeObject(forKey: key) }
-        UserDefaults.standard.set(432.0, forKey: key)
+        let key = Self.positionKey("\(Self.autosavePrefix)hiddenbar_terminate")
+        Preferences.store.set(432.0, forKey: key)
         Preferences.alwaysHiddenSectionEnabled = false
         NotificationCenter.default.post(name: .alwayHideToggle, object: nil)
         XCTAssertNil(controller.alwaysHiddenItem)
-        XCTAssertEqual(UserDefaults.standard.double(forKey: key), 432)
+        XCTAssertEqual(Preferences.store.double(forKey: key), 432)
         // The other items were dragged past that place meanwhile.
         let position = "NSStatusItem Preferred Position hiddenbar_"
         for (item, place) in [("expandcollapse", 500.0), ("separate", 600), ("terminate", 432)] {
@@ -2910,13 +2925,12 @@ final class StatusBarControllerTests: XCTestCase {
     func testRepairingTheArrowKeepsTheRepairedPosition() {
         Preferences.isAutoHide = true
         launch()
-        // macOS deletes it with the item.
-        let key = "NSStatusItem Preferred Position \(Self.autosavePrefix)hiddenbar_expandcollapse"
-        UserDefaults.standard.set(321.0, forKey: key)
+        let key = Self.positionKey("\(Self.autosavePrefix)hiddenbar_expandcollapse")
+        Preferences.store.set(321.0, forKey: key)
         controller.expandCollapseIfNeeded()
         autoCollapse = nil
         controller.repairArrowPosition()
-        XCTAssertEqual(UserDefaults.standard.double(forKey: key), 321)
+        XCTAssertEqual(Preferences.store.double(forKey: key), 321)
         XCTAssertNotNil(autoCollapse, "the open bar hides again")
     }
 
@@ -4335,7 +4349,6 @@ final class StatusBarControllerTests: XCTestCase {
     // Deleting a profile, say, registers them all again.
     func testShortcutsRegisteredWhileRecordingStayPaused() throws {
         guard StatusBarController.supportsPresentationMode else { throw XCTSkip("Profiles need macOS 27") }
-        // F19 with every modifier, for the moment before it's paused.
         let key = GlobalKeybindPreferences(function: false, control: true, command: true, shift: true, option: true, capsLock: false,
                                            carbonFlags: 0x1B00, characters: nil, keyCode: 80)
         UserDefaultsMenuBarProfilesStore(defaults: Preferences.store).profiles = MenuBarProfiles(profiles: ["Work": ["a"]])
@@ -4344,6 +4357,7 @@ final class StatusBarControllerTests: XCTestCase {
         delegate.pauseHotKeys(true)
         delegate.registerProfileHotKeys()
         XCTAssertEqual(delegate.profileHotKeys.map(\.isPaused), [true])
+        XCTAssertTrue(delegate.profileHotKeys.first is UnregisteredShortcut, "never the developer's real keys")
         delegate.pauseHotKeys(false)
         XCTAssertEqual(delegate.profileHotKeys.map(\.isPaused), [false])
         delegate.pauseHotKeys(true)
@@ -4374,5 +4388,7 @@ final class StatusBarControllerTests: XCTestCase {
         }
         XCTAssertNil(weakController)
         XCTAssertNil(weakEngine)
+        XCTAssertGreaterThanOrEqual(inputMonitors.count, 4)
+        XCTAssertEqual(inputMonitors.filter { !$0.isStopped }.count, 0, "still watching")
     }
 }

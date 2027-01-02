@@ -88,6 +88,10 @@ struct StatusBarEnvironment {
         NSWorkspace.shared.frontmostApplication.map { ($0.processIdentifier, $0.activationPolicy == .regular) }
     }
     var currentEvent = { NSApp.currentEvent }
+    var addGlobalMonitor = LiveInput.addGlobalMonitor
+    var addLocalMonitor = LiveInput.addLocalMonitor
+    var removeMonitor: (Any) -> Void = { NSEvent.removeMonitor($0) }
+    var observeClicks: (NSEvent.EventType, @escaping () -> Void) -> ClickObserving = { ClickObserver($0, handler: $1) }
     var liveModifierFlags = { NSEvent.modifierFlags }
     // On the clock of NSEvent.timestamp.
     var uptime = { ProcessInfo.processInfo.systemUptime }
@@ -112,8 +116,8 @@ struct StatusBarEnvironment {
         guard let mouseDown = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: point, mouseButton: .left),
               let mouseUp = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: point, mouseButton: .left)
         else { return }
-        mouseDown.post(tap: .cghidEventTap)
-        mouseUp.post(tap: .cghidEventTap)
+        LiveInput.post(mouseDown)
+        LiveInput.post(mouseUp)
     }
 
     // True while the pointer sits in the band of any menu bar: the strip above

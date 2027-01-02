@@ -230,12 +230,12 @@ class StatusBarController: MenuBarItemProvider {
 
     private var hoverMonitor: Any?
     private var hoverDwellTimer: Timer?
-    private var emptyMenuBarObserver: ClickObserver?
+    private var emptyMenuBarObserver: ClickObserving?
     private var emptyMenuBarObserverLacksTap = false
     private var scrollMonitor: Any?
     private var scrollLocalMonitor: Any?
     private var scrollGesture = MenuBarScrollGesture()
-    private var windowClickObserver: ClickObserver?
+    private var windowClickObserver: ClickObserving?
     private var windowClickObserverLacksTap = false
 
     private var isMouseInMenuBar: Bool { environment.isMouseInMenuBar() }
@@ -332,24 +332,24 @@ class StatusBarController: MenuBarItemProvider {
         for timer in [timer, nativeMenuWatchTimer, profileScheduleTimer, activityRevealTimer, hoverRowLeaveTimer] {
             timer?.invalidate()
         }
-        commandKeyMonitors.forEach(NSEvent.removeMonitor)
+        commandKeyMonitors.forEach(environment.removeMonitor)
         if let commandPointerMonitor {
-            NSEvent.removeMonitor(commandPointerMonitor)
+            environment.removeMonitor(commandPointerMonitor)
         }
         if let configurationDragMonitor = configurationDragMonitor {
-            NSEvent.removeMonitor(configurationDragMonitor)
+            environment.removeMonitor(configurationDragMonitor)
         }
         configurationDragCollapseWorkItem?.cancel()
         hoverDwellTimer?.invalidate()
         if let monitor = hoverMonitor {
-            NSEvent.removeMonitor(monitor)
+            environment.removeMonitor(monitor)
         }
         emptyMenuBarObserver?.stop()
         if let scrollMonitor {
-            NSEvent.removeMonitor(scrollMonitor)
+            environment.removeMonitor(scrollMonitor)
         }
         if let scrollLocalMonitor {
-            NSEvent.removeMonitor(scrollLocalMonitor)
+            environment.removeMonitor(scrollLocalMonitor)
         }
         windowClickObserver?.stop()
     }
@@ -358,13 +358,13 @@ class StatusBarController: MenuBarItemProvider {
         guard Preferences.hoverToExpand else {
             hoverDwellTimer?.invalidate()
             hoverDwellTimer = nil
-            if let hoverMonitor { NSEvent.removeMonitor(hoverMonitor) }
+            if let hoverMonitor { environment.removeMonitor(hoverMonitor) }
             hoverMonitor = nil
             return
         }
         guard hoverMonitor == nil else { return }
         NSLog("HoverToExpand: enabled, installing global mouse monitor")
-        hoverMonitor = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] _ in
+        hoverMonitor = environment.addGlobalMonitor(.mouseMoved) { [weak self] _ in
             guard let self = self else { return }
             guard self.isCollapsed && self.isMouseInMenuBar else {
                 self.hoverDwellTimer?.invalidate()
@@ -396,7 +396,7 @@ class StatusBarController: MenuBarItemProvider {
             guard emptyMenuBarObserver == nil || (emptyMenuBarObserverLacksTap && AXIsProcessTrusted()) else { return }
             emptyMenuBarObserver?.stop()
             emptyMenuBarObserverLacksTap = !AXIsProcessTrusted()
-            emptyMenuBarObserver = ClickObserver(.leftMouseUp) { [weak self] in
+            emptyMenuBarObserver = environment.observeClicks(.leftMouseUp) { [weak self] in
                 self?.handleMenuBarClick()
             }
         } else {
@@ -408,18 +408,18 @@ class StatusBarController: MenuBarItemProvider {
     private func updateScrollMonitor() {
         if Preferences.scrollMenuBarToToggle {
             guard scrollMonitor == nil else { return }
-            scrollMonitor = NSEvent.addGlobalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+            scrollMonitor = environment.addGlobalMonitor(.scrollWheel) { [weak self] event in
                 self?.handleMenuBarScroll(event)
             }
-            scrollLocalMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+            scrollLocalMonitor = environment.addLocalMonitor(.scrollWheel) { [weak self] event in
                 self?.handleMenuBarScroll(event)
                 return event
             }
         } else if let scrollMonitor {
-            NSEvent.removeMonitor(scrollMonitor)
+            environment.removeMonitor(scrollMonitor)
             self.scrollMonitor = nil
             if let scrollLocalMonitor {
-                NSEvent.removeMonitor(scrollLocalMonitor)
+                environment.removeMonitor(scrollLocalMonitor)
                 self.scrollLocalMonitor = nil
             }
         }
@@ -432,7 +432,7 @@ class StatusBarController: MenuBarItemProvider {
             guard windowClickObserver == nil || (windowClickObserverLacksTap && AXIsProcessTrusted()) else { return }
             windowClickObserver?.stop()
             windowClickObserverLacksTap = !AXIsProcessTrusted()
-            windowClickObserver = ClickObserver(.leftMouseDown) { [weak self] in
+            windowClickObserver = environment.observeClicks(.leftMouseDown) { [weak self] in
                 self?.handleWindowClick()
             }
         } else {
@@ -1029,7 +1029,7 @@ class StatusBarController: MenuBarItemProvider {
             button.image = Assets.collapseImage
         }
         if Preferences.useFullStatusBarOnExpandEnabled {
-            NSApp.setActivationPolicy(.accessory)
+            LiveInput.setAccessoryActivationPolicy()
         }
     }
 
@@ -1042,8 +1042,7 @@ class StatusBarController: MenuBarItemProvider {
             button.image = Assets.expandImage
         }
         if Preferences.useFullStatusBarOnExpandEnabled {
-            NSApp.setActivationPolicy(.accessory)
-            NSApp.deactivate()
+            LiveInput.setAccessoryActivationPolicy(activate: false)
         }
         rescueArrowIfSwallowed()
         revealUpdatedApps()
@@ -1141,9 +1140,9 @@ class StatusBarController: MenuBarItemProvider {
     // arrow lost the repaired one and came back anywhere.
     private func removeKeepingPosition(_ item: NSStatusItem) {
         let key = "NSStatusItem Preferred Position \(item.autosaveName ?? "")"
-        let position = UserDefaults.standard.object(forKey: key)
+        let position = Preferences.store.object(forKey: key)
         environment.statusBar.removeStatusItem(item)
-        if let position { UserDefaults.standard.set(position, forKey: key) }
+        if let position { Preferences.store.set(position, forKey: key) }
     }
 
     private func rebuildStatusItems() {
@@ -1177,9 +1176,7 @@ class StatusBarController: MenuBarItemProvider {
         autoCollapseIfNeeded()
         
         if Preferences.useFullStatusBarOnExpandEnabled {
-            NSApp.setActivationPolicy(.accessory)
-            NSApp.activate(ignoringOtherApps: true)
-            
+            LiveInput.setAccessoryActivationPolicy(activate: true)
         }
     }
     
@@ -1500,11 +1497,11 @@ extension StatusBarController {
         updateCommandKeyMonitor()
         if usesSeparateHiddenItemsBar && !MenuBarEngineFactory.usesNativeVisibility {
             guard configurationDragMonitor == nil else { return }
-            configurationDragMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDragged, .leftMouseUp]) { [weak self] event in
+            configurationDragMonitor = environment.addGlobalMonitor([.leftMouseDragged, .leftMouseUp]) { [weak self] event in
                 self?.handleConfigurationDragEvent(event)
             }
         } else if let configurationDragMonitor {
-            NSEvent.removeMonitor(configurationDragMonitor)
+            environment.removeMonitor(configurationDragMonitor)
             self.configurationDragMonitor = nil
             isTemporarilyExpandedForConfigurationDrag = false
         }
@@ -1523,8 +1520,8 @@ extension StatusBarController {
     private func updateCommandKeyMonitor() {
         // Without Accessibility macOS doesn't report ⌘ (and nothing can be
         // hidden), so the monitors come and go with it.
-        guard MenuBarEngineFactory.usesNativeVisibility, AXIsProcessTrusted() else {
-            commandKeyMonitors.forEach(NSEvent.removeMonitor)
+        guard MenuBarEngineFactory.usesNativeVisibility, !environment.isAccessibilityMissing() else {
+            commandKeyMonitors.forEach(environment.removeMonitor)
             commandKeyMonitors = []
             return watchPointer(false)
         }
@@ -1537,15 +1534,15 @@ extension StatusBarController {
         // A global monitor doesn't see Tuckaway's own events, and ⌘ can go down
         // while its Settings window is in front.
         commandKeyMonitors = [
-            NSEvent.addGlobalMonitorForEvents(matching: [.flagsChanged, .leftMouseUp], handler: handle),
-            NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { handle($0); return $0 },
+            environment.addGlobalMonitor([.flagsChanged, .leftMouseUp], handle),
+            environment.addLocalMonitor(.flagsChanged) { handle($0); return $0 },
         ].compactMap { $0 }
     }
 
     private func watchPointer(_ isWatching: Bool) {
         if isWatching {
             guard commandPointerMonitor == nil else { return }
-            commandPointerMonitor = NSEvent.addGlobalMonitorForEvents(matching: .mouseMoved) { [weak self] event in
+            commandPointerMonitor = environment.addGlobalMonitor(.mouseMoved) { [weak self] event in
                 guard let self else { return }
                 // A missed key-up (secure input, say) must not leave this on.
                 guard event.modifierFlags.contains(.command) else {
@@ -1555,7 +1552,7 @@ extension StatusBarController {
                 self.handleCommandKeyEvent(event)
             }
         } else if let commandPointerMonitor {
-            NSEvent.removeMonitor(commandPointerMonitor)
+            environment.removeMonitor(commandPointerMonitor)
             self.commandPointerMonitor = nil
         }
     }
@@ -1682,8 +1679,7 @@ extension StatusBarController {
                         return
                     }
                     if Preferences.useFullStatusBarOnExpandEnabled {
-                        NSApp.setActivationPolicy(.accessory)
-                        NSApp.deactivate()
+                        LiveInput.setAccessoryActivationPolicy(activate: false)
                     }
                     self.environment.after(SeparateBarTiming.showDelayAfterCollapse, DispatchWorkItem { [weak self] in
                         guard let self, request == self.hiddenItemsRequest else { return }
@@ -1728,8 +1724,7 @@ extension StatusBarController {
         // Without a separate bar this is an ordinary open bar, which hides on time.
         autoCollapseIfNeeded()
         if Preferences.useFullStatusBarOnExpandEnabled {
-            NSApp.setActivationPolicy(.accessory)
-            NSApp.activate(ignoringOtherApps: true)
+            LiveInput.setAccessoryActivationPolicy(activate: true)
         }
     }
 

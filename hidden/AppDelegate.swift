@@ -10,8 +10,6 @@ import AppKit
 import HotKey
 import ServiceManagement
 
-@NSApplicationMain
-
 class AppDelegate: NSObject, NSApplicationDelegate{
     
     // Created in applicationDidFinishLaunching, once defaults are registered and
@@ -41,7 +39,7 @@ class AppDelegate: NSObject, NSApplicationDelegate{
     }
     #endif
 
-    var hotKey: HotKey? {
+    var hotKey: SystemShortcut? {
         didSet {
             guard let hotKey = hotKey else { return }
 
@@ -51,7 +49,7 @@ class AppDelegate: NSObject, NSApplicationDelegate{
         }
     }
 
-    var presentationHotKey: HotKey? {
+    var presentationHotKey: SystemShortcut? {
         didSet {
             presentationHotKey?.keyDownHandler = { [weak self] in
                 self?.statusBarController.togglePresentationModeFromShortcut()
@@ -59,7 +57,7 @@ class AppDelegate: NSObject, NSApplicationDelegate{
         }
     }
 
-    var findHotKey: HotKey? {
+    var findHotKey: SystemShortcut? {
         didSet {
             findHotKey?.keyDownHandler = { [weak self] in
                 self?.statusBarController.showHiddenIconSearch()
@@ -67,9 +65,15 @@ class AppDelegate: NSObject, NSApplicationDelegate{
         }
     }
 
-    private(set) var profileHotKeys: [HotKey] = []
+    private(set) var profileHotKeys: [SystemShortcut] = []
 
     private var areHotKeysPaused = false
+
+    // Takes the keys from every app at once, so not in tests: the developer may
+    // be typing.
+    static var register: (KeyCombo) -> SystemShortcut = TestRun.isActive
+        ? { _ in UnregisteredShortcut() }
+        : { HotKey(keyCombo: $0) }
 
     // While a shortcut is recorded, so pressing one of these reaches the
     // recorder (which refuses it) instead of doing its job.
@@ -89,7 +93,7 @@ class AppDelegate: NSObject, NSApplicationDelegate{
         let profiles = UserDefaultsMenuBarProfilesStore(defaults: Preferences.store).profiles.profiles
         profileHotKeys = Preferences.profileShortcuts.compactMap { name, key in
             guard profiles[name] != nil else { return nil }
-            let hotKey = HotKey(keyCombo: KeyCombo(carbonKeyCode: key.keyCode, carbonModifiers: key.carbonFlags))
+            let hotKey = Self.register(KeyCombo(carbonKeyCode: key.keyCode, carbonModifiers: key.carbonFlags))
             hotKey.keyDownHandler = { [weak self] in
                 self?.statusBarController.toggleProfileFromShortcut(named: name)
             }
@@ -99,7 +103,9 @@ class AppDelegate: NSObject, NSApplicationDelegate{
     }
 
     func applicationDidFinishLaunching(_ aNotification: Notification) {
-        guard !Self.isHostingTests, ensureSingleInstance() else { return }
+        // The tests run inside the app. It must not start for them: it would add a
+        // second arrow to the developer's own menu bar and hide icons there.
+        guard !TestRun.isActive, ensureSingleInstance() else { return }
         Preferences.migrateFromHiddenBar(defaults: Preferences.store)
         registerDefaultValues()
         #if HIDDENBAR_NATIVE_VISIBILITY
@@ -133,25 +139,15 @@ class AppDelegate: NSObject, NSApplicationDelegate{
         return false
     }
 
-    private static func otherCopies() -> [NSRunningApplication] {
+    static func otherCopies(than current: pid_t = getpid()) -> [NSRunningApplication] {
         guard let bundleIdentifier = Bundle.main.bundleIdentifier else { return [] }
-        let current = ProcessInfo.processInfo.processIdentifier
         // A copy that is quitting doesn't count: right after an update the
-        // old copy can still be listed for a moment.
+        // old copy can still be listed for a moment. Nor does one that runs the
+        // tests, which is background-only (see TestRun).
         return NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier).filter {
-            $0.processIdentifier != current && !$0.isTerminated && kill($0.processIdentifier, 0) == 0
+            $0.processIdentifier != current && !$0.isTerminated && $0.activationPolicy != .prohibited
+                && kill($0.processIdentifier, 0) == 0
         }
-    }
-
-    // The unit tests run inside the app. It must not start for them: it would add
-    // a second arrow to the developer's own menu bar and hide icons there.
-    static var isHostingTests: Bool {
-        #if DEBUG
-        return ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
-            || NSClassFromString("XCTestCase") != nil
-        #else
-        return false
-        #endif
     }
 
     // Settings opens on the very first launch so people can find the app, and
@@ -228,14 +224,26 @@ class AppDelegate: NSObject, NSApplicationDelegate{
     
     func setupHotKey() {
         if let globalKey = Preferences.globalKey {
-            hotKey = HotKey(keyCombo: KeyCombo(carbonKeyCode: globalKey.keyCode, carbonModifiers: globalKey.carbonFlags))
+            hotKey = Self.register(KeyCombo(carbonKeyCode: globalKey.keyCode, carbonModifiers: globalKey.carbonFlags))
         }
         if StatusBarController.supportsPresentationMode, let presentationKey = Preferences.presentationModeKey {
-            presentationHotKey = HotKey(keyCombo: KeyCombo(carbonKeyCode: presentationKey.keyCode, carbonModifiers: presentationKey.carbonFlags))
+            presentationHotKey = Self.register(KeyCombo(carbonKeyCode: presentationKey.keyCode, carbonModifiers: presentationKey.carbonFlags))
         }
         if StatusBarController.supportsHiddenIconSearch, let findKey = Preferences.findHiddenIconKey {
-            findHotKey = HotKey(keyCombo: KeyCombo(carbonKeyCode: findKey.keyCode, carbonModifiers: findKey.carbonFlags))
+            findHotKey = Self.register(KeyCombo(carbonKeyCode: findKey.keyCode, carbonModifiers: findKey.carbonFlags))
         }
         registerProfileHotKeys()
     }
+}
+
+protocol SystemShortcut: AnyObject {
+    var keyDownHandler: (() -> Void)? { get set }
+    var isPaused: Bool { get set }
+}
+
+extension HotKey: SystemShortcut {}
+
+final class UnregisteredShortcut: SystemShortcut {
+    var keyDownHandler: (() -> Void)?
+    var isPaused = false
 }

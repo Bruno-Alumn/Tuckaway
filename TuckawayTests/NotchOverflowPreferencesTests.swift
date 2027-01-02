@@ -17,17 +17,19 @@ import XCTest
 /// copy's too, and two runs at once could leave the wrong value there.
 final class NotchOverflowPreferencesTests: XCTestCase {
 
-    private let defaults = TestDefaults("NotchOverflow")
+    private var defaults: TestDefaults!
 
     override func setUp() {
         super.setUp()
+        defaults = TestDefaults("NotchOverflow")
         Preferences.store = defaults.defaults
         defaults.defaults.register(defaults: AppDelegate.defaultPreferenceValues)
     }
 
     override func tearDown() {
         Preferences.store = Preferences.ownStore
-        defaults.remove()
+        defaults?.remove()
+        defaults = nil
         super.tearDown()
     }
 

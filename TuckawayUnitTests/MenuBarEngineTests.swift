@@ -880,6 +880,19 @@ final class NativeVisibilityEngineTests: XCTestCase {
 // MARK: - Legacy engine
 
 final class LegacyLengthEngineTests: XCTestCase {
+    private var suite: TestDefaults!
+
+    override func setUp() {
+        super.setUp()
+        suite = TestDefaults("LegacyLengthEngine")
+    }
+
+    override func tearDown() {
+        suite?.remove()
+        suite = nil
+        super.tearDown()
+    }
+
     func testUsesWidestScreenRegardlessOfDisplayOrder() {
         // Synthetic logical widths, independent of any developer's hardware.
         let configurations: [([CGFloat], CGFloat)] = [
@@ -890,7 +903,7 @@ final class LegacyLengthEngineTests: XCTestCase {
         for (configuration, expected) in configurations {
             for widths in [configuration, Array(configuration.reversed())] {
                 let items = FakeItems()
-                let engine = LegacyLengthEngine(items: items, screenWidths: { widths })
+                let engine = LegacyLengthEngine(items: items, screenWidths: { widths }, defaults: suite.defaults)
                 engine.collapse { _ in }
                 XCTAssertEqual(items.separatorItem.length, expected)
             }
@@ -905,7 +918,7 @@ final class LegacyLengthEngineTests: XCTestCase {
                 for separatorHidden in [false, true] {
                     let items = FakeItems()
                     var widths: [CGFloat] = [900]
-                    let engine = LegacyLengthEngine(items: items, screenWidths: { widths })
+                    let engine = LegacyLengthEngine(items: items, screenWidths: { widths }, defaults: suite.defaults)
                     engine.expand()
                     if collapsed { engine.collapse { _ in } }
                     engine.updateAlwaysHiddenSection(enabled: alwaysHiddenEnabled, separatorHidden: separatorHidden)
@@ -933,7 +946,7 @@ final class LegacyLengthEngineTests: XCTestCase {
     func testRotationAndScalingChangesUseLatestWidths() {
         let items = FakeItems()
         var widths: [CGFloat] = [2400, 1200]
-        let engine = LegacyLengthEngine(items: items, screenWidths: { widths })
+        let engine = LegacyLengthEngine(items: items, screenWidths: { widths }, defaults: suite.defaults)
         engine.collapse { _ in }
         widths = [1350, 2000]
         engine.invalidateLayout()
@@ -946,7 +959,7 @@ final class LegacyLengthEngineTests: XCTestCase {
     func testMissingScreensAndExtremeWidthsStayBounded() {
         for (widths, expected): ([CGFloat], CGFloat) in [([], 3456), ([100], 500), ([8000], 10000)] {
             let items = FakeItems()
-            let engine = LegacyLengthEngine(items: items, screenWidths: { widths })
+            let engine = LegacyLengthEngine(items: items, screenWidths: { widths }, defaults: suite.defaults)
             engine.collapse { _ in }
             XCTAssertEqual(items.separatorItem.length, expected)
         }
@@ -954,8 +967,6 @@ final class LegacyLengthEngineTests: XCTestCase {
 
     // Widening the separator there only pushes icons around.
     func testAlwaysHiddenSectionStaysNarrowAfterHidingIsGivenUp() {
-        let suite = TestDefaults("HidingGivenUp")
-        defer { suite.remove() }
         suite.defaults.set(true, forKey: "didShowMacOS27HideUnavailableNotice")
         let items = FakeItems()
         let engine = LegacyLengthEngine(items: items, screenWidths: { [900] }, isMacOS27OrLater: true, defaults: suite.defaults)
@@ -976,7 +987,7 @@ final class LegacyLengthEngineTests: XCTestCase {
 
     func testCollapseAndExpandFlipSeparatorLength() {
         let items = FakeItems()
-        let engine = LegacyLengthEngine(items: items)
+        let engine = LegacyLengthEngine(items: items, defaults: suite.defaults)
         XCTAssertEqual(engine.state, .expanded)
 
         var result: CollapseResult?
