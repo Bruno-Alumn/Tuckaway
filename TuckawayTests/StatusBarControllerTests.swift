@@ -1833,7 +1833,8 @@ final class StatusBarControllerTests: XCTestCase {
         let finder = try XCTUnwrap(NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first)
         let separatorEngine = SeparatorEngine()
         controller = StatusBarController(environment: environment(engine: separatorEngine))
-        fireLastDelay()
+        for _ in 0...20 where separatorEngine.collapses == 0 { fireLastDelay() }
+        XCTAssertEqual(separatorEngine.state, .collapsed)
         separateBar.isShown = true
         controller.runningApplicationsChanged(launched: [finder])
         XCTAssertTrue(separateBar.isShown, "legacy engine does not close the separate bar on app launch")

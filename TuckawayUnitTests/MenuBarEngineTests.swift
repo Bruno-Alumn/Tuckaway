@@ -30,6 +30,10 @@ final class FakeItems: MenuBarItemProvider {
         toggleItem = bar.statusItem(withLength: NSStatusItem.variableLength)
         separatorItem = bar.statusItem(withLength: 1)
         alwaysHiddenItem = bar.statusItem(withLength: 20)
+        // AppKit reuses default autosave names ("Item-0"..."Item-2") across tests
+        // in the same xctest process, so reset visibility to a fresh bar.
+        toggleItem.isVisible = true
+        alwaysHiddenItem?.isVisible = true
     }
 }
 
@@ -923,12 +927,14 @@ final class NativeVisibilityEngineTests: XCTestCase {
     func testCaptureRoundTripPreservesAlwaysHiddenWithHiddenSeparators() {
         let items = self.items!
         items.alwaysHiddenItem?.isVisible = true
+        // Uses an itemFrame that does not filter isVisible itself, matching a real
+        // hidden NSStatusItem whose window frame is still non-nil.
         let engine = NativeVisibilityEngine(items: items, inventory: inventory, visibility: visibility,
                                             captureActivity: capture, clock: clock,
                                             ownBundleIdentifier: "com.brunoalumn.tuckaway",
                                             itemFrame: { item in
-                                                guard item.isVisible else { return nil }
-                                                return item === items.toggleItem ? separator : alwaysHiddenSeparator
+                                                if item === items.toggleItem { return separator }
+                                                return item.isVisible ? alwaysHiddenSeparator : .zero
                                             },
                                             displays: { [mainDisplay] },
                                             isLTR: { true })
@@ -944,6 +950,26 @@ final class NativeVisibilityEngineTests: XCTestCase {
         // Always-hidden app must not be demoted into regular hidden when peeking.
         engine.peekHiddenSection { _ in }
         XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway", "com.hidden", "com.visible"])
+    }
+
+    func testCaptureRestartingMidRestoreKeepsVisibleSeparatorShown() {
+        let items = self.items!
+        items.alwaysHiddenItem?.isVisible = true
+        let engine = makeEngine()
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: false)
+        engine.collapse { _ in }
+        visibility.succeed(0)
+        XCTAssertFalse(items.alwaysHiddenItem!.isVisible)
+
+        capture.set(true)
+        XCTAssertTrue(items.alwaysHiddenItem!.isVisible)
+
+        // Capture ends, restore starts activation, then capture resumes before it completes.
+        capture.set(false)
+        let pending = visibility.requests.count - 1
+        capture.set(true)
+        visibility.succeed(pending)
+        XCTAssertTrue(items.alwaysHiddenItem!.isVisible, "separator must stay visible while capture is active")
     }
 
     func testHasCachedSectionReflectsCurrentLayout() {

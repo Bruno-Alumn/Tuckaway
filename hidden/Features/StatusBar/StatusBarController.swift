@@ -1427,9 +1427,9 @@ class StatusBarController: MenuBarItemProvider {
             }
             if needsFreshLayout {
                 if invalidateNativeLayoutAfterEnvironmentChange() { activityReveal.updated(updated) }
-            } else if !updated.isEmpty, menuBarEngine.state == .collapsed {
+            } else if !updated.isEmpty, menuBarEngine.state.isCollapsedOrCollapsing {
                 activityReveal.updated(updated)
-                revealUpdatedApps()
+                if menuBarEngine.state == .collapsed { revealUpdatedApps() }
             }
         }
         applyScheduledProfile()

@@ -130,7 +130,11 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
          clock: MenuBarClockProviding = SystemMenuBarClock(),
          newApps: NewMenuBarAppStore = InMemoryNewMenuBarAppStore(),
          ownBundleIdentifier: String? = Bundle.main.bundleIdentifier,
-         itemFrame: @escaping (NSStatusItem) -> CGRect? = { $0.button?.window?.frame },
+         itemFrame: @escaping (NSStatusItem) -> CGRect? = {
+             guard $0.isVisible, let frame = $0.button?.window?.frame,
+                   frame.width > 0, frame.origin != .zero else { return nil }
+             return frame
+         },
          displays: @escaping () -> [MenuBarDisplay] = MenuBarDisplayInventory.current,
          isLTR: @escaping () -> Bool = { Constant.isUsingLTRLanguage },
          afterActivationTimeout: @escaping (@escaping () -> Void) -> Void = {
@@ -187,10 +191,12 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
             return completion(.unavailable)
         }
         state = .calibrating
+        visibleAppsChangedDuringCollapse = false
         withLayout(refreshingShownApps: true) { [weak self] layout in
             guard let self = self else { return }
             guard let layout = layout else {
                 self.logUnavailableOnce("the arrow's position cannot be read yet")
+                self.visibleAppsChangedDuringCollapse = false
                 self.state = .expanded
                 completion(.unavailable)
                 return self.applyPendingPresentation()
@@ -198,7 +204,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
             self.activate(allowing: layout.bundles(in: [.visible])) { [weak self] succeeded in
                 guard let self = self else { return }
                 self.state = succeeded ? .collapsed : .expanded
-                if succeeded {
+                if succeeded, self.assertion != nil || self.hidesAlwaysHiddenSection {
                     self.setSeparatorsVisible(false)
                 }
                 completion(succeeded ? .collapsed : .unavailable)
@@ -590,7 +596,9 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
             didLastReadFail = true
             return body(nil)
         }
-        let alwaysHiddenFrame = alwaysHiddenEnabled ? items?.alwaysHiddenItem.flatMap(itemFrame) : nil
+        let alwaysHiddenFrame = alwaysHiddenEnabled
+            ? items?.alwaysHiddenItem.flatMap { $0.isVisible ? itemFrame($0) : nil }
+            : nil
         let isLTR = self.isLTR()
         read(with: inventory.snapshot, superseded: superseded) { [weak self] inventory in
             guard let self = self else { return false }
@@ -629,7 +637,8 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
                 // separators" is on while recovering from capture), keep known
                 // always-hidden apps in their section instead of demoting them.
                 var sections = layout.sections
-                for (bundle, section) in sections where section == .hidden && previous.sections[bundle] == .alwaysHidden {
+                for (bundle, section) in sections
+                where section == .hidden && (self.hangingHiddenApps[bundle] ?? previous.sections[bundle]) == .alwaysHidden {
                     sections[bundle] = .alwaysHidden
                 }
                 resolved = MenuBarLayout(sections: sections)
@@ -960,7 +969,9 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
                 self.activate(allowing: layout.bundles(in: self.isPeeking ? [.visible, .hidden] : [.visible])) { [weak self] succeeded in
                     guard let self else { return }
                     if succeeded {
-                        self.setSeparatorsVisible(false)
+                        if self.assertion != nil || self.hidesAlwaysHiddenSection {
+                            self.setSeparatorsVisible(false)
+                        }
                     } else {
                         self.isPeeking = false
                         self.state = .expanded
