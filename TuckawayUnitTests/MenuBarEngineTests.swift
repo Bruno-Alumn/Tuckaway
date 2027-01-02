@@ -638,10 +638,12 @@ final class NativeVisibilityEngineTests: XCTestCase {
         engine.peekHiddenSection { _ in }
         visibility.succeed(visibility.requests.count - 1)
         inventory.holdsSnapshots = true
-        engine.refreshHiddenItemFrames { _ in }
+        var fresh: [MenuBarInventoryItem]?
+        engine.refreshHiddenItemFrames { fresh = $0 }
         engine.quit("com.hidden")
         inventory.answerHeldSnapshots()
         XCTAssertEqual(engine.hiddenItems, [], "quit while it was asked")
+        XCTAssertEqual(fresh, [], "nor is its old place clicked")
     }
 
     // Each app that opens or quits asks.

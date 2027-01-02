@@ -2834,6 +2834,20 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertFalse(freeze.isShown)
     }
 
+    // It stayed open for good.
+    func testABarOpenedBecauseAPickedIconCouldntShowHidesByItself() {
+        let engine = PeekingEngine()
+        engine.opensWhenPeekFails = true
+        self.engine = engine
+        canClickIcons = true
+        launch()
+        Preferences.isAutoHide = true
+        autoCollapseTimer = nil
+        controller.openHiddenIcon(at: .zero, listed: [])
+        XCTAssertEqual(engine.state, .expanded)
+        XCTAssertEqual(autoCollapseTimer?.isValid, true)
+    }
+
     // Clicked, and its menu is watched for.
     private func pickAHiddenIcon() -> PeekingEngine {
         let engine = PeekingEngine()

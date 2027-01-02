@@ -320,10 +320,11 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
                 self.hiddenIcons = fresh.filter { item in
                     !isShownSince(item) && !(item.bundleIdentifier.map(shown.contains) ?? false)
                 }
-                self.quitApps = self.findQuitApps()
-                self.listRunningApps()
             }
-            completion(fresh)
+            // One can quit right after it answered.
+            self.quitApps = self.findQuitApps()
+            self.listRunningApps()
+            completion(fresh.filter { item in !(item.bundleIdentifier.map(self.quitApps.contains) ?? false) })
         }
     }
 

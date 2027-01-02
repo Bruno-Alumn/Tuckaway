@@ -17,7 +17,7 @@
 ### Fixed
 - **Clicking the empty menu bar** no longer ends Presentation Mode, or hides the icons while Menu Bar Items is open.
 - **Hidden apps that quit** no longer count next to the arrow or turn up in Find Hidden Icon (macOS 27).
-- **The menu bar opened in place of the separate bar**, when macOS 27 doesn't let that one open, hides by itself again with Auto-collapse on.
+- **The menu bar opened in place of the separate bar**, or of a hidden icon you picked, when macOS 27 doesn't let those show, hides by itself again with Auto-collapse on.
 - **The question about a new app** is asked again when the app is back, if it quit before you answered (macOS 27).
 - **⌘1, ⌘2 and ⌘3** in Settings work on French keyboards too.
 - **VoiceOver** says "1 icon", not "1 icons", when the arrow hides just one.
