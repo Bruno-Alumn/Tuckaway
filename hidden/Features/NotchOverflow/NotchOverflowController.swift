@@ -230,7 +230,6 @@ class NotchOverflowController: NSObject {
   private func makeMenuItem(for info: MenuBarExtraInfo, hidden: Bool = false) -> NSMenuItem {
     let item = NSMenuItem()
     let displayTitle = MenuBarItemNaming.cleanedTitle(info.title) ?? info.appName
-    item.title = displayTitle
 
     if hidden {
       // Color alone isn't an accessible way to convey "hidden" (colorblind
@@ -241,6 +240,8 @@ class NotchOverflowController: NSObject {
         attributes: [
           .font: NSFont.boldSystemFont(ofSize: 13)
         ])
+    } else {
+      item.title = displayTitle
     }
 
     if let icon = info.appIcon {

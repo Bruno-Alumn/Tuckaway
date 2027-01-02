@@ -3008,6 +3008,8 @@ extension StatusBarController {
             timer?.invalidate()
             endHiddenItemsRequest()
             hiddenItemsBarController.hide()
+            // It had the arrow that hides, which would be back after the mode.
+            updateExpandIcon()
             hiddenIconSearch.hide()
             newAppPrompt.hide()
         }

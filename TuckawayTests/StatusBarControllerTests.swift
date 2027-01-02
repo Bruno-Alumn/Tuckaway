@@ -2496,6 +2496,22 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(controller.toggleItem.button?.accessibilityLabel(), "Show hidden icons".localized)
     }
 
+    func testPresentationModeClosesTheSeparateBarForGood() throws {
+        let engine = try openNativeBar()
+        takePicture()
+        fireOpeningStep()
+        takePicture()
+        fireOpeningStep()
+        XCTAssertTrue(separateBar.isShown)
+        controller.togglePresentationMode()
+        XCTAssertFalse(separateBar.isShown)
+        XCTAssertEqual(controller.toggleItem.button?.accessibilityLabel(), "Presentation Mode".localized)
+        controller.togglePresentationMode()
+        XCTAssertEqual(engine.state, .collapsed)
+        XCTAssertEqual(controller.toggleItem.button?.accessibilityLabel(), "Show hidden icons".localized)
+        XCTAssertEqual(controller.toggleItem.button?.image?.tiffRepresentation, Assets.expandImage?.tiffRepresentation)
+    }
+
     // It counted as opening for good, and the next change of display hid the bar.
     func testABarOpenedBecauseTheNativeOneCouldntBeStaysOpen() throws {
         for failsAtPeek in [true, false] {
