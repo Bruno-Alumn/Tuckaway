@@ -50,12 +50,24 @@ enum TestRun {
 
     private static let library = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0].path
 
+    #if HIDDENBAR_NATIVE_VISIBILITY
+    private static let directOnlyRules = """
+        ; Don't reset the installed copy's TCC grants (only the direct build has the updater).
+        (deny process-exec (literal "/usr/bin/tccutil"))
+        """
+    #else
+    private static let directOnlyRules = ""
+    #endif
+
     private static let rules = """
         (version 1)
         (allow default)
         ; Settings, but for the tests' own (TestDefaults.prefix).
         (deny user-preference-write)
         (allow user-preference-write (preference-domain-prefix "TuckawayUnitTests."))
+        (deny user-preference-read (preference-domain "com.brunoalumn.tuckaway"))
+        (deny file-read* (regex #"/Library/Preferences/(ByHost/)?com\\.brunoalumn\\.tuckaway\\."))
+        (deny file-read* (subpath "\(library)/Containers/com.brunoalumn.tuckaway"))
         (deny file-write* (subpath "\(library)"))
         (allow file-write* (subpath "\(library)/Developer"))
         (allow file-write* (regex #"/Library/Preferences/TuckawayUnitTests\\."))
@@ -63,6 +75,7 @@ enum TestRun {
         (deny hid-control)
         (deny lsopen)
         (deny appleevent-send)
+        \(directOnlyRules)
         ; The menu bar's own process, which hides icons, the alert sound, the prompt
         ; for Accessibility, Location Services, and login items.
         (deny mach-lookup

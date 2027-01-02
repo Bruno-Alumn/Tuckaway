@@ -187,10 +187,16 @@ final class StatusBarControllerTests: XCTestCase {
     private var accessibilityRequests = 0
     private var canClickIcons = false
     private var isAccessibilityMissing = false
-    // In place of a monitor of the user's input.
+    // In place of a monitor of the user's input. Keeps its handler until stopped
+    // so testTheControllerIsFreed still catches a handler that retains self.
     private final class InputMonitor: ClickObserving {
+        private var handler: Any?
         var isStopped = false
-        func stop() { isStopped = true }
+        init(handler: Any) { self.handler = handler }
+        func stop() {
+            isStopped = true
+            handler = nil
+        }
     }
     private var inputMonitors: [InputMonitor] = []
     private var currentEvent: NSEvent?
@@ -258,14 +264,14 @@ final class StatusBarControllerTests: XCTestCase {
         environment.isAccessibilityMissing = { [unowned self] in isAccessibilityMissing }
         environment.showPreferences = {}
         environment.currentEvent = { [unowned self] in currentEvent }
-        let watch = { [unowned self] in
-            let monitor = InputMonitor()
+        func watch(_ handler: Any) -> InputMonitor {
+            let monitor = InputMonitor(handler: handler)
             inputMonitors.append(monitor)
             return monitor
         }
-        environment.addGlobalMonitor = { _, _ in watch() }
-        environment.addLocalMonitor = { _, _ in watch() }
-        environment.observeClicks = { _, _ in watch() }
+        environment.addGlobalMonitor = { _, handler in watch(handler) }
+        environment.addLocalMonitor = { _, handler in watch(handler) }
+        environment.observeClicks = { _, handler in watch(handler) }
         environment.removeMonitor = { ($0 as? InputMonitor)?.stop() }
         environment.liveModifierFlags = { [unowned self] in liveFlags }
         environment.uptime = { [unowned self] in uptime }

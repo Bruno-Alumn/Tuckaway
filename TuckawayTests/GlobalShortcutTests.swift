@@ -4,11 +4,13 @@ import XCTest
 
 final class GlobalShortcutTests: XCTestCase {
     private let currentCharacter = GlobalKeybindPreferences.currentCharacter
-    // Not the app's own, which the installed copy uses too.
-    private let ownDefaults = TestDefaults("GlobalShortcut")
+    // Not the app's own, which the installed copy uses too. Created in setUp so
+    // filtered tests never allocate an orphaned suite.
+    private var ownDefaults: TestDefaults!
 
     override func setUp() {
         super.setUp()
+        ownDefaults = TestDefaults("GlobalShortcut")
         Preferences.store = ownDefaults.defaults
         GlobalKeybindPreferences.currentCharacter = { _ in nil }
     }
@@ -16,7 +18,8 @@ final class GlobalShortcutTests: XCTestCase {
     override func tearDown() {
         GlobalKeybindPreferences.currentCharacter = currentCharacter
         Preferences.store = Preferences.ownStore
-        ownDefaults.remove()
+        ownDefaults?.remove()
+        ownDefaults = nil
         super.tearDown()
     }
 
@@ -47,12 +50,6 @@ final class GlobalShortcutTests: XCTestCase {
     }
 
     func testTheShortcutTitlesAreReadAgain() {
-        let defaults = TestDefaults("Shortcuts")
-        Preferences.store = defaults.defaults
-        defer {
-            Preferences.store = Preferences.ownStore
-            defaults.remove()
-        }
         Preferences.globalKey = shortcut(flags: 1 << 8)
         let model = GeneralSettingsModel()
         model.refreshShortcutTitles()
@@ -76,13 +73,8 @@ final class GlobalShortcutTests: XCTestCase {
     }
 
     func testAnotherKeyboardLayoutRefreshesTheTitles() throws {
-        let defaults = TestDefaults("Shortcuts"), previousCenter = PreferencesViewController.keyboardLayoutCenter
-        Preferences.store = defaults.defaults
-        defer {
-            Preferences.store = Preferences.ownStore
-            defaults.remove()
-            PreferencesViewController.keyboardLayoutCenter = previousCenter
-        }
+        let previousCenter = PreferencesViewController.keyboardLayoutCenter
+        defer { PreferencesViewController.keyboardLayoutCenter = previousCenter }
         let center = RecordingCenter()
         PreferencesViewController.keyboardLayoutCenter = center
         Preferences.globalKey = shortcut(flags: 1 << 8)
@@ -221,13 +213,6 @@ final class GlobalShortcutTests: XCTestCase {
     func testAKeyThatCantBeAShortcutBeeps() throws {
         let beep = PreferencesViewController.beep
         defer { PreferencesViewController.beep = beep }
-        // If the key were accepted, it would be saved.
-        let defaults = TestDefaults("Shortcuts")
-        Preferences.store = defaults.defaults
-        defer {
-            Preferences.store = Preferences.ownStore
-            defaults.remove()
-        }
         var beeps = 0
         PreferencesViewController.beep = { beeps += 1 }
         let settings = PreferencesViewController.initWithStoryboard()

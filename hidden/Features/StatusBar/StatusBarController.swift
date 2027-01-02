@@ -1029,7 +1029,7 @@ class StatusBarController: MenuBarItemProvider {
             button.image = Assets.collapseImage
         }
         if Preferences.useFullStatusBarOnExpandEnabled {
-            NSApp.setActivationPolicy(.accessory)
+            LiveInput.setAccessoryActivationPolicy()
         }
     }
 
@@ -1042,8 +1042,7 @@ class StatusBarController: MenuBarItemProvider {
             button.image = Assets.expandImage
         }
         if Preferences.useFullStatusBarOnExpandEnabled {
-            NSApp.setActivationPolicy(.accessory)
-            NSApp.deactivate()
+            LiveInput.setAccessoryActivationPolicy(activate: false)
         }
         rescueArrowIfSwallowed()
         revealUpdatedApps()
@@ -1177,9 +1176,7 @@ class StatusBarController: MenuBarItemProvider {
         autoCollapseIfNeeded()
         
         if Preferences.useFullStatusBarOnExpandEnabled {
-            NSApp.setActivationPolicy(.accessory)
-            NSApp.activate(ignoringOtherApps: true)
-            
+            LiveInput.setAccessoryActivationPolicy(activate: true)
         }
     }
     
@@ -1682,8 +1679,7 @@ extension StatusBarController {
                         return
                     }
                     if Preferences.useFullStatusBarOnExpandEnabled {
-                        NSApp.setActivationPolicy(.accessory)
-                        NSApp.deactivate()
+                        LiveInput.setAccessoryActivationPolicy(activate: false)
                     }
                     self.environment.after(SeparateBarTiming.showDelayAfterCollapse, DispatchWorkItem { [weak self] in
                         guard let self, request == self.hiddenItemsRequest else { return }
@@ -1728,8 +1724,7 @@ extension StatusBarController {
         // Without a separate bar this is an ordinary open bar, which hides on time.
         autoCollapseIfNeeded()
         if Preferences.useFullStatusBarOnExpandEnabled {
-            NSApp.setActivationPolicy(.accessory)
-            NSApp.activate(ignoringOtherApps: true)
+            LiveInput.setAccessoryActivationPolicy(activate: true)
         }
     }
 

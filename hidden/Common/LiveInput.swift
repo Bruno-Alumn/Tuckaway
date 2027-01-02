@@ -26,6 +26,23 @@ enum LiveInput {
         guard !TestRun.isActive else { return }
         AXUIElementPerformAction(element, kAXPressAction as CFString)
     }
+
+    static func requestScreenCaptureAccess() {
+        guard !TestRun.isActive else { return }
+        CGRequestScreenCaptureAccess()
+    }
+
+    // Switching out of .prohibited in a test run would make the installed copy
+    // open the menu bar and let tests steal focus from the developer.
+    static func setAccessoryActivationPolicy(activate: Bool? = nil) {
+        guard !TestRun.isActive else { return }
+        NSApp.setActivationPolicy(.accessory)
+        switch activate {
+        case true: NSApp.activate(ignoringOtherApps: true)
+        case false: NSApp.deactivate()
+        case nil: break
+        }
+    }
 }
 
 protocol ClickObserving: AnyObject {

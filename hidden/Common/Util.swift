@@ -61,7 +61,7 @@ class Util {
 
     // Opens the pane too: macOS shows the prompt only the first time an app asks.
     static func requestScreenRecordingPermission(isGranted: Bool = CGPreflightScreenCaptureAccess(),
-                                                 request: () -> Void = { CGRequestScreenCaptureAccess() },
+                                                 request: () -> Void = { LiveInput.requestScreenCaptureAccess() },
                                                  open: (URL) -> Void = { NSWorkspace.shared.open($0) }) {
         guard !isGranted else { return }
         request()

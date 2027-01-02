@@ -41,17 +41,20 @@ It is safe to run next to an installed Tuckaway. Most tests run inside the app a
 share its bundle ID, so before the first one `TestRun.isolate()` has macOS refuse
 the test process:
 
-- writing any settings but its own (`TuckawayUnitTests.*`), or anything else in
-  `~/Library` outside Xcode's `Developer`;
-- making keys, clicks or the alert sound, opening or quitting apps, and changing
-  login items;
+- opening the installed copy's settings files (and reading its domain from
+  unhosted tests or child processes), writing any settings but its own
+  (`TuckawayUnitTests.*`), or writing anything else in `~/Library` outside
+  Xcode's `Developer`;
+- making keys, clicks or the alert sound, opening or quitting apps, changing
+  login items, and running `/usr/bin/tccutil`;
 - asking for Accessibility or for the Mac's location, in the installed copy's name;
 - reaching the process that draws the menu bar, which also hides its icons.
 
 If macOS can't be told to, the run ends with "Tests stopped" and no test runs.
-Rules like these don't cover taking shortcuts, watching input and VoiceOver
-announcements, so `AppDelegate.register`, `LiveInput` and `VoiceOver.post` do
-nothing in tests, and `TestRunTests` fails if other code does any of it.
+Rules like these don't cover taking shortcuts, watching input, Screen Recording
+prompts, changing activation policy, and VoiceOver announcements, so
+`AppDelegate.register`, `LiveInput` and `VoiceOver.post` do nothing in tests,
+and `TestRunTests` fails if other code does any of it.
 
 The test app is also background-only, so an installed copy doesn't open the menu
 bar for a moment to find its icon, as it does when other apps start. Copies up to

@@ -880,10 +880,16 @@ final class NativeVisibilityEngineTests: XCTestCase {
 // MARK: - Legacy engine
 
 final class LegacyLengthEngineTests: XCTestCase {
-    private let suite = TestDefaults("LegacyLengthEngine")
+    private var suite: TestDefaults!
+
+    override func setUp() {
+        super.setUp()
+        suite = TestDefaults("LegacyLengthEngine")
+    }
 
     override func tearDown() {
-        suite.remove()
+        suite?.remove()
+        suite = nil
         super.tearDown()
     }
 

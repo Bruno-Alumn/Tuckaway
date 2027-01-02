@@ -1078,7 +1078,7 @@ final class GeneralSettingsModel: ObservableObject {
     var separateHiddenItemsBar: Binding<Bool> {
         return binding({ Preferences.showHiddenItemsInSeparateBar }) { enabled in
             if enabled && !CGPreflightScreenCaptureAccess() {
-                CGRequestScreenCaptureAccess()
+                LiveInput.requestScreenCaptureAccess()
             }
             Preferences.showHiddenItemsInSeparateBar = enabled
         }

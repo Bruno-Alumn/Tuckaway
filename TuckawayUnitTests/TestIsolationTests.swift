@@ -22,6 +22,26 @@ final class TestIsolationTests: XCTestCase {
         let file = SettingsFile(name).url
         defer { try? FileManager.default.removeItem(at: file) }
         XCTAssertThrowsError(try Data("x".utf8).write(to: file))
+
+        // The installed copy's settings file can neither be opened for reading nor
+        // for writing. In unhosted tests cfprefsd also refuses reading that domain
+        // (the hosted app shares its bundle ID, so cfprefsd still serves reads of
+        // its own domain while refusing all writes).
+        if Bundle.main.bundleIdentifier != "com.brunoalumn.tuckaway" {
+            XCTAssertNil(CFPreferencesCopyKeyList("com.brunoalumn.tuckaway" as CFString,
+                                                  kCFPreferencesCurrentUser, kCFPreferencesAnyHost))
+        }
+        let realPath = SettingsFile("com.brunoalumn.tuckaway").url.path
+        let readFD = open(realPath, O_RDONLY)
+        let readErrno = errno
+        if readFD >= 0 { close(readFD) }
+        XCTAssertEqual(readFD, -1, "real settings file must not be readable")
+        XCTAssertTrue(readErrno == EPERM || readErrno == ENOENT, "unexpected errno \(readErrno)")
+        let writeFD = open(realPath, O_WRONLY | O_CREAT, 0o600)
+        let writeErrno = errno
+        if writeFD >= 0 { close(writeFD) }
+        XCTAssertEqual(writeFD, -1, "real settings file must not be writable")
+        XCTAssertEqual(writeErrno, EPERM)
     }
 
     func testTheDevelopersMacIsOutOfReach() throws {
@@ -42,5 +62,11 @@ final class TestIsolationTests: XCTestCase {
             // BOOTSTRAP_NOT_PRIVILEGED. One this macOS doesn't have would be 1102.
             XCTAssertEqual(lookUp(bootstrap_port, service, &port), 1100, service)
         }
+        #if HIDDENBAR_NATIVE_VISIBILITY
+        let tccutil = Process()
+        tccutil.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+        tccutil.arguments = ["--help"]
+        XCTAssertThrowsError(try tccutil.runToEnd(), "tccutil must not run in tests")
+        #endif
     }
 }
