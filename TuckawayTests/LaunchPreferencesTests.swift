@@ -242,6 +242,10 @@ final class LaunchPreferencesTests: XCTestCase {
         // On a French keyboard.
         XCTAssertTrue(controller.performKeyEquivalent(with: try key("&", mods: .command, code: 18)))
         XCTAssertEqual(tabs.selectedTabViewItemIndex, 0)
+        if tabs.tabViewItems.count >= 3 {
+            XCTAssertTrue(controller.performKeyEquivalent(with: try key("\"", mods: .command, code: 20)))
+            XCTAssertEqual(tabs.selectedTabViewItemIndex, 2)
+        }
         XCTAssertTrue(controller.performKeyEquivalent(with: try key("é", mods: .command, code: 19)))
         XCTAssertEqual(tabs.selectedTabViewItemIndex, 1)
         final class ClosingWindow: NSWindow {

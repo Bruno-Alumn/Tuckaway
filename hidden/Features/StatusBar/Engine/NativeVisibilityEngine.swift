@@ -102,7 +102,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     // Of those, the apps that quit since. Kept, for when they're back.
     private var quitApps: Set<String> = []
     // As last given: an app can also quit while the bar is being read.
-    private var isRunning: (String) -> Bool = { _ in true }
+    private var runningApps: (() -> Set<String>)?
     private(set) var isPeeking = false
     // Presentation mode: no app's icon shows but Tuckaway's own, whatever the
     // sections say. Collapsing and expanding meanwhile only update `state`,
@@ -385,13 +385,11 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     }
 
     private func refreshHiddenItems() {
-        guard effectiveLayout != nil else { return }
-        hiddenIcons = inventoryItems.filter(isHidden)
+        guard let effective = effectiveLayout else { return }
+        hiddenIcons = inventoryItems.filter { item in
+            item.hasIcon && item.bundleIdentifier.map { effective.sections[$0] == .hidden } ?? false
+        }
         listRunningApps()
-    }
-
-    private func isHidden(_ item: MenuBarInventoryItem) -> Bool {
-        item.hasIcon && item.bundleIdentifier.map { effectiveLayout?.sections[$0] == .hidden } ?? false
     }
 
     private func listRunningApps() {
@@ -399,20 +397,17 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     }
 
     private func findQuitApps() -> Set<String> {
-        Set(inventoryItems.compactMap(\.bundleIdentifier)).filter { !isRunning($0) }
+        guard let running = runningApps?() else { return [] }
+        return Set((inventoryItems + hiddenIcons).compactMap(\.bundleIdentifier)).subtracting(running)
     }
 
-    func leaveOutQuitApps(isRunning: @escaping (String) -> Bool) {
-        self.isRunning = isRunning
+    func leaveOutQuitApps(running: @escaping () -> Set<String>) {
+        runningApps = running
         let quit = findQuitApps()
         guard quit != quitApps else { return }
-        // Asked for the icons while it was gone, its app had none.
-        let back = quitApps.subtracting(quit).subtracting(hiddenIcons.compactMap(\.bundleIdentifier))
+        // One whose icon was asked for while it was gone waits for the next time: the
+        // icons beside it have moved into its old place, where a pick would find them.
         quitApps = quit
-        let returned = inventoryItems.filter { item in isHidden(item) && (item.bundleIdentifier.map(back.contains) ?? false) }
-        if !returned.isEmpty {
-            hiddenIcons = (hiddenIcons + returned).sorted { $0.frame.minX < $1.frame.minX }
-        }
         listRunningApps()
     }
 
@@ -854,6 +849,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
                 let found = self.newApps.tracker.observe(fresh, unreadable: unreadable)
                 self.unreadNewApps.subtract(self.newApps.tracker.known ?? [])
                 answered.compactMap(\.bundleIdentifier).forEach { self.hangingHiddenApps[$0] = nil }
+                self.quitApps = self.findQuitApps()
                 self.refreshHiddenItems()
                 if !found.isEmpty { self.reportUndecidedApps(in: layout) }
             }

@@ -1563,7 +1563,10 @@ class StatusBarController: MenuBarItemProvider {
     func runningApplicationsChanged(launched: [NSRunningApplication]) {
         applyAppTriggeredProfile()
         dropQuestionsAboutQuitApps()
-        hiddenSectionPeeker?.leaveOutQuitApps(isRunning: Self.isRunning)
+        hiddenSectionPeeker?.leaveOutQuitApps {
+            // In one go: asking for each app took over 20 ms for a full bar.
+            Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+        }
         let launched = launched.filter { Self.mayOwnNewMenuBarIcon(LaunchedApp($0)) }
         guard !launched.isEmpty else { return }
         let updated = recordVersions(of: launched)

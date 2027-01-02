@@ -37,6 +37,14 @@ final class FakeItems: MenuBarItemProvider {
     }
 }
 
+private extension NativeVisibilityEngine {
+    // These quit, the others run.
+    func quit(_ bundles: String...) {
+        let all: Set = ["com.always", "com.hidden", "com.visible", "com.other", "com.busy", "com.next", "com.quit"]
+        leaveOutQuitApps { all.subtracting(bundles) }
+    }
+}
+
 final class FakeInventory: MenuBarInventoryProviding {
     var isAuthorized = true
     var items: [MenuBarInventoryItem] = []
@@ -584,6 +592,44 @@ final class NativeVisibilityEngineTests: XCTestCase {
 
         engine.expand()
         XCTAssertTrue(collapsed.isInvalidated)
+    }
+
+    // With separators hidden only the apps that show are read, and one without an
+    // icon goes from the last full read.
+    func testAnAppThatQuitsIsLeftOutWhenTheBarIsReadInPart() {
+        let engine = makeEngine()
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        visibility.succeed(visibility.requests.count - 1)
+        let all = inventory.items
+        func hideWithoutIt() {
+            engine.quit("com.hidden")
+            inventory.items = all.filter { $0.bundleIdentifier != "com.hidden" }
+            engine.collapse { _ in }
+            visibility.succeed(visibility.requests.count - 1)
+            XCTAssertEqual(engine.hiddenItems, [])
+            inventory.items = all
+            engine.quit()
+        }
+        hideWithoutIt()
+        engine.expand()
+        visibility.succeed(visibility.requests.count - 1)
+        inventory.holdsSnapshots = true
+        engine.collapse { _ in }
+        engine.quit("com.hidden")
+        inventory.answerHeldSnapshots()
+        inventory.holdsSnapshots = false
+        visibility.succeed(visibility.requests.count - 1)
+        XCTAssertEqual(engine.hiddenItems, [], "quit while the bar was read")
+
+        engine.expand()
+        visibility.succeed(visibility.requests.count - 1)
+        hideWithoutIt()
+        engine.peekHiddenSection { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+        engine.refreshHiddenItemFrames { _ in }
+        XCTAssertEqual(engine.hiddenItems.compactMap(\.bundleIdentifier), ["com.hidden"])
+        engine.quit("com.hidden")
+        XCTAssertEqual(engine.hiddenItems, [], "only the refresh had found it")
     }
 
     // The engine gives no answer to a collapse the layout change cancels, so the
@@ -1915,15 +1961,15 @@ final class NativeVisibilityEngineNewAppTests: XCTestCase {
         let observer = NotificationCenter.default.addObserver(forName: .menuBarEngineHiddenItemsDidChange, object: engine, queue: nil) { _ in changes += 1 }
         defer { NotificationCenter.default.removeObserver(observer) }
         let requests = visibility.requests.count
-        engine.leaveOutQuitApps { $0 != "com.other" }
+        engine.quit("com.other")
         XCTAssertEqual(engine.hiddenItems, [item("com.hidden", x: 1100)])
-        engine.leaveOutQuitApps { _ in true }
+        engine.quit()
         XCTAssertEqual(engine.hiddenItems, both)
         XCTAssertEqual(changes, 2, "the number by the arrow follows")
         XCTAssertEqual(visibility.requests.count, requests, "without touching the bar")
 
         // One that quits during a read can still be in what it found.
-        engine.leaveOutQuitApps { $0 != "com.other" }
+        engine.quit("com.other")
         engine.expand()
         engine.invalidateLayout()
         engine.collapse { _ in }
@@ -1933,9 +1979,9 @@ final class NativeVisibilityEngineNewAppTests: XCTestCase {
         // A new app makes the layout unknown, not which apps run.
         engine.expand()
         engine.invalidateLayout()
-        engine.leaveOutQuitApps { _ in true }
+        engine.quit()
         XCTAssertEqual(engine.hiddenItems, both)
-        engine.leaveOutQuitApps { $0 != "com.hidden" }
+        engine.quit("com.hidden")
         XCTAssertEqual(engine.hiddenItems, [item("com.other", x: 1050)])
     }
 
@@ -1951,17 +1997,21 @@ final class NativeVisibilityEngineNewAppTests: XCTestCase {
         let all = inventory.items
         inventory.items = [item("com.hidden", x: 1090), item("com.other", x: 1040)]
         engine.refreshHiddenItemFrames { _ in }
-        engine.leaveOutQuitApps { $0 != "com.visible" }
+        engine.quit("com.visible")
         XCTAssertEqual(engine.hiddenItems, [item("com.other", x: 1040), item("com.hidden", x: 1090)])
 
-        // One that was gone while its icon was asked for is listed once it's back.
-        engine.leaveOutQuitApps { $0 != "com.other" }
-        inventory.items = [item("com.hidden", x: 1090)]
+        // Put back in its old place, it lay over the one that had moved there, and
+        // picking one clicked the other.
+        engine.quit("com.hidden")
+        inventory.items = [item("com.other", x: 1100)]
         engine.refreshHiddenItemFrames { _ in }
-        XCTAssertEqual(engine.hiddenItems, [item("com.hidden", x: 1090)])
         inventory.items = all
-        engine.leaveOutQuitApps { _ in true }
-        XCTAssertEqual(engine.hiddenItems, [item("com.other", x: 1050), item("com.hidden", x: 1090)])
+        engine.quit()
+        XCTAssertEqual(engine.hiddenItems, [item("com.other", x: 1100)])
+        var fresh: [MenuBarInventoryItem] = []
+        engine.refreshHiddenItemFrames { fresh = $0 }
+        XCTAssertEqual(engine.hiddenItems, fresh)
+        XCTAssertEqual(Set(fresh.compactMap(\.bundleIdentifier)), ["com.hidden", "com.other"], "asked for again, it's there")
     }
 
     // It counted as seen, so the next read hid it without the question.
@@ -2510,7 +2560,7 @@ final class FreshHiddenFramesTests: XCTestCase {
                                             itemFrame: { _ in CGRect(x: 1200, y: 0, width: 24, height: 24) },
                                             displays: { [mainDisplay] }, isLTR: { true })
         engine.readVisibleApps { _ in }
-        engine.leaveOutQuitApps { $0 != "com.quit" }
+        engine.quit("com.quit")
         let listed = engine.hiddenItems
         XCTAssertEqual(listed.compactMap(\.bundleIdentifier), ["com.busy", "com.next"])
         inventory.items = [busy("com.busy"), item("com.next", x: 1100)]
