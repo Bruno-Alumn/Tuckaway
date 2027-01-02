@@ -22,7 +22,11 @@ final class StatusBarControllerTests: XCTestCase {
         var alwaysHidden: (enabled: Bool, separatorHidden: Bool)?
         var profile: Set<String>?
         var visibleApps: [String]?
-        private(set) var isPresenting = false
+        var isPresenting = false {
+            didSet {
+                if isPresenting != oldValue { NotificationCenter.default.post(name: .menuBarEnginePresentingDidChange, object: self) }
+            }
+        }
         // As the native engine does when asked during a collapse.
         var startsPresentingOnExpand = false
         // As the native engine does when it has no layout to return to.
@@ -2520,6 +2524,22 @@ final class StatusBarControllerTests: XCTestCase {
         }
     }
 
+    // Until then an arrow press only took back a row that would never come.
+    func testAPictureThatNeverComesIsGivenUpOn() throws {
+        for steps in 0...2 {
+            let engine = try openNativeBar()
+            [takePicture, fireOpeningStep].prefix(steps).forEach { $0() }
+            try XCTUnwrap(delays.first { $0.delay == 3 }).work.perform()
+            XCTAssertFalse(freeze.isShown, "\(steps)")
+            while !captures.isEmpty { takePicture() }
+            fireOpeningSteps()
+            XCTAssertFalse(separateBar.isShown, "too late, \(steps)")
+            XCTAssertEqual(engine.state, .collapsed, "\(steps)")
+            try pressArrow()
+            XCTAssertEqual(captures.map(\.excludesOwnWindows), [false], "the next press tries again, \(steps)")
+        }
+    }
+
     // The row came up on the lock screen.
     func testLockingWhileTheNativeBarOpensTakesItBack() throws {
         Preferences.collapseWhenLocked = true
@@ -4935,6 +4955,18 @@ final class StatusBarControllerTests: XCTestCase {
         ))
         XCTAssertEqual(preferred.display.identifier, "external")
         XCTAssertEqual(preferred.items.compactMap(\.bundleIdentifier), ["com.c"])
+
+        // With none there, the display with the most, and the first of two alike.
+        let other = MenuBarDisplay(identifier: "other",
+                                   appKitFrame: CGRect(x: -1000, y: 0, width: 1000, height: 800),
+                                   accessibilityFrame: CGRect(x: -1000, y: 0, width: 1000, height: 800))
+        func pick(_ items: [MenuBarInventoryItem]) -> String? {
+            StatusBarController.selectSeparateBarDisplay(items: items, preferredDisplay: other,
+                                                         displays: [external, laptop, other])?.display.identifier
+        }
+        XCTAssertEqual(pick([a, b, c]), "laptop")
+        XCTAssertEqual(pick([a, c]), "external")
+        XCTAssertNil(pick([]))
     }
 
     func testReSelectingCurrentDisplayProfileDoesNotOverrideNewerTrigger() throws {
@@ -4982,6 +5014,13 @@ final class StatusBarControllerTests: XCTestCase {
         controller.togglePresentationMode()
         XCTAssertEqual(controller.toggleItem.button?.accessibilityLabel(), "Presentation Mode".localized)
         controller.togglePresentationMode()
+
+        // Asked for during a collapse it starts later, and macOS can end it.
+        peeker.isPresenting = true
+        XCTAssertEqual(controller.toggleItem.button?.accessibilityLabel(), "Presentation Mode".localized)
+        peeker.isPresenting = false
+        XCTAssertEqual(controller.toggleItem.button?.accessibilityLabel(),
+                       "\("Show hidden icons".localized), \(String(format: "%d icons".localized, 3))")
 
         controller.expandCollapseIfNeeded()
         XCTAssertEqual(controller.toggleItem.button?.accessibilityLabel(), "Hide icons".localized)

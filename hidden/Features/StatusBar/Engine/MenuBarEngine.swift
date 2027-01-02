@@ -129,6 +129,9 @@ protocol CommandDragSuspending: AnyObject {
 extension Notification.Name {
     // The bar collapsed or expanded.
     static let menuBarEngineStateDidChange = Notification.Name("NativeVisibilityEngineStateDidChange")
+    // Presentation mode started or ended, which can be later than asked, or because
+    // macOS refused it, with the bar's state as it was.
+    static let menuBarEnginePresentingDidChange = Notification.Name("NativeVisibilityEnginePresentingDidChange")
     // The number of hidden icons changed.
     static let menuBarEngineHiddenItemsDidChange = Notification.Name("NativeVisibilityEngineHiddenItemsDidChange")
 }

@@ -303,6 +303,7 @@ class StatusBarController: MenuBarItemProvider {
         NotificationCenter.default.addObserver(self, selector: #selector(fitSpacersToState), name: .menuBarEngineStateDidChange, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(updateHiddenCount), name: .menuBarEngineStateDidChange, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(updateHiddenCount), name: .menuBarEngineHiddenItemsDidChange, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(updateExpandAccessibilityLabel), name: .menuBarEnginePresentingDidChange, object: menuBarEngine)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(handleLockOrSleep), name: NSWorkspace.screensDidSleepNotification, object: nil)
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(handleUnlockOrScreenWake), name: NSWorkspace.screensDidWakeNotification, object: nil)
         DistributedNotificationCenter.default().addObserver(self, selector: #selector(handleScreenLocked), name: NSNotification.Name("com.apple.screenIsLocked"), object: nil)
@@ -1654,7 +1655,7 @@ class StatusBarController: MenuBarItemProvider {
         updateExpandAccessibilityLabel()
     }
 
-    private func updateExpandAccessibilityLabel() {
+    @objc private func updateExpandAccessibilityLabel() {
         guard let button = btnExpandCollapse.button else { return }
         var label = (arrowOpensBar ? "Show hidden icons" : "Hide icons").localized
         if didCreateMenuBarEngine && isPresenting {
@@ -2371,19 +2372,18 @@ extension StatusBarController {
         timer?.invalidate()
         let request = startHiddenItemsRequest()
         isOpeningSeparateBar = true
+        // The whole capture takes well under a second. If an answer never comes,
+        // don't leave a picture over the live bar, or the row opening for good.
+        environment.after(3, DispatchWorkItem { [weak self] in
+            guard let self, request == self.hiddenItemsRequest, self.isOpeningSeparateBar else { return }
+            NSLog("SeparateBar: capture didn't finish; giving up")
+            self.endHiddenItemsRequest()
+        })
         let stripFrame = display.appKitRect(fromAccessibility: strip)
         environment.captureStrip(strip, display, false) { [weak self] still, _ in
             guard let self, request == self.hiddenItemsRequest else { return }
             if let still {
                 self.hiddenItemsFreezeController.show(still, frame: stripFrame)
-                // The whole capture takes well under a second. If an answer
-                // never comes, don't leave a picture over the live bar.
-                self.environment.after(3, DispatchWorkItem { [weak self] in
-                    guard let self, request == self.hiddenItemsRequest,
-                          self.hiddenItemsFreezeController.isVisible else { return }
-                    NSLog("SeparateBar: capture didn't finish; giving up")
-                    self.endHiddenItemsRequest()
-                })
             }
             peeker.peekHiddenSection { [weak self] succeeded in
                 guard let self, request == self.hiddenItemsRequest else { return }
@@ -3012,7 +3012,6 @@ extension StatusBarController {
             newAppPrompt.hide()
         }
         presenter.setPresenting(presenting)
-        updateExpandAccessibilityLabel()
         updateActivityReveal()
         // The engine opens the bar if an app launch or a wake made it forget the
         // layout meanwhile. The user had it hidden, so hide it again, but not

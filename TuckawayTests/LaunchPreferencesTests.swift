@@ -239,8 +239,16 @@ final class LaunchPreferencesTests: XCTestCase {
             XCTAssertTrue(controller.performKeyEquivalent(with: try key("3", mods: .command)))
             XCTAssertEqual(tabs.selectedTabViewItemIndex, 2)
         }
+        final class ClosingWindow: NSWindow {
+            var closes = 0
+            override func performClose(_ sender: Any?) { closes += 1 }
+        }
+        let window = ClosingWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        controller.window = window
         XCTAssertTrue(controller.performKeyEquivalent(with: try key("W", mods: [.command, .shift])))
         XCTAssertTrue(controller.performKeyEquivalent(with: try key("w", mods: [.command, .capsLock])))
+        XCTAssertEqual(window.closes, 2)
     }
 
     func testWindowBringToFrontDeminiaturizesBeforeOrderingFront() {

@@ -2157,6 +2157,23 @@ final class PresentationModeRobustnessTests: XCTestCase {
 
     // An app launch, a wake or a display change used to drop presentation
     // mode's restriction while it still showed as on.
+    // The arrow's label follows it.
+    func testPresentingLateOrRefusedIsAnnounced() {
+        let engine = makeEngine()
+        var changes: [Bool] = []
+        let observer = NotificationCenter.default.addObserver(forName: .menuBarEnginePresentingDidChange, object: engine, queue: nil) { _ in
+            changes.append(engine.isPresenting)
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        engine.collapse { _ in }
+        engine.setPresenting(true)
+        XCTAssertEqual(changes, [], "once the collapse is answered")
+        visibility.succeed(visibility.requests.count - 1)
+        XCTAssertEqual(changes, [true])
+        engine.setPresenting(false)
+        XCTAssertEqual(changes, [true, false])
+    }
+
     func testLayoutChangesKeepPresenting() {
         let engine = makeEngine()
         engine.setPresenting(true)

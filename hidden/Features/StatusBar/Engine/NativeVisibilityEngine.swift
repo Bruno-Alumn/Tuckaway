@@ -101,7 +101,11 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     // Presentation mode: no app's icon shows but Tuckaway's own, whatever the
     // sections say. Collapsing and expanding meanwhile only update `state`,
     // which is applied when presentation mode ends.
-    private(set) var isPresenting = false
+    private(set) var isPresenting = false {
+        didSet {
+            if isPresenting != oldValue { NotificationCenter.default.post(name: .menuBarEnginePresentingDidChange, object: self) }
+        }
+    }
     // Asked for while a collapse was being worked out; applied once it is.
     private var isPresentingPending = false
 
