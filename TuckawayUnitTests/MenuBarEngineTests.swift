@@ -1883,6 +1883,52 @@ final class NativeVisibilityEngineNewAppTests: XCTestCase {
         XCTAssertEqual(reported, [["com.new"], ["com.new"]], "still undecided, so asked about again")
     }
 
+    func testOnlyUndecidedAppsAreAskedAboutWhenTheyComeBack() {
+        inventory.items.append(item("com.new", x: 1050))
+        let engine = makeEngine()
+        var reported: [[String]] = []
+        engine.onNewApps = { reported.append($0) }
+        engine.reportUndecidedApps(among: ["com.new"])
+        XCTAssertEqual(reported, [], "not read yet")
+        engine.collapse { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+        reported = []
+        engine.reportUndecidedApps(among: ["com.hidden"])
+        XCTAssertEqual(reported, [])
+        engine.reportUndecidedApps(among: ["com.hidden", "com.new"])
+        XCTAssertEqual(reported, [["com.new"]])
+        engine.resolveNewApp("com.new", keepVisible: false)
+        engine.reportUndecidedApps(among: ["com.new"])
+        XCTAssertEqual(reported, [["com.new"]])
+    }
+
+    // It still counted, and Find Hidden Icon listed it.
+    func testAQuitAppsIconIsntListedUntilItsBack() {
+        inventory.items.append(item("com.other", x: 1050))
+        store.tracker.known?.insert("com.other")
+        let engine = makeEngine()
+        engine.collapse { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+        let both = engine.hiddenItems
+        XCTAssertEqual(Set(both.compactMap(\.bundleIdentifier)), ["com.hidden", "com.other"])
+        var changes = 0
+        let observer = NotificationCenter.default.addObserver(forName: .menuBarEngineHiddenItemsDidChange, object: engine, queue: nil) { _ in changes += 1 }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        let requests = visibility.requests.count
+        engine.leaveOutQuitApps { $0 != "com.other" }
+        XCTAssertEqual(engine.hiddenItems, [item("com.hidden", x: 1100)])
+        engine.leaveOutQuitApps { _ in true }
+        XCTAssertEqual(engine.hiddenItems, both)
+        XCTAssertEqual(changes, 2, "the number by the arrow follows")
+        XCTAssertEqual(visibility.requests.count, requests, "without touching the bar")
+
+        // What a new read finds is running.
+        engine.leaveOutQuitApps { _ in false }
+        engine.expand()
+        engine.collapse { _ in }
+        XCTAssertEqual(engine.hiddenItems, both)
+    }
+
     // It counted as seen, so the next read hid it without the question.
     func testANewAppThatDoesntAnswerAtFirstIsAskedAboutOnceItDoes() {
         for profile in [nil, ["com.visible"]] as [Set<String>?] {

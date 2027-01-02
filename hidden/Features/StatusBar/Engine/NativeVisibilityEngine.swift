@@ -97,6 +97,8 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     // Every item from that read, so hiddenItems can follow a decision about a
     // new or kept app without reading the bar again.
     private var inventoryItems: [MenuBarInventoryItem] = []
+    // Of those, the apps that quit since. Kept, for when they're back.
+    private var quitApps: Set<String> = []
     private(set) var isPeeking = false
     // Presentation mode: no app's icon shows but Tuckaway's own, whatever the
     // sections say. Collapsing and expanding meanwhile only update `state`,
@@ -380,8 +382,15 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     private func refreshHiddenItems() {
         guard let effective = effectiveLayout else { return }
         hiddenItems = inventoryItems.filter { item in
-            item.hasIcon && item.bundleIdentifier.map { effective.sections[$0] == .hidden } ?? false
+            item.hasIcon && item.bundleIdentifier.map { effective.sections[$0] == .hidden && !quitApps.contains($0) } ?? false
         }
+    }
+
+    func leaveOutQuitApps(isRunning: (String) -> Bool) {
+        let quit = Set(inventoryItems.compactMap(\.bundleIdentifier)).filter { !isRunning($0) }
+        guard quit != quitApps else { return }
+        quitApps = quit
+        refreshHiddenItems()
     }
 
     // The user chose for a new app, or moved a kept one in Menu Bar Items.
@@ -685,6 +694,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
             // active profile and the frontmost app.
             let effective = self.effectiveLayout ?? resolved
             self.inventoryItems = inventory
+            self.quitApps = []
             self.refreshHiddenItems()
             if !found.isEmpty {
                 NSLog("NativeVisibility: keeping new menu-bar apps visible: \(found)")
@@ -702,6 +712,12 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
         if !undecided.isEmpty {
             onNewApps?(undecided)
         }
+    }
+
+    func reportUndecidedApps(among bundles: Set<String>) {
+        guard var layout else { return }
+        layout.sections = layout.sections.filter { bundles.contains($0.key) }
+        reportUndecidedApps(in: layout)
     }
 
     private static func unreadable(_ inventory: [MenuBarInventoryItem]) -> Set<String> {

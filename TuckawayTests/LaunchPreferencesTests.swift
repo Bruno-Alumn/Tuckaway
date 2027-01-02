@@ -239,12 +239,19 @@ final class LaunchPreferencesTests: XCTestCase {
             XCTAssertTrue(controller.performKeyEquivalent(with: try key("3", mods: .command)))
             XCTAssertEqual(tabs.selectedTabViewItemIndex, 2)
         }
+        // On a French keyboard.
+        XCTAssertTrue(controller.performKeyEquivalent(with: try key("&", mods: .command, code: 18)))
+        XCTAssertEqual(tabs.selectedTabViewItemIndex, 0)
+        XCTAssertTrue(controller.performKeyEquivalent(with: try key("é", mods: .command, code: 19)))
+        XCTAssertEqual(tabs.selectedTabViewItemIndex, 1)
         final class ClosingWindow: NSWindow {
             var closes = 0
             override func performClose(_ sender: Any?) { closes += 1 }
         }
         let window = ClosingWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false
+        // Menu Bar Items ends its session when it leaves a window, which needs the status bar.
+        tabs.selectedTabViewItemIndex = 0
         controller.window = window
         XCTAssertTrue(controller.performKeyEquivalent(with: try key("W", mods: [.command, .shift])))
         XCTAssertTrue(controller.performKeyEquivalent(with: try key("w", mods: [.command, .capsLock])))

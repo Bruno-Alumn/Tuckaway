@@ -115,7 +115,9 @@ class PreferencesWindowController: NSWindowController, NSWindowDelegate {
             window?.performClose(nil)
             return true
         }
-        if mods == .command, let key, let index = ["1", "2", "3"].firstIndex(of: key), index < tabs.tabViewItems.count {
+        // By place too: a French keyboard gives digits only with Shift.
+        if mods == .command, let index = ["1", "2", "3"].firstIndex(of: key) ?? [18, 19, 20].firstIndex(of: event.keyCode),
+           index < tabs.tabViewItems.count {
             tabs.selectedTabViewItemIndex = index
             return true
         }

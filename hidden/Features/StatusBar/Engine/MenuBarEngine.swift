@@ -63,6 +63,8 @@ protocol HiddenSectionPeeking: AnyObject {
     // Also with the icons in `listed`, a list made before: one of its apps may
     // show for now, and isn't in hiddenItems then.
     func refreshHiddenItemFrames(listed: [MenuBarInventoryItem], completion: @escaping ([MenuBarInventoryItem]) -> Void)
+    // An app that quit has no icon to count or pick until it's back.
+    func leaveOutQuitApps(isRunning: (String) -> Bool)
 }
 
 // macOS 27: which apps' icons are out of the bar right now. Accessibility goes
@@ -85,6 +87,8 @@ protocol NewMenuBarAppReporting: AnyObject {
     // Apps shown whatever their icon's place: kept, or new and undecided.
     var keptVisibleApps: Set<String> { get }
     func resolveNewApp(_ bundle: String, keepVisible: Bool)
+    // Those of `bundles` the last read found and the user hasn't decided on.
+    func reportUndecidedApps(among bundles: Set<String>)
 }
 
 // Presentation mode (macOS 27): hide every app's icon but Tuckaway's own;

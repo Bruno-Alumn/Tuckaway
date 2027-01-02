@@ -520,11 +520,14 @@ class StatusBarController: MenuBarItemProvider {
     }
 
     func handleMenuBarClick() {
-        guard isMouseInMenuBar else { return }
+        // Presentation mode ends with the arrow, not with a stray click while the
+        // screen is shared, and Menu Bar Items needs its icons.
+        guard isMouseInMenuBar, !isPresenting, !isManagingItems else { return }
         let wasShowing = isShowingHiddenIcons
         hitTest { [weak self] hit in
             // Shown or hidden some other way meanwhile, a toggle would undo that.
             guard let self, ExpandCollapseActionResolver.isEmptyMenuBar(role: hit.role),
+                  !self.isPresenting, !self.isManagingItems,
                   self.isShowingHiddenIcons == wasShowing else { return }
             self.expandCollapseIfNeeded()
         }
@@ -1560,6 +1563,7 @@ class StatusBarController: MenuBarItemProvider {
     func runningApplicationsChanged(launched: [NSRunningApplication]) {
         applyAppTriggeredProfile()
         dropQuestionsAboutQuitApps()
+        hiddenSectionPeeker?.leaveOutQuitApps(isRunning: Self.isRunning)
         let launched = launched.filter { Self.mayOwnNewMenuBarIcon(LaunchedApp($0)) }
         guard !launched.isEmpty else { return }
         let updated = recordVersions(of: launched)
@@ -1575,6 +1579,8 @@ class StatusBarController: MenuBarItemProvider {
                 activityReveal.updated(updated)
                 if menuBarEngine.state == .collapsed { revealUpdatedApps() }
             }
+            // The question went when the app quit, and no read brings it back.
+            if !needsFreshLayout { newAppReporter?.reportUndecidedApps(among: Set(launched.compactMap(\.bundleIdentifier))) }
         }
         applyScheduledProfile()
     }
