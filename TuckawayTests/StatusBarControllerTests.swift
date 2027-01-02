@@ -22,7 +22,11 @@ final class StatusBarControllerTests: XCTestCase {
         var alwaysHidden: (enabled: Bool, separatorHidden: Bool)?
         var profile: Set<String>?
         var visibleApps: [String]?
-        private(set) var isPresenting = false
+        var isPresenting = false {
+            didSet {
+                if isPresenting != oldValue { NotificationCenter.default.post(name: .menuBarEnginePresentingDidChange, object: self) }
+            }
+        }
         // As the native engine does when asked during a collapse.
         var startsPresentingOnExpand = false
         // As the native engine does when it has no layout to return to.
@@ -99,7 +103,12 @@ final class StatusBarControllerTests: XCTestCase {
         var hiddenItems: [MenuBarInventoryItem] = []
         let isPeeking = false
         var canPeek = false
-        func peekHiddenSection(completion: @escaping (Bool) -> Void) { completion(canPeek) }
+        // As the real one, which opens the bar when macOS refuses or doesn't answer.
+        var opensWhenPeekFails = false
+        func peekHiddenSection(completion: @escaping (Bool) -> Void) {
+            if !canPeek, opensWhenPeekFails { state = .expanded }
+            completion(canPeek)
+        }
         func endPeek() {}
         var asked: [[MenuBarInventoryItem]] = []
         var whileReading: () -> Void = {}
@@ -159,6 +168,7 @@ final class StatusBarControllerTests: XCTestCase {
     private final class FakeFreeze: HiddenItemsBarFreezeController {
         var isShown = false
         override var isVisible: Bool { isShown }
+        override func show(_ image: CGImage, frame: CGRect) { isShown = true }
         override func hide() { isShown = false }
     }
 
@@ -217,6 +227,9 @@ final class StatusBarControllerTests: XCTestCase {
     private var screens = [StatusBarEnvironment.ScreenLayout(id: 1, frame: CGRect(x: 0, y: 0, width: 1440, height: 900))]
     private var mouseLocation = CGPoint.zero
     private var arrowFrame: CGRect?
+    // Pictures asked for, which wait to be taken.
+    private var captures: [(excludesOwnWindows: Bool, take: () -> Void)] = []
+    private var canPicture = true
     private var appAge: TimeInterval?
     private var accessibilityRequests = 0
     private var preferencesOpened = 0
@@ -255,6 +268,8 @@ final class StatusBarControllerTests: XCTestCase {
         iconSearch = FakeIconSearch()
         mouseLocation = .zero
         arrowFrame = nil
+        captures = []
+        canPicture = true
         appAge = nil
         accessibilityRequests = 0
         preferencesOpened = 0
@@ -325,6 +340,9 @@ final class StatusBarControllerTests: XCTestCase {
             NSScreen.screens.first.map {
                 HiddenItemsBarCapture(items: [], screen: $0, separatorFrame: .zero, menuBarOverlayFrame: .zero, prefersDarkBackground: false)
             }
+        }
+        environment.captureStrip = { [unowned self] strip, _, excludesOwnWindows, completion in
+            captures.append((excludesOwnWindows, { [unowned self] in completion(canPicture ? picture(of: strip) : nil, 1) }))
         }
         environment.makeFreeze = { [unowned self] in freeze }
         environment.makeIconSearch = { [unowned self] in iconSearch }
@@ -2399,8 +2417,8 @@ final class StatusBarControllerTests: XCTestCase {
 
     // Each only once, as the real delays do.
     private func fireOpeningStep() {
-        let due = delays.filter { $0.delay < 0.2 }
-        delays.removeAll { $0.delay < 0.2 }
+        let due = delays.filter { $0.delay <= 0.2 }
+        delays.removeAll { $0.delay <= 0.2 }
         for (_, work) in due where !work.isCancelled { work.perform() }
     }
 
@@ -2415,8 +2433,10 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertTrue(separateBar.isShown)
         XCTAssertFalse(captureShield.isShown)
         XCTAssertEqual(engine.state, .collapsed)
+        XCTAssertEqual(controller.toggleItem.button?.accessibilityLabel(), "Hide icons".localized)
         try pressArrow()
         XCTAssertFalse(separateBar.isShown)
+        XCTAssertEqual(controller.toggleItem.button?.accessibilityLabel(), "Show hidden icons".localized)
         XCTAssertEqual(engine.state, .collapsed)
         try pressArrow()
         fireOpeningSteps()
@@ -2425,6 +2445,130 @@ final class StatusBarControllerTests: XCTestCase {
         try pressArrow()
         fireOpeningSteps()
         XCTAssertTrue(separateBar.isShown, "it was no longer opening")
+    }
+
+    private func picture(of strip: CGRect) -> CGImage? {
+        CGContext(data: nil, width: Int(strip.width), height: Int(strip.height), bitsPerComponent: 8, bytesPerRow: 0,
+                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.makeImage()
+    }
+
+    // On macOS 27 the row takes two pictures, with the hidden icons shown in between.
+    private func openNativeBar() throws -> PeekingEngine {
+        try XCTSkipIf(NSScreen.screens.isEmpty)
+        Preferences.isAutoHide = false
+        Preferences.showHiddenItemsInSeparateBar = true
+        canCaptureScreen = true
+        separateBar.isShown = false
+        captures = []
+        let screen = try XCTUnwrap(NSScreen.screens.first).frame
+        arrowFrame = CGRect(x: screen.midX, y: screen.maxY - 24, width: 20, height: 24)
+        let engine = PeekingEngine()
+        engine.canPeek = true
+        engine.hiddenItems = [MenuBarInventoryItem(bundleIdentifier: "a", frame: CGRect(x: screen.midX - 100, y: 0, width: 20, height: 24))]
+        controller = StatusBarController(environment: environment(engine: engine))
+        engine.state = .collapsed
+        delays = []
+        try pressArrow()
+        XCTAssertEqual(captures.map(\.excludesOwnWindows), [false])
+        return engine
+    }
+
+    private func takePicture() {
+        guard !captures.isEmpty else { return }
+        captures.removeFirst().take()
+    }
+
+    func testTheNativeBarOpens() throws {
+        let engine = try openNativeBar()
+        takePicture()
+        XCTAssertTrue(freeze.isShown)
+        fireOpeningStep()
+        XCTAssertEqual(captures.map(\.excludesOwnWindows), [true])
+        takePicture()
+        XCTAssertFalse(separateBar.isShown, "the icons are still going")
+        fireOpeningStep()
+        XCTAssertTrue(separateBar.isShown)
+        XCTAssertFalse(freeze.isShown)
+        XCTAssertEqual(engine.state, .collapsed)
+        XCTAssertEqual(controller.toggleItem.button?.accessibilityLabel(), "Hide icons".localized)
+        try pressArrow()
+        XCTAssertFalse(separateBar.isShown)
+        XCTAssertEqual(controller.toggleItem.button?.accessibilityLabel(), "Show hidden icons".localized)
+    }
+
+    func testPresentationModeClosesTheSeparateBarForGood() throws {
+        let engine = try openNativeBar()
+        takePicture()
+        fireOpeningStep()
+        takePicture()
+        fireOpeningStep()
+        XCTAssertTrue(separateBar.isShown)
+        controller.togglePresentationMode()
+        XCTAssertFalse(separateBar.isShown)
+        XCTAssertEqual(controller.toggleItem.button?.accessibilityLabel(), "Presentation Mode".localized)
+        controller.togglePresentationMode()
+        XCTAssertEqual(engine.state, .collapsed)
+        XCTAssertEqual(controller.toggleItem.button?.accessibilityLabel(), "Show hidden icons".localized)
+        XCTAssertEqual(controller.toggleItem.button?.image?.tiffRepresentation, Assets.expandImage?.tiffRepresentation)
+    }
+
+    // It counted as opening for good, and the next change of display hid the bar.
+    func testABarOpenedBecauseTheNativeOneCouldntBeStaysOpen() throws {
+        for failsAtPeek in [true, false] {
+            let engine = try openNativeBar()
+            if failsAtPeek {
+                engine.canPeek = false
+                engine.opensWhenPeekFails = true
+                takePicture()
+            } else {
+                takePicture()
+                fireOpeningStep()
+                canPicture = false
+                takePicture()
+                // The icons couldn't be hidden again either.
+                engine.state = .expanded
+                fireOpeningStep()
+                canPicture = true
+            }
+            XCTAssertEqual(engine.state, .expanded, "at peek: \(failsAtPeek)")
+            XCTAssertFalse(freeze.isShown, "at peek: \(failsAtPeek)")
+            XCTAssertFalse(separateBar.isShown, "at peek: \(failsAtPeek)")
+            let collapses = engine.collapses
+            displaysChange()
+            XCTAssertEqual(engine.collapses, collapses, "at peek: \(failsAtPeek)")
+            XCTAssertEqual(engine.state, .expanded, "at peek: \(failsAtPeek)")
+        }
+    }
+
+    // Until then an arrow press only took back a row that would never come.
+    func testAPictureThatNeverComesIsGivenUpOn() throws {
+        for steps in 0...2 {
+            let engine = try openNativeBar()
+            [takePicture, fireOpeningStep].prefix(steps).forEach { $0() }
+            try XCTUnwrap(delays.first { $0.delay == 3 }).work.perform()
+            XCTAssertFalse(freeze.isShown, "\(steps)")
+            while !captures.isEmpty { takePicture() }
+            fireOpeningSteps()
+            XCTAssertFalse(separateBar.isShown, "too late, \(steps)")
+            XCTAssertEqual(engine.state, .collapsed, "\(steps)")
+            try pressArrow()
+            XCTAssertEqual(captures.map(\.excludesOwnWindows), [false], "the next press tries again, \(steps)")
+        }
+    }
+
+    // The row came up on the lock screen.
+    func testLockingWhileTheNativeBarOpensTakesItBack() throws {
+        Preferences.collapseWhenLocked = true
+        for steps in 0...3 {
+            let engine = try openNativeBar()
+            let opening = [takePicture, fireOpeningStep, takePicture, fireOpeningStep]
+            opening.prefix(steps).forEach { $0() }
+            controller.handleScreenLocked()
+            opening.dropFirst(steps).forEach { $0() }
+            XCTAssertFalse(separateBar.isShown, "\(steps)")
+            XCTAssertFalse(freeze.isShown, "\(steps)")
+            XCTAssertEqual(engine.state, .collapsed, "\(steps)")
+        }
     }
 
     func testLockingWhileTheSeparatorEnginesBarOpensTakesItBack() throws {
@@ -4721,6 +4865,212 @@ final class StatusBarControllerTests: XCTestCase {
         controller.handleConfigurationDragEvent(up)
         performDelays()
         XCTAssertEqual(separatorEngine.state, .expanded)
+    }
+
+    func testConfigurationDragCollapseDefersWhileManagingItems() throws {
+        Preferences.showHiddenItemsInSeparateBar = true
+        let separatorEngine = SeparatorEngine()
+        controller = StatusBarController(environment: environment(engine: separatorEngine))
+        for _ in 0...20 where separatorEngine.collapses == 0 { fireLastDelay() }
+        XCTAssertEqual(separatorEngine.state, .collapsed)
+
+        let drag = try XCTUnwrap(NSEvent.mouseEvent(with: .leftMouseDragged, location: .zero, modifierFlags: .command,
+                                                    timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        isMouseInMenuBar = true
+        controller.handleConfigurationDragEvent(drag)
+        XCTAssertEqual(separatorEngine.state, .expanded)
+
+        // Opening Menu Bar Items while temporarily expanded for a configuration drag must
+        // keep the bar open while managing, then collapse once Menu Bar Items closes.
+        isMouseInMenuBar = false
+        controller.prepareForItemManagement { _ in }
+        performDelays()
+        XCTAssertEqual(separatorEngine.state, .expanded)
+        controller.endItemManagement()
+        performDelays()
+        XCTAssertEqual(separatorEngine.state, .collapsed)
+    }
+
+    func testLockedScreenStaysCollapsedWhenExternalDisplayReconnectsWhileLocked() {
+        Preferences.expandWhenExternalDisplayConnected = true
+        Preferences.collapseWhenLocked = true
+        launch()
+        externalDisplays = [2]
+        displaysChange()
+        XCTAssertEqual(engine.state, .expanded)
+
+        controller.handleScreenLocked()
+        XCTAssertEqual(engine.state, .collapsed)
+
+        // Display drops HPD during sleep and reconnects at the Lock Screen: must stay collapsed.
+        externalDisplays = []
+        displaysChange()
+        performDelays()
+        XCTAssertEqual(engine.state, .collapsed)
+        externalDisplays = [2]
+        displaysChange()
+        performDelays()
+        XCTAssertEqual(engine.state, .collapsed, "must not expand on Lock Screen when display reconnects")
+
+        // Once unlocked with the external display still attached, restore the hold.
+        controller.handleScreenUnlocked()
+        XCTAssertEqual(engine.state, .expanded)
+    }
+
+    // Menu Bar Items keeps the bar open as the Mac locks. Without auto-collapse only
+    // the display's going hides it again.
+    func testUnpluggingWhileLockedHidesTheBarTheDisplayHeldOpen() {
+        Preferences.expandWhenExternalDisplayConnected = true
+        Preferences.collapseWhenLocked = true
+        Preferences.isAutoHide = false
+        launch()
+        externalDisplays = [2]
+        displaysChange()
+        XCTAssertEqual(engine.state, .expanded)
+
+        controller.prepareForItemManagement { _ in }
+        controller.handleScreenLocked()
+        externalDisplays = []
+        displaysChange()
+        performDelays()
+        XCTAssertEqual(engine.state, .expanded, "the icons are being arranged")
+        controller.handleScreenUnlocked()
+        controller.endItemManagement()
+        performDelays()
+        XCTAssertEqual(engine.state, .collapsed)
+
+        // And nothing of the hold is left: the bar opened by hand hides by itself.
+        Preferences.isAutoHide = true
+        autoCollapse = nil
+        controller.expandCollapseIfNeeded()
+        XCTAssertEqual(engine.state, .expanded)
+        XCTAssertNotNil(autoCollapse)
+    }
+
+    func testSelectSeparateBarDisplayFallsBackToDisplayContainingItems() throws {
+        let laptop = MenuBarDisplay(identifier: "laptop",
+                                    appKitFrame: CGRect(x: 0, y: 0, width: 1512, height: 982),
+                                    accessibilityFrame: CGRect(x: 0, y: 0, width: 1512, height: 982))
+        let external = MenuBarDisplay(identifier: "external",
+                                      appKitFrame: CGRect(x: 1512, y: 0, width: 2560, height: 1440),
+                                      accessibilityFrame: CGRect(x: 1512, y: 0, width: 2560, height: 1440))
+        let a = MenuBarInventoryItem(bundleIdentifier: "com.a", frame: CGRect(x: 400, y: 0, width: 22, height: 24))
+        let b = MenuBarInventoryItem(bundleIdentifier: "com.b", frame: CGRect(x: 200, y: 0, width: 22, height: 24))
+
+        // Arrow is on external, but AX items live on laptop -> falls back to laptop, sorted by minX.
+        let picked = try XCTUnwrap(StatusBarController.selectSeparateBarDisplay(
+            items: [a, b], preferredDisplay: external, displays: [laptop, external]
+        ))
+        XCTAssertEqual(picked.display.identifier, "laptop")
+        XCTAssertEqual(picked.items.compactMap(\.bundleIdentifier), ["com.b", "com.a"])
+
+        // When preferred display has items, it wins even if another display has more.
+        let c = MenuBarInventoryItem(bundleIdentifier: "com.c", frame: CGRect(x: 2000, y: 0, width: 22, height: 24))
+        let preferred = try XCTUnwrap(StatusBarController.selectSeparateBarDisplay(
+            items: [a, b, c], preferredDisplay: external, displays: [laptop, external]
+        ))
+        XCTAssertEqual(preferred.display.identifier, "external")
+        XCTAssertEqual(preferred.items.compactMap(\.bundleIdentifier), ["com.c"])
+
+        // With none there, the display with the most, and the first of two alike.
+        let other = MenuBarDisplay(identifier: "other",
+                                   appKitFrame: CGRect(x: -1000, y: 0, width: 1000, height: 800),
+                                   accessibilityFrame: CGRect(x: -1000, y: 0, width: 1000, height: 800))
+        func pick(_ items: [MenuBarInventoryItem]) -> String? {
+            StatusBarController.selectSeparateBarDisplay(items: items, preferredDisplay: other,
+                                                         displays: [external, laptop, other])?.display.identifier
+        }
+        XCTAssertEqual(pick([a, b, c]), "laptop")
+        XCTAssertEqual(pick([a, c]), "external")
+        XCTAssertNil(pick([]))
+    }
+
+    func testReSelectingCurrentDisplayProfileDoesNotOverrideNewerTrigger() throws {
+        var profiles = MenuBarProfiles(profiles: ["Desk": ["com.a"], "Meet": ["com.b"]],
+                                       active: "Desk", displayProfile: "Desk")
+        profiles.displaysChanged(external: true)
+        profiles.setAppTrigger("us.zoom.xos", for: "Meet", now: .init())
+        profiles.appsChanged(running: ["us.zoom.xos"])
+        XCTAssertEqual(profiles.active, "Meet")
+
+        externalDisplays = [2]
+        launch()
+        let store = UserDefaultsMenuBarProfilesStore(defaults: Preferences.store)
+        store.profiles = profiles
+
+        let menu = controller.getContextMenu()
+        let profilesSubmenu = try XCTUnwrap(menu.item(withTitle: "Profiles".localized)?.submenu)
+        let displaySubmenu = try XCTUnwrap(profilesSubmenu.item(withTitle: "When a Display Is Connected".localized)?.submenu)
+        let deskItem = try XCTUnwrap(displaySubmenu.item(withTitle: "Desk"))
+        XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(deskItem.action), to: deskItem.target, from: deskItem))
+
+        XCTAssertEqual(store.profiles.active, "Meet", "re-selecting the current display profile must not override an active trigger")
+    }
+
+    func testArrowAccessibilityLabelImagePositionSeparatorTooltipsAndCollapsedSpacerAccessibility() {
+        Preferences.showHiddenIconCount = true
+        Preferences.alwaysHiddenSectionEnabled = true
+        Preferences.spacerCount = 1
+        let peeker = PeekingEngine()
+        peeker.hiddenItems = [
+            MenuBarInventoryItem(bundleIdentifier: "com.a", frame: CGRect(x: 100, y: 0, width: 22, height: 24)),
+            MenuBarInventoryItem(bundleIdentifier: "com.b", frame: CGRect(x: 130, y: 0, width: 22, height: 24)),
+            MenuBarInventoryItem(bundleIdentifier: "com.c", frame: CGRect(x: 160, y: 0, width: 22, height: 24)),
+        ]
+        controller = StatusBarController(environment: environment(engine: peeker))
+        for _ in 0...20 where peeker.collapses == 0 { fireLastDelay() }
+
+        XCTAssertEqual(controller.separatorItem.button?.toolTip, "Separator".localized)
+        XCTAssertEqual(controller.alwaysHiddenItem?.button?.toolTip, "Always-hidden separator".localized)
+
+        XCTAssertEqual(controller.toggleItem.button?.imagePosition, .imageLeading)
+        XCTAssertEqual(controller.toggleItem.button?.accessibilityLabel(),
+                       "\("Show hidden icons".localized), \(String(format: "%d icons".localized, 3))")
+
+        controller.togglePresentationMode()
+        XCTAssertEqual(controller.toggleItem.button?.accessibilityLabel(), "Presentation Mode".localized)
+        controller.togglePresentationMode()
+
+        // Asked for during a collapse it starts later, and macOS can end it.
+        peeker.isPresenting = true
+        XCTAssertEqual(controller.toggleItem.button?.accessibilityLabel(), "Presentation Mode".localized)
+        peeker.isPresenting = false
+        XCTAssertEqual(controller.toggleItem.button?.accessibilityLabel(),
+                       "\("Show hidden icons".localized), \(String(format: "%d icons".localized, 3))")
+
+        controller.expandCollapseIfNeeded()
+        XCTAssertEqual(controller.toggleItem.button?.accessibilityLabel(), "Hide icons".localized)
+
+        // Collapsed spacers are hidden from VoiceOver and restored when expanded.
+        let bar = NSStatusBar()
+        let spacer = bar.statusItem(withLength: 16)
+        defer { bar.removeStatusItem(spacer) }
+        StatusBarController.applySpacerLength(0, to: spacer)
+        XCTAssertEqual(spacer.length, 0)
+        XCTAssertEqual(spacer.button?.isAccessibilityElement(), false)
+        StatusBarController.applySpacerLength(16, to: spacer)
+        XCTAssertEqual(spacer.length, 16)
+        XCTAssertEqual(spacer.button?.isAccessibilityElement(), true)
+    }
+
+    func testAccessibilityPermissionChangeRefreshesClickMonitors() {
+        Preferences.clickEmptyMenuBarToToggle = true
+        Preferences.collapseOnWindowClick = true
+        canClickIcons = false
+        isAccessibilityMissing = true
+        let separatorEngine = SeparatorEngine()
+        controller = StatusBarController(environment: environment(engine: separatorEngine))
+        let initialMonitors = inputMonitors
+        XCTAssertEqual(initialMonitors.count, 2)
+        XCTAssertTrue(initialMonitors.allSatisfy { !$0.isStopped })
+
+        canClickIcons = true
+        NotificationCenter.default.post(name: .accessibilityPermissionChanged, object: nil)
+        XCTAssertEqual(initialMonitors.filter(\.isStopped).count, 2,
+                       "fallback click observers must be stopped once Accessibility is granted")
+        XCTAssertEqual(inputMonitors.count, initialMonitors.count + 2,
+                       "granting Accessibility must replace both click observers regardless of engine or macOS version")
+        XCTAssertTrue(inputMonitors.suffix(2).allSatisfy { !$0.isStopped })
     }
 
     // MARK: Memory

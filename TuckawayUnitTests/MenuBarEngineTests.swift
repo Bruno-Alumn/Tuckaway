@@ -278,6 +278,65 @@ final class MenuBarLayoutResolverTests: XCTestCase {
 
         XCTAssertEqual(layout?.sections["com.busy.app"], .visible)
     }
+
+    func testOffDisplaySeparatorReturnsNil() {
+        let offDisplay = CGRect(x: 5000, y: 0, width: 20, height: 24)
+        let items = [item("com.hidden", x: 1100), item("com.visible", x: 1400)]
+        XCTAssertNil(MenuBarLayoutResolver.resolve(
+            inventory: items, separatorFrame: offDisplay, alwaysHiddenSeparatorFrame: nil,
+            displays: [mainDisplay], isLTR: true, excludingBundle: nil))
+        XCTAssertNil(MenuBarLayoutResolver.resolve(
+            inventory: items, separatorFrame: separator, alwaysHiddenSeparatorFrame: offDisplay,
+            displays: [mainDisplay], isLTR: true, excludingBundle: nil))
+    }
+
+    func testExactMidpointTiesResolveToHiddenInLTRAndRTL() {
+        // LTR: always-hidden midX is 1010, separator midX is 1310.
+        let ltr = MenuBarLayoutResolver.resolve(
+            inventory: [item("com.atSep", x: 1298), item("com.atAlways", x: 998)],
+            separatorFrame: separator, alwaysHiddenSeparatorFrame: alwaysHiddenSeparator,
+            displays: [mainDisplay], isLTR: true, excludingBundle: nil)
+        XCTAssertEqual(ltr?.sections, ["com.atSep": .hidden, "com.atAlways": .hidden])
+
+        // RTL: separator midX is 310, always-hidden midX is 610.
+        let rtlSeparator = CGRect(x: 300, y: 0, width: 20, height: 24)
+        let rtlAlwaysHidden = CGRect(x: 600, y: 0, width: 20, height: 24)
+        let rtl = MenuBarLayoutResolver.resolve(
+            inventory: [item("com.atSep", x: 298), item("com.atAlways", x: 598)],
+            separatorFrame: rtlSeparator, alwaysHiddenSeparatorFrame: rtlAlwaysHidden,
+            displays: [mainDisplay], isLTR: false, excludingBundle: nil)
+        XCTAssertEqual(rtl?.sections, ["com.atSep": .hidden, "com.atAlways": .hidden])
+    }
+
+    func testMultiDisplayRTLProjectsBothSeparatorsAcrossDifferentWidths() {
+        let builtIn = MenuBarDisplay(identifier: "built-in",
+                                     appKitFrame: CGRect(x: 0, y: 0, width: 1512, height: 982),
+                                     accessibilityFrame: CGRect(x: 0, y: 0, width: 1512, height: 982))
+        let external = MenuBarDisplay(identifier: "external",
+                                      appKitFrame: CGRect(x: 1512, y: 0, width: 2560, height: 1440),
+                                      accessibilityFrame: CGRect(x: 1512, y: 0, width: 2560, height: 1440))
+        // RTL anchors to each display's left edge: separator at 310pt from builtIn.minX
+        // projects to 1822 on external; always-hidden at 610pt from external.minX projects to 610 on builtIn.
+        let rtlSeparator = CGRect(x: 300, y: 950, width: 20, height: 24)
+        let rtlAlwaysHidden = CGRect(x: 2112, y: 1410, width: 20, height: 24)
+        let layout = MenuBarLayoutResolver.resolve(
+            inventory: [
+                item("com.in.visible", x: 200), item("com.in.hidden", x: 450), item("com.in.always", x: 700),
+                item("com.ext.visible", x: 1700), item("com.ext.hidden", x: 1950), item("com.ext.always", x: 2200),
+            ],
+            separatorFrame: rtlSeparator, alwaysHiddenSeparatorFrame: rtlAlwaysHidden,
+            displays: [builtIn, external], isLTR: false, excludingBundle: nil)
+        XCTAssertEqual(layout?.sections, [
+            "com.in.visible": .visible, "com.in.hidden": .hidden, "com.in.always": .alwaysHidden,
+            "com.ext.visible": .visible, "com.ext.hidden": .hidden, "com.ext.always": .alwaysHidden,
+        ])
+    }
+
+    func testMergeAlwaysHiddenIntoHiddenPreservesVisible() {
+        var layout = MenuBarLayout(sections: ["com.always": .alwaysHidden, "com.hidden": .hidden, "com.visible": .visible])
+        layout.mergeAlwaysHiddenIntoHidden()
+        XCTAssertEqual(layout.sections, ["com.always": .hidden, "com.hidden": .hidden, "com.visible": .visible])
+    }
 }
 
 // MARK: - Native engine
@@ -1141,6 +1200,30 @@ final class NativeVisibilityEngineTests: XCTestCase {
         XCTAssertFalse(presenting.isInvalidated)
         XCTAssertTrue(engine.isHoldingRestriction)
     }
+
+    func testClockPressWhilePeekingRecomputesLiveAllowListAfterPress() {
+        let engine = makeEngine()
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: false)
+        engine.collapse { _ in }
+        visibility.succeed(0)
+
+        var peeked = false
+        engine.peekHiddenSection { peeked = $0 }
+        visibility.succeed(1)
+        XCTAssertTrue(peeked)
+
+        clock.click()
+        XCTAssertEqual(clock.presses.count, 1)
+
+        // While the clock press is in flight, keep an always-hidden app visible;
+        // changeVisibleApps waits, and the press completion recomputes the live peek allow-list.
+        engine.resolveNewApp("com.always", keepVisible: true)
+        let requestsDuringPress = visibility.requests.count
+        clock.presses[0].completion()
+        XCTAssertEqual(visibility.requests.count, requestsDuringPress + 1)
+        XCTAssertEqual(visibility.requests.last?.bundles,
+                       ["com.brunoalumn.tuckaway", "com.always", "com.hidden", "com.visible"])
+    }
 }
 
 // MARK: - Legacy engine
@@ -1265,6 +1348,84 @@ final class LegacyLengthEngineTests: XCTestCase {
         engine.expand()
         XCTAssertEqual(engine.state, .expanded)
         XCTAssertEqual(items.separatorItem.length, 20)
+    }
+
+    func testDegradeHideUnavailableShrinksSeparatorsAndPostsNotificationOnce() {
+        for separatorsHidden in [true, false] {
+            let localSuite = TestDefaults("LegacyDegrade")
+            defer { localSuite.remove() }
+            localSuite.defaults.set(true, forKey: "didShowMacOS27HideUnavailableNotice")
+            localSuite.defaults.set(separatorsHidden, forKey: "areSeparatorsHidden")
+
+            let items = FakeItems()
+            items.separatorItem.length = 1800
+            items.alwaysHiddenItem?.length = separatorsHidden ? 1800 : 0
+
+            var notifications = 0
+            let observer = NotificationCenter.default.addObserver(
+                forName: Notification.Name("legacyHideUnavailable"), object: nil, queue: nil
+            ) { _ in
+                notifications += 1
+            }
+            defer { NotificationCenter.default.removeObserver(observer) }
+
+            let engine = LegacyLengthEngine(items: items, screenWidths: { [900] }, isMacOS27OrLater: true,
+                                            defaults: localSuite.defaults)
+            var results: [CollapseResult] = []
+            engine.collapse { results.append($0) }
+            engine.collapse { results.append($0) }
+
+            XCTAssertEqual(results, [.unavailable, .unavailable])
+            XCTAssertEqual(items.separatorItem.length, 20)
+            XCTAssertEqual(items.alwaysHiddenItem?.length, separatorsHidden ? 20 : 0)
+            XCTAssertEqual(notifications, 1, "separatorsHidden=\(separatorsHidden)")
+        }
+    }
+
+    func testHideUnavailableFlagDoesNotAffectOlderMacOS() {
+        suite.defaults.set(true, forKey: "didShowMacOS27HideUnavailableNotice")
+        var notifications = 0
+        let observer = NotificationCenter.default.addObserver(
+            forName: Notification.Name("legacyHideUnavailable"), object: nil, queue: nil
+        ) { _ in
+            notifications += 1
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+
+        let items = FakeItems()
+        let engine = LegacyLengthEngine(items: items, screenWidths: { [900] }, isMacOS27OrLater: false,
+                                        defaults: suite.defaults)
+        var result: CollapseResult?
+        engine.collapse { result = $0 }
+
+        XCTAssertEqual(result, .collapsed)
+        XCTAssertEqual(engine.state, .collapsed)
+        XCTAssertEqual(items.separatorItem.length, 1800)
+        XCTAssertEqual(notifications, 0)
+    }
+
+    func testReleasedItemsReportExpandedAndIgnoreMutations() {
+        var engine: LegacyLengthEngine!
+        weak var weakItems: FakeItems?
+        autoreleasepool {
+            let items = FakeItems()
+            weakItems = items
+            engine = LegacyLengthEngine(items: items, screenWidths: { [900] }, isMacOS27OrLater: false,
+                                        defaults: suite.defaults)
+            engine.collapse { _ in }
+            XCTAssertEqual(engine.state, .collapsed)
+        }
+        XCTAssertNil(weakItems)
+        XCTAssertEqual(engine.state, .expanded)
+
+        var result: CollapseResult?
+        engine.collapse { result = $0 }
+        XCTAssertEqual(result, .collapsed)
+        XCTAssertEqual(engine.state, .expanded)
+        engine.expand()
+        engine.updateAlwaysHiddenSection(enabled: true, separatorHidden: true)
+        engine.invalidateLayout()
+        XCTAssertEqual(engine.state, .expanded)
     }
 }
 
@@ -1656,6 +1817,26 @@ final class NewMenuBarAppTrackerTests: XCTestCase {
         XCTAssertEqual(UserDefaultsNewMenuBarAppStore(defaults: defaults).tracker,
                        NewMenuBarAppTracker(known: ["com.a", "com.b", "com.c"], pending: ["com.b"], kept: ["com.c"]))
     }
+
+    func testPostBaselineUnreadableNewAppWaitsUntilReadable() {
+        var tracker = NewMenuBarAppTracker(known: ["com.a"])
+        XCTAssertEqual(tracker.observe(MenuBarLayout(sections: ["com.a": .hidden, "com.new": .visible]),
+                                       unreadable: ["com.new"]), [])
+        XCTAssertEqual(tracker.known, ["com.a"])
+        XCTAssertEqual(tracker.pending, [])
+
+        XCTAssertEqual(tracker.observe(MenuBarLayout(sections: ["com.a": .hidden, "com.new": .hidden])), ["com.new"])
+        XCTAssertEqual(tracker.known, ["com.a", "com.new"])
+        XCTAssertEqual(tracker.pending, ["com.new"])
+    }
+
+    func testAppliedDoesNotFabricateAbsentBundles() {
+        let tracker = NewMenuBarAppTracker(known: ["com.a", "com.absent"],
+                                           pending: ["com.pendingAbsent"],
+                                           kept: ["com.keptAbsent"])
+        let layout = MenuBarLayout(sections: ["com.a": .hidden])
+        XCTAssertEqual(tracker.applied(to: layout).sections, ["com.a": .hidden])
+    }
 }
 
 final class NativeVisibilityEngineNewAppTests: XCTestCase {
@@ -1907,6 +2088,30 @@ final class PresentationModeTests: XCTestCase {
         capture.set(false)
         XCTAssertEqual(visibility.requests.last?.bundles, ["com.brunoalumn.tuckaway"])
     }
+
+    func testLayoutInvalidationWhilePresentingKeepsCollapsedUntilPresentationEnds() {
+        let engine = collapsed()
+        engine.setPresenting(true)
+        let presenting = visibility.succeed(visibility.requests.count - 1)
+        var stateChanges: [MenuBarEngineState] = []
+        let token = NotificationCenter.default.addObserver(
+            forName: .menuBarEngineStateDidChange, object: engine, queue: nil
+        ) { _ in
+            stateChanges.append(engine.state)
+        }
+        defer { NotificationCenter.default.removeObserver(token) }
+
+        engine.invalidateLayout()
+        XCTAssertEqual(engine.state, .collapsed, "arrow must not flip while presentation mode is active")
+        XCTAssertFalse(presenting.isInvalidated)
+        XCTAssertTrue(stateChanges.isEmpty)
+
+        // Once presentation ends, the invalidated layout transitions to .expanded so the controller re-collapses cleanly.
+        engine.setPresenting(false)
+        XCTAssertTrue(presenting.isInvalidated)
+        XCTAssertEqual(engine.state, .expanded)
+        XCTAssertEqual(stateChanges, [.expanded])
+    }
 }
 
 final class MenuBarItemNamingTests: XCTestCase {
@@ -1952,6 +2157,23 @@ final class PresentationModeRobustnessTests: XCTestCase {
 
     // An app launch, a wake or a display change used to drop presentation
     // mode's restriction while it still showed as on.
+    // The arrow's label follows it.
+    func testPresentingLateOrRefusedIsAnnounced() {
+        let engine = makeEngine()
+        var changes: [Bool] = []
+        let observer = NotificationCenter.default.addObserver(forName: .menuBarEnginePresentingDidChange, object: engine, queue: nil) { _ in
+            changes.append(engine.isPresenting)
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        engine.collapse { _ in }
+        engine.setPresenting(true)
+        XCTAssertEqual(changes, [], "once the collapse is answered")
+        visibility.succeed(visibility.requests.count - 1)
+        XCTAssertEqual(changes, [true])
+        engine.setPresenting(false)
+        XCTAssertEqual(changes, [true, false])
+    }
+
     func testLayoutChangesKeepPresenting() {
         let engine = makeEngine()
         engine.setPresenting(true)
@@ -2784,6 +3006,48 @@ final class MenuBarProfilesTests: XCTestCase {
         XCTAssertEqual(profiles.active, "Home")
     }
 
+    func testPlaceExitHysteresisHasFiftyMeterFloorWithZeroAccuracy() {
+        var profiles = MenuBarProfiles(profiles: ["Work": ["com.a"], "Home": ["com.b"]], active: "Home",
+                                       places: ["Work": office])
+        profiles.locationChanged(latitude: 40.4168, longitude: -3.7038, accuracy: 0)
+        XCTAssertEqual(profiles.active, "Work")
+        // About 278 m north: outside 250 m, but within the 50 m minimum exit margin (300 m).
+        profiles.locationChanged(latitude: 40.4168 + 0.0025, longitude: -3.7038, accuracy: 0)
+        XCTAssertEqual(profiles.active, "Work")
+        // About 311 m north: past 300 m.
+        profiles.locationChanged(latitude: 40.4168 + 0.0028, longitude: -3.7038, accuracy: 0)
+        XCTAssertEqual(profiles.active, "Home")
+    }
+
+    func testOverlappingPlacesStickUntilCurrentPlaceExitMarginIsPassed() {
+        let alpha = ProfilePlace(latitude: 40.4168, longitude: -3.7038, radius: 250)
+        let beta = ProfilePlace(latitude: 40.4168 + 0.0030, longitude: -3.7038, radius: 250)
+        var profiles = MenuBarProfiles(profiles: ["Alpha": ["com.a"], "Beta": ["com.b"], "Home": ["com.c"]],
+                                       active: "Home",
+                                       places: ["Alpha": alpha, "Beta": beta])
+        // Inside Beta only (~56 m from Beta, ~389 m from Alpha).
+        profiles.locationChanged(latitude: 40.4168 + 0.0035, longitude: -3.7038, accuracy: 0)
+        XCTAssertEqual(profiles.active, "Beta")
+        // Overlap (~167 m from both): stays sticky on Beta even though Alpha sorts first.
+        profiles.locationChanged(latitude: 40.4168 + 0.0015, longitude: -3.7038, accuracy: 0)
+        XCTAssertEqual(profiles.active, "Beta")
+        // Inside Alpha only (~334 m from Beta, past Beta's 250 + 50 m exit margin).
+        profiles.locationChanged(latitude: 40.4168, longitude: -3.7038, accuracy: 0)
+        XCTAssertEqual(profiles.active, "Alpha")
+    }
+
+    func testNaturalSortBreaksTiesAcrossAllTriggerQueries() {
+        let window = ProfileSchedule(start: 540, end: 1020)
+        let profiles = MenuBarProfiles(profiles: ["Work 10": ["com.a"], "Work 2": ["com.b"]],
+                                       schedules: ["Work 10": window, "Work 2": window],
+                                       appTriggers: ["Work 10": "com.app", "Work 2": "com.app"],
+                                       places: ["Work 10": office, "Work 2": office])
+        XCTAssertEqual(profiles.names, ["Work 2", "Work 10"])
+        XCTAssertEqual(profiles.scheduledProfile(at: 600), "Work 2")
+        XCTAssertEqual(profiles.appTriggeredProfile(running: ["com.app"]), "Work 2")
+        XCTAssertEqual(profiles.placeProfile(latitude: office.latitude, longitude: office.longitude), "Work 2")
+    }
+
     func testAChoiceMadeAtThePlaceStays() {
         var profiles = MenuBarProfiles(profiles: ["Work": ["com.a"], "Home": ["com.b"]], places: ["Work": office])
         profiles.locationChanged(latitude: 40.4168, longitude: -3.7038)
@@ -2844,6 +3108,16 @@ final class MenuBarProfilesTests: XCTestCase {
         // com.c is in the profile, but moving it to Always Hidden wins.
         let applied = MenuBarProfiles.applied(["com.b", "com.c"], alsoVisible: ["com.new"], to: layout)
         XCTAssertEqual(applied.sections, ["com.a": .hidden, "com.b": .visible, "com.c": .alwaysHidden, "com.new": .visible])
+    }
+
+    func testAppliedLetsAlsoVisibleOverrideAlwaysHiddenWithoutFabricatingAbsentBundles() {
+        let layout = MenuBarLayout(sections: ["com.a": .visible, "com.b": .hidden,
+                                              "com.c": .alwaysHidden, "com.d": .alwaysHidden])
+        let applied = MenuBarProfiles.applied(["com.b", "com.c", "com.absent.profile"],
+                                              alsoVisible: ["com.d", "com.absent.also"],
+                                              to: layout)
+        XCTAssertEqual(applied.sections, ["com.a": .hidden, "com.b": .visible,
+                                          "com.c": .alwaysHidden, "com.d": .visible])
     }
 
     func testStoreRoundTrips() {
@@ -3123,6 +3397,35 @@ final class DisplayProfileTests: XCTestCase {
         XCTAssertEqual(reloaded, p)
         reloaded.displaysChanged(external: false)
         XCTAssertNil(reloaded.active)
+    }
+
+    func testDanglingDisplayProfileAndNonexistentTriggerTargetsAreIgnored() {
+        var p = MenuBarProfiles(profiles: ["Laptop": ["com.a"]], active: "Laptop", displayProfile: "Ghost")
+        p.displaysChanged(external: true)
+        XCTAssertEqual(p.active, "Laptop")
+        XCTAssertTrue(p.switches.isEmpty)
+        p.displaysChanged(external: false)
+        XCTAssertEqual(p.active, "Laptop")
+
+        p.setSchedule(ProfileSchedule(start: 540, end: 1020), for: "Ghost")
+        p.setAppTrigger("com.app", for: "Ghost")
+        p.setPlace(ProfilePlace(latitude: 40.4168, longitude: -3.7038, radius: 250), for: "Ghost")
+        XCTAssertTrue(p.schedules.isEmpty)
+        XCTAssertTrue(p.appTriggers.isEmpty)
+        XCTAssertTrue(p.places.isEmpty)
+    }
+
+    func testClearingDisplayProfileWhileDockedRestoresPreviousAndStopsFutureSwitches() {
+        var p = profiles(active: "Laptop")
+        p.displaysChanged(external: true)
+        XCTAssertEqual(p.active, "Desk")
+        p.setDisplayProfile(nil)
+        XCTAssertEqual(p.active, "Laptop")
+        XCTAssertNil(p.displayProfile)
+        XCTAssertTrue(p.switches.isEmpty)
+        p.displaysChanged(external: true)
+        XCTAssertEqual(p.active, "Laptop")
+        XCTAssertTrue(p.switches.isEmpty)
     }
 }
 
@@ -3459,6 +3762,89 @@ final class DeletedProfileTests: XCTestCase {
         p.delete("One", minute: 60)
         p.timeChanged(minute: 60)
         XCTAssertEqual(p.active, "Two")
+    }
+
+    func testOvernightOverrideAfterMidnightStaysForTheNightAndRearmsNextNight() {
+        var p = MenuBarProfiles(profiles: ["Night": [], "Mine": []],
+                                schedules: ["Night": ProfileSchedule(start: 1320, end: 360)])
+        // Entered after midnight: startDay is day - 1 (1).
+        p.timeChanged(minute: 60, day: 2)
+        XCTAssertEqual(p.active, "Night")
+        p.active = "Mine"
+        p.timeChanged(minute: 300, day: 2)
+        XCTAssertEqual(p.active, "Mine", "still the same night")
+        // Next night starts (startDay == 2 > 1).
+        p.timeChanged(minute: 1380, day: 2)
+        XCTAssertEqual(p.active, "Night")
+
+        p.active = "Mine"
+        p.timeChanged(minute: 60, day: 3)
+        XCTAssertEqual(p.active, "Mine", "still overridden past midnight")
+        p.timeChanged(minute: 60, day: 4)
+        XCTAssertEqual(p.active, "Night", "re-arms on a later night even if daytime was skipped")
+    }
+
+    func testOverridingWindowStillSwitchesToBackToBackWindow() {
+        var p = MenuBarProfiles(profiles: ["A": [], "B": [], "Mine": []],
+                                schedules: ["A": ProfileSchedule(start: 540, end: 720),
+                                            "B": ProfileSchedule(start: 720, end: 1020)])
+        p.timeChanged(minute: 600, day: 1)
+        XCTAssertEqual(p.active, "A")
+        p.active = "Mine"
+        p.timeChanged(minute: 719, day: 1)
+        XCTAssertEqual(p.active, "Mine")
+        p.timeChanged(minute: 720, day: 1)
+        XCTAssertEqual(p.active, "B")
+        p.timeChanged(minute: 1020, day: 1)
+        XCTAssertEqual(p.active, "Mine")
+    }
+
+    func testBackwardDayStepDoesNotDiscardUserOverride() {
+        var p = MenuBarProfiles(profiles: ["Work": [], "Mine": []],
+                                schedules: ["Work": ProfileSchedule(start: 540, end: 1020)])
+        p.timeChanged(minute: 600, day: 5)
+        XCTAssertEqual(p.active, "Work")
+        p.active = "Mine"
+        p.timeChanged(minute: 605, day: 4)
+        XCTAssertEqual(p.active, "Mine")
+    }
+
+    func testDeletingChosenRestoresOverriddenTriggersInAllCasesOrder() {
+        let here = ProfilePlace(latitude: 52, longitude: 4, radius: 200)
+        let now = MenuBarProfiles.Conditions(running: ["com.app"], minute: 600, day: 1,
+                                             location: MenuBarProfiles.Location(latitude: 52, longitude: 4))
+        var p = MenuBarProfiles(profiles: ["Mine": [], "Desk": [], "Sched": [], "App": [], "Place": []],
+                                displayProfile: "Desk",
+                                schedules: ["Sched": ProfileSchedule(start: 540, end: 1020)],
+                                appTriggers: ["App": "com.app"],
+                                places: ["Place": here])
+        // Fire triggers in reverse of Trigger.allCases order, then override all four.
+        p.locationChanged(latitude: 52, longitude: 4)
+        p.appsChanged(running: ["com.app"])
+        p.timeChanged(minute: 600, day: 1)
+        p.displaysChanged(external: true)
+        p.active = "Mine"
+
+        p.delete("Mine", now: now)
+        XCTAssertNil(p.chosen)
+        XCTAssertEqual(p.switches.map(\.trigger), MenuBarProfiles.Trigger.allCases)
+        XCTAssertEqual(p.switches.map(\.profile), ["Desk", "Sched", "App", "Place"])
+        XCTAssertEqual(p.active, "Place")
+
+        // When another trigger sits above the user's choice, restored triggers go beneath it in Trigger.allCases order.
+        p = MenuBarProfiles(profiles: ["Mine": [], "Desk": [], "Sched": [], "App": [], "Place": []],
+                            displayProfile: "Desk",
+                            schedules: ["Sched": ProfileSchedule(start: 540, end: 1020)],
+                            appTriggers: ["App": "com.app"],
+                            places: ["Place": here])
+        p.locationChanged(latitude: 52, longitude: 4)
+        p.timeChanged(minute: 600, day: 1)
+        p.displaysChanged(external: true)
+        p.active = "Mine"
+        p.appsChanged(running: ["com.app"])
+        p.delete("Mine", now: now)
+        XCTAssertEqual(p.switches.map(\.trigger), [.display, .schedule, .place, .app])
+        XCTAssertEqual(p.active, "App")
     }
 }
 
@@ -4239,6 +4625,107 @@ final class OverlappingProfileTriggerTests: XCTestCase {
         XCTAssertEqual(p.chosen, "Home")
         p.active = nil
         XCTAssertNil(p.chosen)
+    }
+
+    func testSwitchReasonCoversAllTriggersStackRevealAndChosenSuppression() {
+        let hq = ProfilePlace(latitude: 40.4168, longitude: -3.7038, radius: 250, label: "HQ")
+        let gym = ProfilePlace(latitude: 41.0, longitude: 2.0, radius: 250)
+        var p = MenuBarProfiles(
+            profiles: ["Home": ["h"], "Desk": ["d"], "Night": ["n"], "Meetings": ["m"], "Office": ["o"], "Gym": ["g"]],
+            active: "Home",
+            displayProfile: "Desk",
+            schedules: ["Night": ProfileSchedule(start: 1200, end: 1400)],
+            appTriggers: ["Meetings": "us.zoom.xos"],
+            places: ["Office": hq, "Gym": gym]
+        )
+        XCTAssertNil(p.switchReason(for: "Home"))
+
+        p.displaysChanged(external: true)
+        XCTAssertEqual(p.switchReason(for: "Desk"), .display)
+        XCTAssertNil(p.switchReason(for: "Home"))
+
+        p.timeChanged(minute: 1200)
+        XCTAssertEqual(p.switchReason(for: "Night"), .schedule)
+        XCTAssertNil(p.switchReason(for: "Desk"))
+
+        p.appsChanged(running: ["us.zoom.xos"])
+        XCTAssertEqual(p.switchReason(for: "Meetings"), .app("us.zoom.xos"))
+        XCTAssertNil(p.switchReason(for: "Night"))
+
+        p.locationChanged(latitude: hq.latitude, longitude: hq.longitude)
+        XCTAssertEqual(p.switchReason(for: "Office"), .place("HQ"))
+        XCTAssertNil(p.switchReason(for: "Meetings"))
+
+        // Popping from the top reveals the underlying trigger's reason at each step.
+        p.locationChanged(latitude: 0, longitude: 0)
+        XCTAssertEqual(p.switchReason(for: "Meetings"), .app("us.zoom.xos"))
+        XCTAssertNil(p.switchReason(for: "Office"))
+
+        p.appsChanged(running: [])
+        XCTAssertEqual(p.switchReason(for: "Night"), .schedule)
+
+        p.timeChanged(minute: 1400)
+        XCTAssertEqual(p.switchReason(for: "Desk"), .display)
+
+        p.displaysChanged(external: false)
+        XCTAssertEqual(p.active, "Home")
+        XCTAssertNil(p.switchReason(for: "Home"))
+
+        // Unlabeled place reports .place(nil).
+        p.locationChanged(latitude: gym.latitude, longitude: gym.longitude)
+        XCTAssertEqual(p.switchReason(for: "Gym"), .place(nil))
+        p.locationChanged(latitude: 0, longitude: 0)
+
+        // When chosen matches the triggered profile, switchReason is suppressed.
+        p.active = "Night"
+        p.timeChanged(minute: 1200)
+        XCTAssertEqual(p.active, "Night")
+        XCTAssertNil(p.switchReason(for: "Night"))
+    }
+
+    func testStoreDropsCorruptArraysOrphanLabelsUnknownTriggersAndDanglingNames() {
+        let suite = TestDefaults("CorruptProfilesStore")
+        defer { suite.remove() }
+        let defaults = suite.defaults
+        let store = UserDefaultsMenuBarProfilesStore(defaults: defaults)
+
+        defaults.set(["Work": ["com.a"], "Home": ["com.b"]], forKey: "menuBarProfiles")
+        defaults.set(["Work": [540, 1020], "Truncated": [540], "TooLong": [540, 1020, 1]],
+                     forKey: "menuBarProfileSchedules")
+        defaults.set(["Work": [40.4168, -3.7038, 250.0], "Truncated": [40.4168, -3.7038], "TooLong": [1.0, 2.0, 3.0, 4.0]],
+                     forKey: "menuBarProfilePlaces")
+        defaults.set(["Work": "HQ", "Orphan": "Nowhere", "Truncated": "Broken"],
+                     forKey: "menuBarProfilePlaceLabels")
+        defaults.set("GhostSched", forKey: "activeMenuBarProfile")
+        defaults.set("GhostChosen", forKey: "chosenMenuBarProfile")
+        defaults.set([["unknown", "Work"], ["display"], ["display", "GhostSwitch"], ["schedule", "GhostSched"]],
+                     forKey: "menuBarProfileSwitches")
+        defaults.set("GhostSwitch", forKey: "displaySwitchedMenuBarProfile")
+        defaults.set("GhostSched", forKey: "scheduledMenuBarProfile")
+
+        let loaded = store.profiles
+        XCTAssertEqual(loaded.schedules, ["Work": ProfileSchedule(start: 540, end: 1020)])
+        XCTAssertEqual(loaded.places, ["Work": ProfilePlace(latitude: 40.4168, longitude: -3.7038, radius: 250, label: "HQ")])
+        XCTAssertTrue(loaded.switches.isEmpty)
+        XCTAssertNil(loaded.chosen)
+        XCTAssertNil(loaded.active)
+
+        // Unknown/truncated switch entries and dangling chosen are dropped while valid switches survive.
+        defaults.set("Work", forKey: "activeMenuBarProfile")
+        defaults.set("GhostChosen", forKey: "chosenMenuBarProfile")
+        defaults.set([["bogus", "Work"], ["app"], ["schedule", "Work"]], forKey: "menuBarProfileSwitches")
+        defaults.set("Work", forKey: "scheduledMenuBarProfile")
+        let partial = store.profiles
+        XCTAssertEqual(partial.switches, [MenuBarProfiles.Switch(trigger: .schedule, profile: "Work")])
+        XCTAssertNil(partial.chosen)
+        XCTAssertEqual(partial.active, "Work")
+
+        // Dangling active with no switches loads as nil.
+        UserDefaultsMenuBarProfilesStore.switchKeys.forEach(defaults.removeObject)
+        defaults.set("GhostActive", forKey: "activeMenuBarProfile")
+        let danglingActive = store.profiles
+        XCTAssertNil(danglingActive.chosen)
+        XCTAssertNil(danglingActive.active)
     }
 }
 

@@ -104,6 +104,12 @@ struct StatusBarEnvironment {
     var canCaptureScreen = { CGPreflightScreenCaptureAccess() }
     // Stands in for the pictures of the hidden icons, before macOS 27.
     var hiddenItemsCapture: (() -> HiddenItemsBarCapture?)?
+    // A picture of part of a display's menu bar, with or without Tuckaway's own
+    // windows, from macOS 27 on.
+    var captureStrip: (CGRect, MenuBarDisplay, Bool, @escaping (CGImage?, CGFloat) -> Void) -> Void = { strip, display, excludingOwnWindows, completion in
+        guard #available(macOS 14.0, *) else { return completion(nil, 1) }
+        MenuBarStripCapture.image(of: strip, on: display, excludingOwnWindows: excludingOwnWindows, completion: completion)
+    }
     var makeIconSearch = { HiddenIconSearchController() }
     // How long ago an app opened; nil when macOS doesn't say.
     var appAge: (NSRunningApplication) -> TimeInterval? = { $0.launchDate.map { -$0.timeIntervalSinceNow } }

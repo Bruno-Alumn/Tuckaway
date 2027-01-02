@@ -28,6 +28,36 @@ enum MenuBarSpacers {
             return collapsed && isHiddenSide ? 0 : CGFloat(width.rawValue)
         }
     }
+
+    // Compares each spacer's distance from its own display's arrow edge so a
+    // spacer reported on another monitor still collapses on the hidden side.
+    static func lengths(spacerFrames: [(frame: CGRect, screenFrame: CGRect?)],
+                        arrowFrame: CGRect?,
+                        arrowScreenFrame: CGRect?,
+                        isLTR: Bool,
+                        collapsed: Bool,
+                        width: Width) -> [CGFloat] {
+        let expanded = CGFloat(width.rawValue)
+        guard collapsed, let arrowFrame, arrowFrame.origin != .zero, arrowFrame.width > 0 else {
+            return Array(repeating: expanded, count: spacerFrames.count)
+        }
+        return spacerFrames.map { entry in
+            let frame = entry.frame
+            // Unplaced spacers report `.zero`; already-collapsed spacers keep a
+            // non-zero origin with width 0 and must stay collapsed on re-fit.
+            guard frame.origin != .zero else { return expanded }
+            let isHiddenSide: Bool
+            if let screenFrame = entry.screenFrame, let arrowScreenFrame,
+               screenFrame.width > 0, arrowScreenFrame.width > 0 {
+                let spacerDistance = isLTR ? screenFrame.maxX - frame.midX : frame.midX - screenFrame.minX
+                let arrowDistance = isLTR ? arrowScreenFrame.maxX - arrowFrame.midX : arrowFrame.midX - arrowScreenFrame.minX
+                isHiddenSide = spacerDistance > arrowDistance
+            } else {
+                isHiddenSide = isLTR ? frame.midX < arrowFrame.midX : frame.midX > arrowFrame.midX
+            }
+            return isHiddenSide ? 0 : expanded
+        }
+    }
 }
 
 // "Show how many icons are hidden": a number next to the arrow while collapsed.

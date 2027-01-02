@@ -101,7 +101,11 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     // Presentation mode: no app's icon shows but Tuckaway's own, whatever the
     // sections say. Collapsing and expanding meanwhile only update `state`,
     // which is applied when presentation mode ends.
-    private(set) var isPresenting = false
+    private(set) var isPresenting = false {
+        didSet {
+            if isPresenting != oldValue { NotificationCenter.default.post(name: .menuBarEnginePresentingDidChange, object: self) }
+        }
+    }
     // Asked for while a collapse was being worked out; applied once it is.
     private var isPresentingPending = false
 
@@ -557,7 +561,6 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
         // Presentation mode's allow-list doesn't depend on the layout, so it
         // keeps hiding; the state is re-read when it ends.
         if isPresenting {
-            if assertion != nil { state = .expanded }
             return
         }
         if assertion != nil {
@@ -944,7 +947,9 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
             let allowed: [String]
             if self.isPresenting {
                 allowed = []
-            } else if self.state == .collapsed, !self.isPeeking {
+            } else if self.state == .collapsed, self.isPeeking {
+                allowed = self.effectiveLayout?.bundles(in: [.visible, .hidden]) ?? bundles
+            } else if self.state == .collapsed {
                 allowed = self.effectiveLayout?.bundles(in: [.visible]) ?? bundles
             } else if self.state == .expanded, self.hidesAlwaysHiddenSection {
                 allowed = self.effectiveLayout?.bundles(in: [.visible, .hidden]) ?? bundles

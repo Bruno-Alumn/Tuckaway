@@ -97,9 +97,9 @@ class PreferencesWindowController: NSWindowController, NSWindowDelegate {
         super.keyDown(with: event)
     }
 
-    // Cmd+W closes the prefs window, before the main menu sees it. While the
-    // shortcut recorder is listening it keeps the event, so the user can still
-    // bind Cmd+W as the global hotkey.
+    // Cmd+W / Cmd+Shift+W closes the prefs window, and Cmd+1/2/3 switches tabs,
+    // before the main menu sees them. While the shortcut recorder is listening
+    // it keeps the event so the user can still bind those keys as a global hotkey.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if let vc = activePreferences, vc.listening {
             if event.keyCode == 53 {
@@ -109,11 +109,14 @@ class PreferencesWindowController: NSWindowController, NSWindowDelegate {
             }
             return true
         }
-        let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        if mods.isSubset(of: [.command, .shift]),
-           mods.contains(.command),
-           event.charactersIgnoringModifiers == "w" {
+        let mods = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        let key = event.charactersIgnoringModifiers?.lowercased()
+        if (mods == .command || mods == [.command, .shift]), key == "w" {
             window?.performClose(nil)
+            return true
+        }
+        if mods == .command, let key, let index = ["1", "2", "3"].firstIndex(of: key), index < tabs.tabViewItems.count {
+            tabs.selectedTabViewItemIndex = index
             return true
         }
         return super.performKeyEquivalent(with: event)

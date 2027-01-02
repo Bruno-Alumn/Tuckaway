@@ -478,6 +478,28 @@ final class RestartAppsTests: XCTestCase {
         XCTAssertEqual(editor.choice, .some(nil), "removes it, whatever the times")
     }
 
+    func testScheduleEditorViewKeepsTargetAliveWithoutRetainCycleAndLinksLabels() {
+        weak var weakEditor: GeneralSettingsModel.ScheduleEditor?
+        let (view, enabled, from, to): (NSView, NSButton, NSDatePicker, NSDatePicker) = autoreleasepool {
+            let editor = GeneralSettingsModel.ScheduleEditor(nil)
+            weakEditor = editor
+            return (editor.view, editor.enabled, editor.from, editor.to)
+        }
+        XCTAssertNil(weakEditor, "ScheduleEditor must not retain-cycle through its view")
+        XCTAssertTrue(enabled.target === view)
+        XCTAssertNotNil(from.accessibilityTitleUIElement())
+        XCTAssertNotNil(to.accessibilityTitleUIElement())
+
+        enabled.state = .off
+        enabled.sendAction(enabled.action, to: enabled.target)
+        XCTAssertFalse(from.isEnabled)
+        XCTAssertFalse(to.isEnabled)
+        enabled.state = .on
+        enabled.sendAction(enabled.action, to: enabled.target)
+        XCTAssertTrue(from.isEnabled)
+        XCTAssertTrue(to.isEnabled)
+    }
+
     func testTwoRestartsOfOneAppOpenItOnce() {
         let present = GeneralSettingsModel.presentAlert
         defer { GeneralSettingsModel.presentAlert = present }

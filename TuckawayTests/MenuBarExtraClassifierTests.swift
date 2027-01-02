@@ -102,4 +102,43 @@ final class MenuBarExtraClassifierTests: XCTestCase {
         XCTAssertEqual(hidden.map(\.appName), ["Behind"])
         XCTAssertEqual(shown.map(\.appName), ["Visible"])
     }
+
+    func testVisibleOrderingVerticalExclusionEdgeToleranceAndNegativeSizes() {
+        let visibleOrdered = MenuBarExtraClassifier.classify([
+            makeExtra(appName: "At500", x: 500),
+            makeExtra(appName: "Mid700", x: 700),
+            makeExtra(appName: "Right900", x: 900),
+        ], boundary: 500)
+        XCTAssertEqual(visibleOrdered.visible.map(\.appName), ["Right900", "Mid700", "At500"])
+
+        let laptop = CGRect(x: 0, y: 0, width: 1512, height: 982)
+        let above = makeExtra(appName: "Above", x: 700, y: -100)
+        let insideTolerance = makeExtra(appName: "EdgeIn", x: -11.5, y: 0, width: 22, height: 22) // midX = -0.5
+        let outsideTolerance = makeExtra(appName: "EdgeOut", x: -13, y: 0, width: 22, height: 22) // midX = -2
+        let negativeWidth = makeExtra(appName: "NegW", x: 900, width: -10)
+        let negativeHeight = makeExtra(appName: "NegH", x: 900, height: -10)
+
+        let result = MenuBarExtraClassifier.classify(
+            [above, insideTolerance, outsideTolerance, negativeWidth, negativeHeight],
+            boundary: 800,
+            screen: laptop
+        )
+        XCTAssertEqual(result.hidden.map(\.appName), ["EdgeIn"])
+        XCTAssertTrue(result.visible.isEmpty)
+    }
+
+    func testRTLClassificationAndClosestToNotchOrdering() {
+        let farVisible = makeExtra(appName: "FarVisible", x: 100, width: 22)
+        let nearVisible = makeExtra(appName: "NearVisible", x: 738, width: 22) // maxX == 760
+        let nearHidden = makeExtra(appName: "NearHidden", x: 750, width: 22) // maxX == 772 > 760
+        let farHidden = makeExtra(appName: "FarHidden", x: 1100, width: 22)
+
+        let result = MenuBarExtraClassifier.classify(
+            [farHidden, farVisible, nearHidden, nearVisible],
+            boundary: 760,
+            isLTR: false
+        )
+        XCTAssertEqual(result.visible.map(\.appName), ["FarVisible", "NearVisible"])
+        XCTAssertEqual(result.hidden.map(\.appName), ["NearHidden", "FarHidden"])
+    }
 }

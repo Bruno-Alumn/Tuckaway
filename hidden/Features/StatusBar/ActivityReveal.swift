@@ -198,15 +198,18 @@ final class ActivityRevealMonitor {
         var barValue: CFTypeRef?
         let barError = AXUIElementCopyAttributeValue(app, "AXExtrasMenuBar" as CFString, &barValue)
         if barError == .noValue || barError == .attributeUnsupported { return [] }
-        guard barError == .success, let bar = barValue, CFGetTypeID(bar) == AXUIElementGetTypeID() else { return nil }
+        guard barError == .success, let barValue, CFGetTypeID(barValue) == AXUIElementGetTypeID() else { return nil }
+        let bar = barValue as! AXUIElement
+        AXUIElementSetMessagingTimeout(bar, 0.25)
         var itemsValue: CFTypeRef?
-        let itemsError = AXUIElementCopyAttributeValue(bar as! AXUIElement, kAXChildrenAttribute as CFString, &itemsValue)
+        let itemsError = AXUIElementCopyAttributeValue(bar, kAXChildrenAttribute as CFString, &itemsValue)
         if itemsError == .noValue || itemsError == .attributeUnsupported { return [] }
         guard itemsError == .success, let items = itemsValue as? [AXUIElement] else { return nil }
         // One Accessibility round trip per item instead of one per attribute.
         let names = [kAXSizeAttribute, kAXTitleAttribute, kAXDescriptionAttribute, kAXHelpAttribute, kAXValueAttribute] as CFArray
         var signatures: [ActivitySignature] = []
         for item in items {
+            AXUIElementSetMessagingTimeout(item, 0.25)
             var raw: CFArray?
             guard AXUIElementCopyMultipleAttributeValues(item, names, AXCopyMultipleAttributeOptions(rawValue: 0), &raw) == .success
             else { return nil }

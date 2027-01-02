@@ -84,6 +84,38 @@ final class CoordinateSpaceTests: XCTestCase {
         XCTAssertEqual(menuBarHeight(maxY: 0, visibleMaxY: -25), 25)
         XCTAssertEqual(menuBarHeight(maxY: -300, visibleMaxY: -300), 22)
     }
+
+    func testMenuBarHeightHandlesSubPointStandardClampAndNegativeStrip() {
+        // Sub-point strip falls back to notch height (or standard when unnotched).
+        XCTAssertEqual(menuBarHeight(maxY: 1169, visibleMaxY: 1168.5, notch: 38), 38)
+        XCTAssertEqual(menuBarHeight(maxY: 1169, visibleMaxY: 1168.5, notch: 0), 22)
+        // Strip >= 1 ignores the notch and clamps up to the standard height.
+        XCTAssertEqual(menuBarHeight(maxY: 1169, visibleMaxY: 1159, notch: 38), 22)
+        XCTAssertEqual(menuBarHeight(maxY: 1169, visibleMaxY: 1168, notch: 38), 22)
+        // Negative strip falls back to the notch height.
+        XCTAssertEqual(menuBarHeight(maxY: 1169, visibleMaxY: 1175, notch: 38), 38)
+    }
+
+    func testMultiDisplayVerticalRoundTripsAboveAndBelowPrimary() {
+        let aboveAppKit = CGRect(x: 100, y: 1500, width: 30, height: 24)
+        let aboveQuartz = MenuBarCoordinateSpace.quartzRect(fromAppKit: aboveAppKit, in: space)
+        XCTAssertEqual(aboveQuartz, CGRect(x: 100, y: -424, width: 30, height: 24))
+        XCTAssertEqual(MenuBarCoordinateSpace.appKitRect(fromQuartz: aboveQuartz, in: space), aboveAppKit)
+
+        let belowAppKit = CGRect(x: 100, y: -400, width: 30, height: 24)
+        let belowQuartz = MenuBarCoordinateSpace.quartzRect(fromAppKit: belowAppKit, in: space)
+        XCTAssertEqual(belowQuartz, CGRect(x: 100, y: 1476, width: 30, height: 24))
+        XCTAssertEqual(MenuBarCoordinateSpace.appKitRect(fromQuartz: belowQuartz, in: space), belowAppKit)
+    }
+
+    func testHiddenSectionExactSeparatorTieTakesLTRBranch() {
+        let separator = CGRect(x: 500, y: 0, width: 20, height: 24)
+        let tiedArrow = CGRect(x: 500, y: 0, width: 20, height: 24)
+        XCTAssertTrue(MenuBarCoordinateSpace.isInHiddenSection(CGRect(x: 470, y: 0, width: 31, height: 24),
+                                                               separator: separator, expandCollapse: tiedArrow))
+        XCTAssertFalse(MenuBarCoordinateSpace.isInHiddenSection(CGRect(x: 520, y: 0, width: 20, height: 24),
+                                                                separator: separator, expandCollapse: tiedArrow))
+    }
 }
 
 final class MenuBarPanelPlacementTests: XCTestCase {
@@ -129,5 +161,29 @@ final class MenuBarIconWindowTests: XCTestCase {
     func testAWindowMacOSDoesntDescribeIsTheIcons() {
         XCTAssertTrue(MenuBarIconWindow.isOpened(from: icon, layer: nil, frame: CGRect(x: 0, y: 500, width: 10, height: 10)))
         XCTAssertTrue(MenuBarIconWindow.isOpened(from: icon, layer: 0, frame: nil))
+    }
+
+    func testOrdinaryWindowExactBoundariesAndNegativeLayer() {
+        func isOpened(_ frame: CGRect, layer: Int = 0) -> Bool {
+            MenuBarIconWindow.isOpened(from: icon, layer: layer, frame: frame)
+        }
+        // Vertical gap: icon.maxY (24) + maximumGap (40) == 64; top at icon.minY (0).
+        XCTAssertTrue(isOpened(CGRect(x: 900, y: 64, width: 300, height: 200)))
+        XCTAssertFalse(isOpened(CGRect(x: 900, y: 65, width: 300, height: 200)))
+        XCTAssertTrue(isOpened(CGRect(x: 900, y: 0, width: 300, height: 200)))
+        XCTAssertFalse(isOpened(CGRect(x: 900, y: -1, width: 300, height: 200)))
+
+        // Horizontal overlap: minX <= icon.maxX (1030) and maxX >= icon.minX (1000).
+        XCTAssertTrue(isOpened(CGRect(x: 1030, y: 24, width: 300, height: 200)))
+        XCTAssertFalse(isOpened(CGRect(x: 1031, y: 24, width: 300, height: 200)))
+        XCTAssertTrue(isOpened(CGRect(x: 700, y: 24, width: 300, height: 200)))
+        XCTAssertFalse(isOpened(CGRect(x: 699, y: 24, width: 300, height: 200)))
+
+        // Width cap: strictly less than maximumWidth (800).
+        XCTAssertTrue(isOpened(CGRect(x: 600, y: 24, width: 799, height: 200)))
+        XCTAssertFalse(isOpened(CGRect(x: 600, y: 24, width: 800, height: 200)))
+
+        // Any non-zero layer (including negative) counts as opened from the icon.
+        XCTAssertTrue(isOpened(CGRect(x: 0, y: 500, width: 900, height: 600), layer: -1))
     }
 }

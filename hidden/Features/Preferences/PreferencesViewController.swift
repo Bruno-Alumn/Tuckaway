@@ -212,7 +212,7 @@ class PreferencesViewController: NSViewController {
             appDelegate.findHotKey = AppDelegate.register(combo)
         case .profile(let name):
             // Deleted from the arrow's menu while recording.
-            guard UserDefaultsMenuBarProfilesStore(defaults: Preferences.store).profiles.profiles[name] != nil else { return NSSound.beep() }
+            guard UserDefaultsMenuBarProfilesStore(defaults: Preferences.store).profiles.profiles[name] != nil else { return Self.beep() }
             Preferences.profileShortcuts[name] = newGlobalKeybind
             appDelegate.registerProfileHotKeys()
         }
@@ -639,20 +639,24 @@ final class GeneralSettingsModel: ObservableObject {
         radius.selectItem(at: Self.placeRadii.firstIndex(of: current) ?? 1)
         let label = NSTextField(string: self.profilePlaces[name]?.label ?? "")
         label.placeholderString = "Home, Work…".localized
-        label.setAccessibilityLabel("Name".localized)
-        radius.setAccessibilityLabel("Within".localized)
+        let nameLabel = NSTextField(labelWithString: "Name".localized)
+        let withinLabel = NSTextField(labelWithString: "Within".localized)
+        label.setAccessibilityTitleUIElement(nameLabel)
+        radius.setAccessibilityTitleUIElement(withinLabel)
         label.widthAnchor.constraint(equalToConstant: 180).isActive = true
-        let nameRow = NSStackView(views: [NSTextField(labelWithString: "Name".localized), label])
-        nameRow.spacing = 6
-        let row = NSStackView(views: [NSTextField(labelWithString: "Within".localized), radius])
-        row.spacing = 6
-        let stack = NSStackView(views: [nameRow, row])
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.layoutSubtreeIfNeeded()
-        let size = stack.fittingSize
-        stack.frame = NSRect(x: 0, y: 0, width: max(280, size.width), height: max(60, size.height))
-        alert.accessoryView = stack
+        let grid = NSGridView(views: [
+            [nameLabel, label],
+            [withinLabel, radius]
+        ])
+        grid.rowAlignment = .firstBaseline
+        grid.column(at: 0).xPlacement = .trailing
+        grid.column(at: 1).xPlacement = .leading
+        grid.columnSpacing = 8
+        grid.rowSpacing = 8
+        grid.layoutSubtreeIfNeeded()
+        let size = grid.fittingSize
+        grid.frame = NSRect(x: 0, y: 0, width: max(280, size.width), height: max(60, size.height))
+        alert.accessoryView = grid
         alert.window.initialFirstResponder = label
         alert.addButton(withTitle: "Save".localized)
         alert.addButton(withTitle: "Cancel".localized)
@@ -711,39 +715,67 @@ final class GeneralSettingsModel: ObservableObject {
         return calendar.date(from: DateComponents(year: 2001, month: 1, day: 1, hour: minute / 60, minute: minute % 60)) ?? Date()
     }
 
-    // The controls of the schedule question.
-    final class ScheduleEditor: NSObject {
-        let view: NSStackView
-        // On from the start: someone who picks times and saves wants them used.
-        let enabled = NSButton(checkboxWithTitle: "Switch automatically".localized, target: nil, action: nil)
+    // Owns the schedule controls so the checkbox target stays alive with the
+    // accessory view without retaining ScheduleEditor.
+    final class ScheduleEditorView: NSStackView {
+        let enabled: NSButton
         let from: NSDatePicker
         let to: NSDatePicker
 
-        init(_ current: ProfileSchedule?) {
-            enabled.state = .on
-            from = Self.timePicker(minute: current?.start ?? 9 * 60)
-            to = Self.timePicker(minute: current?.end ?? 17 * 60)
-            from.setAccessibilityLabel("From".localized)
-            to.setAccessibilityLabel("To".localized)
-            let times = NSStackView(views: [NSTextField(labelWithString: "From".localized), from,
-                                            NSTextField(labelWithString: "To".localized), to])
-            times.spacing = 6
-            view = NSStackView(views: [enabled, times])
-            view.orientation = .vertical
-            view.alignment = .leading
-            super.init()
+        init(enabled: NSButton, from: NSDatePicker, to: NSDatePicker, timesRow: NSStackView) {
+            self.enabled = enabled
+            self.from = from
+            self.to = to
+            super.init(frame: .zero)
+            orientation = .vertical
+            alignment = .leading
+            addArrangedSubview(enabled)
+            addArrangedSubview(timesRow)
             enabled.target = self
             enabled.action = #selector(syncEnabledState)
             syncEnabledState()
-            view.layoutSubtreeIfNeeded()
-            let size = view.fittingSize
-            view.frame = NSRect(x: 0, y: 0, width: max(280, size.width), height: max(56, size.height))
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) {
+            nil
         }
 
         @objc func syncEnabledState() {
             let isEnabled = enabled.state == .on
             from.isEnabled = isEnabled
             to.isEnabled = isEnabled
+        }
+    }
+
+    // The controls of the schedule question.
+    final class ScheduleEditor: NSObject {
+        let view: ScheduleEditorView
+        var enabled: NSButton { view.enabled }
+        var from: NSDatePicker { view.from }
+        var to: NSDatePicker { view.to }
+
+        init(_ current: ProfileSchedule?) {
+            // On from the start: someone who picks times and saves wants them used.
+            let enabled = NSButton(checkboxWithTitle: "Switch automatically".localized, target: nil, action: nil)
+            enabled.state = .on
+            let from = Self.timePicker(minute: current?.start ?? 9 * 60)
+            let to = Self.timePicker(minute: current?.end ?? 17 * 60)
+            let fromLabel = NSTextField(labelWithString: "From".localized)
+            let toLabel = NSTextField(labelWithString: "To".localized)
+            from.setAccessibilityTitleUIElement(fromLabel)
+            to.setAccessibilityTitleUIElement(toLabel)
+            let times = NSStackView(views: [fromLabel, from, toLabel, to])
+            times.spacing = 6
+            view = ScheduleEditorView(enabled: enabled, from: from, to: to, timesRow: times)
+            super.init()
+            view.layoutSubtreeIfNeeded()
+            let size = view.fittingSize
+            view.frame = NSRect(x: 0, y: 0, width: max(280, size.width), height: max(56, size.height))
+        }
+
+        @objc func syncEnabledState() {
+            view.syncEnabledState()
         }
 
         // What to save: `.some(nil)` removes the schedule, and nil is one that
@@ -1201,6 +1233,7 @@ struct GeneralSettingsView: View {
                                 caption(reason)
                             }
                             Text(verbatim: model.summary(ofProfile: name))
+                                .fixedSize(horizontal: false, vertical: true)
                             refusal(.profile(name))
                         }
                     }
