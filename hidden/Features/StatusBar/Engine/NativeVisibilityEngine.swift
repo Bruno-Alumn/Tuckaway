@@ -52,7 +52,7 @@ import AppKit
 //   Notification Center cannot open from it (#410). A click on the clock lifts
 //   the restriction for a moment and presses it (MenuBarClock); hidden icons
 //   can flash while it is lifted.
-final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenuBarAppReporting, PresentationModeProviding, ActiveAppShowing, ProfileApplying, ActivityRevealing, HiddenAppReporting {
+final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenuBarAppReporting, PresentationModeProviding, ActiveAppShowing, ProfileApplying, ActivityRevealing, HiddenAppReporting, CommandDragSuspending {
     // System item identifiers to keep visible. Unknown identifiers are ignored,
     // so the range covers items a given Mac does not have. On 27.0, 0-63 resolves
     // to battery, bluetooth, clock, displays, keyboard, volume, wifi,
@@ -122,6 +122,11 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
 
     private var alwaysHiddenEnabled = false
     private var alwaysHiddenSeparatorHidden = false
+    private(set) var isCommandDragSuspended = false
+
+    var isHoldingRestriction: Bool {
+        assertion != nil || (!isCommandDragSuspended && (activationsInFlight > 0 || isPressingClock || (hidesAlwaysHiddenSection && readsInFlight > 0)))
+    }
 
     init(items: MenuBarItemProvider,
          inventory: MenuBarInventoryProviding = AccessibilityMenuBarInventory(),
@@ -159,18 +164,20 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     }
 
     func collapse(completion: @escaping (CollapseResult) -> Void) {
+        let wasSuspended = isCommandDragSuspended
+        isCommandDragSuspended = false
         if isPresenting {
             state = .collapsed
             return completion(.collapsed)
         }
         switch state {
-        case .collapsed:
+        case .collapsed where !wasSuspended:
             endPeek()
             return completion(.collapsed)
         case .calibrating:
             // The activation in flight answers the request that started it.
             return
-        case .expanded, .unavailable:
+        case .collapsed, .expanded, .unavailable:
             break
         }
         if !hidesAlwaysHiddenSection {
@@ -234,7 +241,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     // capture it or to click one of its icons. The cached layout still holds:
     // sections only change by ⌘-dragging, which needs an expanded bar.
     func peekHiddenSection(completion: @escaping (Bool) -> Void) {
-        guard state == .collapsed, !isPresenting, let layout = effectiveLayout else { return completion(false) }
+        guard state == .collapsed, !isPresenting, !isCommandDragSuspended, let layout = effectiveLayout else { return completion(false) }
         isPeeking = true
         activate(allowing: layout.bundles(in: [.visible, .hidden]), completion: completion)
     }
@@ -242,8 +249,22 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     func endPeek() {
         guard isPeeking else { return }
         isPeeking = false
-        guard state == .collapsed, !isPresenting, let layout = effectiveLayout else { return }
+        guard state == .collapsed, !isPresenting, !isCommandDragSuspended, let layout = effectiveLayout else { return }
         activate(allowing: layout.bundles(in: [.visible])) { _ in }
+    }
+
+    func suspendRestrictionForCommandDrag() {
+        guard !isPresenting else { return }
+        isCommandDragSuspended = true
+        isPeeking = false
+        if state == .calibrating { state = .expanded }
+        revealAll()
+    }
+
+    func resumeRestrictionAfterCommandDrag() {
+        guard isCommandDragSuspended else { return }
+        isCommandDragSuspended = false
+        restorePresentation()
     }
 
     private var isHiddenSectionShowing: Bool {
@@ -309,6 +330,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
         isPresenting = presenting
         isPeeking = false
         if presenting {
+            isCommandDragSuspended = false
             guard visibility.isAvailable else { return }
             setSeparatorsVisible(false)
             activate(allowing: []) { _ in }
@@ -492,7 +514,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
             visibleAppsChangedDuringCollapse = true
             return
         }
-        guard state == .collapsed, !isPeeking, !isPresenting, let layout = effectiveLayout,
+        guard state == .collapsed, !isPeeking, !isPresenting, !isCommandDragSuspended, let layout = effectiveLayout,
               layout.bundles(in: [.visible]) != before else { return }
         activate(allowing: layout.bundles(in: [.visible])) { _ in }
     }
@@ -561,7 +583,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     // the restriction altogether. Its separator goes and comes back with it, only
     // once the icons are hidden, so it never disappears on its own.
     private func applyExpandedPresentation() {
-        guard hidesAlwaysHiddenSection, visibility.isAvailable, inventory.isAuthorized else {
+        guard !isCommandDragSuspended, hidesAlwaysHiddenSection, visibility.isAvailable, inventory.isAuthorized else {
             return revealAll()
         }
         withLayout { [weak self] layout in
@@ -957,6 +979,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
         if isPresenting {
             return activate(allowing: []) { _ in }
         }
+        guard !isCommandDragSuspended else { return }
         switch state {
         case .collapsed:
             withLayout { [weak self] layout in

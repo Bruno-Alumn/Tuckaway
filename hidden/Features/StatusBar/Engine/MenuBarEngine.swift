@@ -116,6 +116,15 @@ protocol ActivityRevealing: AnyObject {
     func setRevealedApps(_ bundles: Set<String>)
 }
 
+// macOS 27: a held visibility restriction freezes menu-bar icon order and blocks
+// ⌘-dragging, including while expanded when Always Hidden + "Hide separators" is on.
+protocol CommandDragSuspending: AnyObject {
+    var isHoldingRestriction: Bool { get }
+    var isCommandDragSuspended: Bool { get }
+    func suspendRestrictionForCommandDrag()
+    func resumeRestrictionAfterCommandDrag()
+}
+
 // Posted by engines whose changes the controller doesn't make itself (macOS 27).
 extension Notification.Name {
     // The bar collapsed or expanded.

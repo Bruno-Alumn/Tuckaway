@@ -21,7 +21,7 @@ class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindowDeleg
     private static let rowHeight: CGFloat = 26
     private static let width: CGFloat = 280
 
-    private let panel: SearchPanel
+    private let panel: KeyablePopoverPanel
     private let searchField = NSSearchField()
     private let rows = NSStackView()
     private let emptyLabel = NSTextField(labelWithString: "")
@@ -34,6 +34,10 @@ class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindowDeleg
     // Replaced by tests, so no panel shows.
     var present: (NSPanel) -> Void = { $0.makeKeyAndOrderFront(nil) }
 
+    var panelForTesting: NSPanel {
+        panel
+    }
+
     var rowTitles: [String] {
         rows.arrangedSubviews.compactMap { ($0 as? NSButton)?.title }
     }
@@ -43,7 +47,7 @@ class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindowDeleg
     }
 
     override init() {
-        panel = SearchPanel(
+        panel = KeyablePopoverPanel(
             contentRect: NSRect(x: 0, y: 0, width: Self.width, height: 100),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
@@ -51,12 +55,7 @@ class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindowDeleg
         )
         super.init()
 
-        let background = NSVisualEffectView()
-        background.material = .popover
-        background.state = .active
-        background.wantsLayer = true
-        background.layer?.cornerRadius = 10
-        background.layer?.masksToBounds = true
+        let background = PopoverPanelBackgroundView()
 
         searchField.placeholderString = "Search hidden icons".localized
         searchField.delegate = self
@@ -94,6 +93,9 @@ class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindowDeleg
         panel.isReleasedWhenClosed = false
         panel.level = .statusBar
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
+        panel.autorecalculatesKeyViewLoop = true
+        panel.setAccessibilityRole(.popover)
+        panel.setAccessibilityLabel("Find Hidden Icon".localized)
         panel.delegate = self
         panel.onCancel = { [weak self] in self?.hide() }
     }
@@ -211,17 +213,5 @@ class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindowDeleg
     // Clicking anywhere else closes it, like a menu.
     func windowDidResignKey(_ notification: Notification) {
         hide()
-    }
-}
-
-// Borderless panels can't become key by default, and the search field needs
-// the keyboard.
-private final class SearchPanel: NSPanel {
-    var onCancel: () -> Void = {}
-    override var canBecomeKey: Bool { true }
-
-    // Esc with a row focused; in the search field the delegate gets it.
-    override func cancelOperation(_ sender: Any?) {
-        onCancel()
     }
 }

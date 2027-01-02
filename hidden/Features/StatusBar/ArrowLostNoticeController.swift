@@ -17,17 +17,23 @@ class ArrowLostNoticeController: NSObject {
         let notNow: () -> Void
     }
 
-    private let panel: NSPanel
+    private let panel: KeyablePopoverPanel
     private let titleLabel = NSTextField(labelWithString: "Tuckaway can't be reached".localized)
     private let messageLabel = NSTextField(wrappingLabelWithString: "")
     private var actions: Actions?
+    // Replaced by tests, so no panel shows.
+    var present: (NSPanel) -> Void = { $0.orderFrontRegardless() }
+
+    var panelForTesting: NSPanel {
+        panel
+    }
 
     var isVisible: Bool {
         panel.isVisible
     }
 
     override init() {
-        panel = NSPanel(
+        panel = KeyablePopoverPanel(
             contentRect: NSRect(x: 0, y: 0, width: 320, height: 120),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
@@ -35,12 +41,7 @@ class ArrowLostNoticeController: NSObject {
         )
         super.init()
 
-        let background = NSVisualEffectView()
-        background.material = .popover
-        background.state = .active
-        background.wantsLayer = true
-        background.layer?.cornerRadius = 10
-        background.layer?.masksToBounds = true
+        let background = PopoverPanelBackgroundView()
 
         let icon = NSImageView(image: NSImage(systemSymbolName: "exclamationmark.triangle.fill",
                                               accessibilityDescription: nil) ?? NSImage())
@@ -105,13 +106,16 @@ class ArrowLostNoticeController: NSObject {
         panel.isReleasedWhenClosed = false
         panel.level = .statusBar
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.becomesKeyOnlyIfNeeded = true
+        panel.autorecalculatesKeyViewLoop = true
+        panel.setAccessibilityRole(.popover)
+        panel.setAccessibilityLabel(titleLabel.stringValue)
+        panel.onCancel = { [weak self] in self?.notNowPressed() }
     }
 
     func show(below arrowFrame: CGRect, on screen: NSScreen, actions: Actions) {
         self.actions = actions
         panel.place(below: arrowFrame, on: screen)
-        panel.orderFrontRegardless()
+        present(panel)
         VoiceOver.announce(titleLabel.stringValue + " " + messageLabel.stringValue)
     }
 

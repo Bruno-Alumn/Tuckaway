@@ -44,6 +44,65 @@ final class TestIsolationTests: XCTestCase {
         XCTAssertEqual(writeErrno, EPERM)
     }
 
+    func testProtectedLibraryPathsCannotBeReadOrWritten() {
+        let library = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
+
+        func assertBlockedWrite(file: URL, parent: URL, label: String) {
+            let writeFD = open(file.path, O_WRONLY | O_CREAT, 0o600)
+            let writeErrno = errno
+            if writeFD >= 0 {
+                close(writeFD)
+                unlink(file.path)
+            }
+            XCTAssertEqual(writeFD, -1, "\(label) file must not be writable")
+            XCTAssertTrue(writeErrno == EPERM || writeErrno == ENOENT, "unexpected errno \(writeErrno) for \(label)")
+
+            let mkdirResult = mkdir(parent.path, 0o700)
+            let mkdirErrno = errno
+            if mkdirResult == 0 { rmdir(parent.path) }
+            XCTAssertEqual(mkdirResult, -1, "\(label) directory must not be creatable")
+            XCTAssertTrue(mkdirErrno == EPERM || mkdirErrno == EEXIST || mkdirErrno == ENOENT,
+                          "unexpected mkdir errno \(mkdirErrno) for \(label)")
+
+            if FileManager.default.fileExists(atPath: parent.path) {
+                XCTAssertEqual(writeErrno, EPERM, "\(label) write must fail with EPERM when parent exists")
+            } else if FileManager.default.fileExists(atPath: parent.deletingLastPathComponent().path) {
+                XCTAssertTrue(writeErrno == EPERM || mkdirErrno == EPERM,
+                              "expected EPERM on \(label) write (\(writeErrno)) or mkdir (\(mkdirErrno))")
+            }
+        }
+
+        // ByHost preferences for Tuckaway can neither be read nor written.
+        let byHostDir = library.appendingPathComponent("Preferences/ByHost")
+        let byHostFile = byHostDir.appendingPathComponent("com.brunoalumn.tuckaway.test.plist")
+        let byHostReadFD = open(byHostFile.path, O_RDONLY)
+        let byHostReadErrno = errno
+        if byHostReadFD >= 0 { close(byHostReadFD) }
+        XCTAssertEqual(byHostReadFD, -1, "ByHost settings file must not be readable")
+        XCTAssertTrue(byHostReadErrno == EPERM || byHostReadErrno == ENOENT, "unexpected errno \(byHostReadErrno)")
+        assertBlockedWrite(file: byHostFile, parent: byHostDir, label: "ByHost settings")
+
+        // The App Store container can neither be read nor written.
+        let containerDir = library.appendingPathComponent("Containers/com.brunoalumn.tuckaway")
+        let containerFile = containerDir.appendingPathComponent("TuckawayTestMustNotWrite.\(UUID().uuidString)")
+        let containerReadFD = open(containerDir.path, O_RDONLY)
+        let containerReadErrno = errno
+        if containerReadFD >= 0 { close(containerReadFD) }
+        XCTAssertEqual(containerReadFD, -1, "container must not be readable")
+        XCTAssertTrue(containerReadErrno == EPERM || containerReadErrno == ENOENT, "unexpected errno \(containerReadErrno)")
+        let containerFileReadFD = open(containerFile.path, O_RDONLY)
+        let containerFileReadErrno = errno
+        if containerFileReadFD >= 0 { close(containerFileReadFD) }
+        XCTAssertEqual(containerFileReadFD, -1, "container file must not be readable")
+        XCTAssertTrue(containerFileReadErrno == EPERM || containerFileReadErrno == ENOENT, "unexpected errno \(containerFileReadErrno)")
+        assertBlockedWrite(file: containerFile, parent: containerDir, label: "container")
+
+        // General ~/Library paths outside the allowed test locations cannot be written.
+        let appSupportDir = library.appendingPathComponent("Application Support")
+        let appSupportFile = appSupportDir.appendingPathComponent("TuckawayTestMustNotWrite.\(UUID().uuidString)")
+        assertBlockedWrite(file: appSupportFile, parent: appSupportDir, label: "Application Support")
+    }
+
     func testTheDevelopersMacIsOutOfReach() throws {
         typealias Check = @convention(c) (pid_t, UnsafePointer<CChar>, Int32) -> Int32
         typealias LookUp = @convention(c) (mach_port_t, UnsafePointer<CChar>, UnsafeMutablePointer<mach_port_t>) -> kern_return_t

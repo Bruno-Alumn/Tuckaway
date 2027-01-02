@@ -69,6 +69,7 @@ class PreferencesWindowController: NSWindowController, NSWindowDelegate {
     override func windowDidLoad() {
         super.windowDidLoad()
         guard let window else { return }
+        window.autorecalculatesKeyViewLoop = true
         window.titlebarAppearsTransparent = false
         window.titleVisibility = .visible
         window.toolbarStyle = .preference
@@ -120,7 +121,9 @@ class PreferencesWindowController: NSWindowController, NSWindowDelegate {
     
     override func flagsChanged(with event: NSEvent) {
         super.flagsChanged(with: event)
-        if let vc = activePreferences, vc.listening {
+        // When the local monitor is active it already forwarded this event
+        // (and returned it so AppKit keeps tracking modifier state).
+        if let vc = activePreferences, vc.listening, !vc.hasActiveShortcutMonitor {
             vc.updateModiferFlags(event)
         }
     }

@@ -80,8 +80,10 @@ class Util {
 
     // macOS posts this when any app's Accessibility grant changes. The trust
     // value lags the notification slightly, hence the delay before re-checking.
-    static func observeAccessibilityPermissionChanges() {
-        DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.apple.accessibility.api"), object: nil, queue: .main) { _ in
+    @discardableResult
+    static func observeAccessibilityPermissionChanges() -> NSObjectProtocol? {
+        guard !TestRun.isActive else { return nil }
+        return DistributedNotificationCenter.default().addObserver(forName: NSNotification.Name("com.apple.accessibility.api"), object: nil, queue: .main) { _ in
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                 NotificationCenter.default.post(name: .accessibilityPermissionChanged, object: nil)
             }

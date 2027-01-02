@@ -9,19 +9,25 @@ import AppKit
 // A panel rather than an alert: it doesn't take focus from what the user is
 // doing, and it waits until they answer.
 final class NewMenuBarAppPromptController: NSObject {
-    private let panel: NSPanel
+    private let panel: KeyablePopoverPanel
     private let iconView = NSImageView()
     private let titleLabel = NSTextField(labelWithString: "")
     private let messageLabel = NSTextField(wrappingLabelWithString: "")
     private var onAnswer: ((Bool) -> Void)?
     private(set) var bundleIdentifier: String?
+    // Replaced by tests, so no panel shows.
+    var present: (NSPanel) -> Void = { $0.orderFrontRegardless() }
+
+    var panelForTesting: NSPanel {
+        panel
+    }
 
     var isVisible: Bool {
         panel.isVisible
     }
 
     override init() {
-        panel = NSPanel(
+        panel = KeyablePopoverPanel(
             contentRect: NSRect(x: 0, y: 0, width: 300, height: 100),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
@@ -29,12 +35,7 @@ final class NewMenuBarAppPromptController: NSObject {
         )
         super.init()
 
-        let background = NSVisualEffectView()
-        background.material = .popover
-        background.state = .active
-        background.wantsLayer = true
-        background.layer?.cornerRadius = 10
-        background.layer?.masksToBounds = true
+        let background = PopoverPanelBackgroundView()
 
         iconView.imageScaling = .scaleProportionallyUpOrDown
         iconView.hideFromVoiceOver()
@@ -44,6 +45,7 @@ final class NewMenuBarAppPromptController: NSObject {
         messageLabel.preferredMaxLayoutWidth = 220
 
         let hide = NSButton(title: "Hide".localized, target: self, action: #selector(hideIt))
+        hide.keyEquivalent = "\u{1b}"
         let keep = NSButton(title: "Keep Visible".localized, target: self, action: #selector(keepVisible))
         keep.keyEquivalent = "\r"
 
@@ -87,7 +89,10 @@ final class NewMenuBarAppPromptController: NSObject {
         panel.isReleasedWhenClosed = false
         panel.level = .statusBar
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.becomesKeyOnlyIfNeeded = true
+        panel.autorecalculatesKeyViewLoop = true
+        panel.setAccessibilityRole(.popover)
+        panel.setAccessibilityLabel("Keep Visible".localized)
+        panel.onCancel = { [weak self] in self?.hideIt() }
     }
 
     // `onAnswer` gets true for Keep Visible, false for Hide.
@@ -99,9 +104,10 @@ final class NewMenuBarAppPromptController: NSObject {
         iconView.image = app?.icon
         titleLabel.stringValue = String(format: "Keep %@ visible?".localized, name)
         messageLabel.stringValue = "Its new menu bar icon landed on the hidden side, so Tuckaway is showing it until you choose.".localized
+        panel.setAccessibilityLabel(titleLabel.stringValue)
 
         panel.place(below: arrowFrame, on: screen)
-        panel.orderFrontRegardless()
+        present(panel)
         VoiceOver.announce(titleLabel.stringValue + " " + messageLabel.stringValue)
     }
 
@@ -128,5 +134,63 @@ final class NewMenuBarAppPromptController: NSObject {
         let onAnswer = self.onAnswer
         hide()
         onAnswer?(keep)
+    }
+}
+
+// Borderless panels can't become key by default; allowing key focus lets
+// Return, Esc, Tab, and VoiceOver work without stealing focus on appear.
+final class KeyablePopoverPanel: NSPanel {
+    var onCancel: () -> Void = {}
+
+    override var canBecomeKey: Bool { true }
+
+    override func cancelOperation(_ sender: Any?) {
+        onCancel()
+    }
+}
+
+// Borderless popover background with a 1px adaptive hairline so the panel stays
+// separated from dark windows and wallpapers.
+final class PopoverPanelBackgroundView: NSVisualEffectView {
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        material = .popover
+        state = .active
+        wantsLayer = true
+        layer?.cornerRadius = 10
+        layer?.masksToBounds = true
+        updateBorder()
+    }
+
+    required init?(coder: NSCoder) {
+        nil
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateBorder()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        updateBorder()
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        updateBorder()
+    }
+
+    override func updateLayer() {
+        super.updateLayer()
+        updateBorder()
+    }
+
+    private func updateBorder() {
+        let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 1
+        layer?.borderWidth = 1 / max(scale, 1)
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer?.borderColor = NSColor.separatorColor.cgColor
+        }
     }
 }
