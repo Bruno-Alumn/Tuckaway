@@ -1042,7 +1042,8 @@ class StatusBarController: MenuBarItemProvider {
             button.image = Assets.expandImage
         }
         if Preferences.useFullStatusBarOnExpandEnabled {
-            LiveInput.setAccessoryActivationPolicy(activate: false)
+            let keepFront = isPreferencesWindowVisible || NSApp.modalWindow != nil
+            LiveInput.setAccessoryActivationPolicy(activate: keepFront ? nil : false)
         }
         rescueArrowIfSwallowed()
         revealUpdatedApps()
@@ -1376,14 +1377,61 @@ class StatusBarController: MenuBarItemProvider {
         }
     }
 
+    struct LaunchedApp {
+        let activationPolicy: NSApplication.ActivationPolicy
+        let isTerminated: Bool
+        let bundleIdentifier: String?
+        let bundleURL: URL?
+
+        init(_ app: NSRunningApplication) {
+            activationPolicy = app.activationPolicy
+            isTerminated = app.isTerminated
+            bundleIdentifier = app.bundleIdentifier
+            bundleURL = app.bundleURL
+        }
+
+        init(activationPolicy: NSApplication.ActivationPolicy, isTerminated: Bool = false,
+             bundleIdentifier: String?, bundleURL: URL?) {
+            self.activationPolicy = activationPolicy
+            self.isTerminated = isTerminated
+            self.bundleIdentifier = bundleIdentifier
+            self.bundleURL = bundleURL
+        }
+    }
+
+    // Only apps that AccessibilityMenuBarInventory and MenuBarLayoutResolver can
+    // actually classify need the bar re-read. MenuBarAgent is kept so a crash/restart
+    // still re-applies hiding.
+    static func mayOwnNewMenuBarIcon(_ app: LaunchedApp, ownBundleIdentifier: String? = Bundle.main.bundleIdentifier) -> Bool {
+        guard app.activationPolicy != .prohibited,
+              !app.isTerminated,
+              app.bundleURL?.pathExtension == "app",
+              let bundle = app.bundleIdentifier,
+              bundle != ownBundleIdentifier,
+              bundle != "com.apple.controlcenter"
+        else { return false }
+        return true
+    }
+
     func runningApplicationsChanged(launched: [NSRunningApplication]) {
         applyAppTriggeredProfile()
         dropQuestionsAboutQuitApps()
-        // Background-only apps can't own a status item, and there are many of them.
-        let launched = launched.filter { $0.activationPolicy != .prohibited }
+        let launched = launched.filter { Self.mayOwnNewMenuBarIcon(LaunchedApp($0)) }
         guard !launched.isEmpty else { return }
         let updated = recordVersions(of: launched)
-        if invalidateNativeLayoutAfterEnvironmentChange() { activityReveal.updated(updated) }
+        if menuBarEngine is PresentationModeProviding {
+            let reporter = menuBarEngine as? HiddenAppReporting
+            let needsFreshLayout = launched.contains { app in
+                guard let bundle = app.bundleIdentifier else { return true }
+                return reporter?.hasCachedSection(for: bundle) != true
+            }
+            if needsFreshLayout {
+                if invalidateNativeLayoutAfterEnvironmentChange() { activityReveal.updated(updated) }
+            } else if !updated.isEmpty, menuBarEngine.state == .collapsed {
+                activityReveal.updated(updated)
+                revealUpdatedApps()
+            }
+        }
         applyScheduledProfile()
     }
 
@@ -1679,7 +1727,8 @@ extension StatusBarController {
                         return
                     }
                     if Preferences.useFullStatusBarOnExpandEnabled {
-                        LiveInput.setAccessoryActivationPolicy(activate: false)
+                        let keepFront = self.isPreferencesWindowVisible || NSApp.modalWindow != nil
+                        LiveInput.setAccessoryActivationPolicy(activate: keepFront ? nil : false)
                     }
                     self.environment.after(SeparateBarTiming.showDelayAfterCollapse, DispatchWorkItem { [weak self] in
                         guard let self, request == self.hiddenItemsRequest else { return }

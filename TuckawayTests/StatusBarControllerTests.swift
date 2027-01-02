@@ -63,11 +63,14 @@ final class StatusBarControllerTests: XCTestCase {
     }
 
     // One that can also reveal icons, as the macOS 27 engine does.
-    private final class RevealingEngine: FakeEngine, ActivityRevealing {
+    private final class RevealingEngine: FakeEngine, ActivityRevealing, HiddenAppReporting {
         var appsWatchedForActivity: Set<String> { [] }
         var revealed: Set<String> = [] { didSet { reveals += 1 } }
         var reveals = 0
+        var cachedSections: Set<String> = []
         func setRevealedApps(_ bundles: Set<String>) { revealed = bundles }
+        func isHiding(_ bundle: String) -> Bool { state == .collapsed && cachedSections.contains(bundle) }
+        func hasCachedSection(for bundle: String) -> Bool { cachedSections.contains(bundle) }
     }
 
     // One whose hidden icons can be clicked.
@@ -1779,6 +1782,61 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(engine.revealed, [])
         controller.togglePresentationMode()
         XCTAssertEqual(engine.revealed, ["com.apple.finder"])
+    }
+
+    func testMayOwnNewMenuBarIconFiltersHelpersAndSystemOwners() {
+        let appURL = URL(fileURLWithPath: "/Applications/Example.app")
+        let helperURL = URL(fileURLWithPath: "/Applications/Example.app/Contents/XPCServices/Helper.xpc")
+        XCTAssertTrue(StatusBarController.mayOwnNewMenuBarIcon(
+            .init(activationPolicy: .regular, bundleIdentifier: "com.example.app", bundleURL: appURL),
+            ownBundleIdentifier: "com.brunoalumn.tuckaway"))
+        XCTAssertTrue(StatusBarController.mayOwnNewMenuBarIcon(
+            .init(activationPolicy: .accessory, bundleIdentifier: "com.apple.MenuBarAgent", bundleURL: appURL),
+            ownBundleIdentifier: "com.brunoalumn.tuckaway"))
+        XCTAssertFalse(StatusBarController.mayOwnNewMenuBarIcon(
+            .init(activationPolicy: .prohibited, bundleIdentifier: "com.example.app", bundleURL: appURL),
+            ownBundleIdentifier: "com.brunoalumn.tuckaway"))
+        XCTAssertFalse(StatusBarController.mayOwnNewMenuBarIcon(
+            .init(activationPolicy: .regular, isTerminated: true, bundleIdentifier: "com.example.app", bundleURL: appURL),
+            ownBundleIdentifier: "com.brunoalumn.tuckaway"))
+        XCTAssertFalse(StatusBarController.mayOwnNewMenuBarIcon(
+            .init(activationPolicy: .accessory, bundleIdentifier: "com.example.helper", bundleURL: helperURL),
+            ownBundleIdentifier: "com.brunoalumn.tuckaway"))
+        XCTAssertFalse(StatusBarController.mayOwnNewMenuBarIcon(
+            .init(activationPolicy: .regular, bundleIdentifier: nil, bundleURL: appURL),
+            ownBundleIdentifier: "com.brunoalumn.tuckaway"))
+        XCTAssertFalse(StatusBarController.mayOwnNewMenuBarIcon(
+            .init(activationPolicy: .accessory, bundleIdentifier: "com.brunoalumn.tuckaway", bundleURL: appURL),
+            ownBundleIdentifier: "com.brunoalumn.tuckaway"))
+        XCTAssertFalse(StatusBarController.mayOwnNewMenuBarIcon(
+            .init(activationPolicy: .accessory, bundleIdentifier: "com.apple.controlcenter", bundleURL: appURL),
+            ownBundleIdentifier: "com.brunoalumn.tuckaway"))
+    }
+
+    func testLaunchingAnAlreadyClassifiedAppDoesNotOpenTheBarOrMissUpdates() throws {
+        let finder = try XCTUnwrap(NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first)
+        Preferences.store.set(true, forKey: UserDefaults.Key.revealUpdatedApps)
+        let engine = RevealingEngine()
+        engine.cachedSections = ["com.apple.finder"]
+        self.engine = engine
+        launch()
+        let invalidationsBefore = engine.invalidations
+        Preferences.store.set(["com.apple.finder": "an older one"], forKey: "knownAppVersions")
+        controller.runningApplicationsChanged(launched: [finder])
+        XCTAssertEqual(engine.state, .collapsed, "already classified app must not flash the bar open")
+        XCTAssertEqual(engine.invalidations, invalidationsBefore)
+        XCTAssertEqual(engine.revealed, ["com.apple.finder"], "an updated cached app still reveals")
+        XCTAssertTrue(controller.isWatchingActivity)
+    }
+
+    func testLaunchingAnAppOnSeparatorEngineKeepsSeparateBarOpen() throws {
+        let finder = try XCTUnwrap(NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first)
+        let separatorEngine = SeparatorEngine()
+        controller = StatusBarController(environment: environment(engine: separatorEngine))
+        fireLastDelay()
+        separateBar.isShown = true
+        controller.runningApplicationsChanged(launched: [finder])
+        XCTAssertTrue(separateBar.isShown, "legacy engine does not close the separate bar on app launch")
     }
 
     // MARK: Sleep and lock

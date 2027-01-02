@@ -118,9 +118,17 @@ enum MenuBarLayoutResolver {
                         displays: [MenuBarDisplay],
                         isLTR: Bool,
                         excludingBundle ownBundle: String?) -> MenuBarLayout? {
-        guard let boundaryDisplay = display(containingAppKitPoint: midpoint(of: separatorFrame), in: displays),
-              alwaysHiddenSeparatorFrame.map({ display(containingAppKitPoint: midpoint(of: $0), in: displays) == boundaryDisplay }) ?? true else {
+        guard let boundaryDisplay = display(containingAppKitPoint: midpoint(of: separatorFrame), in: displays) else {
             return nil
+        }
+        let alwaysHiddenDisplay: MenuBarDisplay?
+        if let alwaysHiddenSeparatorFrame {
+            guard let found = display(containingAppKitPoint: midpoint(of: alwaysHiddenSeparatorFrame), in: displays) else {
+                return nil
+            }
+            alwaysHiddenDisplay = found
+        } else {
+            alwaysHiddenDisplay = nil
         }
 
         var sections: [String: MenuBarSection] = [:]
@@ -140,8 +148,8 @@ enum MenuBarLayoutResolver {
             }
             let section = self.section(of: item.frame,
                                        separatorFrame: projected(separatorFrame, from: boundaryDisplay, to: itemDisplay, isLTR: isLTR),
-                                       alwaysHiddenSeparatorFrame: alwaysHiddenSeparatorFrame.map {
-                                           projected($0, from: boundaryDisplay, to: itemDisplay, isLTR: isLTR)
+                                       alwaysHiddenSeparatorFrame: alwaysHiddenSeparatorFrame.flatMap { frame in
+                                           alwaysHiddenDisplay.map { projected(frame, from: $0, to: itemDisplay, isLTR: isLTR) }
                                        },
                                        isLTR: isLTR)
             // One app can own several items, but hiding applies to the whole

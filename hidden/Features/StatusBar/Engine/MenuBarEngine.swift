@@ -69,6 +69,12 @@ protocol HiddenSectionPeeking: AnyObject {
 // on listing them, where they were.
 protocol HiddenAppReporting: AnyObject {
     func isHiding(_ bundle: String) -> Bool
+    // Whether the current layout already knows which section `bundle` belongs to.
+    func hasCachedSection(for bundle: String) -> Bool
+}
+
+extension HiddenAppReporting {
+    func hasCachedSection(for bundle: String) -> Bool { false }
 }
 
 // New apps whose icons macOS 27 put on the hidden side are kept visible until
