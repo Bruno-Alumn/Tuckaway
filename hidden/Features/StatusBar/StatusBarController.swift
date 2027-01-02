@@ -2397,8 +2397,7 @@ extension StatusBarController {
             peeker.peekHiddenSection { [weak self] succeeded in
                 guard let self, request == self.hiddenItemsRequest else { return }
                 guard succeeded else {
-                    self.endHiddenItemsRequest()
-                    return self.expandMenubar()
+                    return self.openInsteadOfSeparateBar()
                 }
                 self.environment.after(NativeSeparateBarTiming.reflowDelay, DispatchWorkItem { [weak self] in
                     guard let self, request == self.hiddenItemsRequest else { return }
@@ -2406,20 +2405,21 @@ extension StatusBarController {
                     peeker.refreshHiddenItemFrames(listed: []) { [weak self] fresh in
                         guard let self, request == self.hiddenItemsRequest else { return }
                         let freshDisplays = MenuBarDisplayInventory.current()
-                        let freshSelection = Self.selectSeparateBarDisplay(items: fresh, preferredDisplay: display, displays: freshDisplays)
-                        let captureDisplay = freshSelection?.display ?? display
-                        guard let captureScreen = NSScreen.screens.first(where: { $0.frame == captureDisplay.appKitFrame }) else {
-                            self.endHiddenItemsRequest()
-                            return self.expandMenubar()
+                        // Without any icon left there's nothing to take a picture of.
+                        guard let freshSelection = Self.selectSeparateBarDisplay(items: fresh, preferredDisplay: display, displays: freshDisplays) else {
+                            return self.openInsteadOfSeparateBar()
                         }
-                        let hiddenItems = freshSelection?.items ?? []
+                        let captureDisplay = freshSelection.display
+                        guard let captureScreen = NSScreen.screens.first(where: { $0.frame == captureDisplay.appKitFrame }) else {
+                            return self.openInsteadOfSeparateBar()
+                        }
+                        let hiddenItems = freshSelection.items
                         let captureMenuBarHeight = captureScreen.menuBarHeight
                         let fallbackStrip = captureDisplay == display ? strip : nil
                         guard let freshStrip = MenuBarStripGeometry.strip(covering: hiddenItems.map(\.frame),
                                                                           menuBarHeight: captureMenuBarHeight,
                                                                           on: captureDisplay) ?? fallbackStrip else {
-                            self.endHiddenItemsRequest()
-                            return self.expandMenubar()
+                            return self.openInsteadOfSeparateBar()
                         }
                         environment.captureStrip(freshStrip, captureDisplay, true) { [weak self] image, scale in
                             guard let self, request == self.hiddenItemsRequest else { return }
@@ -2431,8 +2431,7 @@ extension StatusBarController {
                                       let capture = self.nativeHiddenItemsCapture(from: image, scale: scale, strip: freshStrip,
                                                                                   items: hiddenItems, display: captureDisplay, screen: captureScreen)
                                 else {
-                                    self.endHiddenItemsRequest()
-                                    return self.expandMenubar()
+                                    return self.openInsteadOfSeparateBar()
                                 }
                                 self.isOpeningSeparateBar = false
                                 self.hiddenItemsBarController.show(capture: capture, menuProvider: { [weak self] in
@@ -2450,6 +2449,14 @@ extension StatusBarController {
                 })
             }
         }
+    }
+
+    // The engine may have opened the bar already. It would hide again once things
+    // settle, which expanding takes back, so start the time it stays open here.
+    private func openInsteadOfSeparateBar() {
+        endHiddenItemsRequest()
+        expandMenubar()
+        autoCollapseIfNeeded()
     }
 
     private func nativeHiddenItemsCapture(from image: CGImage, scale: CGFloat, strip: CGRect, items hiddenItems: [MenuBarInventoryItem],

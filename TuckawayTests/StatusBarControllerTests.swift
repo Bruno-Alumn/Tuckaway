@@ -2482,7 +2482,9 @@ final class StatusBarControllerTests: XCTestCase {
         engine.canPeek = true
         engine.hiddenItems = [MenuBarInventoryItem(bundleIdentifier: "a", frame: CGRect(x: screen.midX - 100, y: 0, width: 20, height: 24))]
         controller = StatusBarController(environment: environment(engine: engine))
-        engine.state = .collapsed
+        // Hidden as at launch, so the app knows it was.
+        for _ in 0...20 where engine.collapses == 0 { fireLastDelay() }
+        XCTAssertEqual(engine.state, .collapsed)
         delays = []
         try pressArrow()
         XCTAssertEqual(captures.map(\.excludesOwnWindows), [false])
@@ -2554,6 +2556,28 @@ final class StatusBarControllerTests: XCTestCase {
             XCTAssertEqual(engine.collapses, collapses, "at peek: \(failsAtPeek)")
             XCTAssertEqual(engine.state, .expanded, "at peek: \(failsAtPeek)")
         }
+    }
+
+    // It stayed open for good.
+    func testABarOpenedBecauseTheNativeOneCouldntBeHidesByItself() throws {
+        let engine = try openNativeBar()
+        Preferences.isAutoHide = true
+        autoCollapseTimer = nil
+        engine.canPeek = false
+        engine.opensWhenPeekFails = true
+        takePicture()
+        XCTAssertEqual(engine.state, .expanded)
+        XCTAssertEqual(autoCollapseTimer?.isValid, true)
+    }
+
+    func testNoPictureIsTakenOnceTheHiddenIconsAreGone() throws {
+        let engine = try openNativeBar()
+        takePicture()
+        engine.hiddenItems = []
+        fireOpeningStep()
+        XCTAssertTrue(captures.isEmpty)
+        XCTAssertEqual(engine.state, .expanded)
+        XCTAssertFalse(freeze.isShown)
     }
 
     // Until then an arrow press only took back a row that would never come.

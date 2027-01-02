@@ -630,6 +630,29 @@ final class NativeVisibilityEngineTests: XCTestCase {
         XCTAssertEqual(engine.hiddenItems.compactMap(\.bundleIdentifier), ["com.hidden"])
         engine.quit("com.hidden")
         XCTAssertEqual(engine.hiddenItems, [], "only the refresh had found it")
+
+        engine.endPeek()
+        engine.expand()
+        visibility.succeed(visibility.requests.count - 1)
+        hideWithoutIt()
+        engine.peekHiddenSection { _ in }
+        visibility.succeed(visibility.requests.count - 1)
+        inventory.holdsSnapshots = true
+        engine.refreshHiddenItemFrames { _ in }
+        engine.quit("com.hidden")
+        inventory.answerHeldSnapshots()
+        XCTAssertEqual(engine.hiddenItems, [], "quit while it was asked")
+    }
+
+    // Each app that opens or quits asks.
+    func testWhichAppsRunIsntAskedBeforeTheBarWasRead() {
+        let engine = makeEngine()
+        var asked = 0
+        engine.leaveOutQuitApps { asked += 1; return [] }
+        XCTAssertEqual(asked, 0)
+        engine.collapse { _ in }
+        XCTAssertEqual(asked, 1)
+        XCTAssertEqual(engine.hiddenItems, [])
     }
 
     // The engine gives no answer to a collapse the layout change cancels, so the

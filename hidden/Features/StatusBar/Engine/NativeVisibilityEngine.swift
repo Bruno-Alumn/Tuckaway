@@ -320,6 +320,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
                 self.hiddenIcons = fresh.filter { item in
                     !isShownSince(item) && !(item.bundleIdentifier.map(shown.contains) ?? false)
                 }
+                self.quitApps = self.findQuitApps()
                 self.listRunningApps()
             }
             completion(fresh)
@@ -397,8 +398,9 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     }
 
     private func findQuitApps() -> Set<String> {
-        guard let running = runningApps?() else { return [] }
-        return Set((inventoryItems + hiddenIcons).compactMap(\.bundleIdentifier)).subtracting(running)
+        let known = Set((inventoryItems + hiddenIcons).compactMap(\.bundleIdentifier))
+        guard !known.isEmpty, let running = runningApps?() else { return [] }
+        return known.subtracting(running)
     }
 
     func leaveOutQuitApps(running: @escaping () -> Set<String>) {
