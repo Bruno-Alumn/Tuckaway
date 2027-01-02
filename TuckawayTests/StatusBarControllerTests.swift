@@ -110,6 +110,10 @@ final class StatusBarControllerTests: XCTestCase {
             completion(canPeek)
         }
         func endPeek() {}
+        var quitChecks: [Bool] = []
+        func leaveOutQuitApps(running: @escaping () -> Set<String>) {
+            quitChecks = ["com.apple.finder", "com.example.quit"].map(running().contains)
+        }
         var asked: [[MenuBarInventoryItem]] = []
         var whileReading: () -> Void = {}
         func refreshHiddenItemFrames(listed: [MenuBarInventoryItem], completion: @escaping ([MenuBarInventoryItem]) -> Void) {
@@ -127,6 +131,18 @@ final class StatusBarControllerTests: XCTestCase {
             activeApp = bundle
             activeAppHistory.append(bundle)
         }
+    }
+
+    // One that asks about new apps.
+    private final class AskingEngine: FakeEngine, NewMenuBarAppReporting, HiddenAppReporting {
+        var onNewApps: (([String]) -> Void)?
+        let keptVisibleApps: Set<String> = []
+        var cachedSections: Set<String> = []
+        var askedAgain: [Set<String>] = []
+        func resolveNewApp(_ bundle: String, keepVisible: Bool) {}
+        func reportUndecidedApps(among bundles: Set<String>) { askedAgain.append(bundles) }
+        func isHiding(_ bundle: String) -> Bool { false }
+        func hasCachedSection(for bundle: String) -> Bool { cachedSections.contains(bundle) }
     }
 
     // The App Store version's, which can only widen its separators.
@@ -3101,6 +3117,53 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(engine.state, .expanded)
     }
 
+    // It ended the mode, with the icons back on a shared screen.
+    func testAClickOnTheEmptyMenuBarLeavesPresentationMode() {
+        launch()
+        isMouseInMenuBar = true
+        controller.handleMenuBarClick()
+        controller.togglePresentationMode()
+        hitTests.removeFirst().answer(emptyMenuBar)
+        XCTAssertTrue(engine.isPresenting, "turned on before the answer came")
+        controller.handleMenuBarClick()
+        XCTAssertTrue(hitTests.isEmpty)
+        XCTAssertTrue(engine.isPresenting)
+    }
+
+    func testAClickOnTheEmptyMenuBarLeavesMenuBarItemsOpen() {
+        launch()
+        controller.expandCollapseIfNeeded()
+        isMouseInMenuBar = true
+        controller.handleMenuBarClick()
+        controller.prepareForItemManagement { _ in }
+        hitTests.removeFirst().answer(emptyMenuBar)
+        XCTAssertEqual(engine.state, .expanded, "its icons are being arranged")
+        controller.handleMenuBarClick()
+        XCTAssertTrue(hitTests.isEmpty)
+    }
+
+    func testQuitAppsLeaveTheHiddenIcons() {
+        let engine = PeekingEngine()
+        self.engine = engine
+        launch()
+        controller.runningApplicationsChanged(launched: [])
+        XCTAssertEqual(engine.quitChecks, [true, false])
+    }
+
+    // The question had gone with the app, and waited for the bar's next full read.
+    func testAnUndecidedAppThatComesBackIsAskedAboutAgain() throws {
+        let finder = try XCTUnwrap(NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first)
+        let engine = AskingEngine()
+        self.engine = engine
+        launch()
+        controller.runningApplicationsChanged(launched: [finder])
+        XCTAssertEqual(engine.askedAgain, [], "the bar is read again, which asks")
+        XCTAssertEqual(engine.state, .expanded)
+        engine.cachedSections = ["com.apple.finder"]
+        controller.runningApplicationsChanged(launched: [finder])
+        XCTAssertEqual(engine.askedAgain, [["com.apple.finder"]])
+    }
+
     func testScrollingGoesByWhatShowsWhenTheAnswerComes() {
         launch()
         controller.menuBarWasScrolled(.show)
@@ -5029,7 +5092,12 @@ final class StatusBarControllerTests: XCTestCase {
 
         controller.togglePresentationMode()
         XCTAssertEqual(controller.toggleItem.button?.accessibilityLabel(), "Presentation Mode".localized)
+        let three = peeker.hiddenItems
+        peeker.hiddenItems = Array(three.prefix(1))
         controller.togglePresentationMode()
+        XCTAssertEqual(controller.toggleItem.button?.accessibilityLabel(),
+                       "\("Show hidden icons".localized), \("1 icon".localized)")
+        peeker.hiddenItems = three
 
         // Asked for during a collapse it starts later, and macOS can end it.
         peeker.isPresenting = true

@@ -283,6 +283,7 @@
 /* What's New after an update */
 "What's New in Tuckaway %@" = "Có gì mới trong Tuckaway %@";
 "Done" = "Xong";
+"1 icon" = "1 biểu tượng";
 "%d icons" = "%d biểu tượng";
 
 /* Menu Bar Items: arranging the menu bar directly (macOS 27) */

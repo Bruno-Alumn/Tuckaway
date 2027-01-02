@@ -285,6 +285,7 @@
 /* What's New after an update */
 "What's New in Tuckaway %@" = "Neu in Tuckaway %@";
 "Done" = "Fertig";
+"1 icon" = "1 Symbol";
 "%d icons" = "%d Symbole";
 
 /* Menu Bar Items: arranging the menu bar directly (macOS 27) */
