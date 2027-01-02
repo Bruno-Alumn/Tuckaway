@@ -59,11 +59,11 @@ enum StatusItemPositions {
     }
 
     private static func inward(of position: Double, isLTR: Bool) -> Double {
-        isLTR ? position - slotGap : position + slotGap
+        max(0, isLTR ? position - slotGap : position + slotGap)
     }
 
     private static func outward(of position: Double, isLTR: Bool) -> Double {
-        isLTR ? position + slotGap : position - slotGap
+        max(0, isLTR ? position + slotGap : position - slotGap)
     }
 
     private static func isOrderValid(arrow: Double?, separator: Double?, alwaysHidden: Double?, isLTR: Bool) -> Bool {
@@ -354,6 +354,8 @@ class StatusBarController: MenuBarItemProvider {
             environment.removeMonitor(configurationDragMonitor)
         }
         configurationDragCollapseWorkItem?.cancel()
+        configurationDragCollapseWorkItem = nil
+        isTemporarilyExpandedForConfigurationDrag = false
         hoverDwellTimer?.invalidate()
         if let monitor = hoverMonitor {
             environment.removeMonitor(monitor)
@@ -654,6 +656,7 @@ class StatusBarController: MenuBarItemProvider {
             },
             requestCollapse: { [weak self] in self?.collapseMenuBar() },
             startAutoCollapse: { [weak self] in self?.autoCollapseIfNeeded() },
+            cancelAutoCollapse: { [weak self] in self?.timer?.invalidate() },
             // It doesn't run while a display holds the bar.
             isAutoCollapseOn: { [weak self] in Preferences.isAutoHide && self?.didExpandForExternalDisplay != true },
             updateArrow: { [weak self] in
@@ -1026,7 +1029,12 @@ class StatusBarController: MenuBarItemProvider {
     func prepareForItemManagement(completion: @escaping (MenuBarManagementLayout?) -> Void) {
         isManagingItems = true
         // It goes back to how the user left it, also after the lists are read again.
-        if collapseSupervisor.isCollapsePending || isCollapsedOrCollapsing || isOpeningSeparateBar { hidesAfterManaging = true }
+        if collapseSupervisor.isCollapsePending || isCollapsedOrCollapsing || isOpeningSeparateBar || isTemporarilyExpandedForConfigurationDrag {
+            hidesAfterManaging = true
+        }
+        configurationDragCollapseWorkItem?.cancel()
+        configurationDragCollapseWorkItem = nil
+        isTemporarilyExpandedForConfigurationDrag = false
         rememberHideDespiteDisplay()
         alwaysHiddenWorkItem?.cancel()
         alwaysHiddenWorkItem = nil
@@ -1076,7 +1084,11 @@ class StatusBarController: MenuBarItemProvider {
     }
     
     private func collapseMenuBar() {
+        timer?.invalidate()
         collapseSupervisor.cancelCollapseSoon()
+        configurationDragCollapseWorkItem?.cancel()
+        configurationDragCollapseWorkItem = nil
+        isTemporarilyExpandedForConfigurationDrag = false
         alwaysHiddenWorkItem?.cancel()
         alwaysHiddenWorkItem = nil
         isExpandedForCommand = false
@@ -1158,10 +1170,33 @@ class StatusBarController: MenuBarItemProvider {
         DispatchQueue.main.async { [weak self] in self?.rescueArrow() }
     }
 
+    private func rescueScreens(preferring displayID: CGDirectDisplayID? = nil) -> [MenuBarRescue.Screen] {
+        let screens = NSScreen.withMenuBar
+        let candidates: [NSScreen]
+        if let displayID, let preferred = screens.first(where: { $0.displayID == displayID }) {
+            candidates = [preferred]
+        } else {
+            candidates = screens
+        }
+        return candidates.map { screen in
+            MenuBarRescue.Screen(
+                frame: screen.frame,
+                menuBarHeight: screen.menuBarHeight,
+                safeAreaInsetsTop: screen.safeAreaInsets.top,
+                auxiliaryTopRightAreaWidth: screen.auxiliaryTopRightArea?.width,
+                auxiliaryTopLeftAreaWidth: screen.auxiliaryTopLeftArea?.width
+            )
+        }
+    }
+
     func rescueArrow() {
         let arrowFrame = environment.arrowFrame(btnExpandCollapse)
+        let preferredDisplay = arrowFrame == btnExpandCollapse.button?.window?.frame
+            ? btnExpandCollapse.button?.window?.screen?.displayID
+            : nil
         let action = MenuBarRescue.action(arrowFrame: arrowFrame,
-                                          screenFrames: NSScreen.screens.map(\.frame),
+                                          screens: rescueScreens(preferring: preferredDisplay),
+                                          isLTR: StatusItemPositions.isLayoutLTR,
                                           isCollapsed: isCollapsed,
                                           repairsSoFar: arrowRescueCount)
         switch action {
@@ -1232,15 +1267,20 @@ class StatusBarController: MenuBarItemProvider {
         restoreRemovedStatusItems()
         if menuBarEngine is PresentationModeProviding {
             btnSeparate.isVisible = false
+            menuBarEngine.invalidateLayout()
         } else {
             // The new separator has no width yet, in a bar that is now open.
             menuBarEngine.expand()
         }
+        updateHiddenCount()
     }
 
     private func expandMenubar(force: Bool = false) {
         activityReveal.forgetUpdated()
         collapseSupervisor.willExpand()
+        configurationDragCollapseWorkItem?.cancel()
+        configurationDragCollapseWorkItem = nil
+        isTemporarilyExpandedForConfigurationDrag = false
         announcesCollapse = false
         guard self.isCollapsed || force else {return}
         if !isExpandedForCommand && !isSuspendedForCommand && alwaysHiddenWorkItem == nil {
@@ -1263,7 +1303,7 @@ class StatusBarController: MenuBarItemProvider {
     
     private func autoCollapseIfNeeded() {
         guard Preferences.isAutoHide else {return}
-        guard !didExpandForExternalDisplay, !isArrowLost else { return }
+        guard !didExpandForExternalDisplay, !isArrowLost, !collapseSupervisor.isCollapsePending else { return }
         guard !isCollapsed || isSeparateHiddenItemsBarVisible else { return }
 
         startTimerToAutoHide()
@@ -1273,7 +1313,8 @@ class StatusBarController: MenuBarItemProvider {
         timer?.invalidate()
         self.timer = environment.autoCollapseTimer(Preferences.numberOfSecondForAutoHide) { [weak self] in
             // The timer may have started just before a display came to hold the bar open.
-            guard let self = self, Preferences.isAutoHide, !self.didExpandForExternalDisplay else { return }
+            guard let self = self, Preferences.isAutoHide, !self.didExpandForExternalDisplay,
+                  !self.isArrowLost, !self.collapseSupervisor.isCollapsePending else { return }
             // Collapsing mid-move would hide the icons being moved.
             if self.isManagingItems { return self.startTimerToAutoHide() }
             // Don't yank the bar shut mid-interaction. Preferences only needs the
@@ -1629,9 +1670,13 @@ extension StatusBarController {
             configurationDragMonitor = environment.addGlobalMonitor([.leftMouseDragged, .leftMouseUp]) { [weak self] event in
                 self?.handleConfigurationDragEvent(event)
             }
-        } else if let configurationDragMonitor {
-            environment.removeMonitor(configurationDragMonitor)
-            self.configurationDragMonitor = nil
+        } else {
+            if let configurationDragMonitor {
+                environment.removeMonitor(configurationDragMonitor)
+                self.configurationDragMonitor = nil
+            }
+            configurationDragCollapseWorkItem?.cancel()
+            configurationDragCollapseWorkItem = nil
             isTemporarilyExpandedForConfigurationDrag = false
         }
     }
@@ -1774,11 +1819,15 @@ extension StatusBarController {
     private func temporarilyExpandForConfigurationDragIfNeeded() {
         // The next icon, dragged before the bar hid after the last one: hiding now
         // would move it under the pointer. Letting go starts the wait again.
-        if isTemporarilyExpandedForConfigurationDrag { configurationDragCollapseWorkItem?.cancel() }
+        if isTemporarilyExpandedForConfigurationDrag {
+            configurationDragCollapseWorkItem?.cancel()
+            configurationDragCollapseWorkItem = nil
+        }
         guard usesSeparateHiddenItemsBar,
               !Preferences.areSeparatorsHidden,
               isCollapsed || isOpeningSeparateBar else { return }
         configurationDragCollapseWorkItem?.cancel()
+        configurationDragCollapseWorkItem = nil
         endHiddenItemsRequest()
         hiddenItemsCaptureShieldController.hide()
         hiddenItemsBarController.hide()
@@ -1793,7 +1842,14 @@ extension StatusBarController {
         configurationDragCollapseWorkItem?.cancel()
         let workItem = DispatchWorkItem { [weak self] in
             guard let self = self else { return }
+            self.configurationDragCollapseWorkItem = nil
+            guard self.isTemporarilyExpandedForConfigurationDrag else { return }
             self.isTemporarilyExpandedForConfigurationDrag = false
+            if self.isManagingItems {
+                self.hidesAfterManaging = true
+                return
+            }
+            guard !self.didExpandForExternalDisplay || self.isHideOwedDespiteDisplay else { return }
             self.collapseMenuBar()
         }
         configurationDragCollapseWorkItem = workItem
@@ -3041,8 +3097,11 @@ extension StatusBarController {
     }
 
     var isArrowOnScreenForSetupCheck: Bool {
-        MenuBarRescue.isReachable(arrowFrame: btnExpandCollapse.button?.window?.frame,
-                                  screenFrames: NSScreen.screens.map(\.frame))
+        MenuBarRescue.isReachable(
+            arrowFrame: btnExpandCollapse.button?.window?.frame,
+            screens: rescueScreens(preferring: btnExpandCollapse.button?.window?.screen?.displayID),
+            isLTR: StatusItemPositions.isLayoutLTR
+        )
     }
 
     // macOS 13–26, and only in an open bar: a hidden one got there with the

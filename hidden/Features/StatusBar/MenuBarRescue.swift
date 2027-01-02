@@ -31,25 +31,64 @@ enum MenuBarRescue {
         case giveUp
     }
 
+    struct Screen: Equatable {
+        let frame: CGRect
+        var menuBarHeight: CGFloat = 24
+        var safeAreaInsetsTop: CGFloat = 0
+        var auxiliaryTopRightAreaWidth: CGFloat? = nil
+        var auxiliaryTopLeftAreaWidth: CGFloat? = nil
+    }
+
     // The most repairs in a row before giving up: each one expands and rebuilds
     // the items, so a bar that refuses the repaired positions must not be
     // dragged through them forever.
     static let maxRepairs = 2
 
-    // Whether the arrow is on a screen, give or take the tolerance. With nothing
-    // measured yet (no frame, or WindowServer's zero origin) it counts as
-    // reachable: there is nothing to repair on a guess.
-    static func isReachable(arrowFrame: CGRect?, screenFrames: [CGRect]) -> Bool {
-        guard let arrowFrame, arrowFrame.origin != .zero, !screenFrames.isEmpty else { return true }
-        return screenFrames.contains { $0.insetBy(dx: -tolerance, dy: -tolerance).intersects(arrowFrame) }
+    // Whether the arrow sits in a screen's reachable menu-bar band, outside the
+    // notch on notched displays. With nothing measured yet (no frame, or
+    // WindowServer's zero origin) it counts as reachable: there is nothing to
+    // repair on a guess.
+    static func isReachable(arrowFrame: CGRect?, screens: [Screen], isLTR: Bool = true) -> Bool {
+        guard let arrowFrame, arrowFrame.origin != .zero, !screens.isEmpty else { return true }
+        return screens.contains { screen in
+            let menuBarBand = CGRect(
+                x: screen.frame.minX,
+                y: screen.frame.maxY - screen.menuBarHeight,
+                width: screen.frame.width,
+                height: screen.menuBarHeight
+            )
+            guard menuBarBand.insetBy(dx: -tolerance, dy: -tolerance).intersects(arrowFrame) else {
+                return false
+            }
+            if screen.safeAreaInsetsTop > 0 {
+                if isLTR {
+                    let notchRight = screen.auxiliaryTopRightAreaWidth.map { screen.frame.maxX - $0 } ?? screen.frame.midX
+                    guard arrowFrame.midX >= notchRight else { return false }
+                } else {
+                    let notchLeft = screen.auxiliaryTopLeftAreaWidth.map { screen.frame.minX + $0 } ?? screen.frame.midX
+                    guard arrowFrame.midX <= notchLeft else { return false }
+                }
+            }
+            return true
+        }
     }
 
-    static func action(arrowFrame: CGRect?, screenFrames: [CGRect], isCollapsed: Bool,
-                       repairsSoFar: Int) -> Action {
-        guard !isReachable(arrowFrame: arrowFrame, screenFrames: screenFrames), isCollapsed else { return .none }
+    static func action(arrowFrame: CGRect?, screens: [Screen], isLTR: Bool = true,
+                       isCollapsed: Bool, repairsSoFar: Int) -> Action {
+        guard !isReachable(arrowFrame: arrowFrame, screens: screens, isLTR: isLTR), isCollapsed else { return .none }
         // Off every screen while collapsed: the separator's length (bounded to
         // the widest display) can't reach that, so the saved position is wrong.
         guard repairsSoFar < maxRepairs else { return .giveUp }
         return .repair
+    }
+
+    static func isReachable(arrowFrame: CGRect?, screenFrames: [CGRect]) -> Bool {
+        isReachable(arrowFrame: arrowFrame, screens: screenFrames.map { Screen(frame: $0) })
+    }
+
+    static func action(arrowFrame: CGRect?, screenFrames: [CGRect], isCollapsed: Bool,
+                       repairsSoFar: Int) -> Action {
+        action(arrowFrame: arrowFrame, screens: screenFrames.map { Screen(frame: $0) },
+               isCollapsed: isCollapsed, repairsSoFar: repairsSoFar)
     }
 }

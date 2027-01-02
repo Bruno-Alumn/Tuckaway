@@ -103,7 +103,15 @@ class PreferencesViewController: NSViewController {
         shortcutMonitor != nil
     }
 
-    private func register(_ kind: ShortcutKind) {
+    var modelForTesting: GeneralSettingsModel {
+        model
+    }
+
+    func register(_ kind: ShortcutKind) {
+        if listening, model.recordingKind == kind {
+            cancelShortcutRecording()
+            return
+        }
         model.recordingKind = kind
         model.refusedShortcut = nil
         listening = true
@@ -180,7 +188,7 @@ class PreferencesViewController: NSViewController {
 
         // Two of Tuckaway's shortcuts on the same keys: only one would fire.
         if ShortcutKind.conflicts(newGlobalKeybind, recording: model.recordingKind, with: ShortcutKind.saved) {
-            NSSound.beep()
+            Self.beep()
             model.refuseRecording()
             return
         }
@@ -551,6 +559,7 @@ final class GeneralSettingsModel: ObservableObject {
         alert.informativeText = explanation
         let editor = ScheduleEditor(current)
         alert.accessoryView = editor.view
+        alert.window.initialFirstResponder = editor.enabled
         alert.addButton(withTitle: "Save".localized)
         alert.addButton(withTitle: "Cancel".localized)
         while alert.runModal() == .alertFirstButtonReturn {
@@ -640,7 +649,9 @@ final class GeneralSettingsModel: ObservableObject {
         let stack = NSStackView(views: [nameRow, row])
         stack.orientation = .vertical
         stack.alignment = .leading
-        stack.frame = NSRect(x: 0, y: 0, width: 280, height: 60)
+        stack.layoutSubtreeIfNeeded()
+        let size = stack.fittingSize
+        stack.frame = NSRect(x: 0, y: 0, width: max(280, size.width), height: max(60, size.height))
         alert.accessoryView = stack
         alert.window.initialFirstResponder = label
         alert.addButton(withTitle: "Save".localized)
@@ -701,7 +712,7 @@ final class GeneralSettingsModel: ObservableObject {
     }
 
     // The controls of the schedule question.
-    struct ScheduleEditor {
+    final class ScheduleEditor: NSObject {
         let view: NSStackView
         // On from the start: someone who picks times and saves wants them used.
         let enabled = NSButton(checkboxWithTitle: "Switch automatically".localized, target: nil, action: nil)
@@ -720,7 +731,19 @@ final class GeneralSettingsModel: ObservableObject {
             view = NSStackView(views: [enabled, times])
             view.orientation = .vertical
             view.alignment = .leading
-            view.frame = NSRect(x: 0, y: 0, width: 280, height: 56)
+            super.init()
+            enabled.target = self
+            enabled.action = #selector(syncEnabledState)
+            syncEnabledState()
+            view.layoutSubtreeIfNeeded()
+            let size = view.fittingSize
+            view.frame = NSRect(x: 0, y: 0, width: max(280, size.width), height: max(56, size.height))
+        }
+
+        @objc func syncEnabledState() {
+            let isEnabled = enabled.state == .on
+            from.isEnabled = isEnabled
+            to.isEnabled = isEnabled
         }
 
         // What to save: `.some(nil)` removes the schedule, and nil is one that
@@ -734,7 +757,7 @@ final class GeneralSettingsModel: ObservableObject {
             let picker = NSDatePicker()
             picker.datePickerElements = .hourMinute
             picker.datePickerStyle = .textFieldAndStepper
-            picker.dateValue = date(atMinute: minute)
+            picker.dateValue = GeneralSettingsModel.date(atMinute: minute)
             return picker
         }
 
@@ -1321,6 +1344,7 @@ struct GeneralSettingsView: View {
         VStack(spacing: 8) {
             MenuBarPreview(alwaysHidden: model.alwaysHiddenSection.wrappedValue)
                 .frame(maxWidth: .infinity)
+                .accessibilityHidden(true)
             Text(verbatim: MenuBarEngineFactory.usesNativeVisibility
                  ? "Hold ⌘ and drag icons to the left of the arrow to hide them.".localized
                  : Self.label("In your Mac's menu bar, hold ⌘ and drag icons\nbetween sections to configure Tuckaway.").replacingOccurrences(of: "\n", with: " "))
@@ -1357,6 +1381,7 @@ struct GeneralSettingsView: View {
                         // Not a fault: any app that opens makes the last reading too old.
                         Image(systemName: issue == .layoutUnread ? "info.circle" : "exclamationmark.circle")
                             .foregroundStyle(issue == .layoutUnread ? Color.secondary : .orange)
+                            .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(verbatim: issue.explanation)
                                 .font(.caption)
@@ -1372,6 +1397,7 @@ struct GeneralSettingsView: View {
                         if let title = Self.fixTitle(of: issue) {
                             Button(title) { model.fix(issue) }
                                 .controlSize(.small)
+                                .accessibilityHint(Text(verbatim: issue.explanation))
                         }
                     }
                 }
@@ -1425,6 +1451,7 @@ struct GeneralSettingsView: View {
         HStack(spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(.orange)
+                .accessibilityHidden(true)
             Text(verbatim: "Tuckaway needs Device Control and Data Access to hide icons.".localized)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
@@ -1439,6 +1466,7 @@ struct GeneralSettingsView: View {
         HStack(spacing: 10) {
             Image(systemName: "calendar")
                 .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
             Text(verbatim: "While icons are hidden, macOS drops the date from the clock because the menu bar looks full. To keep it, set Show Date to Always in Clock Options.".localized)
                 .font(.caption)
                 .fixedSize(horizontal: false, vertical: true)

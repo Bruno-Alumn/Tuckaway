@@ -3,6 +3,7 @@
 //  TuckawayUnitTests
 //
 
+import ApplicationServices
 import CoreGraphics
 import XCTest
 
@@ -701,6 +702,43 @@ final class ActivityRevealTests: XCTestCase {
         pending[1](["com.a": [busy]])
         XCTAssertEqual(revealed, [])
     }
+
+    func testActivitySignatureHandlesInvalidAXValuesNumbersAndFieldSeparators() throws {
+        var cgSize = CGSize(width: 24.6, height: 22)
+        let sizeValue = try XCTUnwrap(AXValueCreate(.cgSize, &cgSize))
+        var point = CGPoint(x: 99, y: 12)
+        let pointValue = try XCTUnwrap(AXValueCreate(.cgPoint, &point))
+        var axError = AXError.noValue
+        let errorValue = try XCTUnwrap(AXValueCreate(.axError, &axError))
+
+        XCTAssertEqual(ActivityRevealMonitor.signature(size: sizeValue, texts: [nil, nil, nil, nil]),
+                       ActivitySignature(width: 25, text: "\u{1F}\u{1F}\u{1F}"))
+        XCTAssertEqual(ActivityRevealMonitor.signature(size: nil, texts: []).width, 0)
+        XCTAssertEqual(ActivityRevealMonitor.signature(size: "42" as CFString, texts: []).width, 0)
+        XCTAssertEqual(ActivityRevealMonitor.signature(size: NSNumber(value: 42), texts: []).width, 0)
+        XCTAssertEqual(ActivityRevealMonitor.signature(size: pointValue, texts: []).width, 0)
+        XCTAssertEqual(ActivityRevealMonitor.signature(size: errorValue, texts: []).width, 0)
+
+        let withNumber = ActivityRevealMonitor.signature(
+            size: sizeValue,
+            texts: ["Mail" as CFString, nil, NSNumber(value: 3), "Unread" as CFString]
+        )
+        XCTAssertEqual(withNumber, ActivitySignature(width: 25, text: "Mail\u{1F}\u{1F}3\u{1F}Unread"))
+        XCTAssertNotEqual(
+            ActivityRevealMonitor.signature(size: sizeValue, texts: [NSNumber(value: 3)]),
+            ActivityRevealMonitor.signature(size: sizeValue, texts: [NSNumber(value: 4)])
+        )
+
+        // Field boundaries stay distinct so text shifting between attributes still registers as a change.
+        XCTAssertNotEqual(
+            ActivityRevealMonitor.signature(size: sizeValue, texts: ["ab" as CFString, "c" as CFString, nil, nil]),
+            ActivityRevealMonitor.signature(size: sizeValue, texts: ["a" as CFString, "bc" as CFString, nil, nil])
+        )
+        XCTAssertNotEqual(
+            ActivityRevealMonitor.signature(size: sizeValue, texts: ["a" as CFString, nil, "b" as CFString, nil]),
+            ActivityRevealMonitor.signature(size: sizeValue, texts: ["a" as CFString, "b" as CFString, nil, nil])
+        )
+    }
 }
 
 final class MenuBarSpacersTests: XCTestCase {
@@ -715,6 +753,36 @@ final class MenuBarSpacersTests: XCTestCase {
     func testRightToLeftHidesTheOtherSide() {
         XCTAssertEqual(MenuBarSpacers.lengths(spacerMinX: [100, 500], arrowMinX: 400, isLTR: false,
                                               collapsed: true, width: .narrow), [8, 0])
+    }
+
+    func testSpacersAtArrowEdgeExpandedRTLNegativeCoordinatesAndEmptyInput() {
+        // Exact tie at arrowMinX is not strictly on the hidden side in either direction.
+        XCTAssertEqual(MenuBarSpacers.lengths(spacerMinX: [400], arrowMinX: 400, isLTR: true,
+                                              collapsed: true, width: .medium), [16])
+        XCTAssertEqual(MenuBarSpacers.lengths(spacerMinX: [400], arrowMinX: 400, isLTR: false,
+                                              collapsed: true, width: .medium), [16])
+        // Expanded RTL keeps every spacer at full width.
+        XCTAssertEqual(MenuBarSpacers.lengths(spacerMinX: [100, 400, 500], arrowMinX: 400, isLTR: false,
+                                              collapsed: false, width: .wide), [32, 32, 32])
+        // Secondary display positioned to the left of the primary display (negative X coordinates).
+        XCTAssertEqual(MenuBarSpacers.lengths(spacerMinX: [-800, -500, -200], arrowMinX: -500, isLTR: true,
+                                              collapsed: true, width: .medium), [0, 16, 16])
+        XCTAssertEqual(MenuBarSpacers.lengths(spacerMinX: [-800, -500, -200], arrowMinX: -500, isLTR: false,
+                                              collapsed: true, width: .narrow), [8, 8, 0])
+        // Empty input stays empty.
+        XCTAssertEqual(MenuBarSpacers.lengths(spacerMinX: [], arrowMinX: 400, isLTR: true,
+                                              collapsed: true, width: .narrow), [])
+        XCTAssertEqual(MenuBarSpacers.lengths(spacerMinX: [], arrowMinX: 400, isLTR: false,
+                                              collapsed: false, width: .wide), [])
+
+        XCTAssertEqual(MenuBarSpacers.Width.allCases.map(\.rawValue), [8, 16, 32])
+        XCTAssertEqual((0..<MenuBarSpacers.maxCount).map(MenuBarSpacers.autosaveName), [
+            "tuckaway_spacer_0",
+            "tuckaway_spacer_1",
+            "tuckaway_spacer_2",
+            "tuckaway_spacer_3",
+            "tuckaway_spacer_4",
+        ])
     }
 }
 
@@ -732,6 +800,22 @@ final class AppUpdateRevealTests: XCTestCase {
         XCTAssertEqual(AppVersions.version(of: ["CFBundleVersion": "77"]), " (77)")
         XCTAssertNil(AppVersions.version(of: [:]))
         XCTAssertNil(AppVersions.version(of: nil))
+    }
+
+    func testAppVersionsHandlesPartialNonStringAndDowngradeVersions() {
+        XCTAssertEqual(AppVersions.version(of: ["CFBundleShortVersionString": "2.3"]), "2.3 ()")
+        XCTAssertEqual(AppVersions.version(of: ["CFBundleShortVersionString": 2.3, "CFBundleVersion": "77"]), " (77)")
+        XCTAssertEqual(AppVersions.version(of: ["CFBundleShortVersionString": "2.3", "CFBundleVersion": 77]), "2.3 ()")
+        XCTAssertNil(AppVersions.version(of: ["CFBundleShortVersionString": 1, "CFBundleVersion": 2]))
+        XCTAssertEqual(AppVersions.version(of: ["CFBundleShortVersionString": "", "CFBundleVersion": ""]), " ()")
+
+        var versions = AppVersions()
+        XCTAssertFalse(versions.launched("com.a", version: "2.0 (20)"))
+        XCTAssertTrue(versions.launched("com.a", version: "1.9 (19)"), "a downgrade is still a version change")
+        XCTAssertEqual(versions.known["com.a"], "1.9 (19)")
+        XCTAssertFalse(versions.launched("com.a", version: "1.9 (19)"))
+        XCTAssertFalse(versions.launched("com.b", version: "1.0 (1)"))
+        XCTAssertEqual(versions.known, ["com.a": "1.9 (19)", "com.b": "1.0 (1)"])
     }
 
     func testAnUpdatedAppShowsForLongerAndNothingIsReadWithoutTheActivityOption() {
@@ -772,6 +856,40 @@ final class AppUpdateRevealTests: XCTestCase {
         monitor.forgetUpdated()
         XCTAssertNil(monitor.barDidHide())
     }
+
+    func testUpdatedAppDeadlinesPruneOnExpiryHandleEmptyInputAndExtendOnSecondUpdate() {
+        var clock = Date(timeIntervalSinceReferenceDate: 0)
+        let monitor = ActivityRevealMonitor(read: { _, completion in completion([:]) }, now: { clock })
+
+        monitor.updated([])
+        XCTAssertNil(monitor.barDidHide())
+
+        // An expired updated app is pruned while a newly updated one starts fresh.
+        monitor.updated(["com.a"])
+        XCTAssertEqual(monitor.barDidHide(), ["com.a"])
+        clock += 10
+        monitor.tick(watching: nil) { _ in }
+        monitor.updated(["com.b"])
+        clock += ActivityRevealMonitor.updateRevealDuration - 5
+        XCTAssertEqual(monitor.barDidHide(), ["com.b"])
+
+        // A second update refreshes the deadline past the original expiry.
+        clock += 20
+        monitor.updated(["com.b"])
+        clock += 5
+        XCTAssertEqual(monitor.barDidHide(), ["com.b"])
+        var revealed: [Set<String>] = []
+        clock += 10 // past original deadline (updateRevealDuration + 5 + 30), still inside extended window
+        monitor.tick(watching: []) { revealed.append($0) }
+        XCTAssertEqual(revealed, [])
+        XCTAssertTrue(monitor.isRevealing)
+
+        clock += ActivityRevealMonitor.updateRevealDuration - 10
+        monitor.tick(watching: []) { revealed.append($0) }
+        XCTAssertEqual(revealed, [[]])
+        XCTAssertFalse(monitor.isRevealing)
+        XCTAssertNil(monitor.barDidHide())
+    }
 }
 
 final class HiddenIconCountTests: XCTestCase {
@@ -780,5 +898,13 @@ final class HiddenIconCountTests: XCTestCase {
         XCTAssertEqual(HiddenIconCount.title(count: 0, collapsed: true, enabled: true), "")
         XCTAssertEqual(HiddenIconCount.title(count: 5, collapsed: false, enabled: true), "")
         XCTAssertEqual(HiddenIconCount.title(count: 5, collapsed: true, enabled: false), "")
+    }
+
+    func testNegativeAndSingleHiddenIconCounts() {
+        XCTAssertEqual(HiddenIconCount.title(count: -1, collapsed: true, enabled: true), "")
+        XCTAssertEqual(HiddenIconCount.title(count: -1, collapsed: false, enabled: true), "")
+        XCTAssertEqual(HiddenIconCount.title(count: 1, collapsed: true, enabled: true), "1")
+        XCTAssertEqual(HiddenIconCount.title(count: 1, collapsed: false, enabled: true), "")
+        XCTAssertEqual(HiddenIconCount.title(count: 1, collapsed: true, enabled: false), "")
     }
 }

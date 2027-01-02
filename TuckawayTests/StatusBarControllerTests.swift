@@ -3046,10 +3046,16 @@ final class StatusBarControllerTests: XCTestCase {
 
         // Hidden by the user, with the arrow back.
         engine.state = .collapsed
-        arrowFrame = NSScreen.screens[0].frame.insetBy(dx: 100, dy: 100)
+        arrowFrame = reachableArrowFrame()
         controller.rescueArrow()
         controller.expandCollapseIfNeeded()
         XCTAssertNotNil(autoCollapse)
+    }
+
+    private func reachableArrowFrame() -> CGRect {
+        let screen = NSScreen.screens[0]
+        let x = StatusItemPositions.isLayoutLTR ? screen.frame.maxX - 100 : screen.frame.minX + 100
+        return CGRect(x: x, y: screen.frame.maxY - 24, width: 24, height: 24)
     }
 
     // It kept saying the arrow can't be reached next to a working arrow.
@@ -3071,7 +3077,7 @@ final class StatusBarControllerTests: XCTestCase {
         arrowFrame = .zero
         controller.rescueArrow()
         XCTAssertTrue(arrowNotice.isShown)
-        arrowFrame = NSScreen.screens[0].frame.insetBy(dx: 100, dy: 100)
+        arrowFrame = reachableArrowFrame()
         controller.rescueArrow()
         XCTAssertFalse(arrowNotice.isShown)
 
@@ -3107,7 +3113,7 @@ final class StatusBarControllerTests: XCTestCase {
             controller.rescueArrow()
             XCTAssertNotNil(autoCollapse, "repaired, not given up on")
             engine.state = .collapsed
-            arrowFrame = NSScreen.screens[0].frame.insetBy(dx: 100, dy: 100)
+            arrowFrame = reachableArrowFrame()
             controller.rescueArrow()
         }
     }
@@ -4681,6 +4687,40 @@ final class StatusBarControllerTests: XCTestCase {
 
         controller.handleScreenUnlocked()
         XCTAssertEqual(engine.state, .expanded, "restores external display hold once unlocked")
+    }
+
+    func testAutoCollapseDoesNotRacePendingSettleCollapse() {
+        Preferences.isAutoHide = true
+        launch()
+        autoCollapse = nil
+        postToWorkspace(NSWorkspace.didWakeNotification)
+        XCTAssertEqual(engine.state, .expanded)
+        XCTAssertNil(autoCollapse, "auto-collapse must not arm while settle collapse is pending")
+    }
+
+    func testConfigurationDragCollapseRespectsItemManagementAndExternalDisplay() throws {
+        Preferences.showHiddenItemsInSeparateBar = true
+        Preferences.expandWhenExternalDisplayConnected = true
+        let separatorEngine = SeparatorEngine()
+        controller = StatusBarController(environment: environment(engine: separatorEngine))
+        for _ in 0...20 where separatorEngine.collapses == 0 { fireLastDelay() }
+        XCTAssertEqual(separatorEngine.state, .collapsed)
+
+        let drag = try XCTUnwrap(NSEvent.mouseEvent(with: .leftMouseDragged, location: .zero, modifierFlags: .command,
+                                                    timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        let up = try XCTUnwrap(NSEvent.mouseEvent(with: .leftMouseUp, location: .zero, modifierFlags: [],
+                                                  timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 0))
+        isMouseInMenuBar = true
+        controller.handleConfigurationDragEvent(drag)
+        XCTAssertEqual(separatorEngine.state, .expanded)
+
+        // If an external display takes hold before the drag ends, the drag timer must not collapse it.
+        externalDisplays = [2]
+        displaysChange()
+        delays = []
+        controller.handleConfigurationDragEvent(up)
+        performDelays()
+        XCTAssertEqual(separatorEngine.state, .expanded)
     }
 
     // MARK: Memory

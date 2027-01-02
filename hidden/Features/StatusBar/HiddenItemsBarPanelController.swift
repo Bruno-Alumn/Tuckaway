@@ -38,6 +38,10 @@ class HiddenItemsBarPanelController: NSObject {
         panel.isVisible
     }
 
+    var panelForTesting: NSPanel {
+        panel
+    }
+
     override init() {
         contentView = HiddenItemsBarView(frame: .zero)
         scrollView = NSScrollView(frame: .zero)
@@ -66,6 +70,8 @@ class HiddenItemsBarPanelController: NSObject {
         panel.level = .statusBar
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
         panel.ignoresMouseEvents = false
+        panel.setAccessibilityRole(.popover)
+        panel.setAccessibilityLabel("Hidden icons".localized)
     }
 
     var frame: CGRect {
@@ -344,7 +350,9 @@ final class HiddenItemsBarView: NSView {
     private var itemRects: [CGRect] = []
     private var clickHandler: ((CGFloat) -> Void)?
     private var isControlPress = false
-    var menuProvider: ((HiddenItemsBarItem) -> NSMenu?)?
+    var menuProvider: ((HiddenItemsBarItem) -> NSMenu?)? {
+        didSet { accessibilityItems = nil }
+    }
     // Replaced by tests, where a menu would wait for the user.
     var popUp: (NSMenu, NSEvent, NSView) -> Void = NSMenu.popUpContextMenu
     var prefersDarkBackground = false
@@ -373,6 +381,12 @@ final class HiddenItemsBarView: NSView {
         isControlPress = false
         hideName()
         needsDisplay = true
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        itemRects = []
+        accessibilityItems = nil
     }
 
     // The panel never becomes active, so AppKit tooltips wouldn't show, and it
@@ -452,7 +466,7 @@ final class HiddenItemsBarView: NSView {
             }
             // What a right-click offers.
             element.setAccessibilityCustomActions(menuProvider?(items[index])?.items.compactMap { menuItem in
-                guard let action = menuItem.action else { return nil }
+                guard menuItem.isEnabled, let action = menuItem.action else { return nil }
                 return NSAccessibilityCustomAction(name: menuItem.title) {
                     NSApp.sendAction(action, to: menuItem.target, from: menuItem)
                 }
@@ -477,10 +491,13 @@ final class HiddenItemsBarView: NSView {
             path.fill()
         }
 
-        let strokeColor = prefersDarkBackground ? NSColor.white.withAlphaComponent(0.28) : NSColor.separatorColor
-        strokeColor.withAlphaComponent(0.35).setStroke()
-        path.lineWidth = 1
-        path.stroke()
+        let strokeRect = bounds.insetBy(dx: 0.5, dy: 0.5)
+        if strokeRect.width > 0, strokeRect.height > 0 {
+            let strokePath = NSBezierPath(roundedRect: strokeRect, xRadius: 7.5, yRadius: 7.5)
+            borderStrokeColor.setStroke()
+            strokePath.lineWidth = 1
+            strokePath.stroke()
+        }
 
         guard !items.isEmpty else {
             drawEmptyState()
@@ -549,6 +566,10 @@ final class HiddenItemsBarView: NSView {
         }
 
         return NSColor.windowBackgroundColor.withAlphaComponent(0.92)
+    }
+
+    var borderStrokeColor: NSColor {
+        prefersDarkBackground ? NSColor.white.withAlphaComponent(0.28) : NSColor.separatorColor
     }
 }
 

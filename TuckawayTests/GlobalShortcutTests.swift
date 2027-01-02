@@ -437,10 +437,38 @@ final class RestartAppsTests: XCTestCase {
         XCTAssertTrue(model.isRestartingApps)
     }
 
+    func testReclickingActiveShortcutCancelsRecording() {
+        let settings = PreferencesViewController.initWithStoryboard()
+        _ = settings.view
+        settings.register(.toggle)
+        XCTAssertTrue(settings.listening)
+        XCTAssertEqual(settings.modelForTesting.recordingKind, .toggle)
+        settings.register(.toggle)
+        XCTAssertFalse(settings.listening)
+        settings.register(.toggle)
+        settings.register(.find)
+        XCTAssertTrue(settings.listening)
+        XCTAssertEqual(settings.modelForTesting.recordingKind, .find)
+        settings.cancelShortcutRecording()
+    }
+
     // Saving a new schedule did nothing unless a box was ticked first.
     func testANewScheduleIsSavedAsShown() throws {
         let new = GeneralSettingsModel.ScheduleEditor(nil)
+        XCTAssertTrue(new.from.isEnabled)
+        XCTAssertTrue(new.to.isEnabled)
+        XCTAssertGreaterThanOrEqual(new.view.frame.width, new.view.fittingSize.width)
+        XCTAssertGreaterThanOrEqual(new.view.frame.height, new.view.fittingSize.height)
         XCTAssertEqual(new.choice, .some(ProfileSchedule.edited(start: 9 * 60, end: 17 * 60)))
+        new.enabled.state = .off
+        new.syncEnabledState()
+        XCTAssertFalse(new.from.isEnabled)
+        XCTAssertFalse(new.to.isEnabled)
+        XCTAssertEqual(new.choice, .some(nil))
+        new.enabled.state = .on
+        new.syncEnabledState()
+        XCTAssertTrue(new.from.isEnabled)
+        XCTAssertTrue(new.to.isEnabled)
         let current = try XCTUnwrap(ProfileSchedule.edited(start: 22 * 60, end: 7 * 60))
         let editor = GeneralSettingsModel.ScheduleEditor(current)
         XCTAssertEqual(editor.choice, .some(current))

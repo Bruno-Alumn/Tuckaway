@@ -20,6 +20,7 @@ final class CollapseSupervisor {
         // The user-facing collapse, which ends in `collapse()` below.
         var requestCollapse: () -> Void = {}
         var startAutoCollapse: () -> Void = {}
+        var cancelAutoCollapse: () -> Void = {}
         // Whether that hides an open bar again by itself.
         var isAutoCollapseOn: () -> Bool = { false }
         // Matches the arrow to the engine's state.
@@ -45,6 +46,9 @@ final class CollapseSupervisor {
     // Whether the bar should be hidden, so one the engine opens by itself (it
     // couldn't read the icons after a call) is hidden again.
     private var isHidden = false
+    // True while layoutMayHaveChanged() is releasing a hidden bar so the
+    // settle delay owns the retry rather than auto-collapse.
+    private var isInvalidatingLayout = false
     // The bar is open only until things settle.
     var isCollapsePending: Bool { pending != nil }
 
@@ -94,7 +98,7 @@ final class CollapseSupervisor {
             isHidden = false
             collapseSoon()
         }
-        guard engine.state == .expanded, failures < Self.maxFailures else { return }
+        guard engine.state == .expanded, failures < Self.maxFailures, !isInvalidatingLayout else { return }
         hooks.startAutoCollapse()
     }
 
@@ -112,7 +116,9 @@ final class CollapseSupervisor {
         let wasHiding = engine.state.isCollapsedOrCollapsing || isWaiting
         // What this opens is handled below.
         isHidden = false
+        isInvalidatingLayout = wasHiding
         engine.invalidateLayout()
+        isInvalidatingLayout = false
         isHidden = engine.state == .collapsed
         if wasHiding && engine.state != .collapsed {
             hooks.didFailToCollapse()
@@ -138,6 +144,7 @@ final class CollapseSupervisor {
     // Each call restarts the wait.
     func collapseSoon(after delay: TimeInterval = CollapseSupervisor.settleDelay) {
         pending?.cancel()
+        hooks.cancelAutoCollapse()
         let workItem = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.pending = nil
