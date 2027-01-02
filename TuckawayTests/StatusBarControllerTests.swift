@@ -4723,6 +4723,190 @@ final class StatusBarControllerTests: XCTestCase {
         XCTAssertEqual(separatorEngine.state, .expanded)
     }
 
+    func testConfigurationDragCollapseDefersWhileManagingItems() throws {
+        Preferences.showHiddenItemsInSeparateBar = true
+        let separatorEngine = SeparatorEngine()
+        controller = StatusBarController(environment: environment(engine: separatorEngine))
+        for _ in 0...20 where separatorEngine.collapses == 0 { fireLastDelay() }
+        XCTAssertEqual(separatorEngine.state, .collapsed)
+
+        let drag = try XCTUnwrap(NSEvent.mouseEvent(with: .leftMouseDragged, location: .zero, modifierFlags: .command,
+                                                    timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        isMouseInMenuBar = true
+        controller.handleConfigurationDragEvent(drag)
+        XCTAssertEqual(separatorEngine.state, .expanded)
+
+        // Opening Menu Bar Items while temporarily expanded for a configuration drag must
+        // keep the bar open while managing, then collapse once Menu Bar Items closes.
+        isMouseInMenuBar = false
+        controller.prepareForItemManagement { _ in }
+        performDelays()
+        XCTAssertEqual(separatorEngine.state, .expanded)
+        controller.endItemManagement()
+        performDelays()
+        XCTAssertEqual(separatorEngine.state, .collapsed)
+    }
+
+    func testLockedScreenStaysCollapsedWhenExternalDisplayReconnectsWhileLocked() {
+        Preferences.expandWhenExternalDisplayConnected = true
+        Preferences.collapseWhenLocked = true
+        launch()
+        externalDisplays = [2]
+        displaysChange()
+        XCTAssertEqual(engine.state, .expanded)
+
+        controller.handleScreenLocked()
+        XCTAssertEqual(engine.state, .collapsed)
+
+        // Display drops HPD during sleep and reconnects at the Lock Screen: must stay collapsed.
+        externalDisplays = []
+        displaysChange()
+        performDelays()
+        XCTAssertEqual(engine.state, .collapsed)
+        externalDisplays = [2]
+        displaysChange()
+        performDelays()
+        XCTAssertEqual(engine.state, .collapsed, "must not expand on Lock Screen when display reconnects")
+
+        // Once unlocked with the external display still attached, restore the hold.
+        controller.handleScreenUnlocked()
+        XCTAssertEqual(engine.state, .expanded)
+    }
+
+    func testLockedDisconnectWithoutReconnectClearsExternalDisplayHold() {
+        Preferences.expandWhenExternalDisplayConnected = true
+        Preferences.collapseWhenLocked = true
+        Preferences.isAutoHide = true
+        launch()
+        externalDisplays = [2]
+        displaysChange()
+        XCTAssertEqual(engine.state, .expanded)
+
+        // Simulate locking while Menu Bar Items holds the bar open so didExpandForExternalDisplay
+        // stays true across lock, then unplugging the monitor without ever reconnecting it.
+        controller.prepareForItemManagement { _ in }
+        controller.handleScreenLocked()
+        externalDisplays = []
+        displaysChange()
+        controller.handleScreenUnlocked()
+        controller.endItemManagement()
+        performDelays()
+
+        // After unlock with no external display attached, auto-collapse must not be blocked
+        // by a stranded didExpandForExternalDisplay flag.
+        autoCollapse = nil
+        controller.expandCollapseIfNeeded()
+        if engine.state == .collapsed { controller.expandCollapseIfNeeded() }
+        XCTAssertNotNil(autoCollapse, "external display hold must be cleared when unplugged while locked")
+    }
+
+    func testSelectSeparateBarDisplayFallsBackToDisplayContainingItems() throws {
+        let laptop = MenuBarDisplay(identifier: "laptop",
+                                    appKitFrame: CGRect(x: 0, y: 0, width: 1512, height: 982),
+                                    accessibilityFrame: CGRect(x: 0, y: 0, width: 1512, height: 982))
+        let external = MenuBarDisplay(identifier: "external",
+                                      appKitFrame: CGRect(x: 1512, y: 0, width: 2560, height: 1440),
+                                      accessibilityFrame: CGRect(x: 1512, y: 0, width: 2560, height: 1440))
+        let a = MenuBarInventoryItem(bundleIdentifier: "com.a", frame: CGRect(x: 400, y: 0, width: 22, height: 24))
+        let b = MenuBarInventoryItem(bundleIdentifier: "com.b", frame: CGRect(x: 200, y: 0, width: 22, height: 24))
+
+        // Arrow is on external, but AX items live on laptop -> falls back to laptop, sorted by minX.
+        let picked = try XCTUnwrap(StatusBarController.selectSeparateBarDisplay(
+            items: [a, b], preferredDisplay: external, displays: [laptop, external]
+        ))
+        XCTAssertEqual(picked.display.identifier, "laptop")
+        XCTAssertEqual(picked.items.compactMap(\.bundleIdentifier), ["com.b", "com.a"])
+
+        // When preferred display has items, it wins even if another display has more.
+        let c = MenuBarInventoryItem(bundleIdentifier: "com.c", frame: CGRect(x: 2000, y: 0, width: 22, height: 24))
+        let preferred = try XCTUnwrap(StatusBarController.selectSeparateBarDisplay(
+            items: [a, b, c], preferredDisplay: external, displays: [laptop, external]
+        ))
+        XCTAssertEqual(preferred.display.identifier, "external")
+        XCTAssertEqual(preferred.items.compactMap(\.bundleIdentifier), ["com.c"])
+    }
+
+    func testReSelectingCurrentDisplayProfileDoesNotOverrideNewerTrigger() throws {
+        var profiles = MenuBarProfiles(profiles: ["Desk": ["com.a"], "Meet": ["com.b"]],
+                                       active: "Desk", displayProfile: "Desk")
+        profiles.displaysChanged(external: true)
+        profiles.setAppTrigger("us.zoom.xos", for: "Meet", now: .init())
+        profiles.appsChanged(running: ["us.zoom.xos"])
+        XCTAssertEqual(profiles.active, "Meet")
+
+        externalDisplays = [2]
+        launch()
+        let store = UserDefaultsMenuBarProfilesStore(defaults: Preferences.store)
+        store.profiles = profiles
+
+        let menu = controller.getContextMenu()
+        let profilesSubmenu = try XCTUnwrap(menu.item(withTitle: "Profiles".localized)?.submenu)
+        let displaySubmenu = try XCTUnwrap(profilesSubmenu.item(withTitle: "When a Display Is Connected".localized)?.submenu)
+        let deskItem = try XCTUnwrap(displaySubmenu.item(withTitle: "Desk"))
+        XCTAssertTrue(NSApp.sendAction(try XCTUnwrap(deskItem.action), to: deskItem.target, from: deskItem))
+
+        XCTAssertEqual(store.profiles.active, "Meet", "re-selecting the current display profile must not override an active trigger")
+    }
+
+    func testArrowAccessibilityLabelImagePositionSeparatorTooltipsAndCollapsedSpacerAccessibility() {
+        Preferences.showHiddenIconCount = true
+        Preferences.alwaysHiddenSectionEnabled = true
+        Preferences.spacerCount = 1
+        let peeker = PeekingEngine()
+        peeker.hiddenItems = [
+            MenuBarInventoryItem(bundleIdentifier: "com.a", frame: CGRect(x: 100, y: 0, width: 22, height: 24)),
+            MenuBarInventoryItem(bundleIdentifier: "com.b", frame: CGRect(x: 130, y: 0, width: 22, height: 24)),
+            MenuBarInventoryItem(bundleIdentifier: "com.c", frame: CGRect(x: 160, y: 0, width: 22, height: 24)),
+        ]
+        controller = StatusBarController(environment: environment(engine: peeker))
+        for _ in 0...20 where peeker.collapses == 0 { fireLastDelay() }
+
+        XCTAssertEqual(controller.separatorItem.button?.toolTip, "Separator".localized)
+        XCTAssertEqual(controller.alwaysHiddenItem?.button?.toolTip, "Always-hidden separator".localized)
+
+        XCTAssertEqual(controller.toggleItem.button?.imagePosition, .imageLeading)
+        XCTAssertEqual(controller.toggleItem.button?.accessibilityLabel(),
+                       "\("Show hidden icons".localized), \(String(format: "%d icons".localized, 3))")
+
+        controller.togglePresentationMode()
+        XCTAssertEqual(controller.toggleItem.button?.accessibilityLabel(), "Presentation Mode".localized)
+        controller.togglePresentationMode()
+
+        controller.expandCollapseIfNeeded()
+        XCTAssertEqual(controller.toggleItem.button?.accessibilityLabel(), "Hide icons".localized)
+
+        // Collapsed spacers are hidden from VoiceOver and restored when expanded.
+        let bar = NSStatusBar()
+        let spacer = bar.statusItem(withLength: 16)
+        defer { bar.removeStatusItem(spacer) }
+        StatusBarController.applySpacerLength(0, to: spacer)
+        XCTAssertEqual(spacer.length, 0)
+        XCTAssertEqual(spacer.button?.isAccessibilityElement(), false)
+        StatusBarController.applySpacerLength(16, to: spacer)
+        XCTAssertEqual(spacer.length, 16)
+        XCTAssertEqual(spacer.button?.isAccessibilityElement(), true)
+    }
+
+    func testAccessibilityPermissionChangeRefreshesClickMonitors() {
+        Preferences.clickEmptyMenuBarToToggle = true
+        Preferences.collapseOnWindowClick = true
+        canClickIcons = false
+        isAccessibilityMissing = true
+        let separatorEngine = SeparatorEngine()
+        controller = StatusBarController(environment: environment(engine: separatorEngine))
+        let initialMonitors = inputMonitors
+        XCTAssertEqual(initialMonitors.count, 2)
+        XCTAssertTrue(initialMonitors.allSatisfy { !$0.isStopped })
+
+        canClickIcons = true
+        NotificationCenter.default.post(name: .accessibilityPermissionChanged, object: nil)
+        XCTAssertEqual(initialMonitors.filter(\.isStopped).count, 2,
+                       "fallback click observers must be stopped once Accessibility is granted")
+        XCTAssertEqual(inputMonitors.count, initialMonitors.count + 2,
+                       "granting Accessibility must replace both click observers regardless of engine or macOS version")
+        XCTAssertTrue(inputMonitors.suffix(2).allSatisfy { !$0.isStopped })
+    }
+
     // MARK: Memory
 
     // Every option that installs a monitor, timer or item, then gone.

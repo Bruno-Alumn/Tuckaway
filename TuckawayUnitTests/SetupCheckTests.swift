@@ -164,6 +164,33 @@ final class SetupCheckTests: XCTestCase {
         }
     }
 
+    func testMenuBarOrderProjectsItemsAcrossDisplaysInLTRAndRTL() {
+        let laptop = CGRect(x: 0, y: 0, width: 1512, height: 982)
+        let external = CGRect(x: 1512, y: 0, width: 2560, height: 1440)
+        // Arrow on laptop: 412pt from right edge (midX = 1100).
+        let arrow = CGRect(x: 1090, y: 958, width: 20, height: 24)
+        // Separator on external: 672pt from right edge (midX = 3400) -> hidden side in LTR despite larger global X.
+        let hiddenExternal = CGRect(x: 3390, y: 1416, width: 20, height: 24)
+        // Separator on external: 172pt from right edge (midX = 3900) -> visible side (misplaced) in LTR.
+        let visibleExternal = CGRect(x: 3890, y: 1416, width: 20, height: 24)
+
+        XCTAssertTrue(MenuBarOrder.isItem(hiddenExternal, on: external, onHiddenSideOf: arrow, on: laptop, isLTR: true))
+        XCTAssertFalse(MenuBarOrder.isMisplaced(hiddenExternal, on: external, onHiddenSideOf: arrow, on: laptop, isLTR: true))
+        XCTAssertFalse(MenuBarOrder.isItem(visibleExternal, on: external, onHiddenSideOf: arrow, on: laptop, isLTR: true))
+        XCTAssertTrue(MenuBarOrder.isMisplaced(visibleExternal, on: external, onHiddenSideOf: arrow, on: laptop, isLTR: true))
+
+        // RTL: arrow 300pt from laptop left edge; hiddenExternal 500pt from external left edge (hidden side).
+        let rtlArrow = CGRect(x: 290, y: 958, width: 20, height: 24)
+        let rtlHidden = CGRect(x: 2002, y: 1416, width: 20, height: 24)
+        let rtlVisible = CGRect(x: 1612, y: 1416, width: 20, height: 24)
+        XCTAssertTrue(MenuBarOrder.isItem(rtlHidden, on: external, onHiddenSideOf: rtlArrow, on: laptop, isLTR: false))
+        XCTAssertTrue(MenuBarOrder.isMisplaced(rtlVisible, on: external, onHiddenSideOf: rtlArrow, on: laptop, isLTR: false))
+
+        // Unplaced .zero frames are neither placed nor misplaced.
+        XCTAssertFalse(MenuBarOrder.isItem(.zero, on: laptop, onHiddenSideOf: arrow, on: laptop, isLTR: true))
+        XCTAssertFalse(MenuBarOrder.isMisplaced(.zero, on: laptop, onHiddenSideOf: arrow, on: laptop, isLTR: true))
+    }
+
     // On 27 Tuckaway's own items always show, so a stale frame there isn't
     // reported as a lost arrow.
     func testMacOS27DoesntReportTheArrow() {
@@ -179,5 +206,63 @@ final class SetupCheckTests: XCTestCase {
                                                 screenFrames: [screen]), "a few points over the edge")
         XCTAssertFalse(MenuBarRescue.isReachable(arrowFrame: CGRect(x: -400, y: 1145, width: 30, height: 24),
                                                  screenFrames: [screen]))
+    }
+
+    func testLoginItemOffAppendsAfterEarlyBlockersAndAlwaysLast() {
+        var unavailable = inputs(hidingUnavailable: true, runsNativeHiding: false)
+        unavailable.isLoginItemOff = true
+        XCTAssertEqual(SetupCheck.issues(unavailable), [.hidingUnavailable, .loginItemOff])
+
+        var noAccess = inputs(runsNativeHiding: true, accessibility: false, separateBar: true, screenRecording: false, hiddenIcons: 0)
+        noAccess.isLoginItemOff = true
+        XCTAssertEqual(SetupCheck.issues(noAccess), [.missingAccessibility, .loginItemOff])
+
+        var allNative = inputs(runsNativeHiding: true, separateBar: true, screenRecording: false, hiddenIcons: 0)
+        allNative.placesNeedLocation = true
+        allNative.isLoginItemOff = true
+        XCTAssertEqual(SetupCheck.issues(allNative),
+                       [.missingScreenRecording, .nothingToHide, .missingLocation, .loginItemOff])
+    }
+
+    func testLegacyIssuesIgnoreNativeFlagsAndFollowPriorityOrder() {
+        var nativeOnly = inputs(runsNativeHiding: false, hiddenIcons: 0, layoutReadable: false)
+        nativeOnly.didLayoutReadFail = true
+        nativeOnly.placesNeedLocation = true
+        nativeOnly.isLocationUnasked = true
+        XCTAssertEqual(SetupCheck.issues(nativeOnly), [])
+
+        var allLegacyOffScreen = inputs(runsNativeHiding: false, accessibility: false,
+                                        separateBar: true, screenRecording: false, arrowOnScreen: false)
+        allLegacyOffScreen.isSeparatorMisplaced = true
+        allLegacyOffScreen.usesMenuBarClicks = true
+        allLegacyOffScreen.isLoginItemOff = true
+        XCTAssertEqual(SetupCheck.issues(allLegacyOffScreen),
+                       [.arrowOffScreen, .missingScreenRecording, .separateBarCannotClick, .menuBarClicksNeedAccess, .loginItemOff])
+
+        var allLegacyMisplaced = inputs(runsNativeHiding: false, accessibility: false,
+                                        separateBar: true, screenRecording: false, arrowOnScreen: true)
+        allLegacyMisplaced.isSeparatorMisplaced = true
+        allLegacyMisplaced.usesMenuBarClicks = true
+        allLegacyMisplaced.isLoginItemOff = true
+        XCTAssertEqual(SetupCheck.issues(allLegacyMisplaced),
+                       [.separatorMisplaced, .missingScreenRecording, .separateBarCannotClick, .menuBarClicksNeedAccess, .loginItemOff])
+
+        XCTAssertEqual(SetupCheck.issues(inputs(runsNativeHiding: false, accessibility: false,
+                                                separateBar: true, screenRecording: true)),
+                       [.separateBarCannotClick])
+    }
+
+    func testNativeLayoutAndLocationEdgeCases() {
+        var failedWithNilLayout = inputs(runsNativeHiding: true, layoutReadable: nil)
+        failedWithNilLayout.didLayoutReadFail = true
+        XCTAssertEqual(SetupCheck.issues(failedWithNilLayout), [.layoutReadFailed])
+
+        XCTAssertEqual(SetupCheck.issues(inputs(runsNativeHiding: true, hiddenIcons: 5, layoutReadable: false)),
+                       [.layoutUnread])
+
+        var unaskedWithoutPlaces = inputs(runsNativeHiding: true)
+        unaskedWithoutPlaces.placesNeedLocation = false
+        unaskedWithoutPlaces.isLocationUnasked = true
+        XCTAssertEqual(SetupCheck.issues(unaskedWithoutPlaces), [])
     }
 }

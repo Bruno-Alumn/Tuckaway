@@ -84,4 +84,57 @@ final class MenuBarPositionPlanTests: XCTestCase {
     func testAnAnchorWithoutAWeightGivesNothing() {
         XCTAssertNil(MenuBarPositionPlan.weights(moving: ["status:Thockbox::Item-0"], .after, of: ["status:Gone::Item-0"], in: table))
     }
+
+    func testMovingAfterRightmostKeyPlacesItAtTheEnd() {
+        let weights = MenuBarPositionPlan.weights(moving: ["status:Thockbox::Item-0"], .after,
+                                                  of: ["module:Clock"], in: table)
+        XCTAssertEqual(weights, ["status:Thockbox::Item-0": -MenuBarPositionPlan.spacing])
+        XCTAssertEqual(applying(weights).last, "status:Thockbox::Item-0")
+    }
+
+    func testCrowdedMultiIconRenumberingPreservesMovingOrderAndAnchorIntegrity() {
+        let crowded: [String: Double] = ["r": 10.0, "a2": 10.1, "a1": 10.2, "l": 10.3, "m2": 50.0, "m1": 60.0]
+
+        let before = MenuBarPositionPlan.weights(moving: ["m2", "m1"], .before, of: ["a1", "a2"], in: crowded)
+        XCTAssertEqual(order(crowded.merging(before ?? [:]) { _, new in new }),
+                       ["l", "m1", "m2", "a1", "a2", "r"])
+
+        let after = MenuBarPositionPlan.weights(moving: ["m2", "m1"], .after, of: ["a1", "a2"], in: crowded)
+        XCTAssertEqual(order(crowded.merging(after ?? [:]) { _, new in new }),
+                       ["l", "a1", "a2", "m1", "m2", "r"])
+    }
+
+    func testHalfPointStepUpdatesSingleKeyWhileSmallerStepRenumbersBySpacing() {
+        // Gap of 1.0 gives step == 0.5 -> only the moving key is updated.
+        let tight: [String: Double] = ["a": 10.0, "b": 11.0, "m": 50.0]
+        XCTAssertEqual(MenuBarPositionPlan.weights(moving: ["m"], .after, of: ["b"], in: tight),
+                       ["m": 10.5])
+
+        // Gap of 0.9 gives step == 0.45 < 0.5 -> full renumber at multiples of 16.0.
+        let tooTight: [String: Double] = ["a": 10.0, "b": 10.9, "m": 50.0]
+        XCTAssertEqual(MenuBarPositionPlan.weights(moving: ["m"], .after, of: ["b"], in: tooTight),
+                       ["a": 0.0, "m": 16.0, "b": 32.0])
+    }
+
+    func testEqualWeightTieBreakingEmptyMovingAndPartialOverlapFallback() {
+        // Tied weights break deterministically by key ascending when renumbering right-to-left.
+        let tied: [String: Double] = ["b": 10.0, "a": 10.0, "c": 10.2, "m": 50.0]
+        XCTAssertEqual(MenuBarPositionPlan.weights(moving: ["m"], .after, of: ["c"], in: tied),
+                       ["a": 0.0, "b": 16.0, "m": 32.0, "c": 48.0])
+
+        // Empty moving array yields nil across both overloads.
+        XCTAssertNil(MenuBarPositionPlan.weights(moving: [], .after, of: ["status:Thockbox::Item-0"], in: table))
+        XCTAssertNil(MenuBarPositionPlan.weights(moving: [], .before, of: ["status:Thockbox::Item-0"],
+                                                 orBeside: (.after, ["module:Clock"]), in: table))
+
+        // Partial overlap between moving and anchor falls back to `orBeside` edge.
+        let arrow = "status:Tuckaway::hiddenbar_expandcollapse"
+        let moving = ["status:Dropbox::Item-0", "status:Dropbox::Item-1"]
+        let overlappingAnchor = ["status:Dropbox::Item-1", "status:Thockbox::Item-0"]
+        XCTAssertEqual(MenuBarPositionPlan.weights(moving: moving, .before, of: overlappingAnchor,
+                                                   orBeside: (.after, [arrow]), in: table),
+                       MenuBarPositionPlan.weights(moving: moving, .after, of: [arrow], in: table))
+        XCTAssertNil(MenuBarPositionPlan.weights(moving: moving, .before, of: overlappingAnchor,
+                                                 orBeside: nil, in: table))
+    }
 }

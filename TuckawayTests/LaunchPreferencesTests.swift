@@ -167,4 +167,100 @@ final class LaunchPreferencesTests: XCTestCase {
         let window = try XCTUnwrap(controller.window)
         XCTAssertTrue(window.autorecalculatesKeyViewLoop)
     }
+
+    func testHiddenIconSearchSyncsSelectionOnFocusedRowArrowsAndAvoidsTintMutationInUpdateLayer() throws {
+        let screen = try XCTUnwrap(NSScreen.screens.first)
+        let arrow = CGRect(x: screen.frame.maxX - 100, y: screen.frame.maxY - 24, width: 24, height: 24)
+        let search = HiddenIconSearchController()
+        search.present = { _ in }
+        var picked: [String] = []
+        search.show(entries: ["A", "B", "C", "D"].enumerated().map { index, name in
+            .init(name: name, icon: nil, frame: CGRect(x: CGFloat(index * 30), y: 0, width: 22, height: 24))
+        }, below: arrow, on: screen) { picked.append($0.name) }
+
+        let rows = search.rowButtonsForTesting
+        XCTAssertEqual(rows.count, 4)
+        XCTAssertTrue(search.panelForTesting.makeFirstResponder(rows[2]))
+        XCTAssertEqual(search.selectedIndexForTesting, 2)
+
+        let down = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+                                                  timestamp: 0, windowNumber: 0, context: nil,
+                                                  characters: "", charactersIgnoringModifiers: "",
+                                                  isARepeat: false, keyCode: 125))
+        let up = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+                                                timestamp: 0, windowNumber: 0, context: nil,
+                                                characters: "", charactersIgnoringModifiers: "",
+                                                isARepeat: false, keyCode: 126))
+        let enter = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+                                                   timestamp: 0, windowNumber: 0, context: nil,
+                                                   characters: "\r", charactersIgnoringModifiers: "\r",
+                                                   isARepeat: false, keyCode: 36))
+
+        rows[2].keyDown(with: down)
+        XCTAssertEqual(search.selectedIndexForTesting, 3)
+        search.rowButtonsForTesting[3].keyDown(with: enter)
+        XCTAssertEqual(picked, ["D"])
+
+        // Re-show and move upward from row 3 -> row 2.
+        search.show(entries: ["A", "B", "C", "D"].enumerated().map { index, name in
+            .init(name: name, icon: nil, frame: CGRect(x: CGFloat(index * 30), y: 0, width: 22, height: 24))
+        }, below: arrow, on: screen) { picked.append($0.name) }
+        XCTAssertTrue(search.panelForTesting.makeFirstResponder(search.rowButtonsForTesting[3]))
+        search.rowButtonsForTesting[3].keyDown(with: up)
+        XCTAssertEqual(search.selectedIndexForTesting, 2)
+        search.rowButtonsForTesting[2].keyDown(with: enter)
+        XCTAssertEqual(picked, ["D", "C"])
+
+        // Calling updateLayer() directly must not clobber contentTintColor.
+        let button = try XCTUnwrap(search.rowButtonsForTesting.first)
+        button.contentTintColor = .systemRed
+        button.updateLayer()
+        XCTAssertEqual(button.contentTintColor, .systemRed)
+    }
+
+    func testPreferencesWindowCommandShortcutsHandleCapsLockShiftWAndTabs() throws {
+        let storyboard = NSStoryboard(name: "Main", bundle: Bundle(for: PreferencesWindowController.self))
+        let controller = try XCTUnwrap(storyboard.instantiateController(withIdentifier: "MainWindow") as? PreferencesWindowController)
+        _ = try XCTUnwrap(controller.window)
+        let tabs = try XCTUnwrap(controller.contentViewController as? NSTabViewController)
+
+        func key(_ chars: String, mods: NSEvent.ModifierFlags, code: UInt16 = 0) throws -> NSEvent {
+            try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: mods,
+                                           timestamp: 0, windowNumber: 0, context: nil,
+                                           characters: chars, charactersIgnoringModifiers: chars,
+                                           isARepeat: false, keyCode: code))
+        }
+
+        XCTAssertTrue(controller.performKeyEquivalent(with: try key("2", mods: .command)))
+        XCTAssertEqual(tabs.selectedTabViewItemIndex, 1)
+        XCTAssertTrue(controller.performKeyEquivalent(with: try key("1", mods: [.command, .capsLock])))
+        XCTAssertEqual(tabs.selectedTabViewItemIndex, 0)
+        if tabs.tabViewItems.count >= 3 {
+            XCTAssertTrue(controller.performKeyEquivalent(with: try key("3", mods: .command)))
+            XCTAssertEqual(tabs.selectedTabViewItemIndex, 2)
+        }
+        XCTAssertTrue(controller.performKeyEquivalent(with: try key("W", mods: [.command, .shift])))
+        XCTAssertTrue(controller.performKeyEquivalent(with: try key("w", mods: [.command, .capsLock])))
+    }
+
+    func testWindowBringToFrontDeminiaturizesBeforeOrderingFront() {
+        final class RecordingWindow: NSWindow {
+            var fakeMiniaturized = false
+            var events: [String] = []
+            override var isMiniaturized: Bool { fakeMiniaturized }
+            override func deminiaturize(_ sender: Any?) { events.append("deminiaturize") }
+            override func makeKeyAndOrderFront(_ sender: Any?) { events.append("orderFront") }
+        }
+
+        let window = RecordingWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 100),
+                                     styleMask: [.titled], backing: .buffered, defer: true)
+        window.fakeMiniaturized = true
+        window.bringToFront()
+        XCTAssertEqual(window.events, ["deminiaturize", "orderFront"])
+
+        window.events = []
+        window.fakeMiniaturized = false
+        window.bringToFront()
+        XCTAssertEqual(window.events, ["orderFront"])
+    }
 }

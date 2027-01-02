@@ -10,8 +10,13 @@ import AppKit
 
 extension NSWindow {
     func bringToFront() {
-        self.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        if !TestRun.isActive {
+            NSApp.activate(ignoringOtherApps: true)
+        }
+        if isMiniaturized {
+            deminiaturize(nil)
+        }
+        makeKeyAndOrderFront(nil)
     }
 }
 

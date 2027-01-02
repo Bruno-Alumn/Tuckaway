@@ -45,6 +45,20 @@ final class NewAppAnswerUndoTests: XCTestCase {
         XCTAssertFalse(undo(kept: true).undoesToKeepVisible)
     }
 
+    func testOfferedPreservesProfileAndSurvivesBackwardClockJump() {
+        let withProfile = NewAppAnswerUndo(bundle: "com.example.helper", wasKeptVisible: true,
+                                           answeredAt: answered, profile: "Work")
+        let offered = NewAppAnswerUndo.offered(withProfile, bundle: "com.example.helper",
+                                               now: answered.addingTimeInterval(5))
+        XCTAssertEqual(offered, withProfile)
+        XCTAssertEqual(offered?.profile, "Work")
+
+        let earlier = answered.addingTimeInterval(-60)
+        XCTAssertFalse(withProfile.isExpired(now: earlier))
+        XCTAssertEqual(NewAppAnswerUndo.offered(withProfile, bundle: "com.example.helper", now: earlier),
+                       withProfile)
+    }
+
 }
 
 final class NewAppQuestionQueueTests: XCTestCase {
@@ -82,5 +96,30 @@ final class NewAppQuestionQueueTests: XCTestCase {
         var queue = queue("a", "b")
         queue.remove("a")
         XCTAssertEqual(queue.next, "b")
+    }
+
+    func testRemovingMidQueueOrMissingBundlePreservesHeadOrder() {
+        var queue = queue("a", "b", "c")
+        queue.remove("b")
+        XCTAssertEqual(queue.bundles, ["a", "c"])
+        XCTAssertEqual(queue.next, "a")
+
+        queue.remove("missing")
+        XCTAssertEqual(queue.bundles, ["a", "c"])
+        XCTAssertEqual(queue.next, "a")
+    }
+
+    func testAddingEmptyAndDroppingFromEmptyQueueAreNoOps() {
+        var empty = NewAppQuestionQueue()
+        empty.add([])
+        XCTAssertEqual(empty.bundles, [])
+        XCTAssertNil(empty.next)
+        XCTAssertEqual(empty.dropQuit { _ in false }, [])
+        XCTAssertEqual(empty.bundles, [])
+
+        var filled = queue("a", "b")
+        filled.add([])
+        XCTAssertEqual(filled.bundles, ["a", "b"])
+        XCTAssertEqual(filled.next, "a")
     }
 }

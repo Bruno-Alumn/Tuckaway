@@ -39,19 +39,25 @@ private struct AboutSettingsView: View {
             Text(verbatim: "Tuckaway")
                 .font(.title2)
                 .fontWeight(.semibold)
+                .accessibilityAddTraits(.isHeader)
                 .padding(.top, 8)
             Text(verbatim: versionText)
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 2)
             Text("Tidy your Mac’s menu bar.")
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 10)
             HStack(spacing: 8) {
                 Link(destination: URL(string: "https://github.com/Bruno-Alumn/Tuckaway")!) {
                     Label("Source code".localized, systemImage: "chevron.left.forwardslash.chevron.right")
                 }
-                Text(verbatim: "·").foregroundStyle(.tertiary)
+                Text(verbatim: "·")
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
                 Link(destination: URL(string: "https://github.com/Bruno-Alumn/Tuckaway/issues")!) {
                     Label("Report an issue".localized, systemImage: "exclamationmark.bubble")
                 }
@@ -70,13 +76,15 @@ private struct AboutSettingsView: View {
             Spacer(minLength: 16)
             VStack(spacing: 2) {
                 Text("Independent MIT-licensed fork of Hidden Bar")
+                    .fixedSize(horizontal: false, vertical: true)
                 Text("Original work © Dwarves Foundation · Tuckaway modifications © Bruno-Alumn")
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .font(.caption)
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)
         }
-        .font(.system(size: 13))
+        .font(.body)
         .padding(.horizontal, 24)
         .padding(.top, 24)
         .padding(.bottom, 18)

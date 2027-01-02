@@ -28,9 +28,9 @@ struct MenuBarExtraInfo {
 /// unit-tested with synthetic screen values instead of live hardware.
 struct NotchBoundary: Equatable {
   let hasNotch: Bool
-  /// The leftmost X, in screen coordinates, at which a status item is
-  /// guaranteed clear of the notch. Items positioned left of this are
-  /// either under the notch or squeezed off past its left edge.
+  /// The screen X coordinate where the usable menu-bar area meets the notch.
+  /// In LTR layouts items left of this are behind/past the notch; in RTL
+  /// layouts items extending right of this are.
   let overflowThresholdX: CGFloat
 }
 
@@ -44,19 +44,27 @@ enum NotchGeometry {
   ///   - screenFrame: the candidate screen's full frame (`NSScreen.frame`).
   ///   - safeAreaInsetsTop: `NSScreen.safeAreaInsets.top`; > 0 on notched Macs.
   ///   - auxiliaryTopRightAreaWidth: `NSScreen.auxiliaryTopRightArea?.width`,
-  ///     the room between the notch and the screen's right edge. Its width, not
-  ///     its origin, which is only known to be in desktop coordinates when the
-  ///     notched screen is the primary one.
+  ///     the room between the notch and the screen's right edge (used in LTR).
+  ///   - auxiliaryTopLeftAreaWidth: `NSScreen.auxiliaryTopLeftArea?.width`,
+  ///     the room between the screen's left edge and the notch (used in RTL).
+  ///   - isLTR: true for left-to-right menu-bar layouts, false for RTL.
   static func computeBoundary(
     screenFrame: CGRect,
     safeAreaInsetsTop: CGFloat,
-    auxiliaryTopRightAreaWidth: CGFloat?
+    auxiliaryTopRightAreaWidth: CGFloat?,
+    auxiliaryTopLeftAreaWidth: CGFloat? = nil,
+    isLTR: Bool = true
   ) -> NotchBoundary {
-    let hasNotch = safeAreaInsetsTop > 0
-    guard hasNotch, let width = auxiliaryTopRightAreaWidth else {
-      return NotchBoundary(hasNotch: hasNotch, overflowThresholdX: hasNotch ? screenFrame.midX : fallbackThresholdX)
+    guard safeAreaInsetsTop > 0 else {
+      return NotchBoundary(hasNotch: false, overflowThresholdX: fallbackThresholdX)
     }
-    return NotchBoundary(hasNotch: true, overflowThresholdX: screenFrame.maxX - width)
+    let threshold: CGFloat
+    if isLTR {
+      threshold = auxiliaryTopRightAreaWidth.map { screenFrame.maxX - $0 } ?? screenFrame.midX
+    } else {
+      threshold = auxiliaryTopLeftAreaWidth.map { screenFrame.minX + $0 } ?? screenFrame.midX
+    }
+    return NotchBoundary(hasNotch: true, overflowThresholdX: threshold)
   }
 }
 
@@ -71,7 +79,8 @@ enum MenuBarExtraClassifier {
   static func classify(
     _ extras: [MenuBarExtraInfo],
     boundary: CGFloat,
-    screen: CGRect? = nil
+    screen: CGRect? = nil,
+    isLTR: Bool = true
   ) -> (hidden: [MenuBarExtraInfo], visible: [MenuBarExtraInfo]) {
     let renderable = extras.filter { extra in
       guard extra.size.width > 0 && extra.size.height > 0 else { return false }
@@ -79,12 +88,18 @@ enum MenuBarExtraClassifier {
       return screen.insetBy(dx: -1, dy: -1).contains(CGPoint(x: extra.position.x + extra.size.width / 2,
                                                              y: extra.position.y + extra.size.height / 2))
     }
+    let isHidden: (MenuBarExtraInfo) -> Bool = { extra in
+      isLTR ? extra.position.x < boundary : (extra.position.x + extra.size.width) > boundary
+    }
+    let closestFirst: (MenuBarExtraInfo, MenuBarExtraInfo) -> Bool = { lhs, rhs in
+      isLTR ? lhs.position.x > rhs.position.x : lhs.position.x < rhs.position.x
+    }
     let hidden = renderable
-      .filter { $0.position.x < boundary }
-      .sorted { $0.position.x > $1.position.x }
+      .filter(isHidden)
+      .sorted(by: closestFirst)
     let visible = renderable
-      .filter { $0.position.x >= boundary }
-      .sorted { $0.position.x > $1.position.x }
+      .filter { !isHidden($0) }
+      .sorted(by: closestFirst)
     return (hidden, visible)
   }
 }
@@ -97,14 +112,16 @@ class NotchOverflowController: NSObject {
 
   // The built-in display's notch, wherever key focus is; NSScreen.main would
   // report no notch whenever an external display is focused.
-  private static func currentBoundary() -> NotchBoundary {
+  private static func currentBoundary(isLTR: Bool = StatusItemPositions.isLayoutLTR) -> NotchBoundary {
     guard let screen = NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.main else {
       return NotchBoundary(hasNotch: false, overflowThresholdX: NotchGeometry.fallbackThresholdX)
     }
     return NotchGeometry.computeBoundary(
       screenFrame: screen.frame,
       safeAreaInsetsTop: screen.safeAreaInsets.top,
-      auxiliaryTopRightAreaWidth: screen.auxiliaryTopRightArea?.width
+      auxiliaryTopRightAreaWidth: screen.auxiliaryTopRightArea?.width,
+      auxiliaryTopLeftAreaWidth: screen.auxiliaryTopLeftArea?.width,
+      isLTR: isLTR
     )
   }
 
@@ -120,17 +137,18 @@ class NotchOverflowController: NSObject {
     currentBoundary().hasNotch
   }
 
+  // Replaced by tests so no live menu pops up.
+  var presentMenu: (NSMenu, NSStatusBarButton) -> Void = { menu, button in
+    menu.popUp(positioning: nil, at: NSPoint(x: 0, y: 0), in: button)
+  }
+
   /// Show overflow menu anchored to a status item (called from StatusBarController)
   /// `isHidden` tells the apps whose icons Tuckaway is hiding, by bundle
   /// identifier: they aren't in the bar, so neither visible nor behind the notch.
   func showOverflowMenuFromSeparator(near item: NSStatusItem, isHidden: @escaping (String) -> Bool = { _ in false }) {
-    guard ensureAccessibility() else { return }
+    guard ensureAccessibility(), let button = item.button else { return }
     let menu = buildOverflowMenu(isHidden: isHidden)
-    item.menu = menu
-    item.button?.performClick(nil)
-    DispatchQueue.main.async {
-      item.menu = nil
-    }
+    presentMenu(menu, button)
   }
 
   // MARK: - Menu Building
@@ -138,12 +156,17 @@ class NotchOverflowController: NSObject {
   func buildOverflowMenu(
     extras: [MenuBarExtraInfo]? = nil,
     boundary: CGFloat? = nil,
+    isLTR: Bool = StatusItemPositions.isLayoutLTR,
     isHidden: (String) -> Bool = { _ in false }
   ) -> NSMenu {
     let allExtras = extras ?? getAllMenuBarExtras(isHidden: isHidden)
-    let resolvedBoundary = boundary ?? Self.currentBoundary().overflowThresholdX
-    let (hiddenExtras, visibleExtras) = MenuBarExtraClassifier.classify(allExtras, boundary: resolvedBoundary,
-                                                                        screen: extras == nil ? Self.notchedScreenAccessibilityFrame() : nil)
+    let resolvedBoundary = boundary ?? Self.currentBoundary(isLTR: isLTR).overflowThresholdX
+    let (hiddenExtras, visibleExtras) = MenuBarExtraClassifier.classify(
+      allExtras,
+      boundary: resolvedBoundary,
+      screen: extras == nil ? Self.notchedScreenAccessibilityFrame() : nil,
+      isLTR: isLTR
+    )
 
     let menu = NSMenu()
     menu.autoenablesItems = false
@@ -207,19 +230,17 @@ class NotchOverflowController: NSObject {
   private func makeMenuItem(for info: MenuBarExtraInfo, hidden: Bool = false) -> NSMenuItem {
     let item = NSMenuItem()
     let displayTitle = MenuBarItemNaming.cleanedTitle(info.title) ?? info.appName
+    item.title = displayTitle
 
     if hidden {
       // Color alone isn't an accessible way to convey "hidden" (colorblind
-      // users get nothing from it, and systemOrange reads poorly against a
-      // dark selection highlight). A glyph + bold weight works in any theme.
+      // users get nothing from it). A glyph + bold weight works in any theme,
+      // and leaving .foregroundColor unset lets AppKit invert on selection.
       item.attributedTitle = NSAttributedString(
         string: "\u{26A0}\u{FE0F} \(displayTitle)",
         attributes: [
-          .font: NSFont.boldSystemFont(ofSize: 13),
-          .foregroundColor: NSColor.labelColor
+          .font: NSFont.boldSystemFont(ofSize: 13)
         ])
-    } else {
-      item.title = displayTitle
     }
 
     if let icon = info.appIcon {

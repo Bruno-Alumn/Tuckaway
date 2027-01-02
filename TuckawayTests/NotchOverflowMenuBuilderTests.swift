@@ -129,11 +129,79 @@ final class NotchOverflowMenuBuilderTests: XCTestCase {
         let menu = controller.buildOverflowMenu(extras: extras, boundary: 500)
 
         let item = menu.items.first { $0.representedObject is MenuBarExtraInfo }
+        XCTAssertEqual(item?.title, "\u{26A0}\u{FE0F} HiddenApp",
+                       "AppKit syncs plain title from attributedTitle so it stays non-empty")
         XCTAssertEqual(item?.attributedTitle?.string, "\u{26A0}\u{FE0F} HiddenApp",
                        "a hidden extra's title must be prefixed with a warning glyph")
         let font = item?.attributedTitle?.attribute(.font, at: 0, effectiveRange: nil) as? NSFont
         XCTAssertEqual(font, NSFont.boldSystemFont(ofSize: 13), "a hidden extra's title must be bold")
-        let color = item?.attributedTitle?.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor
-        XCTAssertEqual(color, NSColor.labelColor, "a hidden extra's title must stay at the normal legible label color")
+        XCTAssertNil(item?.attributedTitle?.attribute(.foregroundColor, at: 0, effectiveRange: nil),
+                     "omitting foregroundColor lets AppKit invert text on selection in Light and Dark modes")
+    }
+
+    func test_sectionSeparatorsTrimmedTitlesIconsAndZeroSizeFallback() {
+        let visibleOnly = controller.buildOverflowMenu(extras: [makeExtra(appName: "V", x: 900)], boundary: 500)
+        XCTAssertNil(visibleOnly.items.first { $0.title.contains("Hidden Behind Notch") })
+        for (a, b) in zip(visibleOnly.items, visibleOnly.items.dropFirst()) {
+            XCTAssertFalse(a.isSeparatorItem && b.isSeparatorItem, "must not emit consecutive separators")
+        }
+
+        let hiddenOnly = controller.buildOverflowMenu(extras: [makeExtra(appName: "H", x: 100)], boundary: 500)
+        XCTAssertNil(hiddenOnly.items.first { $0.title.contains("Visible") && !$0.title.contains("Hidden") })
+
+        let icon = NSImage(size: NSSize(width: 64, height: 64))
+        let hiddenExtra = MenuBarExtraInfo(element: AXUIElementCreateApplication(0), appName: "SystemUIServer",
+                                           appIcon: icon, title: "  Siri  ", pid: 0,
+                                           position: CGPoint(x: 100, y: 0), size: CGSize(width: 22, height: 22))
+        let visibleExtra = MenuBarExtraInfo(element: AXUIElementCreateApplication(0), appName: "SystemUIServer",
+                                            appIcon: icon, title: "  Siri  ", pid: 0,
+                                            position: CGPoint(x: 900, y: 0), size: CGSize(width: 22, height: 22))
+        let menu = controller.buildOverflowMenu(extras: [hiddenExtra, visibleExtra], boundary: 500)
+        XCTAssertFalse(menu.autoenablesItems)
+        let extraItems = menu.items.filter { $0.representedObject is MenuBarExtraInfo }
+        XCTAssertEqual(extraItems.count, 2)
+        XCTAssertEqual(extraItems[0].title, "\u{26A0}\u{FE0F} Siri")
+        XCTAssertEqual(extraItems[0].attributedTitle?.string, "\u{26A0}\u{FE0F} Siri")
+        XCTAssertEqual(extraItems[1].title, "Siri")
+        for item in extraItems {
+            XCTAssertEqual(item.image?.size, NSSize(width: 18, height: 18))
+            XCTAssertTrue(item.target === controller)
+            XCTAssertNotNil(item.action)
+        }
+
+        let zeroExtra = MenuBarExtraInfo(element: AXUIElementCreateApplication(0), appName: "Zero",
+                                         appIcon: nil, title: nil, pid: 0,
+                                         position: CGPoint(x: 100, y: 0), size: .zero)
+        let emptyMenu = controller.buildOverflowMenu(extras: [zeroExtra], boundary: 500)
+        let emptyState = emptyMenu.items.first { $0.title.contains("No items found") || $0.title.contains("No manageable") }
+        XCTAssertNotNil(emptyState)
+        XCTAssertEqual(emptyState?.isEnabled, false)
+
+        XCTAssertFalse(NotchOverflowController.mayShowIcons(bundleURL: nil, bundleIdentifier: "com.a", isHidden: { _ in false }))
+    }
+
+    func test_showOverflowMenuPopsUpWithoutAssigningStatusItemMenu() {
+        var presented = 0
+        controller.isTrusted = { true }
+        controller.presentMenu = { _, _ in presented += 1 }
+        let bar = NSStatusBar()
+        let item = bar.statusItem(withLength: 20)
+        defer { bar.removeStatusItem(item) }
+
+        controller.showOverflowMenuFromSeparator(near: item)
+        XCTAssertEqual(presented, 1)
+        XCTAssertNil(item.menu, "presenting via popUp must never leave item.menu assigned")
+    }
+
+    func test_buildOverflowMenuSupportsRTL() {
+        let extras = [
+            makeExtra(appName: "VisibleLeft", x: 200),
+            makeExtra(appName: "HiddenRight", x: 900),
+        ]
+        let menu = controller.buildOverflowMenu(extras: extras, boundary: 500, isLTR: false)
+        let items = menu.items.filter { $0.representedObject is MenuBarExtraInfo }
+        XCTAssertEqual(items.map(\.title), ["\u{26A0}\u{FE0F} HiddenRight", "VisibleLeft"])
+        XCTAssertEqual(items.first?.attributedTitle?.string, "\u{26A0}\u{FE0F} HiddenRight")
+        XCTAssertNil(items.last?.attributedTitle)
     }
 }

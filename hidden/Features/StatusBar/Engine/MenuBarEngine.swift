@@ -150,17 +150,73 @@ enum CollapseResult {
 }
 
 enum MenuBarOrder {
+    // Distance from the screen edge where the arrow sits: larger values sit
+    // further onto the hidden side in both LTR and RTL.
+    static func distanceFromArrowEdge(of frame: CGRect, on screenFrame: CGRect?, isLTR: Bool) -> CGFloat {
+        guard let screenFrame, screenFrame.width > 0 else {
+            return isLTR ? -frame.midX : frame.midX
+        }
+        return isLTR ? screenFrame.maxX - frame.midX : frame.midX - screenFrame.minX
+    }
+
+    static func isItem(_ frame: CGRect, on screenFrame: CGRect?,
+                       onHiddenSideOf arrowFrame: CGRect, on arrowScreenFrame: CGRect?,
+                       isLTR: Bool = Constant.isUsingLTRLanguage) -> Bool {
+        isPlaced(frame, on: screenFrame, onHiddenSideOf: arrowFrame, on: arrowScreenFrame, isLTR: isLTR) == true
+    }
+
+    static func isMisplaced(_ frame: CGRect?, on screenFrame: CGRect?,
+                            onHiddenSideOf arrowFrame: CGRect?, on arrowScreenFrame: CGRect?,
+                            isLTR: Bool = Constant.isUsingLTRLanguage) -> Bool {
+        isPlaced(frame, on: screenFrame, onHiddenSideOf: arrowFrame, on: arrowScreenFrame, isLTR: isLTR) == false
+    }
+
     // True when `item` sits on the hidden side of `boundary`: to its left in a
     // left-to-right layout, to its right otherwise. False when either is not on
     // screen, since nothing can be judged then.
     static func isItem(_ item: NSStatusItem?, onHiddenSideOf boundary: NSStatusItem?) -> Bool {
-        isPlaced(item?.button?.window?.frame.origin, onHiddenSideOf: boundary?.button?.window?.frame.origin) == true
+        guard let itemFrame = item?.button?.window?.frame,
+              let boundaryFrame = boundary?.button?.window?.frame else { return false }
+        return isItem(itemFrame, on: screenFrame(for: item, frame: itemFrame),
+                      onHiddenSideOf: boundaryFrame, on: screenFrame(for: boundary, frame: boundaryFrame))
+    }
+
+    // Seen on the wrong side, as opposed to not on screen.
+    static func isItemMisplaced(_ item: NSStatusItem?, onHiddenSideOf boundary: NSStatusItem?) -> Bool {
+        guard let itemFrame = item?.button?.window?.frame,
+              let boundaryFrame = boundary?.button?.window?.frame else { return false }
+        return isMisplaced(itemFrame, on: screenFrame(for: item, frame: itemFrame),
+                           onHiddenSideOf: boundaryFrame, on: screenFrame(for: boundary, frame: boundaryFrame))
     }
 
     // Seen on the wrong side, as opposed to not on screen.
     static func isMisplaced(_ item: CGPoint?, onHiddenSideOf boundary: CGPoint?,
                             isLTR: Bool = Constant.isUsingLTRLanguage) -> Bool {
         isPlaced(item, onHiddenSideOf: boundary, isLTR: isLTR) == false
+    }
+
+    static func screenFrame(for item: NSStatusItem?, frame: CGRect?) -> CGRect? {
+        if let screen = item?.button?.window?.screen {
+            return screen.frame
+        }
+        guard let frame, frame.origin != .zero else { return nil }
+        let midX = frame.midX
+        if let matching = NSScreen.screens.first(where: { $0.frame.contains(CGPoint(x: midX, y: frame.midY)) }) {
+            return matching.frame
+        }
+        return NSScreen.screens.first(where: { $0.frame.minX <= midX && midX <= $0.frame.maxX })?.frame
+    }
+
+    private static func isPlaced(_ frame: CGRect?, on screenFrame: CGRect?,
+                                 onHiddenSideOf arrowFrame: CGRect?, on arrowScreenFrame: CGRect?,
+                                 isLTR: Bool = Constant.isUsingLTRLanguage) -> Bool? {
+        guard let frame, let arrowFrame, frame.origin != .zero, arrowFrame.origin != .zero else { return nil }
+        if let screenFrame, let arrowScreenFrame, screenFrame.width > 0, arrowScreenFrame.width > 0 {
+            let itemDistance = distanceFromArrowEdge(of: frame, on: screenFrame, isLTR: isLTR)
+            let arrowDistance = distanceFromArrowEdge(of: arrowFrame, on: arrowScreenFrame, isLTR: isLTR)
+            return itemDistance >= arrowDistance
+        }
+        return isLTR ? arrowFrame.origin.x >= frame.origin.x : frame.origin.x >= arrowFrame.origin.x
     }
 
     private static func isPlaced(_ item: CGPoint?, onHiddenSideOf boundary: CGPoint?,

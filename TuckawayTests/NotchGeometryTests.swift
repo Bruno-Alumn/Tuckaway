@@ -89,4 +89,44 @@ final class NotchGeometryTests: XCTestCase {
         XCTAssertEqual(boundary.overflowThresholdX, 864)
         XCTAssertEqual(offsetBoundary.overflowThresholdX, 1756)
     }
+
+    func test_nonNotchedScreenWithAuxiliaryWidth_returnsFallbackThreshold() {
+        let boundary = NotchGeometry.computeBoundary(
+            screenFrame: CGRect(x: 0, y: 0, width: 1728, height: 1117),
+            safeAreaInsetsTop: 0,
+            auxiliaryTopRightAreaWidth: 700,
+            auxiliaryTopLeftAreaWidth: 700
+        )
+
+        XCTAssertEqual(boundary, NotchBoundary(hasNotch: false, overflowThresholdX: NotchGeometry.fallbackThresholdX))
+    }
+
+    func test_rtlNotchScreen_usesAuxiliaryTopLeftAreaAndMidpointFallback() {
+        let primary = NotchGeometry.computeBoundary(
+            screenFrame: CGRect(x: 0, y: 0, width: 1800, height: 1169),
+            safeAreaInsetsTop: 38,
+            auxiliaryTopRightAreaWidth: 790,
+            auxiliaryTopLeftAreaWidth: 760,
+            isLTR: false
+        )
+        let offset = NotchGeometry.computeBoundary(
+            screenFrame: CGRect(x: 2560, y: 0, width: 1800, height: 1169),
+            safeAreaInsetsTop: 38,
+            auxiliaryTopRightAreaWidth: 790,
+            auxiliaryTopLeftAreaWidth: 760,
+            isLTR: false
+        )
+        let fallback = NotchGeometry.computeBoundary(
+            screenFrame: CGRect(x: 1000, y: 0, width: 1512, height: 982),
+            safeAreaInsetsTop: 32,
+            auxiliaryTopRightAreaWidth: 700,
+            auxiliaryTopLeftAreaWidth: nil,
+            isLTR: false
+        )
+
+        XCTAssertTrue(primary.hasNotch)
+        XCTAssertEqual(primary.overflowThresholdX, 760)
+        XCTAssertEqual(offset.overflowThresholdX, 3320)
+        XCTAssertEqual(fallback.overflowThresholdX, 1756)
+    }
 }

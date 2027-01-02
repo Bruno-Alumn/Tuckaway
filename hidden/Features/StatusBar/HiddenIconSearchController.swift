@@ -47,6 +47,10 @@ class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindowDeleg
         rows.arrangedSubviews.compactMap { $0 as? NSButton }
     }
 
+    var selectedIndexForTesting: Int {
+        selection
+    }
+
     var rowTitles: [String] {
         rowButtonsForTesting.map(\.title)
     }
@@ -176,8 +180,21 @@ class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindowDeleg
         button.wantsLayer = true
         button.layer?.cornerRadius = 5
         button.isSelectedRow = index == selection
-        button.onMoveSelection = { [weak self] delta in
-            self?.moveSelection(by: delta)
+        button.onFocus = { [weak self, weak button] in
+            guard let self, let button else { return }
+            self.selection = button.tag
+            for view in self.rows.arrangedSubviews {
+                if let rowButton = view as? SearchRowButton {
+                    rowButton.isSelectedRow = rowButton.tag == button.tag
+                }
+            }
+        }
+        button.onMoveSelection = { [weak self, weak button] delta in
+            guard let self else { return }
+            if let button, self.panel.firstResponder === button {
+                self.selection = button.tag
+            }
+            self.moveSelection(by: delta)
         }
         button.onConfirm = { [weak self, weak button] in
             guard let self else { return }
@@ -261,31 +278,42 @@ class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindowDeleg
 
 private final class SearchRowButton: NSButton {
     var isSelectedRow = false {
-        didSet { updateSelectionAppearance() }
+        didSet {
+            contentTintColor = isSelectedRow ? .alternateSelectedControlTextColor : nil
+            updateLayerBackground()
+        }
     }
+    var onFocus: (() -> Void)?
     var onMoveSelection: ((Int) -> Void)?
     var onConfirm: (() -> Void)?
 
+    override func becomeFirstResponder() -> Bool {
+        let became = super.becomeFirstResponder()
+        if became {
+            onFocus?()
+        }
+        return became
+    }
+
     override func updateLayer() {
         super.updateLayer()
-        updateSelectionAppearance()
+        updateLayerBackground()
     }
 
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
-        updateSelectionAppearance()
+        updateLayerBackground()
     }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        updateSelectionAppearance()
+        updateLayerBackground()
     }
 
-    func updateSelectionAppearance() {
+    private func updateLayerBackground() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
             layer?.backgroundColor = isSelectedRow ? NSColor.selectedContentBackgroundColor.cgColor : nil
         }
-        contentTintColor = isSelectedRow ? .alternateSelectedControlTextColor : nil
     }
 
     override func keyDown(with event: NSEvent) {

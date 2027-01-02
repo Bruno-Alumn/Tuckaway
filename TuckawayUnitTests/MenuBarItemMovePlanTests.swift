@@ -218,6 +218,59 @@ final class MenuBarItemMovePlanTests: XCTestCase {
         XCTAssertEqual(MenuBarItemMovePlan.anchor(for: "clock", in: ["kept", "clock"], excluding: ["kept"]), .emptyList)
         XCTAssertEqual(MenuBarItemMovePlan.anchor(for: "clock", in: ["wifi", "clock"], excluding: []), .after("wifi"))
     }
+
+    func testSectionOfRTLAndExactBoundaryTies() {
+        // RTL: visible is left of hiddenBoundaryX, always-hidden is right of alwaysHiddenBoundaryX.
+        XCTAssertEqual(MenuBarSection.of(centerX: 200, hiddenBoundaryX: 300, alwaysHiddenBoundaryX: 500, isLTR: false), .visible)
+        XCTAssertEqual(MenuBarSection.of(centerX: 400, hiddenBoundaryX: 300, alwaysHiddenBoundaryX: 500, isLTR: false), .hidden)
+        XCTAssertEqual(MenuBarSection.of(centerX: 600, hiddenBoundaryX: 300, alwaysHiddenBoundaryX: 500, isLTR: false), .alwaysHidden)
+        XCTAssertEqual(MenuBarSection.of(centerX: 600, hiddenBoundaryX: 300, alwaysHiddenBoundaryX: nil, isLTR: false), .hidden)
+        XCTAssertEqual(MenuBarSection.of(centerX: 200, hiddenBoundaryX: 300, alwaysHiddenBoundaryX: nil, isLTR: false), .visible)
+
+        // Exact boundary ties stay on the less-hidden side in both directions.
+        XCTAssertEqual(MenuBarSection.of(centerX: 500, hiddenBoundaryX: 500, alwaysHiddenBoundaryX: 300, isLTR: true), .visible)
+        XCTAssertEqual(MenuBarSection.of(centerX: 300, hiddenBoundaryX: 500, alwaysHiddenBoundaryX: 300, isLTR: true), .hidden)
+        XCTAssertEqual(MenuBarSection.of(centerX: 500, hiddenBoundaryX: 500, alwaysHiddenBoundaryX: nil, isLTR: true), .visible)
+
+        XCTAssertEqual(MenuBarSection.of(centerX: 300, hiddenBoundaryX: 300, alwaysHiddenBoundaryX: 500, isLTR: false), .visible)
+        XCTAssertEqual(MenuBarSection.of(centerX: 500, hiddenBoundaryX: 300, alwaysHiddenBoundaryX: 500, isLTR: false), .hidden)
+        XCTAssertEqual(MenuBarSection.of(centerX: 300, hiddenBoundaryX: 300, alwaysHiddenBoundaryX: nil, isLTR: false), .visible)
+    }
+
+    func testKeptAppActionMatrixAcrossAllSectionPairs() {
+        for from in MenuBarSection.leftToRight {
+            for to in MenuBarSection.leftToRight {
+                let expectedWhenMarking: MenuBarMoveAction
+                if to == .visible {
+                    expectedWhenMarking = from == .visible ? .none : .keepVisible
+                } else {
+                    expectedWhenMarking = .stopKeepingAndDrag
+                }
+                XCTAssertEqual(MenuBarItemMovePlan.action(from: from, to: to, isKept: true, marksVisibleApps: true),
+                               expectedWhenMarking, "marks=true, \(from) -> \(to)")
+
+                let expectedWithoutMarking: MenuBarMoveAction = to == .visible ? .drag : .stopKeepingAndDrag
+                XCTAssertEqual(MenuBarItemMovePlan.action(from: from, to: to, isKept: true, marksVisibleApps: false),
+                               expectedWithoutMarking, "marks=false, \(from) -> \(to)")
+            }
+        }
+    }
+
+    func testAnchorEdgeCasesForMissingExcludedAndRTLSplit() {
+        // Missing id returns emptyList across every overload.
+        XCTAssertEqual(MenuBarItemMovePlan.anchor(for: "missing", in: ["a", "b"]), .emptyList)
+        XCTAssertEqual(MenuBarItemMovePlan.anchor(for: "missing", in: ["a", "b"], excluding: ["a"]), .emptyList)
+        XCTAssertEqual(MenuBarItemMovePlan.anchor(for: "missing", in: ["a", "b"], excluding: [], split: [], isLTR: true), .emptyList)
+
+        // Having the moved id itself in `excluded` never drops it from the lookup.
+        XCTAssertEqual(MenuBarItemMovePlan.anchor(for: "x", in: ["a", "x", "b"], excluding: ["x"]), .before("b"))
+        XCTAssertEqual(MenuBarItemMovePlan.anchor(for: "x", in: ["a", "x"], excluding: ["x"]), .after("a"))
+        XCTAssertEqual(MenuBarItemMovePlan.anchor(for: "x", in: ["a", "x", "b"], excluding: ["x", "b"], split: [], isLTR: true), .after("a"))
+
+        // RTL with only a split neighbour on its left skips it (its left icon is in a more hidden section).
+        XCTAssertEqual(MenuBarItemMovePlan.anchor(for: "x", in: ["s", "x"], excluding: [], split: ["s"], isLTR: false), .emptyList)
+        XCTAssertEqual(MenuBarItemMovePlan.anchor(for: "x", in: ["s", "x"], excluding: [], split: ["s"], isLTR: true), .after("s"))
+    }
 }
 
 final class AccessibilityAnswerTests: XCTestCase {
@@ -783,6 +836,55 @@ final class MenuBarSpacersTests: XCTestCase {
             "tuckaway_spacer_3",
             "tuckaway_spacer_4",
         ])
+    }
+
+    func testSpacersProjectAcrossDisplaysAndKeepUnplacedSpacersExpanded() {
+        let laptop = CGRect(x: 0, y: 0, width: 1512, height: 982)
+        let rightExternal = CGRect(x: 1512, y: 0, width: 2560, height: 1440)
+        let leftExternal = CGRect(x: -1440, y: 0, width: 1440, height: 900)
+        let arrow = CGRect(x: 1100, y: 958, width: 20, height: 24) // midX = 1110 -> 402pt from laptop right edge
+
+        let frames: [(frame: CGRect, screenFrame: CGRect?)] = [
+            // Hidden side on right external: midX = 3508 -> 564pt from right edge > 402pt -> collapses to 0.
+            (CGRect(x: 3500, y: 1416, width: 16, height: 24), rightExternal),
+            // Visible side on left external: midX = -192 -> 192pt from right edge < 402pt -> stays 16.
+            (CGRect(x: -200, y: 876, width: 16, height: 24), leftExternal),
+            // Exact arrow-edge midX tie on right external: midX = 3670 -> 402pt from right edge -> stays 16.
+            (CGRect(x: 3662, y: 1416, width: 16, height: 24), rightExternal),
+            // Brand-new unplaced spacer with .zero origin -> stays 16 instead of shrinking to 0.
+            (CGRect(x: 0, y: 0, width: 16, height: 24), laptop),
+            // Already-collapsed width-0 spacer flush against arrow.minX in LTR -> stays 0 on re-fit.
+            (CGRect(x: 1100, y: 958, width: 0, height: 24), laptop),
+            // Already-collapsed width-0 spacer on another display's hidden side -> stays 0 on re-fit.
+            (CGRect(x: 3500, y: 1416, width: 0, height: 24), rightExternal),
+        ]
+        XCTAssertEqual(
+            MenuBarSpacers.lengths(spacerFrames: frames, arrowFrame: arrow, arrowScreenFrame: laptop,
+                                   isLTR: true, collapsed: true, width: .medium),
+            [0, 16, 16, 16, 0, 0]
+        )
+
+        // Unplaced arrow keeps every spacer at full width.
+        XCTAssertEqual(
+            MenuBarSpacers.lengths(spacerFrames: frames, arrowFrame: .zero, arrowScreenFrame: laptop,
+                                   isLTR: true, collapsed: true, width: .narrow),
+            [8, 8, 8, 8, 8, 8]
+        )
+
+        // RTL across displays: arrow midX = 310 (310pt from laptop left edge).
+        let rtlArrow = CGRect(x: 300, y: 958, width: 20, height: 24)
+        let rtlFrames: [(frame: CGRect, screenFrame: CGRect?)] = [
+            (CGRect(x: 1912, y: 1416, width: 16, height: 24), rightExternal), // 408pt from left -> hidden
+            (CGRect(x: 1712, y: 1416, width: 16, height: 24), rightExternal), // 208pt from left -> visible
+            (CGRect(x: 1814, y: 1416, width: 16, height: 24), rightExternal), // 310pt midX tie -> visible
+            // Already-collapsed width-0 spacer flush against rtlArrow.maxX -> stays 0 on re-fit.
+            (CGRect(x: 320, y: 958, width: 0, height: 24), laptop),
+        ]
+        XCTAssertEqual(
+            MenuBarSpacers.lengths(spacerFrames: rtlFrames, arrowFrame: rtlArrow, arrowScreenFrame: laptop,
+                                   isLTR: false, collapsed: true, width: .medium),
+            [0, 16, 16, 0]
+        )
     }
 }
 
