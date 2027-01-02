@@ -63,8 +63,9 @@ protocol HiddenSectionPeeking: AnyObject {
     // Also with the icons in `listed`, a list made before: one of its apps may
     // show for now, and isn't in hiddenItems then.
     func refreshHiddenItemFrames(listed: [MenuBarInventoryItem], completion: @escaping ([MenuBarInventoryItem]) -> Void)
-    // An app that quit has no icon to count or pick until it's back.
-    func leaveOutQuitApps(isRunning: (String) -> Bool)
+    // An app that quit has no icon to count or pick until it's back. `isRunning` is
+    // kept for the next read.
+    func leaveOutQuitApps(isRunning: @escaping (String) -> Bool)
 }
 
 // macOS 27: which apps' icons are out of the bar right now. Accessibility goes

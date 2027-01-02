@@ -17,7 +17,7 @@
 ### Fixed
 - **Clicking the empty menu bar** no longer ends Presentation Mode, or hides the icons while Menu Bar Items is open.
 - **Hidden apps that quit** no longer count next to the arrow or turn up in Find Hidden Icon (macOS 27).
-- **The question about a new app** comes back as soon as the app does, if it quit before you answered (macOS 27).
+- **The question about a new app** is asked again when the app is back, if it quit before you answered (macOS 27).
 - **⌘1, ⌘2 and ⌘3** in Settings work on French keyboards too.
 - **VoiceOver** says "1 icon", not "1 icons", when the arrow hides just one.
 - **Multi-display, lock-screen, and Presentation Mode reliability**: external displays dropping and reconnecting during sleep no longer expand the bar on the Lock Screen; separator order, spacers, and the separate hidden-items bar now project cleanly across multiple displays; layout changes during Presentation Mode no longer flip the arrow or prevent re-collapsing afterward; Accessibility permission grants now upgrade click monitors live on macOS 13–26 and App Store builds; clock-change profile checks dispatch to the main thread; re-selecting the active display profile no longer overrides newer triggers; and Activity Reveal bounds child Accessibility calls with timeouts.

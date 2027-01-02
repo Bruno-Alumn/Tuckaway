@@ -111,7 +111,7 @@ final class StatusBarControllerTests: XCTestCase {
         }
         func endPeek() {}
         var quitChecks: [Bool] = []
-        func leaveOutQuitApps(isRunning: (String) -> Bool) {
+        func leaveOutQuitApps(isRunning: @escaping (String) -> Bool) {
             quitChecks = ["com.apple.finder", "com.example.quit"].map(isRunning)
         }
         var asked: [[MenuBarInventoryItem]] = []
