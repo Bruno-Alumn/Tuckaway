@@ -514,7 +514,8 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
             visibleAppsChangedDuringCollapse = true
             return
         }
-        guard state == .collapsed, !isPeeking, !isPresenting, !isCommandDragSuspended, let layout = effectiveLayout,
+        guard state == .collapsed, !isPeeking, !isPresenting, !isCommandDragSuspended, !isPressingClock,
+              let layout = effectiveLayout,
               layout.bundles(in: [.visible]) != before else { return }
         activate(allowing: layout.bundles(in: [.visible])) { _ in }
     }
@@ -940,7 +941,17 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
             self?.isPressingClock = false
             // An expand or collapse meanwhile already applied what the user wants.
             guard let self = self, generation == self.generation else { return }
-            self.activate(allowing: bundles) { _ in }
+            let allowed: [String]
+            if self.isPresenting {
+                allowed = []
+            } else if self.state == .collapsed, !self.isPeeking {
+                allowed = self.effectiveLayout?.bundles(in: [.visible]) ?? bundles
+            } else if self.state == .expanded, self.hidesAlwaysHiddenSection {
+                allowed = self.effectiveLayout?.bundles(in: [.visible, .hidden]) ?? bundles
+            } else {
+                allowed = bundles
+            }
+            self.activate(allowing: allowed) { _ in }
         }
     }
 

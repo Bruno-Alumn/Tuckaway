@@ -95,9 +95,13 @@ final class MenuBarItemManagerViewController: NSViewController {
 
     // Replaced by tests.
     var currentEventType: () -> NSEvent.EventType? = { NSApp.currentEvent?.type }
-    let tables = Dictionary(uniqueKeysWithValues: MenuBarSection.leftToRight.map { ($0, NSTableView()) })
-    private let countLabels = Dictionary(uniqueKeysWithValues: MenuBarSection.leftToRight.map { ($0, NSTextField(labelWithString: "")) })
-    let emptyLabels = Dictionary(uniqueKeysWithValues: MenuBarSection.leftToRight.map { ($0, NSTextField(labelWithString: "")) })
+    // Replaced by tests, where a menu would wait for the user.
+    var popUp: (NSMenu, NSPoint, NSView) -> Void = { menu, point, view in
+        menu.popUp(positioning: nil, at: point, in: view)
+    }
+    let tables: [MenuBarSection: NSTableView] = Dictionary(uniqueKeysWithValues: MenuBarSection.leftToRight.map { ($0, MenuBarItemsTableView()) })
+    let countLabels = Dictionary(uniqueKeysWithValues: MenuBarSection.leftToRight.map { ($0, NSTextField(labelWithString: "")) })
+    let emptyLabels: [MenuBarSection: NSTextField] = Dictionary(uniqueKeysWithValues: MenuBarSection.leftToRight.map { ($0, PassthroughLabel(labelWithString: "")) })
     private var columnViews: [MenuBarSection: NSView] = [:]
     let statusLabel = NSTextField(wrappingLabelWithString: "")
     let permissionButton = NSButton(title: "Grant Access".localized, target: nil, action: nil)
@@ -244,7 +248,10 @@ final class MenuBarItemManagerViewController: NSViewController {
         columns.distribution = .fillEqually
 
         refreshButton.image = NSImage(systemSymbolName: "arrow.clockwise", accessibilityDescription: "Refresh".localized)
+        refreshButton.setAccessibilityLabel("Refresh".localized)
         refreshButton.toolTip = "Refresh".localized
+        refreshButton.keyEquivalent = "r"
+        refreshButton.keyEquivalentModifierMask = .command
         refreshButton.bezelStyle = .rounded
         refreshButton.controlSize = .small
         refreshButton.target = self
@@ -334,6 +341,16 @@ final class MenuBarItemManagerViewController: NSViewController {
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("item"))
         column.resizingMask = .autoresizingMask
         table.addTableColumn(column)
+        if let itemsTable = table as? MenuBarItemsTableView {
+            itemsTable.onMoveSelection = { [weak self, weak table] step in
+                guard let self, let table else { return }
+                self.moveSelectedItem(in: table, step)
+            }
+            itemsTable.onOpenMenu = { [weak self, weak table] in
+                guard let self, let table else { return }
+                self.showMenuForSelectedRow(in: table)
+            }
+        }
     }
 
     private func makeHeader(title: String, symbol: String, countLabel: NSTextField) -> NSView {
@@ -346,6 +363,9 @@ final class MenuBarItemManagerViewController: NSViewController {
         label.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
         countLabel.font = .monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
         countLabel.textColor = .secondaryLabelColor
+        // The count is folded into the table's accessibility label so VoiceOver
+        // doesn't stop on a bare digit.
+        countLabel.hideFromVoiceOver()
         let spacer = NSView()
         let stack = NSStackView(views: [icon, label, spacer, countLabel])
         stack.orientation = .horizontal
@@ -376,7 +396,7 @@ final class MenuBarItemManagerViewController: NSViewController {
 
         emptyLabel.stringValue = "Drop items here".localized
         emptyLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        emptyLabel.textColor = .tertiaryLabelColor
+        emptyLabel.textColor = .secondaryLabelColor
         emptyLabel.isHidden = true
 
         // The hint floats above the box rather than inside it, so the box's
@@ -422,6 +442,7 @@ final class MenuBarItemManagerViewController: NSViewController {
     private func showAccess(needed: Bool) {
         accessView.isHidden = !needed
         listsView.isHidden = needed
+        permissionButton.keyEquivalent = needed ? "\r" : ""
         accessLabel.stringValue = Util.hasRenamedAccessibilityPane
             ? "Device Control and Data Access is required to list and move menu bar items.".localized
             : "Accessibility permission is required to list and move menu bar items.".localized
@@ -765,6 +786,7 @@ final class MenuBarItemManagerViewController: NSViewController {
         for section in MenuBarSection.leftToRight {
             let count = itemsBySection[section, default: []].count
             countLabels[section]?.stringValue = "\(count)"
+            tables[section]?.setAccessibilityLabel("\(Self.title(of: section)), \(count)")
             emptyLabels[section]?.isHidden = count > 0 || allItems.isEmpty
         }
     }
@@ -1032,6 +1054,21 @@ final class MenuBarItemManagerViewController: NSViewController {
         moveItem(id: id, step)
     }
 
+    private func moveSelectedItem(in table: NSTableView, _ step: MenuBarItemMovePlan.Step) {
+        let items = items(for: table)
+        guard items.indices.contains(table.selectedRow) else { return }
+        moveItem(id: items[table.selectedRow].id, step)
+    }
+
+    private func showMenuForSelectedRow(in table: NSTableView) {
+        let row = table.selectedRow
+        guard items(for: table).indices.contains(row), let menu = table.menu else { return }
+        menuNeedsUpdate(menu)
+        guard !menu.items.isEmpty else { return }
+        let rect = table.rect(ofRow: row)
+        popUp(menu, NSPoint(x: rect.minX + 8, y: rect.maxY), table)
+    }
+
     func moveActions(for item: ManagedMenuBarItem) -> [NSAccessibilityCustomAction] {
         let stepActions = steps(for: item).map { step in
             NSAccessibilityCustomAction(name: Self.title(of: step)) { [weak self] in
@@ -1047,6 +1084,45 @@ final class MenuBarItemManagerViewController: NSViewController {
                 return true
             }
         }
+    }
+}
+
+private final class PassthroughLabel: NSTextField {
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        nil
+    }
+}
+
+private final class MenuBarItemsTableView: NSTableView {
+    var onMoveSelection: ((MenuBarItemMovePlan.Step) -> Void)?
+    var onOpenMenu: (() -> Void)?
+
+    override func keyDown(with event: NSEvent) {
+        guard selectedRow >= 0 else {
+            super.keyDown(with: event)
+            return
+        }
+        let mods = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        if mods == .option {
+            switch event.keyCode {
+            case 126: // Up Arrow
+                onMoveSelection?(.up)
+                return
+            case 125: // Down Arrow
+                onMoveSelection?(.down)
+                return
+            default:
+                break
+            }
+        } else if mods.isEmpty {
+            let isReturn = event.keyCode == 36 || event.keyCode == 76 || event.charactersIgnoringModifiers == "\r"
+            let isSpace = event.keyCode == 49 || event.charactersIgnoringModifiers == " "
+            if isReturn || isSpace {
+                onOpenMenu?()
+                return
+            }
+        }
+        super.keyDown(with: event)
     }
 }
 

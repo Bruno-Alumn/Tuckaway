@@ -113,4 +113,96 @@ final class SettingsBackupFlowTests: XCTestCase {
         flow(file: file).importSettings()
         XCTAssertEqual(loginItem, [true])
     }
+
+    func testCancellingConfirmationLeavesExistingProfilesAndPreferencesUntouched() throws {
+        defaults.set(3, forKey: "menuBarSpacerCount")
+        defaults.set(true, forKey: "hoverToExpand")
+        defaults.set("ellipsis", forKey: "expandIconStyle")
+        defaults.set(["com.example.kept"], forKey: "keptVisibleMenuBarApps")
+        let initialProfiles = MenuBarProfiles(
+            profiles: ["Work": ["com.a"]],
+            active: "Work",
+            schedules: ["Work": ProfileSchedule(start: 540, end: 1020)],
+            places: ["Work": ProfilePlace(latitude: 52.0, longitude: 4.0, radius: 200, label: "Office")]
+        )
+        UserDefaultsMenuBarProfilesStore(defaults: defaults).profiles = initialProfiles
+        let snapshot = try XCTUnwrap(defaults.persistentDomain(forName: suite.suiteName)) as NSDictionary
+
+        try SettingsBackup.write([
+            SettingsBackup.formatKey: 1,
+            "menuBarSpacerCount": 1,
+            "hoverToExpand": false,
+            "expandIconStyle": "standard",
+            "isAutoStart": true,
+            "menuBarProfiles": ["Other": ["com.z"]],
+        ], to: file)
+
+        flow(file: file, confirms: false).importSettings()
+
+        XCTAssertEqual([questions, relaunches, loginFailures], [1, 0, 0])
+        XCTAssertEqual(loginItem, [])
+        XCTAssertEqual(said, [])
+        XCTAssertEqual(try XCTUnwrap(defaults.persistentDomain(forName: suite.suiteName)) as NSDictionary, snapshot)
+        XCTAssertEqual(UserDefaultsMenuBarProfilesStore(defaults: defaults).profiles, initialProfiles)
+    }
+
+    func testUnreadableDirectoryAndCorruptJSONFilesLeaveExistingDefaultsUntouched() throws {
+        defaults.set(3, forKey: "menuBarSpacerCount")
+        defaults.set("ellipsis", forKey: "expandIconStyle")
+        let initialProfiles = MenuBarProfiles(profiles: ["Home": ["com.a"]], active: "Home")
+        UserDefaultsMenuBarProfilesStore(defaults: defaults).profiles = initialProfiles
+        let snapshot = try XCTUnwrap(defaults.persistentDomain(forName: suite.suiteName)) as NSDictionary
+
+        // Passing a directory fails reading as file data.
+        said = []
+        flow(file: folder).importSettings()
+        XCTAssertEqual(said.count, 1)
+        XCTAssertTrue(said[0].hasPrefix("Couldn’t import settings".localized + "|"))
+
+        // Raw JSON bytes are not a valid property list backup.
+        said = []
+        try Data(#"{"TuckawaySettingsFormat": 1, "hoverToExpand": true}"#.utf8).write(to: file)
+        flow(file: file).importSettings()
+        XCTAssertEqual(said, ["Couldn’t import settings".localized + "|" + "This file isn’t a Tuckaway settings file.".localized])
+
+        // A plist containing only unknown future keys has no usable settings.
+        said = []
+        let futureOnly = try PropertyListSerialization.data(
+            fromPropertyList: [SettingsBackup.formatKey: 1, "futureOnlyKey": true],
+            format: .xml, options: 0
+        )
+        try futureOnly.write(to: file)
+        flow(file: file).importSettings()
+        XCTAssertEqual(said, ["Couldn’t import settings".localized + "|" + "This file isn’t a Tuckaway settings file.".localized])
+
+        XCTAssertEqual([questions, relaunches, loginFailures], [0, 0, 0])
+        XCTAssertEqual(loginItem, [])
+        XCTAssertEqual(try XCTUnwrap(defaults.persistentDomain(forName: suite.suiteName)) as NSDictionary, snapshot)
+    }
+
+    func testExportAndImportRoundTripsProfilesAndAutoStartFalse() {
+        defaults.set(false, forKey: "isAutoStart")
+        defaults.set("ellipsis", forKey: "expandIconStyle")
+        let exportedProfiles = MenuBarProfiles(
+            profiles: ["Work": ["com.a"], "Home": ["com.b"]],
+            active: "Work",
+            schedules: ["Work": ProfileSchedule(start: 540, end: 1020)],
+            places: ["Home": ProfilePlace(latitude: 52.25, longitude: 4.5, radius: 150, label: "Home")]
+        )
+        UserDefaultsMenuBarProfilesStore(defaults: defaults).profiles = exportedProfiles
+
+        flow(file: file).export()
+
+        defaults.set(true, forKey: "isAutoStart")
+        defaults.set("standard", forKey: "expandIconStyle")
+        UserDefaultsMenuBarProfilesStore(defaults: defaults).profiles = MenuBarProfiles(profiles: ["Temp": ["com.x"]], active: "Temp")
+
+        flow(file: file).importSettings()
+
+        XCTAssertEqual(loginItem, [false])
+        XCTAssertEqual([questions, relaunches, loginFailures], [1, 1, 0])
+        XCTAssertEqual(said, [])
+        XCTAssertEqual(defaults.string(forKey: "expandIconStyle"), "ellipsis")
+        XCTAssertEqual(UserDefaultsMenuBarProfilesStore(defaults: defaults).profiles, exportedProfiles)
+    }
 }

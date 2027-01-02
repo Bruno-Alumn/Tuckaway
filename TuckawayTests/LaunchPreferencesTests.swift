@@ -108,6 +108,57 @@ final class LaunchPreferencesTests: XCTestCase {
         XCTAssertEqual(search.panelForTesting.accessibilityRole(), .popover)
         XCTAssertFalse((search.panelForTesting.accessibilityLabel() ?? "").isEmpty)
         XCTAssertTrue(search.panelForTesting.contentView is PopoverPanelBackgroundView)
+        XCTAssertTrue(search.panelForTesting.initialFirstResponder === search.searchFieldForTesting)
+        XCTAssertEqual(search.searchFieldForTesting.accessibilityLabel(), "Search hidden icons".localized)
+
+        // Row icons must not mutate the caller's NSImage size, and clearing via action re-filters.
+        let icon = NSImage(size: NSSize(width: 64, height: 64))
+        search.show(entries: [
+            .init(name: "AlphaApp", icon: icon, frame: CGRect(x: 10, y: 0, width: 22, height: 24)),
+            .init(name: "BetaApp", icon: nil, frame: CGRect(x: 40, y: 0, width: 22, height: 24)),
+        ], below: arrow, on: screen) { _ in }
+        XCTAssertEqual(icon.size, NSSize(width: 64, height: 64))
+        XCTAssertEqual(search.rowButtonsForTesting.count, 2)
+        XCTAssertEqual(search.rowButtonsForTesting.first?.lineBreakMode, .byTruncatingTail)
+        XCTAssertEqual(search.rowButtonsForTesting.first?.toolTip, "AlphaApp")
+        search.searchFieldForTesting.stringValue = "Beta"
+        search.searchFieldForTesting.sendAction(search.searchFieldForTesting.action, to: search.searchFieldForTesting.target)
+        XCTAssertEqual(search.rowButtonsForTesting.count, 1)
+        search.searchFieldForTesting.stringValue = ""
+        search.searchFieldForTesting.sendAction(search.searchFieldForTesting.action, to: search.searchFieldForTesting.target)
+        XCTAssertEqual(search.rowButtonsForTesting.count, 2)
+
+        let separateBar = HiddenItemsBarPanelController()
+        XCTAssertEqual(separateBar.panelForTesting.accessibilityRole(), .popover)
+        XCTAssertEqual(separateBar.panelForTesting.accessibilityLabel(), "Hidden icons".localized)
+        let darkView = HiddenItemsBarView(frame: NSRect(x: 0, y: 0, width: 120, height: 30))
+        darkView.prefersDarkBackground = true
+        XCTAssertEqual(darkView.borderStrokeColor.alphaComponent, 0.28, accuracy: 0.01)
+        darkView.prefersDarkBackground = false
+        XCTAssertEqual(darkView.borderStrokeColor, .separatorColor)
+    }
+
+    func testMenuBarItemManagerDropLabelKeyboardAndVoiceOver() {
+        let manager = MenuBarItemManagerViewController()
+        _ = manager.view
+        for label in manager.emptyLabels.values {
+            XCTAssertNil(label.hitTest(NSPoint(x: 1, y: 1)), "Drop items here must not block drags")
+            XCTAssertEqual(label.textColor, .secondaryLabelColor)
+        }
+        XCTAssertEqual(manager.refreshButton.keyEquivalent, "r")
+        XCTAssertEqual(manager.refreshButton.keyEquivalentModifierMask, .command)
+        XCTAssertEqual(manager.refreshButton.accessibilityLabel(), "Refresh".localized)
+        for label in manager.countLabels.values {
+            XCTAssertFalse(label.isAccessibilityElement())
+        }
+        manager.apply(found: [], accessibilityTrusted: false)
+        XCTAssertEqual(manager.permissionButton.keyEquivalent, "\r")
+        let sample = ManagedMenuBarItem(id: "com.example.a", element: AXUIElementCreateSystemWide(),
+                                        bundleIdentifier: "com.example.a", appName: "Example", title: "",
+                                        icon: nil, position: CGPoint(x: 100, y: 0), size: CGSize(width: 22, height: 24),
+                                        section: .visible)
+        manager.apply(found: [sample], accessibilityTrusted: true)
+        XCTAssertEqual(manager.permissionButton.keyEquivalent, "")
     }
 
     func testSettingsWindowRecalculatesKeyViewLoop() throws {

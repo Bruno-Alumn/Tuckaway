@@ -15,6 +15,8 @@
 - **Settings**: the shortcuts have a section of their own, and explanations sit with the switch they're about. "Icons behind the notch" now says what it adds.
 
 ### Fixed
+- **Auto-collapse, clock clicks, and arrow rescue**: auto-collapse no longer races the settle delay after wake, display changes, or app launches; visible-app changes during a Notification Center clock click wait and apply after the press completes; arrow rescue now respects the menu-bar band and notch area without clamping positions negative; and legacy drag-to-arrange collapse respects Menu Bar Items and external-display holds.
+- **Menu Bar Items, Hidden Icon Search, and Settings polish**: dragging onto `"Drop items here"` no longer blocks drops; Menu Bar Items adds `⌘R`, `⌥↑`/`⌥↓`, `Return`/`Space`, and cleaner VoiceOver section counts; Hidden Icon Search supports keyboard navigation from focused rows, clears properly via `✕`, adapts its selection highlight to appearance changes, and leaves app icons unmutated; the schedule editor disables time pickers when unchecked; and VoiceOver skips decorative Settings icons and preview captions.
 - **Holding ⌘ to drag menu bar icons** now works when Always Hidden and "Hide separators" are both on (macOS 27), and releasing a ⌘-drag over Tuckaway's own icon no longer leaves the bar stuck open.
 - **Locking or sleeping while docked** with both "Collapse when locked" and "Expand with an external display" on now restores the expanded bar on wake while the external display is still connected.
 - **Notices under the arrow** (new app prompt and lost-arrow notice) now accept Return, Esc, and Tab for keyboard and VoiceOver users, show a subtle border in Dark Mode, and Settings recalculates its Tab key-view loop cleanly.

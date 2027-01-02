@@ -53,4 +53,72 @@ final class MenuBarRescueTests: XCTestCase {
         let onSecond = CGRect(x: 2000, y: 876, width: 24, height: 24)
         XCTAssertEqual(MenuBarRescue.action(arrowFrame: onSecond, screenFrames: [screen, second], isCollapsed: true, repairsSoFar: 0), .none)
     }
+
+    func testNotchedScreenLTRReachability() {
+        let notched = MenuBarRescue.Screen(
+            frame: CGRect(x: 0, y: 0, width: 1512, height: 982),
+            menuBarHeight: 37,
+            safeAreaInsetsTop: 37,
+            auxiliaryTopRightAreaWidth: 656,
+            auxiliaryTopLeftAreaWidth: 656
+        )
+        // Right of notch (notchRight = 856) is reachable.
+        let rightOfNotch = CGRect(x: 900, y: 945, width: 24, height: 37)
+        XCTAssertTrue(MenuBarRescue.isReachable(arrowFrame: rightOfNotch, screens: [notched], isLTR: true))
+        XCTAssertEqual(MenuBarRescue.action(arrowFrame: rightOfNotch, screens: [notched], isLTR: true, isCollapsed: true, repairsSoFar: 0), .none)
+
+        // Behind the notch or left of it is unreachable; tolerance does not widen past notchRight.
+        let behindNotch = CGRect(x: 744, y: 945, width: 24, height: 37)
+        let justInsideNotch = CGRect(x: 843, y: 945, width: 24, height: 37)
+        let leftOfNotch = CGRect(x: 300, y: 945, width: 24, height: 37)
+        for hidden in [behindNotch, justInsideNotch, leftOfNotch] {
+            XCTAssertFalse(MenuBarRescue.isReachable(arrowFrame: hidden, screens: [notched], isLTR: true))
+            XCTAssertEqual(MenuBarRescue.action(arrowFrame: hidden, screens: [notched], isLTR: true, isCollapsed: true, repairsSoFar: 0), .repair)
+        }
+
+        // Without auxiliary area width, falls back to the screen midpoint (756).
+        let fallbackNotched = MenuBarRescue.Screen(frame: notched.frame, menuBarHeight: 37, safeAreaInsetsTop: 37)
+        XCTAssertTrue(MenuBarRescue.isReachable(arrowFrame: CGRect(x: 748, y: 945, width: 24, height: 37), screens: [fallbackNotched], isLTR: true))
+        XCTAssertFalse(MenuBarRescue.isReachable(arrowFrame: CGRect(x: 740, y: 945, width: 24, height: 37), screens: [fallbackNotched], isLTR: true))
+    }
+
+    func testNotchedScreenRTLReachability() {
+        let notched = MenuBarRescue.Screen(
+            frame: CGRect(x: 0, y: 0, width: 1512, height: 982),
+            menuBarHeight: 37,
+            safeAreaInsetsTop: 37,
+            auxiliaryTopRightAreaWidth: 656,
+            auxiliaryTopLeftAreaWidth: 656
+        )
+        // Left of notch (notchLeft = 656) is reachable in RTL.
+        let leftOfNotch = CGRect(x: 500, y: 945, width: 24, height: 37)
+        XCTAssertTrue(MenuBarRescue.isReachable(arrowFrame: leftOfNotch, screens: [notched], isLTR: false))
+        XCTAssertEqual(MenuBarRescue.action(arrowFrame: leftOfNotch, screens: [notched], isLTR: false, isCollapsed: true, repairsSoFar: 0), .none)
+
+        // Behind the notch or right of it is unreachable; tolerance does not widen past notchLeft.
+        let behindNotch = CGRect(x: 744, y: 945, width: 24, height: 37)
+        let justInsideNotch = CGRect(x: 645, y: 945, width: 24, height: 37)
+        let rightOfNotch = CGRect(x: 900, y: 945, width: 24, height: 37)
+        for hidden in [behindNotch, justInsideNotch, rightOfNotch] {
+            XCTAssertFalse(MenuBarRescue.isReachable(arrowFrame: hidden, screens: [notched], isLTR: false))
+            XCTAssertEqual(MenuBarRescue.action(arrowFrame: hidden, screens: [notched], isLTR: false, isCollapsed: true, repairsSoFar: 0), .repair)
+        }
+
+        // Without auxiliary area width, falls back to the screen midpoint (756).
+        let fallbackNotched = MenuBarRescue.Screen(frame: notched.frame, menuBarHeight: 37, safeAreaInsetsTop: 37)
+        XCTAssertTrue(MenuBarRescue.isReachable(arrowFrame: CGRect(x: 740, y: 945, width: 24, height: 37), screens: [fallbackNotched], isLTR: false))
+        XCTAssertFalse(MenuBarRescue.isReachable(arrowFrame: CGRect(x: 748, y: 945, width: 24, height: 37), screens: [fallbackNotched], isLTR: false))
+    }
+
+    func testFrameOutsideMenuBarBandIsNotReachable() {
+        let display = MenuBarRescue.Screen(frame: screen, menuBarHeight: 24)
+        let midScreen = CGRect(x: 900, y: 500, width: 24, height: 24)
+        let belowTolerance = CGRect(x: 900, y: 1040, width: 24, height: 24)
+        let withinTolerance = CGRect(x: 900, y: 1050, width: 24, height: 24)
+
+        XCTAssertFalse(MenuBarRescue.isReachable(arrowFrame: midScreen, screens: [display]))
+        XCTAssertEqual(MenuBarRescue.action(arrowFrame: midScreen, screens: [display], isCollapsed: true, repairsSoFar: 0), .repair)
+        XCTAssertFalse(MenuBarRescue.isReachable(arrowFrame: belowTolerance, screens: [display]))
+        XCTAssertTrue(MenuBarRescue.isReachable(arrowFrame: withinTolerance, screens: [display]))
+    }
 }

@@ -30,6 +30,7 @@ class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindowDeleg
     private var matches: [Entry] = []
     private var firstRow = 0
     private var selection = 0
+    private var lastQuery = ""
     private var onOpen: ((Entry) -> Void)?
     // Replaced by tests, so no panel shows.
     var present: (NSPanel) -> Void = { $0.makeKeyAndOrderFront(nil) }
@@ -38,8 +39,16 @@ class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindowDeleg
         panel
     }
 
+    var searchFieldForTesting: NSSearchField {
+        searchField
+    }
+
+    var rowButtonsForTesting: [NSButton] {
+        rows.arrangedSubviews.compactMap { $0 as? NSButton }
+    }
+
     var rowTitles: [String] {
-        rows.arrangedSubviews.compactMap { ($0 as? NSButton)?.title }
+        rowButtonsForTesting.map(\.title)
     }
 
     var isVisible: Bool {
@@ -58,7 +67,10 @@ class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindowDeleg
         let background = PopoverPanelBackgroundView()
 
         searchField.placeholderString = "Search hidden icons".localized
+        searchField.setAccessibilityLabel("Search hidden icons".localized)
         searchField.delegate = self
+        searchField.target = self
+        searchField.action = #selector(searchFieldAction)
         searchField.sendsSearchStringImmediately = true
         rows.orientation = .vertical
         rows.alignment = .leading
@@ -94,6 +106,7 @@ class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindowDeleg
         panel.level = .statusBar
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
         panel.autorecalculatesKeyViewLoop = true
+        panel.initialFirstResponder = searchField
         panel.setAccessibilityRole(.popover)
         panel.setAccessibilityLabel("Find Hidden Icon".localized)
         panel.delegate = self
@@ -120,13 +133,20 @@ class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindowDeleg
     }
 
     private func update() {
-        matches = HiddenIconSearch.matches(entries, query: searchField.stringValue, name: \.name)
+        let query = searchField.stringValue
+        lastQuery = query
+        matches = HiddenIconSearch.matches(entries, query: query, name: \.name)
         selection = min(selection, max(matches.count - 1, 0))
         // Scroll just enough to keep the selection in the list.
         firstRow = min(max(firstRow, selection - Self.maxRows + 1), selection)
+        let hadRowFocus = rows.arrangedSubviews.contains { $0 === panel.firstResponder }
         rows.arrangedSubviews.forEach { $0.removeFromSuperview() }
         for (index, entry) in matches.enumerated().dropFirst(firstRow).prefix(Self.maxRows) {
             rows.addArrangedSubview(row(for: entry, index: index))
+        }
+        if hadRowFocus {
+            let target = rowButtonsForTesting.first { $0.tag == selection } ?? searchField
+            panel.makeFirstResponder(target)
         }
         emptyLabel.isHidden = !matches.isEmpty
         if !entries.isEmpty {
@@ -142,23 +162,50 @@ class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindowDeleg
     }
 
     private func row(for entry: Entry, index: Int) -> NSView {
-        let button = NSButton(title: entry.name, image: entry.icon ?? NSImage(), target: self, action: #selector(rowClicked(_:)))
+        // Copy before resizing so the shared NSRunningApplication icon isn't mutated.
+        let icon = entry.icon?.copy() as? NSImage
+        icon?.size = NSSize(width: 18, height: 18)
+        let button = SearchRowButton(title: entry.name, image: icon ?? NSImage(), target: self, action: #selector(rowClicked(_:)))
         button.tag = index
         button.isBordered = false
-        button.imagePosition = entry.icon == nil ? .noImage : .imageLeading
+        button.imagePosition = icon == nil ? .noImage : .imageLeading
         button.imageScaling = .scaleProportionallyDown
         button.alignment = .natural
+        button.lineBreakMode = .byTruncatingTail
+        button.toolTip = entry.name
         button.wantsLayer = true
         button.layer?.cornerRadius = 5
-        button.layer?.backgroundColor = index == selection ? NSColor.selectedContentBackgroundColor.cgColor : nil
-        button.contentTintColor = index == selection ? .alternateSelectedControlTextColor : nil
+        button.isSelectedRow = index == selection
+        button.onMoveSelection = { [weak self] delta in
+            self?.moveSelection(by: delta)
+        }
+        button.onConfirm = { [weak self, weak button] in
+            guard let self else { return }
+            if let button, self.panel.firstResponder === button {
+                self.selection = button.tag
+            }
+            self.open()
+        }
         button.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
             button.heightAnchor.constraint(equalToConstant: Self.rowHeight),
             button.widthAnchor.constraint(equalToConstant: Self.width - 20),
         ])
-        button.image?.size = NSSize(width: 18, height: 18)
         return button
+    }
+
+    @objc private func searchFieldAction() {
+        // Clearing with the cancel button while a row has focus skips controlTextDidChange.
+        guard searchField.stringValue != lastQuery else { return }
+        selection = 0
+        update()
+        announceSelection()
+    }
+
+    private func moveSelection(by delta: Int) {
+        selection = min(max(selection + delta, 0), max(matches.count - 1, 0))
+        update()
+        announceSelection()
     }
 
     @objc private func rowClicked(_ sender: NSButton) {
@@ -191,13 +238,9 @@ class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindowDeleg
     func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
         switch commandSelector {
         case #selector(NSResponder.moveDown(_:)):
-            selection = min(selection + 1, max(matches.count - 1, 0))
-            update()
-            announceSelection()
+            moveSelection(by: 1)
         case #selector(NSResponder.moveUp(_:)):
-            selection = max(selection - 1, 0)
-            update()
-            announceSelection()
+            moveSelection(by: -1)
         case #selector(NSResponder.insertNewline(_:)):
             open()
         case #selector(NSResponder.cancelOperation(_:)):
@@ -213,5 +256,57 @@ class HiddenIconSearchController: NSObject, NSSearchFieldDelegate, NSWindowDeleg
     // Clicking anywhere else closes it, like a menu.
     func windowDidResignKey(_ notification: Notification) {
         hide()
+    }
+}
+
+private final class SearchRowButton: NSButton {
+    var isSelectedRow = false {
+        didSet { updateSelectionAppearance() }
+    }
+    var onMoveSelection: ((Int) -> Void)?
+    var onConfirm: (() -> Void)?
+
+    override func updateLayer() {
+        super.updateLayer()
+        updateSelectionAppearance()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateSelectionAppearance()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        updateSelectionAppearance()
+    }
+
+    func updateSelectionAppearance() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer?.backgroundColor = isSelectedRow ? NSColor.selectedContentBackgroundColor.cgColor : nil
+        }
+        contentTintColor = isSelectedRow ? .alternateSelectedControlTextColor : nil
+    }
+
+    override func keyDown(with event: NSEvent) {
+        let mods = event.modifierFlags.intersection([.command, .option, .control])
+        guard mods.isEmpty else {
+            super.keyDown(with: event)
+            return
+        }
+        switch event.keyCode {
+        case 125: // Down Arrow
+            onMoveSelection?(1)
+        case 126: // Up Arrow
+            onMoveSelection?(-1)
+        case 36, 76: // Return, Enter
+            onConfirm?()
+        default:
+            if event.charactersIgnoringModifiers == "\r" {
+                onConfirm?()
+            } else {
+                super.keyDown(with: event)
+            }
+        }
     }
 }

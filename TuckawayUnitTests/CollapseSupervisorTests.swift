@@ -22,6 +22,7 @@ final class CollapseSupervisorTests: XCTestCase {
     private var collapses = 0
     private var failures = 0
     private var autoCollapses = 0
+    private var cancelledAutoCollapses = 0
     private var requests = 0
     private var isUserBusy = false
     private var isHeldOpen = false
@@ -46,6 +47,7 @@ final class CollapseSupervisorTests: XCTestCase {
                 supervisor.collapse()
             },
             startAutoCollapse: { [unowned self] in autoCollapses += 1 },
+            cancelAutoCollapse: { [unowned self] in cancelledAutoCollapses += 1 },
             updateArrow: { [unowned self] in arrowShowsCollapsed = engine.state == .collapsed },
             didCollapse: { [unowned self] in collapses += 1 },
             didFailToCollapse: { [unowned self] in failures += 1 })
@@ -105,6 +107,25 @@ final class CollapseSupervisorTests: XCTestCase {
         fireLastDelay()
         visibility.succeed(1)
         XCTAssertEqual(engine.state, .collapsed)
+    }
+
+    func testLayoutChangeWhileHiddenCancelsAutoCollapseWithoutStartingIt() {
+        collapseSuccessfully()
+        autoCollapses = 0
+        cancelledAutoCollapses = 0
+
+        XCTAssertTrue(supervisor.layoutMayHaveChanged())
+        XCTAssertEqual(engine.state, .expanded)
+        XCTAssertEqual(autoCollapses, 0, "the settle delay handles hiding again, not auto-collapse")
+        XCTAssertEqual(cancelledAutoCollapses, 1)
+        XCTAssertTrue(supervisor.isCollapsePending)
+
+        // An interrupted collapse behaves the same way while invalidateLayout() runs.
+        fireLastDelay()
+        XCTAssertEqual(engine.state, .calibrating)
+        XCTAssertTrue(supervisor.layoutMayHaveChanged())
+        XCTAssertEqual(autoCollapses, 0)
+        XCTAssertEqual(cancelledAutoCollapses, 2)
     }
 
     func testABarTheUserLeftOpenStaysOpen() {

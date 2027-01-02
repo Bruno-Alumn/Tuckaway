@@ -524,4 +524,103 @@ final class SettingsBackupTests: XCTestCase {
         profiles.timeChanged(minute: 1020)
         XCTAssertEqual(profiles.active, "Home")
     }
+
+    func testCorruptShortcutJSONAndUnknownFutureKeysAreDropped() throws {
+        XCTAssertThrowsError(try SettingsBackup.values(from: Data(#"{"TuckawaySettingsFormat": 1, "hoverToExpand": true}"#.utf8))) {
+            XCTAssertEqual($0 as? SettingsBackup.ImportError, .notTuckawaySettings)
+        }
+        XCTAssertThrowsError(try SettingsBackup.values(from: Data("not a plist".utf8))) {
+            XCTAssertEqual($0 as? SettingsBackup.ImportError, .notTuckawaySettings)
+        }
+
+        let corruptOnly: [String: Any] = [
+            SettingsBackup.formatKey: 1,
+            "globalKey": Data("{not json".utf8),
+            "presentationModeKey": Data("[1,2,3]".utf8),
+            "findHiddenIconKey": Data(),
+            "profileShortcuts": Data("{broken".utf8),
+            "futureFeatureFlag": true,
+            "futureNestedConfig": ["mode": "auto"],
+        ]
+        XCTAssertThrowsError(try SettingsBackup.importable(corruptOnly)) {
+            XCTAssertEqual($0 as? SettingsBackup.ImportError, .notTuckawaySettings)
+        }
+
+        var withValid = corruptOnly
+        withValid["hoverToExpand"] = true
+        let imported = try SettingsBackup.importable(withValid)
+        XCTAssertEqual(Set(imported.keys), ["hoverToExpand"])
+        XCTAssertEqual(imported["hoverToExpand"] as? Bool, true)
+    }
+
+    func testOutOfRangeNumericValuesAndCoordinateBoundaries() throws {
+        for badNumber in ["inf", "-inf", "nan", "abc", Double.infinity, -Double.infinity, Double.nan, true, false] as [Any] {
+            let plist: [String: Any] = [
+                SettingsBackup.formatKey: 1,
+                "hoverToExpand": true,
+                "numberOfSecondForAutoHide": badNumber,
+                "menuBarSpacerCount": badNumber,
+            ]
+            let imported = try SettingsBackup.importable(plist)
+            XCTAssertNil(imported["numberOfSecondForAutoHide"], "expected drop for \(badNumber)")
+            XCTAssertNil(imported["menuBarSpacerCount"], "expected drop for \(badNumber)")
+        }
+
+        // Finite out-of-range numeric values still import cleanly without throwing; Preferences clamps on read.
+        let extreme = try SettingsBackup.importable([
+            SettingsBackup.formatKey: 1,
+            "numberOfSecondForAutoHide": 99_999.0,
+            "menuBarSpacerCount": -5,
+        ])
+        XCTAssertEqual((extreme["numberOfSecondForAutoHide"] as? NSNumber)?.doubleValue, 99_999.0)
+        XCTAssertEqual((extreme["menuBarSpacerCount"] as? NSNumber)?.intValue, -5)
+
+        // Exact latitude/longitude boundaries are accepted; values just outside or with negative radius are dropped.
+        let boundaryPlaces = try SettingsBackup.importable([
+            SettingsBackup.formatKey: 1,
+            "menuBarProfiles": ["Min": ["com.a"], "Max": ["com.b"], "BadLat": ["c"], "BadLon": ["d"], "BadRad": ["e"]],
+            "menuBarProfilePlaces": [
+                "Min": [-90.0, -180.0, 0.001],
+                "Max": [90.0, 180.0, 5000.0],
+                "BadLat": [-90.1, 0.0, 100.0],
+                "BadLon": [0.0, -180.1, 100.0],
+                "BadRad": [0.0, 0.0, -50.0],
+            ],
+        ])
+        let places = try XCTUnwrap(boundaryPlaces["menuBarProfilePlaces"] as? [String: [Double]])
+        XCTAssertEqual(places, ["Min": [-90.0, -180.0, 0.001], "Max": [90.0, 180.0, 5000.0]])
+    }
+
+    func testFileRoundTripPreservesProfilesSchedulesAppTriggersPlacesAndLabels() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("TuckawayBackupRoundTrip-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+
+        let restored = TestDefaults("SettingsBackupTests.restored")
+        defer { restored.remove() }
+
+        let expected = MenuBarProfiles(
+            profiles: ["Work": ["com.a", "com.b"], "Home": ["com.c"], "Travel": []],
+            active: "Home",
+            displayProfile: "Work",
+            schedules: [
+                "Work": ProfileSchedule(start: 540, end: 1020),
+                "Home": ProfileSchedule(start: 1320, end: 420),
+                "Travel": ProfileSchedule(start: 0, end: 1440),
+            ],
+            appTriggers: ["Work": "com.apple.dt.Xcode", "Travel": "com.example.vpn"],
+            places: [
+                "Work": ProfilePlace(latitude: 52.3676, longitude: 4.9041, radius: 250, label: "Office"),
+                "Home": ProfilePlace(latitude: -33.8688, longitude: 151.2093, radius: 100, label: "Home"),
+            ]
+        )
+        UserDefaultsMenuBarProfilesStore(defaults: defaults).profiles = expected
+
+        let file = folder.appendingPathComponent("ProfilesBackup.plist")
+        try SettingsBackup.write(SettingsBackup.export(from: defaults), to: file)
+        let imported = try SettingsBackup.values(at: file)
+        SettingsBackup.apply(imported, to: restored.defaults)
+
+        XCTAssertEqual(UserDefaultsMenuBarProfilesStore(defaults: restored.defaults).profiles, expected)
+    }
 }

@@ -880,6 +880,36 @@ final class NativeVisibilityEngineTests: XCTestCase {
         XCTAssertEqual(engine.state, .collapsed)
     }
 
+    func testVisibleAppChangesDuringClockPressWaitAndApplyAfterPress() {
+        let engine = makeEngine()
+        engine.collapse { _ in }
+        visibility.succeed(0)
+
+        clock.click()
+        XCTAssertEqual(clock.presses.count, 1)
+        XCTAssertEqual(visibility.requests.count, 1)
+
+        engine.setActiveApp("com.hidden")
+        XCTAssertEqual(visibility.requests.count, 1, "must not re-activate before the clock press finishes")
+
+        clock.presses[0].completion()
+        XCTAssertEqual(visibility.requests.count, 2)
+        XCTAssertEqual(visibility.requests[1].bundles, ["com.brunoalumn.tuckaway", "com.hidden", "com.visible"])
+        visibility.succeed(1)
+
+        clock.click()
+        XCTAssertEqual(clock.presses.count, 2)
+        engine.setActiveApp(nil)
+        engine.setProfile(["com.hidden"])
+        XCTAssertEqual(visibility.requests.count, 2, "profile change waits for the clock press too")
+
+        clock.presses[1].completion()
+        XCTAssertEqual(visibility.requests.count, 3)
+        XCTAssertEqual(visibility.requests[2].bundles, ["com.brunoalumn.tuckaway", "com.hidden"])
+        visibility.succeed(2)
+        XCTAssertEqual(engine.state, .collapsed)
+    }
+
     func testResolveAllowsAlwaysHiddenSeparatorOnAnotherDisplay() throws {
         let external = MenuBarDisplay(identifier: "external",
                                       appKitFrame: CGRect(x: 2000, y: 0, width: 1000, height: 800),
