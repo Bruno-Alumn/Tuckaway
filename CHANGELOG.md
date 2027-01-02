@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Avoid briefly flashing hidden icons on macOS 27 when non-app helpers, duplicate copies of Tuckaway, or already-classified apps launch, and stop app launches from closing the separate hidden-items bar on macOS 13–26.
+- Keep Always Hidden icons in their section after a microphone or camera call ends on macOS 27, and resolve Always Hidden when its separator and the arrow sit on different displays.
+- Keep Settings in front when "Use full status bar when expanded" collapses the bar while Settings or a sheet is open.
+
 ### Changed
 - **Profiles in Settings**: while Tuckaway finds your location for **Use at This Place…**, which can take half a minute, the profile says so. The app a profile follows is no longer named twice while it's open, and the message about a shortcut that's taken sits under the name instead of pushing the buttons out of line.
 - **Export and import** of settings moved from About to the end of Settings › General. Import now says to export your current settings first if you may want them back.

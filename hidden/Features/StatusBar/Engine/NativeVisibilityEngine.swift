@@ -130,7 +130,11 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
          clock: MenuBarClockProviding = SystemMenuBarClock(),
          newApps: NewMenuBarAppStore = InMemoryNewMenuBarAppStore(),
          ownBundleIdentifier: String? = Bundle.main.bundleIdentifier,
-         itemFrame: @escaping (NSStatusItem) -> CGRect? = { $0.button?.window?.frame },
+         itemFrame: @escaping (NSStatusItem) -> CGRect? = {
+             guard $0.isVisible, let frame = $0.button?.window?.frame,
+                   frame.width > 0, frame.origin != .zero else { return nil }
+             return frame
+         },
          displays: @escaping () -> [MenuBarDisplay] = MenuBarDisplayInventory.current,
          isLTR: @escaping () -> Bool = { Constant.isUsingLTRLanguage },
          afterActivationTimeout: @escaping (@escaping () -> Void) -> Void = {
@@ -187,10 +191,12 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
             return completion(.unavailable)
         }
         state = .calibrating
+        visibleAppsChangedDuringCollapse = false
         withLayout(refreshingShownApps: true) { [weak self] layout in
             guard let self = self else { return }
             guard let layout = layout else {
                 self.logUnavailableOnce("the arrow's position cannot be read yet")
+                self.visibleAppsChangedDuringCollapse = false
                 self.state = .expanded
                 completion(.unavailable)
                 return self.applyPendingPresentation()
@@ -198,7 +204,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
             self.activate(allowing: layout.bundles(in: [.visible])) { [weak self] succeeded in
                 guard let self = self else { return }
                 self.state = succeeded ? .collapsed : .expanded
-                if succeeded {
+                if succeeded, self.assertion != nil || self.hidesAlwaysHiddenSection {
                     self.setSeparatorsVisible(false)
                 }
                 completion(succeeded ? .collapsed : .unavailable)
@@ -217,6 +223,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     func expand() {
         state = .expanded
         isPeeking = false
+        visibleAppsChangedDuringCollapse = false
         // Presentation mode asked for during a collapse this expand cancels.
         applyPendingPresentation()
         if isPresenting { return }
@@ -416,6 +423,10 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
             && !MenuBarLayoutResolver.systemItemOwners.contains(bundle)
     }
 
+    func hasCachedSection(for bundle: String) -> Bool {
+        layout?.sections[bundle] != nil
+    }
+
     var appsWatchedForActivity: Set<String> {
         // Also those without an icon to list: one may show up or widen.
         Set(hiddenItems.compactMap(\.bundleIdentifier)).union(effectiveLayout?.bundles(in: [.hidden]) ?? [])
@@ -519,6 +530,7 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
     // expanded snapshot instead of hiding an icon from the wrong side.
     func invalidateLayout() {
         layout = nil
+        visibleAppsChangedDuringCollapse = false
         // Presentation mode's allow-list doesn't depend on the layout, so it
         // keeps hiding; the state is re-read when it ends.
         if isPresenting {
@@ -584,7 +596,9 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
             didLastReadFail = true
             return body(nil)
         }
-        let alwaysHiddenFrame = alwaysHiddenEnabled ? items?.alwaysHiddenItem.flatMap(itemFrame) : nil
+        let alwaysHiddenFrame = alwaysHiddenEnabled
+            ? items?.alwaysHiddenItem.flatMap { $0.isVisible ? itemFrame($0) : nil }
+            : nil
         let isLTR = self.isLTR()
         read(with: inventory.snapshot, superseded: superseded) { [weak self] inventory in
             guard let self = self else { return false }
@@ -617,25 +631,39 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
                 body(nil)
                 return false
             }
-            NSLog("NativeVisibility: arrow at x=\(boundary.midX); visible \(layout.bundles(in: [.visible])), hidden \(layout.bundles(in: [.hidden])), always hidden \(layout.bundles(in: [.alwaysHidden]))")
+            let resolved: MenuBarLayout
+            if self.alwaysHiddenEnabled, alwaysHiddenFrame == nil, let previous = self.lastShownLayout {
+                // When the always-hidden separator is out of the bar (e.g. "hide
+                // separators" is on while recovering from capture), keep known
+                // always-hidden apps in their section instead of demoting them.
+                var sections = layout.sections
+                for (bundle, section) in sections
+                where section == .hidden && (self.hangingHiddenApps[bundle] ?? previous.sections[bundle]) == .alwaysHidden {
+                    sections[bundle] = .alwaysHidden
+                }
+                resolved = MenuBarLayout(sections: sections)
+            } else {
+                resolved = layout
+            }
+            NSLog("NativeVisibility: arrow at x=\(boundary.midX); visible \(resolved.bundles(in: [.visible])), hidden \(resolved.bundles(in: [.hidden])), always hidden \(resolved.bundles(in: [.alwaysHidden]))")
             let unreadable = Self.unreadable(inventory)
             var hanging = (self.lastShownLayout?.sections ?? [:]).filter { $0.value != .visible }
             hanging.merge(self.hangingHiddenApps) { $1 }
             self.hangingHiddenApps = hanging.filter { unreadable.contains($0.key) }
-            self.layout = layout
+            self.layout = resolved
             self.didLastReadFail = false
-            self.lastShownLayout = layout
-            let found = self.newApps.tracker.observe(layout, unreadable: unreadable)
+            self.lastShownLayout = resolved
+            let found = self.newApps.tracker.observe(resolved, unreadable: unreadable)
             self.unreadNewApps = unreadable.subtracting(self.newApps.tracker.known ?? [])
             // The same layout every other path uses: kept and new apps, the
             // active profile and the frontmost app.
-            let effective = self.effectiveLayout ?? layout
+            let effective = self.effectiveLayout ?? resolved
             self.inventoryItems = inventory
             self.refreshHiddenItems()
             if !found.isEmpty {
                 NSLog("NativeVisibility: keeping new menu-bar apps visible: \(found)")
             }
-            self.reportUndecidedApps(in: layout)
+            self.reportUndecidedApps(in: resolved)
             body(effective)
             return true
         }
@@ -901,6 +929,9 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
         assertion?.invalidate()
         assertion = nil
         watchClock()
+        if !hidesAlwaysHiddenSection {
+            setSeparatorsVisible(true)
+        }
         // The notice of a short recording can come after it ended, and then
         // looks like no change; its end has to put the restriction back.
         isCaptureActive = true
@@ -935,7 +966,18 @@ final class NativeVisibilityEngine: MenuBarEngine, HiddenSectionPeeking, NewMenu
                     self.state = .expanded
                     return self.setSeparatorsVisible(true)
                 }
-                self.activate(allowing: layout.bundles(in: self.isPeeking ? [.visible, .hidden] : [.visible])) { _ in }
+                self.activate(allowing: layout.bundles(in: self.isPeeking ? [.visible, .hidden] : [.visible])) { [weak self] succeeded in
+                    guard let self else { return }
+                    if succeeded {
+                        if self.assertion != nil || self.hidesAlwaysHiddenSection {
+                            self.setSeparatorsVisible(false)
+                        }
+                    } else {
+                        self.isPeeking = false
+                        self.state = .expanded
+                        self.setSeparatorsVisible(true)
+                    }
+                }
             }
         case .expanded:
             applyExpandedPresentation()
