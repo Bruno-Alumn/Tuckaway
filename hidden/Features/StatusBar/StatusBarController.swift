@@ -1667,7 +1667,7 @@ class StatusBarController: MenuBarItemProvider {
         if didCreateMenuBarEngine && isPresenting {
             label = "Presentation Mode".localized
         } else if arrowOpensBar, !button.title.isEmpty, let count = (menuBarEngine as? HiddenSectionPeeking)?.hiddenItems.count, count > 0 {
-            label += ", " + String(format: "%d icons".localized, count)
+            label += ", " + (count == 1 ? "1 icon".localized : String(format: "%d icons".localized, count))
         }
         button.setAccessibilityLabel(label)
     }

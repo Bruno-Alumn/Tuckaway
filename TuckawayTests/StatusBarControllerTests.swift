@@ -5092,7 +5092,12 @@ final class StatusBarControllerTests: XCTestCase {
 
         controller.togglePresentationMode()
         XCTAssertEqual(controller.toggleItem.button?.accessibilityLabel(), "Presentation Mode".localized)
+        let three = peeker.hiddenItems
+        peeker.hiddenItems = Array(three.prefix(1))
         controller.togglePresentationMode()
+        XCTAssertEqual(controller.toggleItem.button?.accessibilityLabel(),
+                       "\("Show hidden icons".localized), \("1 icon".localized)")
+        peeker.hiddenItems = three
 
         // Asked for during a collapse it starts later, and macOS can end it.
         peeker.isPresenting = true
